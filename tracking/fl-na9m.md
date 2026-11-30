@@ -2,11 +2,14 @@
 id = "fl-na9m"
 title = "Epics: exempt from the workflow; closing an epic refused while a child is open"
 kind = "feature"
-state = "planned"
+state = "claimed"
 created_at = "2026-11-18T11:36:23.400Z"
-updated_at = "2026-11-30T16:04:26.477218665Z"
+updated_at = "2026-11-30T16:04:42.375770461Z"
 created_by = "external:advisor"
-watchers = ["external:advisor"]
+watchers = [
+    "external:advisor",
+    "agent:epic-close",
+]
 ticket = "na9m"
 +++
 

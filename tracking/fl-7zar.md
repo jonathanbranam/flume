@@ -2,11 +2,14 @@
 id = "fl-7zar"
 title = "Smarter pane check for flume agent (parked)"
 kind = "feature"
-state = "planned"
+state = "claimed"
 created_at = "2026-11-17T12:08:59.566Z"
-updated_at = "2026-11-30T16:04:26.454512428Z"
+updated_at = "2026-11-30T16:04:39.639860678Z"
 created_by = "external:advisor"
-watchers = ["external:advisor"]
+watchers = [
+    "external:advisor",
+    "agent:pane-live",
+]
 ticket = "7zar"
 +++
 
