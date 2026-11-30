@@ -2,11 +2,14 @@
 id = "fl-jz9b"
 title = "Dogfooding: what flume needs to host its own development, with plug-in parts and optional agent management"
 kind = "research"
-state = "planned"
+state = "claimed"
 created_at = "2026-11-30T16:05:00.240Z"
-updated_at = "2026-11-30T17:58:49.365875569Z"
+updated_at = "2026-11-30T17:59:10.171347711Z"
 created_by = "external:advisor"
-watchers = ["external:advisor"]
+watchers = [
+    "external:advisor",
+    "agent:dogfood",
+]
 ticket = "jz9b"
 +++
 
