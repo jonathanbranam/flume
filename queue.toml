@@ -60,3 +60,9 @@ tasks = ["fl-8g3x"]
 
 [[tier]]
 tasks = ["fl-2962"]
+
+[[tier]]
+tasks = [
+    "fl-7zar",
+    "fl-na9m",
+]
