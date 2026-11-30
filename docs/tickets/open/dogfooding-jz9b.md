@@ -8,7 +8,7 @@ repos: [flume]
 changes: []
 specs: []
 blocked_by: []
-related: [[fl-acpm, fl-srst]]
+related: [fl-acpm, fl-srst]
 ---
 
 ## The ask
