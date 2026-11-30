@@ -1,6 +1,6 @@
 ---
 id: fl-na9m
-title: "Epics: exempt from the workflow; closing an epic refused while a child is open"
+title: "Epics: closing an epic refused while a child is open"
 kind: feature
 created: 2026-11-18
 created_by: external:advisor
@@ -13,33 +13,25 @@ related: [fl-fu3v, fl-4tx8]
 
 ## The ask
 
-Two small rules for epics, from the human (2026-11-18, to advisor): "An epic is exempt from the workflow, and you can't resolve or close an epic unless all the tickets are resolved. That's basically it for now." The wider epic design (its own workflow, its body, the roadmap) stays open in docs/design/epics.md and is not built here.
+Closing an epic is refused while any of its tickets is open, from the human (2026-11-18): "you can't resolve or close an epic unless all the tickets are resolved." The other half of that ask, "an epic is exempt from the workflow", is already true since fl-94yx removed phases: flume enforces no workflow on any task. The wider epic design stays open in docs/design/epics.md and is not built here.
 
 ## Design
-
-### An epic is exempt from the workflow
-
-- A task of kind epic has no phase: a new epic's task.yaml has no phase field, and flume task show, flume task list (phase column empty) and the API (phase null) show none.
-- The workflow commands refuse an epic (exit 1, nothing changed, message: epics have no workflow): flume task phase, flume task instructions, flume task next, flume task done, flume task skip. The API answers 400 for the same requests.
-- flume task claim and assign still work on an epic (an epic may have an owner); claim prints no instructions for an epic, only a line saying epics have no workflow.
-- The rule that an agent must fetch instructions before advancing (fl-4tx8) never applies to an epic, since it has no phase to advance.
 
 ### Closing an epic needs every child resolved
 
 - flume task close on an epic with any open child is refused (exit 1, nothing changed); the message names the open children's IDs and says to close each one first. The API answers 409 with the same message.
 - An epic with no children, or with every child resolved, closes as before.
 - No automatic closing of children. To close them all, loop over flume task list --parent ID --json (an agent or a script).
+- The human is gated like anyone else (it is about the data); `--force` is not added (YAGNI).
 
 ### Listing an epic's children
 
 - Exists: flume task list --parent ID (open), with --all for resolved too, and --json. Add a scenario binding --parent with --all and --json if none does.
 
-### Assumed (advisor; change if wrong)
+### Not in this ticket
 
-- An existing epic with a phase field: the field is ignored (shown as none) and flume check does not report it; changing a task's kind to epic removes its phase, and changing an epic to another kind sets phase proposal. Alternative: refuse kind changes to and from epic. Chosen because it keeps update simple and the data honest.
-- Reopening an epic is not gated. Adding a child to a resolved epic is not refused here (YAGNI).
-- An epic's parts (flume task write/read) are allowed: the body is where an epic's outcome and "Done when" go for now.
-- The human is gated by the close rule like anyone else: it is about the data, not about agents.
+- Reopening an epic is not gated. Adding a child to a resolved epic is not refused (YAGNI).
+- No epic-specific handling of the plan (flume task next/done/skip): an epic simply has no plan part.
 
 ## Discussion (for reference, not authoritative)
 
@@ -60,3 +52,5 @@ The human, 2026-11-18 (to advisor), verbatim:
 Advisor: listing already exists (flume task list --parent ID --all --json). Bridle's product manager role definition was not in the installed workflow; asked bridle's aide for it. Its epic shape goes into docs/design/epics.md, not this ticket.
 
 The human said "Don't build it yet": this ticket stays pending until they say go.
+
+2026-11-30 (aide): the workflow-exemption section (no phase, workflow commands refuse an epic, claim prints no instructions) was dropped: fl-94yx removed phases, instructions and the forward gate for every task, so it had nothing left to do. The human, 2026-11-30 (via aide): "Approve [...] epics not in the workflow, but honestly, haven't we removed the workflow? Is that ticket still relevant?"
