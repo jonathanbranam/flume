@@ -157,25 +157,33 @@ When no --name is given, flume SHALL read the name from the tmux pane option @fl
 - **AND** standard error mentions --name
 - **AND** standard error has a line, starting at the left edge, equal to: flume agent 'pick up it'\''s xyz' --model opus
 
-### Requirement: One pane per agent  {#r-a5c0}
+### Requirement: One running pane per agent  {#r-a5c0}
 
-When the entry records a pane other than the current one, flume SHALL refuse to launch, name that pane on standard error and exit with code 1, unless --force is given; flume SHALL NOT check whether the recorded pane still exists. On launch flume SHALL record the current pane and, inside tmux, set the pane option @flume_agent of the current pane to the name.
+When a launch finds a pane other than the current one whose pane option @flume_agent is the agent's name and whose running command is claude, flume SHALL change nothing, name that pane on standard error and exit with code 1, unless --force is given; otherwise, whatever pane the entry records, flume SHALL launch, record the current pane and, inside tmux, set the pane option @flume_agent of the current pane to the name, and when the entry recorded a different pane SHALL print one line naming that pane to standard error. flume SHALL NOT read what is shown on any pane, and when tmux cannot be asked for its panes SHALL NOT refuse the launch.
 
-#### Scenario: Refused when tied to another pane  {#s-a5c1}
+#### Scenario: Refused while running in another pane  {#s-a5c1}
 
 *Verification*: **executable**
 
-- **GIVEN** an entry for alpha recording pane %7
-- **WHEN** the user runs flume agent alpha in pane %1
-- **THEN** claude does not run, standard error names %7 and the exit code is 1
+- **GIVEN** a pane %7 whose @flume_agent option is alpha and which runs claude
+- **WHEN** the user runs flume agent --name alpha in pane %1
+- **THEN** claude does not run, standard error names %7, the exit code is 1 and no entry is written
 
 #### Scenario: Forced  {#s-a5c2}
 
 *Verification*: **executable**
 
-- **GIVEN** an entry for alpha recording pane %7
-- **WHEN** the user runs flume agent alpha with --force in pane %1
+- **GIVEN** a pane %7 whose @flume_agent option is alpha and which runs claude
+- **WHEN** the user runs flume agent --name alpha --force in pane %1
 - **THEN** claude runs, the entry records pane %1 and the pane option @flume_agent is set to alpha
+
+#### Scenario: Takes over a pane that is not running the agent  {#s-16ed}
+
+*Verification*: **executable**
+
+- **GIVEN** an entry for alpha recording pane %7, where %7 is gone, or carries the tag alpha and runs zsh, or carries the tag beta and runs claude
+- **WHEN** the user runs flume agent --name alpha in pane %1
+- **THEN** claude runs, the entry records pane %1 and one line on standard error names %7
 
 ### Requirement: Prime in the system prompt  {#r-a6c0}
 
@@ -352,23 +360,31 @@ When flume prime or flume agent builds the prime text and the daemon returns gui
 
 ### Requirement: list  {#r-b1c0}
 
-When the user runs "flume agent list", flume SHALL print a header line NAME PANE PROJECT LIVE LAST-LAUNCH LAST-SEEN and one line per entry, where LIVE is yes when the pane exists and runs claude, pane when it exists running something else, and - when it is gone or when not in tmux, and LAST-SEEN is the entry's last_seen, or - when it has none. With --json, flume SHALL print one JSON array with one object per entry instead, holding the entry's fields and live (yes, pane or -), and exit with code 0.
+When the user runs "flume agent list", flume SHALL print a header line NAME PANE PROJECT LIVE LAST-LAUNCH LAST-SEEN and one line per entry, where LIVE is yes when the entry's pane exists, its pane option @flume_agent is the agent's name and it runs claude; other when that pane exists with another agent's name or none in that option; no when it has the agent's name but runs something else, when it does not exist or when the entry records no pane; and empty when the command is not run inside tmux or tmux cannot be asked for its panes. LAST-SEEN is the entry's last_seen, or - when it has none. With --json, flume SHALL print one JSON array with one object per entry instead, holding the entry's fields and live ("yes", "no", "other", or null where the column is empty). In every case flume SHALL exit with code 0.
 
 #### Scenario: Live column  {#s-b1c1}
 
 *Verification*: **executable**
 
-- **GIVEN** entries for a in pane %1 (running claude), b in pane %2 (running zsh) and c in pane %3 (not listed)
+- **GIVEN** inside tmux, entries for a in pane %1 (tagged a, running claude), b in pane %2 (tagged b, running zsh), c in pane %3 (not listed), d in pane %4 (tagged a, running claude) and e in pane %5 (no tag, running claude)
 - **WHEN** the user runs flume agent list
-- **THEN** the lines for a, b and c show yes, pane and - in the LIVE column
+- **THEN** the lines for a, b, c, d and e show yes, no, no, other and other in the LIVE column
 
 #### Scenario: List as JSON  {#s-b1c2}
 
 *Verification*: **executable**
 
-- **GIVEN** entries for a in pane %1 (running claude) and b in pane %2 (running zsh)
+- **GIVEN** inside tmux, entries for a in pane %1 (tagged a, running claude) and b in pane %2 (tagged b, running zsh)
 - **WHEN** the user runs flume agent list --json
-- **THEN** standard output is a JSON array of two objects, a with live yes and b with live pane, each with name, project and last_launch
+- **THEN** standard output is a JSON array of two objects, a with live yes and b with live no, each with name, project and last_launch
+
+#### Scenario: No tmux to ask  {#s-2532}
+
+*Verification*: **executable**
+
+- **GIVEN** an entry for a in pane %1
+- **WHEN** the user runs flume agent list and flume agent list --json outside tmux, or inside tmux when the pane query fails
+- **THEN** the list prints the line for a with an empty LIVE column, the JSON holds live null, and the exit code is 0
 
 ### Requirement: show  {#r-b2c0}
 

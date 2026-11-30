@@ -28,7 +28,7 @@ exit \${FAKE_CLAUDE_EXIT:-0}
 case "$1" in
   show-options) printf '%s\\n' "$FAKE_PANE_OPT" ;;
   set-option) echo "$@" >> "${dir}/tmux.log" ;;
-  list-panes) cat "${dir}/panes" 2>/dev/null ;;
+  list-panes) [ -z "$FAKE_PANES_FAIL" ] || exit 1; cat "${dir}/panes" 2>/dev/null ;;
 esac
 exit 0
 `;
@@ -137,21 +137,43 @@ describe("flume agent specs", () => {
     expect(r.err.split("\n")).toContain("flume agent 'pick up it'\\''s xyz' -- --model opus");
   });
 
-  it("s-a5c1 refused when tied to another pane", () => {
+  const alphaIn7 = () =>
     writeEntry("alpha", { name: "alpha", project: "", pane: "%7", created: "", last_launch: "" });
+  const panes = (...lines: string[]) =>
+    writeFileSync(join(dir, "panes"), lines.map((l) => `${l}\n`).join(""));
+
+  it("s-a5c1 refused while running in another pane", () => {
+    alphaIn7();
+    panes("%1 zsh ", "%7 claude alpha");
     const r = flume(["agent", "--name", "alpha"], { TMUX_PANE: "%1" });
     expect(r.code).toBe(1);
     expect(r.err).toContain("%7");
     expect(claudeRuns()).toHaveLength(0);
+    expect(entry("alpha").pane).toBe("%7");
   });
 
   it("s-a5c2 forced", () => {
-    writeEntry("alpha", { name: "alpha", project: "", pane: "%7", created: "", last_launch: "" });
+    alphaIn7();
+    panes("%7 claude alpha");
     const r = flume(["agent", "--name", "alpha", "--force"], { TMUX_PANE: "%1" });
     expect(r.code).toBe(0);
     expect(claudeRuns()).toHaveLength(1);
     expect(entry("alpha").pane).toBe("%1");
     expect(readFileSync(join(dir, "tmux.log"), "utf8")).toContain("@flume_agent alpha");
+  });
+
+  it.each([
+    ["the pane is gone", "%1 claude alpha"],
+    ["the pane runs something else", "%7 zsh alpha"],
+    ["the pane has another agent", "%7 claude beta"],
+  ])("s-16ed takes over when %s", (_, line) => {
+    alphaIn7();
+    panes(line);
+    const r = flume(["agent", "--name", "alpha"], { TMUX_PANE: "%1" });
+    expect(r.code).toBe(0);
+    expect(claudeRuns()).toHaveLength(1);
+    expect(entry("alpha").pane).toBe("%1");
+    expect(r.err).toMatch(/^[^\n]*%7[^\n]*\n$/);
   });
 
   it("s-a6c1 prime in the system prompt", () => {
@@ -269,35 +291,56 @@ describe("flume agent specs", () => {
     expect(r.out).toContain("Read that project's CLAUDE.md and follow its instructions.");
   });
 
+  const listEntry = (n: string, pane: string, project = "") =>
+    writeEntry(n, { name: n, project, pane, created: "", last_launch: `t-${n}` });
+  const inTmux = { TMUX_PANE: "%9" };
+
   it("s-b1c1 list live column", () => {
-    for (const [n, p] of [
-      ["a", "%1"],
-      ["b", "%2"],
-      ["c", "%3"],
-    ] as const)
-      writeEntry(n, { name: n, project: "", pane: p, created: "", last_launch: "t" });
-    writeFileSync(join(dir, "panes"), "%1 claude\n%2 zsh\n");
-    const r = flume(["agent", "list"]);
+    listEntry("a", "%1");
+    listEntry("b", "%2");
+    listEntry("c", "%3");
+    listEntry("d", "%4");
+    listEntry("e", "%5");
+    writeFileSync(join(dir, "panes"), "%1 claude a\n%2 zsh b\n%4 claude a\n%5 claude \n");
+    const r = flume(["agent", "list"], inTmux);
     const row = (n: string) =>
       (r.out.split("\n").find((l) => l.startsWith(`${n} `)) ?? "").split(/\s+/);
     expect(r.out).toMatch(/^NAME\s+PANE\s+PROJECT\s+LIVE\s+LAST-LAUNCH/);
-    expect(row("a")[3]).toBe("yes");
-    expect(row("b")[3]).toBe("pane");
-    expect(row("c")[3]).toBe("-");
+    expect(["a", "b", "c", "d", "e"].map((n) => row(n)[3])).toEqual([
+      "yes",
+      "no",
+      "no",
+      "other",
+      "other",
+    ]);
   });
 
   it("s-b1c2 list as JSON", () => {
-    writeEntry("a", { name: "a", project: "web", pane: "%1", created: "", last_launch: "t1" });
-    writeEntry("b", { name: "b", project: "", pane: "%2", created: "", last_launch: "t2" });
-    writeFileSync(join(dir, "panes"), "%1 claude\n%2 zsh\n");
-    const r = flume(["agent", "list", "--json"]);
+    listEntry("a", "%1", "web");
+    listEntry("b", "%2");
+    writeFileSync(join(dir, "panes"), "%1 claude a\n%2 zsh b\n");
+    const r = flume(["agent", "list", "--json"], inTmux);
     expect(r.code).toBe(0);
     const rows = JSON.parse(r.out) as Record<string, string>[];
     expect(rows.map((x) => [x.name, x.live])).toEqual([
       ["a", "yes"],
-      ["b", "pane"],
+      ["b", "no"],
     ]);
-    expect(rows[0]).toMatchObject({ project: "web", pane: "%1", last_launch: "t1" });
+    expect(rows[0]).toMatchObject({ project: "web", pane: "%1", last_launch: "t-a" });
+  });
+
+  it.each([
+    ["outside tmux", {} as Record<string, string>],
+    ["when the query fails", { TMUX_PANE: "%9", FAKE_PANES_FAIL: "1" }],
+  ])("s-2532 live is empty %s", (_, env) => {
+    listEntry("a", "%1");
+    writeFileSync(join(dir, "panes"), "%1 claude a\n");
+    const r = flume(["agent", "list"], env);
+    expect(r.code).toBe(0);
+    expect(r.out.split("\n")[1]).toMatch(/^a\s+%1\s+-\s+t-a\s+-$/);
+    const j = flume(["agent", "list", "--json"], env);
+    expect(j.code).toBe(0);
+    expect(JSON.parse(j.out)[0].live).toBeNull();
   });
 
   it("s-b2c1 show", () => {

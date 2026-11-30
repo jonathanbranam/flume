@@ -47,15 +47,17 @@ committed in the tasks repo and logged in the task's `history.jsonl`.
 
 ```sh
 flume agent --name scout [--project P] [--role R] ["a prompt"]   # launch Claude Code as scout
-flume agent list                  # agents, with last seen (--json too)
+flume agent list                  # agents, with live and last seen (--json too)
 flume agent show scout            # one agent's entry
 flume prime --name scout          # print the prime text an agent starts with
 flume guide                       # list the guides
 flume guide <name>                # print one
 ```
 
-`flume agent` needs `claude` on PATH (`tmux` optional: one pane per agent). Its prime text
-holds the merged workflow, project and role documents (see below).
+`flume agent` needs `claude` on PATH (`tmux` optional). Its prime text holds the merged
+workflow, project and role documents (see below). In tmux, the LIVE column of `flume agent list`
+is `yes` (running in its saved pane), `no`, or `other` (that pane is no longer the agent's). A
+launch is refused only when the agent is running in another pane; `--force` overrides.
 
 ## Changing the workflow
 

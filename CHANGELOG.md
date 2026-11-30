@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- `flume agent` (fl-7zar): `agent list` LIVE is now `yes`, `no` or `other` (empty, `live: null` in `--json`, outside tmux or when tmux cannot be asked), and a launch is refused only when another pane tagged with the agent's name is running claude, not whenever the entry records another pane; taking over a different pane prints a one-line note. Spec: `design/specs/agent.md`.
+
 ### Added
 
 - `flume preview` (fl-u725): prints a merged layered document as prime uses it (`workflow`, `phases`, `project`, `first-prompt`, `role R`, `guide G`, `template PART`, with `--project P`); `--layers` marks the file each section came from and `--json` gives the sections with their sources; a layer error prints file, line and heading and exits 1. Spec: `design/specs/cli.md`.

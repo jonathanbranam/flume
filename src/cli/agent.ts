@@ -38,15 +38,35 @@ function tmux(args: string[]): string | undefined {
   return r.status === 0 ? r.stdout : undefined;
 }
 
-/** pane id -> command running in it, from one tmux call; empty outside tmux or when tmux fails. */
-function livePanes(): Map<string, string> {
-  const out = tmux(["list-panes", "-a", "-F", "#{pane_id} #{pane_current_command}"]);
-  const panes = new Map<string, string>();
-  for (const line of (out ?? "").split("\n")) {
-    const [id, ...cmd] = line.split(" ");
-    if (id) panes.set(id, cmd.join(" "));
+interface Pane {
+  command: string;
+  /** The @flume_agent pane option, "" when unset. */
+  tag: string;
+}
+
+/** pane id -> its command and agent tag, from one tmux call; undefined when tmux fails. */
+function tmuxPanes(): Map<string, Pane> | undefined {
+  const format = "#{pane_id} #{pane_current_command} #{@flume_agent}";
+  const out = tmux(["list-panes", "-a", "-F", format]);
+  if (out === undefined) return undefined;
+  const panes = new Map<string, Pane>();
+  for (const line of out.split("\n")) {
+    // The command may hold spaces; the id and the tag (a name, or empty) cannot.
+    const [id, ...rest] = line.split(" ");
+    const tag = rest.pop() ?? "";
+    if (id) panes.set(id, { command: rest.join(" "), tag });
   }
   return panes;
+}
+
+type Live = "yes" | "no" | "other";
+
+/** Whether the agent `name` is live in its saved pane. */
+function liveness(name: string, pane: string, panes: Map<string, Pane>): Live {
+  const p = panes.get(pane);
+  if (!p) return "no";
+  if (p.tag !== name) return "other";
+  return p.command === "claude" ? "yes" : "no";
 }
 
 type Kind = "one" | "many" | "opt" | "rep";
@@ -280,14 +300,12 @@ function list(json: boolean): number {
   try {
     files = readdirSync(dir).filter((f) => f.endsWith(".yaml"));
   } catch {}
-  const panes = livePanes();
-  const entries: (Entry & { live: string })[] = [];
+  const panes = process.env.TMUX_PANE ? tmuxPanes() : undefined;
+  const entries: (Entry & { live: Live | null })[] = [];
   for (const f of files.sort()) {
     const e = readEntry(f.slice(0, -5));
     if (!e) continue;
-    const cmd = e.pane ? panes.get(e.pane) : undefined;
-    const live = cmd === undefined ? "-" : cmd === "claude" ? "yes" : "pane";
-    entries.push({ ...e, live });
+    entries.push({ ...e, live: panes ? liveness(e.name, e.pane, panes) : null });
   }
   if (json) {
     process.stdout.write(`${JSON.stringify(entries)}\n`);
@@ -295,7 +313,14 @@ function list(json: boolean): number {
   }
   const rows = [["NAME", "PANE", "PROJECT", "LIVE", "LAST-LAUNCH", "LAST-SEEN"]];
   for (const e of entries)
-    rows.push([e.name, e.pane || "-", e.project || "-", e.live, e.last_launch, e.last_seen || "-"]);
+    rows.push([
+      e.name,
+      e.pane || "-",
+      e.project || "-",
+      e.live ?? "",
+      e.last_launch,
+      e.last_seen || "-",
+    ]);
   const widths =
     rows[0]?.map((_, c) => Math.max(...rows.map((r) => (r[c] as string).length))) ?? [];
   for (const r of rows)
@@ -413,9 +438,13 @@ export async function agent(args: string[]): Promise<number> {
   const project = p.project ?? old?.project ?? "";
   const role = p.role ?? old?.role ?? "";
   const pane = process.env.TMUX_PANE ?? "";
-  if (old?.pane && old.pane !== pane && !p.force) {
+  // Only a real conflict refuses: another pane tagged with this name and running claude.
+  const running = [...(tmuxPanes() ?? [])].find(
+    ([id, x]) => id !== pane && x.tag === name && x.command === "claude",
+  )?.[0];
+  if (running && !p.force) {
     process.stderr.write(
-      `flume: agent '${name}' is tied to pane ${old.pane}; use --force to take it over\n`,
+      `flume: agent '${name}' is running in pane ${running}; use --force to launch it anyway\n`,
     );
     return 1;
   }
@@ -430,6 +459,8 @@ export async function agent(args: string[]): Promise<number> {
     last_launch: now,
   };
   writeEntry(entry);
+  if (old?.pane && old.pane !== pane)
+    process.stderr.write(`flume: agent '${name}' was tied to pane ${old.pane}; taking it over\n`);
   let primed: Prime;
   try {
     primed = await primeText(name, project, role);
