@@ -377,3 +377,4 @@
 {"actor":"external:advisor","at":"2026-11-30T17:06:57.802177427Z","from":"pending","task":"fl-jz9b","to":"open"}
 {"actor":"external:orchestrator","at":"2026-11-30T17:58:49.344113839Z","from":"open","task":"fl-jz9b","to":"planned"}
 {"actor":"external:orchestrator","at":"2026-11-30T17:58:49.357334007Z","queue":"reprioritized"}
+{"actor":"agent:dogfood","at":"2026-11-30T18:01:47.481863020Z","from":"claimed","task":"fl-jz9b","to":"built"}
