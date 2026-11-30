@@ -1,7 +1,7 @@
 # Epics
 
-Status: design notes. Only "Decided now" is being built (ticket fl-na9m). The rest is open, to talk
-through with the human.
+Status: design notes. "Decided now" is built (ticket fl-na9m). The rest is open, to talk through
+with the human.
 
 ## What an epic is today
 
@@ -9,8 +9,8 @@ through with the human.
   so there is one level only (task-files spec, r-d671).
 - `flume task list --parent ID` lists an epic's children; `--all` adds the resolved ones and
   `--json` prints them as JSON, for an agent or a script to loop over.
-- Nothing else is special: an epic goes through the same five phases as any task, closing it
-  does not look at its children, and there is no progress or rollup.
+- Closing an epic is refused while any child is open. Nothing else is special: there are no
+  phases for any task, and no progress or rollup.
 - The roadmap (`roadmap.md`, roadmap spec) may list any task, epics or not; nothing ties it to
   epics.
 
@@ -19,8 +19,8 @@ through with the human.
 The human, 2026-11-18: "An epic is exempt from the workflow, and you can't resolve or close an
 epic unless all the tickets are resolved. That's basically it for now."
 
-1. **An epic is exempt from the workflow.** It does not go through proposal, design, specs, plan,
-   implement. It has no phase, and the workflow commands do not apply to it.
+1. **An epic is exempt from the workflow.** True since fl-94yx removed phases: flume enforces no
+   workflow on any task.
 2. **An epic closes only when all its children are resolved.** Closing an epic with an open child
    is refused and names the open children. There is no automatic way to close them all: close
    each child separately (an agent or a script loops over `flume task list --parent ID --json`),

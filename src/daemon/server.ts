@@ -18,6 +18,7 @@ import {
   listTaskFiles,
   markPlan,
   nextGroup,
+  openChildren,
   PATCH_FIELDS,
   primeDocuments,
   readGuide,
@@ -343,6 +344,14 @@ export function startDaemon(opts: {
           throw new HttpError(409, `task ${ref} is already resolved`);
         if (c === "reopen" && e.state === "open")
           throw new HttpError(409, `task ${ref} is already open`);
+        if (c === "close" && taskObject(e).kind === "epic") {
+          const open = openChildren(root, e.nameId);
+          if (open.length > 0)
+            throw new HttpError(
+              409,
+              `epic ${e.nameId} has open children: ${open.join(", ")}; close each one first`,
+            );
+        }
         let dropped: string | undefined;
         if (c === "close" && body.dropped !== undefined) {
           if (typeof body.dropped !== "string" || body.dropped.trim() === "")

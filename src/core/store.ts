@@ -189,6 +189,17 @@ export function retitleTask(root: string, ref: string, title: string): TaskEntry
 export const RESOLUTIONS = ["done", "dropped"] as const;
 export type Resolution = (typeof RESOLUTIONS)[number];
 
+/** The IDs of the open tasks whose parent is `id`. */
+export function openChildren(root: string, id: string): string[] {
+  return listTaskFiles(root)
+    .filter((e) => e.state === "open" && e.yaml !== undefined)
+    .filter((e) => {
+      const r = parseTaskYaml(e.yaml as string);
+      return r.ok && fields(r.file).parent === id;
+    })
+    .map((e) => e.nameId);
+}
+
 /** Move to resolved, set `resolution` and stamp `resolved` (task.yaml only; other files are untouched). */
 export function resolveTask(
   root: string,

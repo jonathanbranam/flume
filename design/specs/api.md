@@ -135,6 +135,15 @@ When POST /api/tasks/{id}/close or POST /api/tasks/{id}/reopen is requested, the
 - **WHEN** POST /api/tasks/{id}/close is requested with dropped Duplicate of abcd
 - **THEN** the status is 200, state is resolved, resolution is dropped and comments holds Duplicate of abcd; and a close with an empty dropped answers 400 and leaves the task open
 
+### Requirement: An epic with an open child does not close  {#r-d1da}
+If POST /api/tasks/{id}/close is requested for an epic that has an open child, then the daemon SHALL answer 409 with nothing changed and an error that names the ID of each open child and says to close each one first.
+
+#### Scenario: Close an epic over the API  {#s-a354}
+*Verification*: **executable**
+- **GIVEN** an open epic with one open child
+- **WHEN** POST /api/tasks/{id}/close is requested for the epic, then for the child, then for the epic again
+- **THEN** the first status is 409 with an error naming the child, the epic still open, and the other two are 200
+
 ### Requirement: Check  {#r-024a}
 When GET /api/check is requested, the daemon SHALL answer 200 with ok (true when there are no problems) and problems (a list of objects with path and message), per the check in the task-files spec.
 

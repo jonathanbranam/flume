@@ -256,6 +256,21 @@ describe("flume task commands", () => {
     flume(repo, ["stop"]);
   });
 
+  it("s-8dba an epic's children, all of them, as JSON", async () => {
+    const repo = await project();
+    const epic = mk(repo, "Epic", "-k", "epic");
+    const c1 = mk(repo, "Child 1", "--parent", epic.id);
+    const c2 = mk(repo, "Child 2", "--parent", epic.id);
+    mk(repo, "Other");
+    flume(repo, ["task", "close", c2.id]);
+    const r = flume(repo, ["task", "list", "--parent", epic.id, "--all", "--json"]);
+    const got = (JSON.parse(r.stdout) as { id: string; state: string }[])
+      .map((t) => `${t.id} ${t.state}`)
+      .sort();
+    expect(got).toEqual([`${c1.id} open`, `${c2.id} resolved`].sort());
+    flume(repo, ["stop"]);
+  }, 30_000);
+
   it("s-6b2f list as JSON", async () => {
     const repo = await project();
     mk(repo, "One");
@@ -341,6 +356,39 @@ describe("flume task commands", () => {
     expect(ls(repo, "open")).toHaveLength(1);
     flume(repo, ["stop"]);
   });
+
+  it("s-3a09 open children refuse the close of an epic", async () => {
+    const repo = await project();
+    const epic = mk(repo, "Epic", "-k", "epic");
+    const c1 = mk(repo, "Child 1", "--parent", epic.id);
+    const c2 = mk(repo, "Child 2", "--parent", epic.id);
+    const done = mk(repo, "Child 3", "--parent", epic.id);
+    flume(repo, ["task", "close", done.id]);
+    const yaml = readFile(repo, epic.path, "task.yaml");
+    for (const extra of [[], ["--dropped", "Not needed"]]) {
+      const r = flume(repo, ["task", "close", epic.id, ...extra]);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain(c1.id);
+      expect(r.stderr).toContain(c2.id);
+      expect(r.stderr).not.toContain(done.id);
+      expect(r.stderr).toContain("close each one first");
+    }
+    expect(readFile(repo, epic.path, "task.yaml")).toBe(yaml);
+    expect(existsSync(join(repo, epic.path, "comments.md"))).toBe(false);
+    flume(repo, ["stop"]);
+  }, 30_000);
+
+  it("s-ca38 an epic with no open child closes", async () => {
+    const repo = await project();
+    const empty = mk(repo, "Empty", "-k", "epic");
+    const epic = mk(repo, "Epic", "-k", "epic");
+    const kid = mk(repo, "Kid", "--parent", epic.id);
+    flume(repo, ["task", "close", kid.id]);
+    expect(flume(repo, ["task", "close", empty.id]).status).toBe(0);
+    expect(flume(repo, ["task", "close", epic.id]).status).toBe(0);
+    expect(ls(repo, "open")).toEqual([]);
+    flume(repo, ["stop"]);
+  }, 30_000);
 
   it("s-b27b close twice, and reopen", async () => {
     const repo = await project();

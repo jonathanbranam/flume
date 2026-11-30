@@ -38,7 +38,8 @@ flume task close <id>          # resolve it as done; close <id> --dropped "why" 
 ```
 
 Other task commands: `task show <id> [part]` (fields and parts, or one part's text), `task update
-<id> <field> <value>` (title, kind, parent, blocked-by, related), `task history <id>` (every change, oldest first). Most take `--json`.
+<id> <field> <value>` (title, kind, parent, blocked-by, related), `task history <id>` (every change, oldest first). Most take `--json`. An epic closes
+only when no child is open (`task list --parent <id>` lists the open ones).
 
 An agent that finds a task held by someone else needs `--force` to take it. Every change is
 committed in the tasks repo and logged in the task's `history.jsonl`.

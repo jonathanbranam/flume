@@ -341,6 +341,17 @@ describe("daemon api", () => {
     expect((await call("POST", `/api/tasks/${t.id}/reopen`)).status).toBe(409);
   });
 
+  it("s-a354 close an epic over the API", async () => {
+    const epic = (await call("POST", "/api/tasks", { title: "Epic", kind: "epic" })).body;
+    const kid = (await call("POST", "/api/tasks", { title: "Kid", parent: epic.id })).body;
+    const refused = await call("POST", `/api/tasks/${epic.id}/close`);
+    expect(refused.status).toBe(409);
+    expect(JSON.stringify(refused.body)).toContain(kid.id);
+    expect((await call("GET", `/api/tasks/${epic.id}`)).body.state).toBe("open");
+    expect((await call("POST", `/api/tasks/${kid.id}/close`)).status).toBe(200);
+    expect((await call("POST", `/api/tasks/${epic.id}/close`)).status).toBe(200);
+  });
+
   it("s-9f87 check finds a problem", async () => {
     const t = await create("Fine");
     const p = join(root, t.path, "task.yaml");

@@ -429,6 +429,12 @@ When flume task list is run, it SHALL print one line per task, ordered by create
 - **WHEN** flume task list --closed is run, and then flume task list --all
 - **THEN** the first prints one line with state resolved and the second prints three lines
 
+#### Scenario: An epic's children, all of them, as JSON  {#s-8dba}
+*Verification*: **executable**
+- **GIVEN** an epic with one open child and one resolved child, and one unrelated open task
+- **WHEN** flume task list --parent with the epic's ID, --all and --json is run
+- **THEN** the output is JSON holding exactly the two children, one with state open and one with state resolved
+
 ### Requirement: Task update changes one field  {#r-6eca}
 When flume task update is run with an ID, a field and a value, flume SHALL set that field in the task's task.yaml and print nothing else; the fields are title, kind, parent, blocked-by and related; for blocked-by and related the value is a comma separated list of IDs, and an empty value clears a field; an unknown field or a value that would break a rule of the task-files spec SHALL be refused with exit code 1 and the file left unchanged.
 
@@ -473,6 +479,21 @@ When flume task close is run with an ID, flume SHALL resolve the task as done; w
 - **GIVEN** an open task
 - **WHEN** flume task close is run with its ID and --dropped Duplicate of abcd, and a second task is closed with --dropped and an empty reason
 - **THEN** the first exits with code 0, its folder is in archive/tasks with resolution dropped and its comments hold Duplicate of abcd, and the second exits with code 2 and stays open
+
+### Requirement: Closing an epic needs every child resolved  {#r-e453}
+If flume task close is run, with or without --dropped, on an epic that has an open child (an open task whose parent is the epic), then flume SHALL exit with code 1, change nothing and print an error that names the ID of each open child and says to close each one first.
+
+#### Scenario: Open children refuse the close  {#s-3a09}
+*Verification*: **executable**
+- **GIVEN** an open epic with two open children and one resolved child
+- **WHEN** flume task close is run with the epic's ID, and then again with --dropped Not needed
+- **THEN** each exits with code 1 and names the two open children and not the resolved one, saying to close each one first, and the epic's folder is unchanged and still open
+
+#### Scenario: An epic with no open child closes  {#s-ca38}
+*Verification*: **executable**
+- **GIVEN** an open epic with no children, and an open epic whose only child is resolved
+- **WHEN** flume task close is run with the ID of each
+- **THEN** each exits with code 0 and both epics are resolved
 
 ### Requirement: Check runs the task file check  {#r-b850}
 When flume check is run, it SHALL print the result of the check described in the task-files spec, one problem per line, and exit with code 0 when there are none and 1 otherwise; it SHALL work without a running daemon.
