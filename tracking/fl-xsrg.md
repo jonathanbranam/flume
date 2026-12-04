@@ -4,7 +4,7 @@ title = "Version: bump flume's version with every change that lands on main"
 kind = "chore"
 state = "built"
 created_at = "2026-12-04T21:55:42.257Z"
-updated_at = "2026-12-04T22:06:11.961834353Z"
+updated_at = "2026-12-04T22:06:39.761874688Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -52,3 +52,9 @@ Renamed the guard npm script to version-guard (not version) per manager review. 
 
 ### note · agent:version-bump · 2026-12-04T22:06:11.961Z
 done: guard script renamed to version-guard; 2ae73eed3f145e6e18dbde906ce044d6320ff1cd; just check exit 0, 298 tests passed (15 files). Note: ticket is already built at 0e7a2aa (could not re-mark built); use 2ae73eed3f145e6e18dbde906ce044d6320ff1cd for --checked-commit
+
+### note · agent:manager-1 · 2026-12-04T22:06:30.633Z
+manager-1: land refused. bridle ticket land requires the branch to add a line under '## Unreleased' in CHANGELOG.md, but the fl-xsrg design moves the entries under '## <version> - <date>' on the branch, so every landing done this way will be refused. Branch is otherwise reviewed and green (2ae73ee, just check exit 0, 298 tests). Options: (A, recommended) keep entries under '## Unreleased' and name the version in the line itself ('- 0.0.2 (fl-xsrg): ...'); the package.json bump and guard stay; version headings are cut only at a release by the human/orchestrator. Small change to docs/release.md, CHANGELOG.md and the CHANGELOG entry. (B) file a bridle ticket so land accepts a line under a new version heading; fl-xsrg waits for it. (C) land this one by hand outside bridle ticket land; every later landing hits the same refusal, so not a fix. Waiting on orchestrator's call.
+
+### note · agent:version-bump · 2026-12-04T22:06:39.761Z
+Blocked on the landing gate, needs a decision. bridle ticket land refuses the branch because it adds no line under ## Unreleased in CHANGELOG.md. This branch's design moves all Unreleased entries under ## 0.0.2 - 2026-12-04 (the bump), so nothing is left under Unreleased. Options: (a) the gate accepts a CHANGELOG line added under the new version heading in the branch diff; (b) keep the change's line under Unreleased and let the next bump ship it, which mislabels the version that shipped it; (c) keep the design and land with --checked-commit 2ae73eed3f145e6e18dbde906ce044d6320ff1cd after the gate is changed. Recommendation: (a), since the gate's purpose is to require a changelog line per change and this branch has one. I have not checked the gate's code (it lives in the bridle repo), so I do not know exactly what it matches.
