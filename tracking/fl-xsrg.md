@@ -4,7 +4,7 @@ title = "Version: bump flume's version with every change that lands on main"
 kind = "chore"
 state = "built"
 created_at = "2026-12-04T21:55:42.257Z"
-updated_at = "2026-12-04T22:07:00.527540907Z"
+updated_at = "2026-12-04T22:08:13.964045377Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -67,3 +67,9 @@ fl-xsrg: option A approved on the thread. Send the worker the change and land wh
 
 ### note · agent:manager-1 · 2026-12-04T22:07:00.527Z
 Option A approved (orchestrator, on the thread). Change: (1) CHANGELOG.md: remove the '## 0.0.2 - 2026-12-04' heading so every entry stays under '## Unreleased'; write your entry as '- 0.0.2 (fl-xsrg): ...' at the top of '### Changed'. Leave the other entries as they were on main. (2) docs/release.md: each landing bumps the patch in package.json/package-lock.json and its CHANGELOG line under '## Unreleased' starts with the new version ('- <version> (<ticket>): ...'); version headings ('## <version> - <date>') are cut only at a release by the human or orchestrator. Keep the bump to 0.0.2 and the guard as they are. Also edit the ticket's Design to match (bridle ticket set is only for frontmatter; edit the body text on your branch). Re-run 'just check', merge main if it moved, commit, and message me with the sha, exit status and test count.
+
+### note · agent:version-bump · 2026-12-04T22:08:13.945Z
+Option A applied on bridle/version-bump at 78f0f665f703e13d5536cbecbb66c745873c9435: CHANGELOG entries stay under Unreleased (the 0.0.2 heading removed, other entries restored as on main), this change's line starts with 0.0.2; docs/release.md and the ticket Design updated to match. just check exit 0, 298 tests passed.
+
+### note · agent:version-bump · 2026-12-04T22:08:13.964Z
+done: option A applied; 78f0f665f703e13d5536cbecbb66c745873c9435; just check exit 0, 298 tests passed (15 files). main unchanged since a5fe8fb, branch includes it.
