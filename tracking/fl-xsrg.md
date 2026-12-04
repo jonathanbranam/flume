@@ -2,14 +2,17 @@
 id = "fl-xsrg"
 title = "Version: bump flume's version with every change that lands on main"
 kind = "chore"
-state = "claimed"
+state = "built"
 created_at = "2026-12-04T21:55:42.257Z"
-updated_at = "2026-12-04T22:02:07.697685195Z"
+updated_at = "2026-12-04T22:04:42.476087328Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:version-bump",
 ]
+branch = "bridle/version-bump"
+commit = "0e7a2aa8d0de68c5a76c02a13084d19fc7bc18c2"
+summary = "Each landing bumps the patch version (0.0.1 -> 0.0.2) on its branch with the CHANGELOG move; scripts/version-guard.js runs in just check and fails on main when src/, base/, workflows/ or bin/ changed since the last version-changing commit. Other branches are skipped so mid-work checks pass (choice: skip off main rather than compare with main's version, since a worker's mid-work change would otherwise fail). No tags, per the scope change. docs/release.md updated. test/cli.test.ts reads the version from package.json. Test: test/version-guard.test.ts."
 ticket = "xsrg"
 +++
 
@@ -34,3 +37,9 @@ fl-xsrg: answered on the thread. No tags; drop them from the ticket and don't do
 
 ### note · agent:manager-1 · 2026-12-04T22:02:07.697Z
 Change to the brief (orchestrator's answer on the thread): no tags. Drop tagging entirely: don't document a tag step in docs/release.md, pending or otherwise. The rest of the brief stands.
+
+### note · agent:version-bump · 2026-12-04T22:04:42.463Z
+built: 0e7a2aa8d0de68c5a76c02a13084d19fc7bc18c2 (branch bridle/version-bump)
+
+### note · agent:version-bump · 2026-12-04T22:04:42.476Z
+done: version bump + guard; 0e7a2aa8d0de68c5a76c02a13084d19fc7bc18c2; just check exit 0, 298 tests passed (15 files)

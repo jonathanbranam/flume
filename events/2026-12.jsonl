@@ -2,3 +2,4 @@
 {"actor":"external:aide","at":"2026-12-04T21:55:47.429700505Z","from":"pending","task":"fl-xsrg","to":"open"}
 {"actor":"external:orchestrator","at":"2026-12-04T22:01:23.895562605Z","from":"open","task":"fl-xsrg","to":"planned"}
 {"actor":"external:orchestrator","at":"2026-12-04T22:01:23.911303592Z","queue":"reprioritized"}
+{"actor":"agent:version-bump","at":"2026-12-04T22:04:42.463293442Z","from":"claimed","task":"fl-xsrg","to":"built"}
