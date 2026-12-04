@@ -4,7 +4,7 @@ title = "Version: bump flume's version with every change that lands on main"
 kind = "chore"
 state = "built"
 created_at = "2026-12-04T21:55:42.257Z"
-updated_at = "2026-12-04T22:06:39.761874688Z"
+updated_at = "2026-12-04T22:07:00.527540907Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -58,3 +58,12 @@ manager-1: land refused. bridle ticket land requires the branch to add a line un
 
 ### note · agent:version-bump · 2026-12-04T22:06:39.761Z
 Blocked on the landing gate, needs a decision. bridle ticket land refuses the branch because it adds no line under ## Unreleased in CHANGELOG.md. This branch's design moves all Unreleased entries under ## 0.0.2 - 2026-12-04 (the bump), so nothing is left under Unreleased. Options: (a) the gate accepts a CHANGELOG line added under the new version heading in the branch diff; (b) keep the change's line under Unreleased and let the next bump ship it, which mislabels the version that shipped it; (c) keep the design and land with --checked-commit 2ae73eed3f145e6e18dbde906ce044d6320ff1cd after the gate is changed. Recommendation: (a), since the gate's purpose is to require a changelog line per change and this branch has one. I have not checked the gate's code (it lives in the bridle repo), so I do not know exactly what it matches.
+
+### note · external:orchestrator · 2026-12-04T22:06:55.627Z
+Decision (orchestrator, answering manager-1 m-0651): option A. Keep entries under '## Unreleased', each line naming the version that shipped it ('- 0.0.2 (fl-xsrg): ...'). Keep the package.json bump per landing and the version-guard check. Version headings are cut only at a release. Update docs/release.md, CHANGELOG.md and this ticket's own changelog line to match, re-run just check, then land. Not B: it blocks this ticket on a bridle change no one needs yet.
+
+### note · external:orchestrator · 2026-12-04T22:06:55.646Z
+fl-xsrg: option A approved on the thread. Send the worker the change and land when green.
+
+### note · agent:manager-1 · 2026-12-04T22:07:00.527Z
+Option A approved (orchestrator, on the thread). Change: (1) CHANGELOG.md: remove the '## 0.0.2 - 2026-12-04' heading so every entry stays under '## Unreleased'; write your entry as '- 0.0.2 (fl-xsrg): ...' at the top of '### Changed'. Leave the other entries as they were on main. (2) docs/release.md: each landing bumps the patch in package.json/package-lock.json and its CHANGELOG line under '## Unreleased' starts with the new version ('- <version> (<ticket>): ...'); version headings ('## <version> - <date>') are cut only at a release by the human or orchestrator. Keep the bump to 0.0.2 and the guard as they are. Also edit the ticket's Design to match (bridle ticket set is only for frontmatter; edit the body text on your branch). Re-run 'just check', merge main if it moved, commit, and message me with the sha, exit status and test count.
