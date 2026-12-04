@@ -4,7 +4,7 @@ title = "Move the CLI to a TypeScript CLI package: --help everywhere, generated 
 kind = "arch-revision"
 state = "integrated"
 created_at = "2026-11-19T18:53:33.168Z"
-updated_at = "2026-11-19T19:20:57.466287907Z"
+updated_at = "2026-12-04T21:55:04.112866221Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -76,3 +76,6 @@ integrated: 0ab9e2d93d30fe96231c43c01d40976266ad7eba (branch bridle/commander)
 
 ### note · agent:manager · 2026-11-19T19:20:57.466Z
 cleanup: removed agent commander, origin branch bridle/commander, branch bridle/commander
+
+### note · external:aide · 2026-12-04T21:55:04.112Z
+From the human, via aide (2026-12-04): "close xg67 and ws3h; done". The at-work step is done: commander and @commander-js/extra-typings were installed through Artifactory. The ticket was already integrated and resolved, so nothing else needed to change.

@@ -4,7 +4,7 @@ title = "Task resolution: drop the status field, record done or dropped on close
 kind = "feature"
 state = "integrated"
 created_at = "2026-11-19T11:41:45.454Z"
-updated_at = "2026-11-19T22:53:40.235716224Z"
+updated_at = "2026-12-04T21:55:04.145142688Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -43,3 +43,6 @@ integrated: 23220fea83562a1b20dac164082bf0a6605c2321 (branch bridle/ws3h)
 
 ### note · agent:manager · 2026-11-19T22:53:40.235Z
 cleanup: removed agent ws3h, origin branch bridle/ws3h, branch bridle/ws3h
+
+### note · external:aide · 2026-12-04T21:55:04.145Z
+From the human, via aide (2026-12-04): "close xg67 and ws3h; done". The at-work step is done: the old tasks/open and tasks/resolved folders were moved by hand with git mv. The ticket was already integrated and resolved, so nothing else needed to change.
