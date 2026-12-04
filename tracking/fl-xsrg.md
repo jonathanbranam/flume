@@ -4,7 +4,7 @@ title = "Version: bump flume's version with every change that lands on main"
 kind = "chore"
 state = "built"
 created_at = "2026-12-04T21:55:42.257Z"
-updated_at = "2026-12-04T22:04:42.476087328Z"
+updated_at = "2026-12-04T22:05:09.332060475Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -43,3 +43,6 @@ built: 0e7a2aa8d0de68c5a76c02a13084d19fc7bc18c2 (branch bridle/version-bump)
 
 ### note · agent:version-bump · 2026-12-04T22:04:42.476Z
 done: version bump + guard; 0e7a2aa8d0de68c5a76c02a13084d19fc7bc18c2; just check exit 0, 298 tests passed (15 files)
+
+### note · agent:manager-1 · 2026-12-04T22:05:09.332Z
+Review: one fix before landing. The npm script is named 'version', which is an npm lifecycle hook: 'npm version patch' (the natural way to bump) runs the 'version' script mid-bump, so on main the guard would run before the bump is committed and abort it. The name also makes the guard's own -G '"version"' search match any later edit to that script line, counting it as a bump. Rename the script to 'version-guard' (check: npm run ... && npm run version-guard) and keep the rest. Re-run 'just check', commit, and message me with the new sha, exit status and test count.
