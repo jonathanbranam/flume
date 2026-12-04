@@ -4,7 +4,7 @@ title = "Version: bump flume's version with every change that lands on main"
 kind = "chore"
 state = "built"
 created_at = "2026-12-04T21:55:42.257Z"
-updated_at = "2026-12-04T22:05:09.332060475Z"
+updated_at = "2026-12-04T22:06:11.961834353Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -46,3 +46,9 @@ done: version bump + guard; 0e7a2aa8d0de68c5a76c02a13084d19fc7bc18c2; just check
 
 ### note · agent:manager-1 · 2026-12-04T22:05:09.332Z
 Review: one fix before landing. The npm script is named 'version', which is an npm lifecycle hook: 'npm version patch' (the natural way to bump) runs the 'version' script mid-bump, so on main the guard would run before the bump is committed and abort it. The name also makes the guard's own -G '"version"' search match any later edit to that script line, counting it as a bump. Rename the script to 'version-guard' (check: npm run ... && npm run version-guard) and keep the rest. Re-run 'just check', commit, and message me with the new sha, exit status and test count.
+
+### note · agent:version-bump · 2026-12-04T22:06:11.947Z
+Renamed the guard npm script to version-guard (not version) per manager review. Branch tip is now 2ae73eed3f145e6e18dbde906ce044d6320ff1cd; the built record still says 0e7a2aa, since the ticket cannot be re-claimed once built. just check exit 0, 298 tests passed.
+
+### note · agent:version-bump · 2026-12-04T22:06:11.961Z
+done: guard script renamed to version-guard; 2ae73eed3f145e6e18dbde906ce044d6320ff1cd; just check exit 0, 298 tests passed (15 files). Note: ticket is already built at 0e7a2aa (could not re-mark built); use 2ae73eed3f145e6e18dbde906ce044d6320ff1cd for --checked-commit
