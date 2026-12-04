@@ -1,6 +1,6 @@
 {
   "name": "flume",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "A workflow tool for agents",
   "private": true,
   "type": "module",
@@ -15,7 +15,8 @@
     "lint": "biome check .",
     "test": "vitest run",
     "spec": "node scripts/spec-check.js",
-    "check": "npm run typecheck && npm run lint && npm run test && npm run spec",
+    "version-guard": "node scripts/version-guard.js",
+    "check": "npm run typecheck && npm run lint && npm run test && npm run spec && npm run version-guard",
     "flume": "node bin/flume.js"
   },
   "devDependencies": {

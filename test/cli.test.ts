@@ -1,11 +1,16 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { topics } from "../src/cli/help.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
+// The expected version is read from package.json, so a version bump does not edit this file.
+const pkgVersion: string = JSON.parse(
+  readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+).version;
+const escapedVersion = pkgVersion.replaceAll(".", "\\.");
 const run = (...args: string[]) => execFileSync("node", [bin, ...args], { encoding: "utf8" });
 
 describe("flume cli", () => {
@@ -31,12 +36,14 @@ describe("flume cli", () => {
     );
   });
   it("prints the package version and a git commit", () => {
-    expect(run("--version")).toMatch(/^0\.0\.1 \(([0-9a-f]{7,40}|unknown)\)\n$/);
+    expect(run("--version")).toMatch(
+      new RegExp(`^${escapedVersion} \\(([0-9a-f]{7,40}|unknown)\\)\\n$`),
+    );
   });
 });
 
 describe("flume releases specs", () => {
-  const versionLine = /^0\.0\.1 \(([0-9a-f]{7,40}|unknown)\)$/;
+  const versionLine = new RegExp(`^${escapedVersion} \\(([0-9a-f]{7,40}|unknown)\\)$`);
 
   it("s-9b9e version in a git checkout", () => {
     expect(run("--version").trimEnd()).toMatch(versionLine);
@@ -52,7 +59,7 @@ describe("flume releases specs", () => {
       const out = execFileSync("node", [join(dir, "bin/flume.js"), "--version"], {
         encoding: "utf8",
       });
-      expect(out).toBe("0.0.1 (unknown)\n");
+      expect(out).toBe(`${pkgVersion} (unknown)\n`);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

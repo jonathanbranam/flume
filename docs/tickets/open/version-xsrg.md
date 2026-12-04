@@ -17,10 +17,10 @@ The version number in `package.json` has said 0.0.1 since the scaffold (80d1a35)
 
 ## Design
 
-- Each change that lands on `main` bumps the patch version in `package.json` (and in `package-lock.json`, with `npm install --package-lock-only`). In the same commit, the `## Unreleased` entries in `CHANGELOG.md` move under a new `## <version> - <date>` heading. Each changelog entry then names the version that shipped it.
-- Tag every bump `v<version>`.
-- Enforce it rather than rely on agents remembering: `just check` fails on `main` when `src/`, `base/`, `workflows/` or `bin/` changed since the last commit that changed `version` in `package.json`. Or put the same check wherever the landing step can run it.
-- Update `docs/release.md` ("Cutting a release") to match, and say there who does the bump at landing.
+- Each change that lands on `main` bumps the patch version in `package.json` and `package-lock.json` (`npm install --package-lock-only`) on its branch, in the same commit as its CHANGELOG line. The CHANGELOG line stays under `## Unreleased` and starts with the new version (`- 0.0.2 (fl-xsrg): ...`). Version headings (`## <version> - <date>`) are cut only at a release, by the human or the orchestrator.
+- No tags. Tagging was dropped from this ticket (orchestrator, 2026-12-04).
+- Enforce it rather than rely on agents remembering: `just check` runs `scripts/version-guard.js`, which fails on `main` when `src/`, `base/`, `workflows/` or `bin/` changed since the last commit that changed `version` in `package.json`. Other branches are skipped so a mid-work check does not fail for not having bumped yet.
+- Update `docs/release.md` ("Cutting a release") to match: a landing bumps and names its version in its line; headings are cut at release.
 
 ### Assumptions
 

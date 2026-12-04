@@ -5,13 +5,33 @@ Node 22.18 or newer). A git checkout of a tag plus `npm ci --omit=dev` (for the 
 dependency, `yaml`) is the whole install.
 Updates reach the work machine by `git clone` / `git pull` from the public GitHub repo only.
 
+## Every landing bumps the version (fl-xsrg)
+
+Each change that lands on `main` carries a patch version bump, in the same commit as the change. The
+worker does it on its branch as part of preparing to land, next to its CHANGELOG line, because landing
+squashes the branch into one commit on `main`:
+
+1. Bump the patch in `package.json` (`0.0.1` to `0.0.2`), and run `npm install --package-lock-only` so
+   `package-lock.json` agrees.
+2. Its `CHANGELOG.md` line goes at the top of its section under `## Unreleased` and starts with the new
+   version: `- <version> (<ticket>): ...`. The entries stay under `## Unreleased`; a version heading is
+   not added at landing.
+
+Version headings (`## <version> - <YYYY-MM-DD>`) are cut only at a release, by the human or the
+orchestrator (see "Cutting a release"). Until then, the version on each line says which bump shipped it.
+
+`just check` runs `scripts/version-guard.js`. On `main` it fails when `src/`, `base/`, `workflows/` or
+`bin/` changed since the last commit that changed the version in `package.json`. Other branches are
+skipped, so a worker's mid-work check does not fail for not having bumped yet; the bump is checked when
+the change reaches `main`. Minor and major bumps are the human's call.
+
 ## Cutting a release (human or orchestrator)
 
 1. On `main`, bump `version` in `package.json` (and run `npm install --package-lock-only` so
-   `package-lock.json` agrees).
-2. In `CHANGELOG.md`, move the `## Unreleased` entries under a new `## <version> - <date>` heading
-   and leave an empty `## Unreleased` above it.
-3. Commit, then tag the commit: `git tag v<version>` and push `main` and the tag.
+   `package-lock.json` agrees). Skip this if the landed change already bumped it.
+2. In `CHANGELOG.md`, move the `## Unreleased` entries under a new `## <version> - <YYYY-MM-DD>` heading
+   and leave an empty `## Unreleased` above it. The lines already name their versions.
+3. Commit on `main` and push it. No tags are cut for now.
 
 ## Installing and updating at work
 

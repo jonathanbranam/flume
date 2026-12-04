@@ -4,6 +4,7 @@
 
 ### Changed
 
+- 0.0.2 (fl-xsrg): each change that lands on `main` bumps the patch version in `package.json` and `package-lock.json` on its branch, and its CHANGELOG line starts with the new version. `just check` runs `scripts/version-guard.js`, which fails on `main` when `src/`, `base/`, `workflows/` or `bin/` changed since the last version bump; other branches are skipped. See `docs/release.md`.
 - Epics (fl-na9m): `flume task close` on an epic with an open child exits 1, changes nothing and names the open children to close first; `POST /api/tasks/{id}/close` answers 409 with the same message. There is no `--force`. Specs: `design/specs/cli.md`, `design/specs/api.md`.
 - `flume agent` (fl-7zar): `agent list` LIVE is now `yes`, `no` or `other` (empty, `live: null` in `--json`, outside tmux or when tmux cannot be asked), and a launch is refused only when another pane tagged with the agent's name is running claude, not whenever the entry records another pane; taking over a different pane prints a one-line note. Spec: `design/specs/agent.md`.
 
