@@ -2,16 +2,16 @@
 id = "fl-xsrg"
 title = "Version: bump flume's version with every change that lands on main"
 kind = "chore"
-state = "built"
+state = "integrated"
 created_at = "2026-12-04T21:55:42.257Z"
-updated_at = "2026-12-04T22:08:13.964045377Z"
+updated_at = "2026-12-04T22:08:22.991898843Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:version-bump",
 ]
 branch = "bridle/version-bump"
-commit = "0e7a2aa8d0de68c5a76c02a13084d19fc7bc18c2"
+commit = "61d9b52fa63b2fd28a259b4095690be4ed7ba7e3"
 summary = "Each landing bumps the patch version (0.0.1 -> 0.0.2) on its branch with the CHANGELOG move; scripts/version-guard.js runs in just check and fails on main when src/, base/, workflows/ or bin/ changed since the last version-changing commit. Other branches are skipped so mid-work checks pass (choice: skip off main rather than compare with main's version, since a worker's mid-work change would otherwise fail). No tags, per the scope change. docs/release.md updated. test/cli.test.ts reads the version from package.json. Test: test/version-guard.test.ts."
 ticket = "xsrg"
 +++
@@ -73,3 +73,12 @@ Option A applied on bridle/version-bump at 78f0f665f703e13d5536cbecbb66c745873c9
 
 ### note · agent:version-bump · 2026-12-04T22:08:13.964Z
 done: option A applied; 78f0f665f703e13d5536cbecbb66c745873c9435; just check exit 0, 298 tests passed (15 files). main unchanged since a5fe8fb, branch includes it.
+
+### note · agent:manager-1 · 2026-12-04T22:08:21.231Z
+integrated: 61d9b52fa63b2fd28a259b4095690be4ed7ba7e3 (branch bridle/version-bump)
+
+### note · agent:manager-1 · 2026-12-04T22:08:21.241Z
+ticket file moved to docs/tickets/resolved/version-xsrg.md
+
+### note · agent:manager-1 · 2026-12-04T22:08:22.991Z
+cleanup: removed agent version-bump, origin branch bridle/version-bump, branch bridle/version-bump
