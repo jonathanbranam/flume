@@ -4,3 +4,4 @@
 {"actor":"external:orchestrator","at":"2026-12-04T22:01:23.911303592Z","queue":"reprioritized"}
 {"actor":"agent:version-bump","at":"2026-12-04T22:04:42.463293442Z","from":"claimed","task":"fl-xsrg","to":"built"}
 {"actor":"agent:manager-1","at":"2026-12-04T22:08:21.231542793Z","from":"built","task":"fl-xsrg","to":"integrated"}
+{"actor":"human","at":"2026-12-04T23:04:54.237Z","from":"","task":"fl-8nn4","to":"pending"}
