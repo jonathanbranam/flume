@@ -1,3 +1,16 @@
+---
+id: fl-kwv4
+title: "Agent session management (opt-in): flume starts, stops and restarts agents in tmux panes; restart is separate from writing a handover note"
+kind: feature
+created: 2026-12-05
+created_by: external:aide
+repos: [flume]
+changes: []
+specs: []
+blocked_by: []
+related: [fl-b6z4, fl-22rj, fl-q9gy]
+---
+
 > **Intent change (P8), confirmed by the human 2026-12-05:** "yes, definnitely. that flume principle is wrong. Flume supports both modes of operation: managing agents or tracking them, at the user's discretion." docs/flume.md's Agents bullet is updated in this ticket to say so.
 
 ## The ask
