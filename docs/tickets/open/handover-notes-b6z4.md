@@ -47,6 +47,7 @@ Draft for the human's review. The open points are listed below.
   - If the note was already read, it prints a first line to stderr: "this note was already read at <time>". It still prints the note and leaves `read` as it is. No flag is needed.
   - With no note it prints "no handover note for <name>" and exits 1.
   - `--json` prints the front matter fields and `body` (rule cli-json-output).
+- `flume agent handover mark read|unread [--name N]` sets `read` to now, or clears it, and commits. Marking an unread note unread, or a read note read, changes nothing and says so. With no note it exits 1. So an agent or the human can put a note back for the next launch, or set it aside.
 - `flume agent handover --help` says what a good note contains (state, what is in flight, next steps, open questions), so "write a handover note" works with no other instructions (P5).
 - Specs and tests for each (P7). `flume check` reports a note with bad front matter.
 
@@ -62,6 +63,7 @@ Draft for the human's review. The open points are listed below.
 - Folder: `agents/<agent>/handover.md`.
 - Command: `flume agent handover`.
 - Any first read marks the note read: the launch, or `flume agent handover show`.
+- A command marks the note read or unread (`flume agent handover mark read|unread`).
 
 ## Discussion (for reference, not authoritative)
 
@@ -96,3 +98,5 @@ Agents should be able to read. Even if the handover note says it's been read, th
 When the agent reads it, that should add the read timestamp and commit to get. Write all this up in a ticket, and I'll look over it again. Ask me any questions here about just this one part."
 
 ("OneNote" is dictation for "one note". "resisted" is likely "existed".)
+
+The human, 2026-12-05 (via aide, verbatim): "To follow up on the last question, the agent should be able to control. There should be a command with the handover command to mark the note as read or unread, both."
