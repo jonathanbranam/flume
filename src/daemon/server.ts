@@ -1,9 +1,10 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { userInfo } from "node:os";
+import { hostname, userInfo } from "node:os";
 import { version } from "../cli/version.ts";
 import { touchSeen } from "../core/agents.ts";
 import {
+  AGENT_NAME_RE,
   addComment,
   appendHistory,
   assignTask,
@@ -12,7 +13,9 @@ import {
   createTask,
   formatGroup,
   groupGuides,
+  type Handover,
   type HistoryData,
+  handoverPath,
   joinedText,
   listGuides,
   listTaskFiles,
@@ -22,6 +25,7 @@ import {
   PATCH_FIELDS,
   primeDocuments,
   readGuide,
+  readHandover,
   readHistory,
   readPart,
   readRoadmap,
@@ -36,6 +40,7 @@ import {
   taskObject,
   templateFor,
   updateTask,
+  writeHandover,
   writePart,
 } from "../core/index.ts";
 import { commitPaths, inRepo } from "./git.ts";
@@ -78,10 +83,12 @@ export function startDaemon(opts: {
 }): Promise<Daemon> {
   const { root } = opts;
   const commits = inRepo(root);
-  const commit = (id: string, change: string, paths: string[]) => {
+  const commit = (id: string, change: string, paths: string[]) =>
+    commitAs(`task ${id}: ${change}`, paths);
+  const commitAs = (message: string, paths: string[]) => {
     if (!commits) return;
     try {
-      commitPaths(root, paths, `task ${id}: ${change}`);
+      commitPaths(root, paths, message);
     } catch (e) {
       throw new HttpError(
         500,
@@ -104,6 +111,66 @@ export function startDaemon(opts: {
       if (e instanceof BrokenLayers) throw new HttpError(422, e.message);
       throw new HttpError(400, (e as Error).message);
     }
+  };
+
+  /** The handover note requests: PUT the note, POST .../read and POST .../mark. */
+  const handover = (
+    method: string,
+    name: string,
+    what: string | undefined,
+    body: Json,
+  ): [number, unknown] => {
+    if (!AGENT_NAME_RE.test(name)) throw new HttpError(400, `agent name '${name}' is not allowed`);
+    if (what !== undefined && what !== "read" && what !== "mark")
+      throw new HttpError(404, "no such path");
+    if (method !== (what ? "POST" : "PUT")) throw new HttpError(405, `${method} not allowed here`);
+    const save = (note: Handover, change: string) => {
+      writeHandover(root, note);
+      commitAs(`agent ${name}: ${change}`, [handoverPath(root, name)]);
+    };
+    const current = (): Handover | undefined => {
+      try {
+        return readHandover(root, name);
+      } catch (e) {
+        throw new HttpError(422, (e as Error).message);
+      }
+    };
+    const now = new Date().toISOString();
+    if (!what) {
+      const text = body.body;
+      if (typeof text !== "string" || text.trim() === "")
+        throw new HttpError(400, "body is required");
+      const old = body.force === true ? undefined : current();
+      if (old && old.read === "")
+        throw new HttpError(
+          409,
+          `the previous handover note for ${name} (written ${old.written}) was never read.\nRead it before replacing it: flume agent handover show`,
+        );
+      const note = {
+        agent: name,
+        written: now,
+        machine: hostname(),
+        read: "",
+        body: text.endsWith("\n") ? text : `${text}\n`,
+      };
+      save(note, "write handover note");
+      return [200, { note }];
+    }
+    const old = current();
+    if (!old) throw new HttpError(404, `no handover note for ${name}`);
+    if (what === "read") {
+      // unread_only (a launch): a note already read is left as it is.
+      if (body.unread_only === true && old.read !== "")
+        return [200, { note: old, previous_read: old.read }];
+      const note = { ...old, read: now };
+      save(note, "read handover note");
+      return [200, { note, previous_read: old.read }];
+    }
+    if (typeof body.read !== "boolean") throw new HttpError(400, "read must be true or false");
+    if (!body.read && old.read === "") return [200, { changed: false, note: old }];
+    const note = { ...old, read: body.read ? now : "" };
+    save(note, `mark handover note ${body.read ? "read" : "unread"}`);
+    return [200, { changed: true, note }];
   };
 
   const handle = (method: string, url: URL, body: Json, by: string): [number, unknown] => {
@@ -160,6 +227,8 @@ export function startDaemon(opts: {
       const project = url.searchParams.get("project") ?? "";
       return [200, { part, text: bad(() => templateFor(root, project, part)) }];
     }
+    if (a === "agents" && c === "handover" && parts.length <= 5)
+      return handover(method, id as string, parts[4], body);
     if (a === "stop" && parts.length === 2) {
       allow("POST");
       return [200, { ok: true }];

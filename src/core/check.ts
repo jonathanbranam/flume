@@ -2,6 +2,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { checkDocuments } from "./documents.ts";
 import { checkGuides } from "./guides.ts";
+import { checkHandovers } from "./handover.ts";
 import { isValidId } from "./ids.ts";
 import { formatLayerError } from "./layers.ts";
 import { rel } from "./layout.ts";
@@ -169,6 +170,7 @@ export function checkProject(root: string): Problem[] {
   for (const { file, errors } of checkDocuments(root))
     problems.push(...errors.map((e) => ({ path: file, message: formatLayerError(e) })));
   problems.push(...checkGuides(root));
+  problems.push(...checkHandovers(root));
   return problems;
 }
 

@@ -513,3 +513,137 @@ When the user runs "flume agent --help", flume SHALL print usage text in standar
 - **GIVEN** a home folder
 - **WHEN** the user runs flume agent --help
 - **THEN** the exit code is 0 and the output contains "[--force]" and "[--]"
+
+### Requirement: Handover note file  {#r-9856}
+
+flume SHALL keep at most one handover note per agent, in the file agents/<agent>/handover.md of the flume root: Markdown with YAML front matter holding agent (the agent's name), written (ISO 8601 UTC), machine (the host name of the machine that wrote it, for information only) and read (empty until the note is read, then the ISO 8601 UTC time of the latest read), followed by the note's text as the body. The daemon writes the file and commits each change as one commit.
+
+#### Scenario: A written note  {#s-1bd6}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon and no note for alpha
+- **WHEN** the user runs flume agent handover write --name alpha with the text NEXT STEPS on standard input
+- **THEN** the file agents/alpha/handover.md of the flume root holds agent alpha, a written time, a machine, an empty read and the body NEXT STEPS
+- **AND** the tasks repository has one new commit and a clean working tree
+
+### Requirement: Handover write  {#r-a4df}
+
+When the user runs "flume agent handover write [--name <name>] [--force] [--file <path>|-]", flume SHALL store the text of the file, or of standard input when no file or - is given, as the agent's note, setting written and machine and clearing read, and exit with code 0. The name is --name, else AGENT_NAME; with neither, a name that is not an allowed agent name, or an empty text, flume SHALL exit with code 2. When the existing note is unread and --force is not given, flume SHALL change nothing, print to standard error the line "the previous handover note for <name> (written <time>) was never read." and the line "Read it before replacing it: flume agent handover show", mention no option there, and exit with code 1. Only the help of write SHALL document --force. When no daemon answers, flume SHALL say so on standard error and exit with code 1.
+
+#### Scenario: Unread note is not replaced  {#s-16a6}
+
+*Verification*: **executable**
+
+- **GIVEN** an unread note for alpha
+- **WHEN** the user runs flume agent handover write with AGENT_NAME alpha and new text
+- **THEN** the exit code is 1, standard error is exactly the two lines of the refusal, the file and the history are unchanged
+
+#### Scenario: A read note is replaced  {#s-20f2}
+
+*Verification*: **executable**
+
+- **GIVEN** a note for alpha that has been read
+- **WHEN** the user runs flume agent handover write --name alpha --file next.md
+- **THEN** the body is the text of next.md, read is empty and the exit code is 0
+
+#### Scenario: Force replaces an unread note  {#s-83d8}
+
+*Verification*: **executable**
+
+- **GIVEN** an unread note for alpha
+- **WHEN** the user runs flume agent handover write --name alpha --force with new text
+- **THEN** the body is the new text and the exit code is 0
+
+#### Scenario: Only write help documents force  {#s-5539}
+
+*Verification*: **executable**
+
+- **GIVEN** any folder
+- **WHEN** the user runs flume agent handover write --help and flume agent handover --help
+- **THEN** the first mentions --force and the second does not, and the second names state, in flight, next steps and open questions
+
+#### Scenario: Write with no daemon or no name  {#s-7f7d}
+
+*Verification*: **executable**
+
+- **GIVEN** no daemon running
+- **WHEN** the user runs flume agent handover write --name alpha with text, and then without --name and without AGENT_NAME
+- **THEN** the first exits with code 1 and says the daemon is not running, and the second exits with code 2
+
+### Requirement: Handover show  {#r-7fd2}
+
+When the user runs "flume agent handover show [--name <name>] [--json]", flume SHALL set the note's read to the current time, commit, print the note as stored and exit with code 0; when the note had been read before, it SHALL first print to standard error "this note was already read at <previous time>". With --json it SHALL print instead one JSON object holding agent, written, machine, read and body. With no note it SHALL print to standard error a line holding "no handover note for <name>" and exit with code 1; when no daemon answers it SHALL say so and exit with code 1.
+
+#### Scenario: Show marks the note read  {#s-5987}
+
+*Verification*: **executable**
+
+- **GIVEN** an unread note for alpha
+- **WHEN** the user runs flume agent handover show --name alpha twice
+- **THEN** both print the body and exit 0, the first prints nothing on standard error, the second says the note was already read at the first time, and each adds one commit
+
+#### Scenario: Show as JSON  {#s-b9ec}
+
+*Verification*: **executable**
+
+- **GIVEN** a note for alpha
+- **WHEN** the user runs flume agent handover show --name alpha --json
+- **THEN** standard output is one JSON object with agent, written, machine, read and body
+
+#### Scenario: Show with no note  {#s-5809}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon and no note for alpha
+- **WHEN** the user runs flume agent handover show --name alpha
+- **THEN** the exit code is 1 and standard error says no handover note for alpha
+
+### Requirement: Handover mark  {#r-4fe7}
+
+When the user runs "flume agent handover mark read|unread [--name <name>]", flume SHALL set read to the current time (read, also on a note already read) or clear it (unread), commit and exit with code 0; marking an unread note unread SHALL change nothing and say so; with no note it SHALL exit with code 1.
+
+#### Scenario: Mark read and unread  {#s-cd49}
+
+*Verification*: **executable**
+
+- **GIVEN** an unread note for alpha
+- **WHEN** the user marks it read, then unread, then unread again
+- **THEN** read holds a time, then is empty, and the third run says nothing changed and adds no commit; every exit code is 0
+
+#### Scenario: Mark with no note  {#s-9cd4}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon and no note for alpha
+- **WHEN** the user runs flume agent handover mark read --name alpha
+- **THEN** the exit code is 1
+
+### Requirement: Launch picks up an unread handover note  {#r-0e75}
+
+When flume agent launches with no prompt from the user and the agent's note is unread, flume SHALL give claude the note's body as the first prompt and set read, which is committed. With no note, or a note already read, it SHALL use the default first prompt. With a prompt from the user it SHALL use that prompt and leave the note unread. When no daemon answers and no prompt was given, in a folder that has a .flume folder at or above it (other than the home folder's own), flume SHALL use the default first prompt and print one line on standard error saying a handover note may be waiting. A note that cannot be read SHALL NOT stop the launch.
+
+#### Scenario: Unread note is the first prompt  {#s-e156}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon and an unread note for alpha
+- **WHEN** the user runs flume agent --name alpha twice
+- **THEN** the first launch gives claude the note body as its last argument and the note becomes read
+- **AND** the second launch gives claude the default prompt and leaves the note unchanged
+
+#### Scenario: A prompt from the user wins  {#s-55a5}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon and an unread note for alpha
+- **WHEN** the user runs flume agent --name alpha "do xyz"
+- **THEN** the last argument of claude is "do xyz" and the note stays unread
+
+#### Scenario: No daemon at launch  {#s-1f5b}
+
+*Verification*: **executable**
+
+- **GIVEN** a folder with a .flume folder and no daemon
+- **WHEN** the user runs flume agent --name alpha
+- **THEN** claude runs with the default prompt and one line on standard error says a handover note may be waiting

@@ -9,8 +9,10 @@ import {
   type PrimeDocuments,
   primeDocuments,
 } from "../core/documents.ts";
+import { AGENT_NAME_RE } from "../core/handover.ts";
 import { xmlBlock, xmlOpen, xmlText } from "../core/prime.ts";
 import { daemonUrl, findFlumeFolder, request } from "../daemon/index.ts";
+import { handoverCommand } from "./handover.ts";
 import { act, outcome, Usage } from "./program.ts";
 
 const NOTE = `Launch Claude Code as a named agent. The name comes only from --name, else from the tmux
@@ -22,7 +24,6 @@ prompt, -n/--name, --append-system-prompt[-file], a repeated single-value option
 missing its value) and exits 2 on one. The prime text always goes to claude with
 --append-system-prompt, and flume always passes --name <name>.
 `;
-const NAME_RE = /^[a-z0-9][a-z0-9-]*$/;
 
 interface Parsed {
   name?: string;
@@ -280,10 +281,32 @@ async function primeText(name: string, project: string, role: string): Promise<P
   };
 }
 
-/** Refuse a name outside NAME_RE before anything is read or written; undefined when it is fine. */
+/**
+ * The body of the agent's unread handover note, which the daemon marks read; undefined when there
+ * is none to pick up. Never stops a launch: with no daemon (in a workspace) or a refusal it says
+ * so in one line.
+ */
+async function pickUpHandover(name: string): Promise<string | undefined> {
+  const url = daemonUrl(process.cwd());
+  const r = url
+    ? await request(url, "POST", `/api/agents/${name}/handover/read`, { unread_only: true })
+    : undefined;
+  if (r?.status === 200) return r.body.previous_read ? undefined : r.body.note.body.trimEnd();
+  if (!r) {
+    if (findFlumeFolder(process.cwd(), flumeHome()))
+      process.stderr.write(
+        "flume: the flume server is not running; a handover note may be waiting (flume agent handover show)\n",
+      );
+  } else if (r.status !== 404) {
+    process.stderr.write(`flume: handover note not read: ${r.body?.error ?? r.status}\n`);
+  }
+  return undefined;
+}
+
+/** Refuse a name outside AGENT_NAME_RE before anything is read or written; undefined when it is fine. */
 function badName(name: string): string | undefined {
-  if (NAME_RE.test(name)) return undefined;
-  return `agent name '${name}' is not allowed; use lowercase letters, digits and dashes, starting with a letter or digit (pattern ${NAME_RE.source})`;
+  if (AGENT_NAME_RE.test(name)) return undefined;
+  return `agent name '${name}' is not allowed; use lowercase letters, digits and dashes, starting with a letter or digit (pattern ${AGENT_NAME_RE.source})`;
 }
 
 function paneName(): string | undefined {
@@ -469,6 +492,8 @@ export async function agent(args: string[]): Promise<number> {
     return 1;
   }
   if (pane) tmux(["set-option", "-p", "-t", pane, "@flume_agent", name]);
+  // A prompt from the human wins; the note then stays unread for the next launch.
+  const prompt = p.prompt ?? (await pickUpHandover(name)) ?? primed.firstPrompt;
 
   const claudeArgs = [
     "--append-system-prompt",
@@ -477,7 +502,7 @@ export async function agent(args: string[]): Promise<number> {
     name,
     ...p.passthrough,
     "--",
-    p.prompt ?? primed.firstPrompt,
+    prompt,
   ];
   const env: NodeJS.ProcessEnv = { ...process.env, AGENT_NAME: name };
   if (project) env.AGENT_PROJECT = project;
@@ -492,7 +517,7 @@ export async function agent(args: string[]): Promise<number> {
 /** The `flume agent` group: Commander routes and prints the help; the launch reads its own words. */
 export function agentCommand(): CommandUnknownOpts {
   const group = new Command("agent")
-    .description("launch Claude as a named agent; list, show")
+    .description("launch Claude as a named agent; list, show, handover")
     .usage("[--name <name>] [--project <p>] [--role <r>] [--force] [<prompt>] [-- <claude-arg>...]")
     .addHelpText("after", `\n${NOTE}`)
     .helpOption(false)
@@ -525,6 +550,7 @@ export function agentCommand(): CommandUnknownOpts {
     .action(function (name, o) {
       return act(this, () => show(name, o.json === true));
     });
+  group.addCommand(handoverCommand());
   return group;
 }
 

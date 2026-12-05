@@ -60,6 +60,22 @@ workflow, project and role documents (see below). In tmux, the LIVE column of `f
 is `yes` (running in its saved pane), `no`, or `other` (that pane is no longer the agent's). A
 launch is refused only when the agent is running in another pane; `--force` overrides.
 
+## Handover notes
+
+An agent (or the human) leaves a note before the agent stops, and the agent's next launch picks it
+up. There is one note per agent, `agents/<agent>/handover.md` in the flume root, committed by the
+daemon. `flume agent handover --help` says what a good note holds.
+
+```sh
+flume agent handover write [--name N] [--file PATH]   # the text from a file or stdin
+flume agent handover show [--name N] [--json]         # print it and mark it read
+flume agent handover mark read|unread [--name N]      # set it aside, or put it back
+```
+
+The name defaults to `AGENT_NAME`. A launch with no prompt starts with an unread note and marks it
+read; with a prompt, the note stays unread. A note nobody has read is not replaced: read it first.
+These need the daemon.
+
 ## Changing the workflow
 
 The base layer holds `workflow.md` (the workflow, as text), `project.md`, `first-prompt.md`

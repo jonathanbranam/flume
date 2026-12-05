@@ -10,6 +10,7 @@
 
 ### Added
 
+- 0.0.3 (fl-b6z4): handover notes: `flume agent handover write|show|mark` keeps one note per agent in `agents/<agent>/handover.md` of the flume root, committed by the daemon; `flume agent` with no prompt starts with an unread note and marks it read; `flume check` reports bad front matter. Specs: `design/specs/agent.md`, `api.md`, `task-files.md`.
 - `flume preview` (fl-u725): prints a merged layered document as prime uses it (`workflow`, `phases`, `project`, `first-prompt`, `role R`, `guide G`, `template PART`, with `--project P`); `--layers` marks the file each section came from and `--json` gives the sections with their sources; a layer error prints file, line and heading and exits 1. Spec: `design/specs/cli.md`.
 - Standard workflows (fl-vpvk): flume ships `none` (no workflow) and `light` (a task per code change) in `workflows/`; `flume init --workflow NAME`, or `flume workflow install NAME [--project P] [--force]`, copies one into the tasks repo and commits it; `flume workflow install --list [--json]` lists them. Spec: `design/specs/workflow-layers.md`.
 

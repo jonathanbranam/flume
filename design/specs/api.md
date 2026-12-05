@@ -297,3 +297,15 @@ The daemon SHALL answer these and commit each change as one commit naming the ta
 - **GIVEN** a running daemon
 - **WHEN** GET /api/templates/design, GET /api/templates/notes and GET /api/templates/.hidden are requested
 - **THEN** the first answers 200 with non-empty text, the second 200 with empty text, and the third 400
+
+### Requirement: Handover note endpoints  {#r-691d}
+
+The daemon SHALL answer these and commit each change as one commit naming the agent: PUT /api/agents/{name}/handover (JSON body and optional force; 409 with the refusal text of the agent spec, and no change, for an unread note without force; 400 for an empty body); POST /api/agents/{name}/handover/read (sets read, answers note and previous_read; with unread_only true a note already read is not changed); and POST /api/agents/{name}/handover/mark (JSON read true or false, answers changed and note). Reading or marking with no note gets 404, a name that is not an allowed agent name 400, and a note with bad front matter 422.
+
+#### Scenario: Handover over HTTP  {#s-212d}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon and no note for alpha
+- **WHEN** a note is read, written, written again, read with unread_only twice, and a note is requested for the name Bad
+- **THEN** the answers are 404, 200, 409, 200 with an empty previous_read, 200 with no new commit, and 400

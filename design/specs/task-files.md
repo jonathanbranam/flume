@@ -222,3 +222,15 @@ flume.yaml MAY hold projects, mapping each project's name (its folder in the wor
 - **GIVEN** a tasks repository whose flume.yaml lists a project named a/b with a url
 - **WHEN** flume check is run
 - **THEN** one problem line names flume.yaml and a/b and the exit code is 1
+
+### Requirement: Check reports bad handover notes  {#r-900c}
+
+When flume check runs, it SHALL report, naming the file, each handover note (agents/<agent>/handover.md of the flume root) whose front matter is missing or unparsable, whose agent differs from the folder name, whose written is not an ISO 8601 UTC time, which has no machine, or whose read is neither empty nor an ISO 8601 UTC time.
+
+#### Scenario: Bad front matter  {#s-61f0}
+
+*Verification*: **executable**
+
+- **GIVEN** a note for alpha with no front matter, a note for beta whose read is soon, and a good note for gamma
+- **WHEN** flume check runs
+- **THEN** problems name the files of alpha and beta and none names gamma

@@ -48,7 +48,7 @@ function flume(args: string[], env: Record<string, string> = {}) {
     HOME: join(dir, "home"),
     ...env,
   };
-  const r = spawnSync("node", [bin, ...args], { encoding: "utf8", env: e });
+  const r = spawnSync("node", [bin, ...args], { encoding: "utf8", env: e, cwd: dir });
   return { out: r.stdout, err: r.stderr, code: r.status };
 }
 const claudeRuns = () => {
