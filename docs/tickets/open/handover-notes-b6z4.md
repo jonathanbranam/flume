@@ -24,7 +24,7 @@ An agent (or the human) records a handover note before the agent stops. The agen
   - `agent`: the agent's name. It repeats the file name, but it is easy to see.
   - `written`: when the note was written, an ISO 8601 UTC timestamp.
   - `machine`: the hostname of the machine it was written on. For information only; nothing acts on it.
-  - `read`: empty until the note is read, then the ISO 8601 UTC timestamp of the first read.
+  - `read`: empty until the note is read, then the ISO 8601 UTC timestamp of the latest read.
 - Only the latest note is kept. Git keeps the earlier ones as history, and flume does nothing more for history.
 - The daemon writes the file and commits each change, as it does for tasks (P6).
 
@@ -39,13 +39,19 @@ An agent (or the human) records a handover note before the agent stops. The agen
 
 ### Commands
 
-- `flume agent handover write [--name N] [--file PATH|-]` writes the note. The name defaults to `AGENT_NAME`, and the human uses `--name`. With an existing note it replaces the body, sets `written` and `machine`, and clears `read`. It commits.
+- `flume agent handover write [--name N] [--force] [--file PATH|-]` writes the note. The name defaults to `AGENT_NAME`, and the human uses `--name`. With an existing note it replaces the body, sets `written` and `machine`, and clears `read`. It commits.
+  - If the existing note is unread, `write` refuses, changes nothing and exits 1. It prints:
+    ```
+    the previous handover note for <name> (written <time>) was never read.
+    Read it before replacing it: flume agent handover show
+    ```
+    The message does not mention `--force`. `--force` replaces the unread note, and only `write --help` documents it.
 - `flume agent handover show [--name N] [--json]` prints the current note.
-  - If the note is unread, it sets `read` and commits, the same as a launch.
-  - If the note was already read, it prints a first line to stderr: "this note was already read at <time>". It still prints the note and leaves `read` as it is. No flag is needed.
+  - Each `show` sets `read` to now and commits, the same as a launch.
+  - If the note was already read, it first prints a line to stderr, "this note was already read at <previous time>", then prints the note. No flag is needed.
   - With no note it prints "no handover note for <name>" and exits 1.
   - `--json` prints the front matter fields and `body` (rule cli-json-output).
-- `flume agent handover mark read|unread [--name N]` sets `read` to now, or clears it, and commits. Marking an unread note unread, or a read note read, changes nothing and says so. With no note it exits 1. So an agent or the human can put a note back for the next launch, or set it aside.
+- `flume agent handover mark read|unread [--name N]` sets `read` to now (also on a note already read), or clears it, and commits. Marking an unread note unread changes nothing and says so. With no note it exits 1. So an agent or the human can put a note back for the next launch, or set it aside.
 - `flume agent handover --help` says what a good note contains (state, what is in flight, next steps, open questions), so "write a handover note" works with no other instructions (P5).
 - `handover` is a subcommand of `flume agent`, routed the way `list` and `show` are. A launch whose prompt is the bare word "handover" is taken as the subcommand, as with `list` and `show` today.
 - Specs and tests for each (P7). `flume check` reports a note with bad front matter.
@@ -96,3 +102,9 @@ Decisions, 2026-12-05 (the human, via aide, answering the aide's questions):
 - Folder: `agents/<agent>/handover.md`, chosen over the aide's suggestion `handovers/<agent>.md`.
 - Command: `flume agent handover`, chosen over the aide's suggestion of a top-level `flume handover`.
 - Any first read marks the note read (the launch or `show`), not only the launch.
+
+The human, 2026-12-05 (via aide, verbatim): "For the handover note ticket, there's an edge case that I don't see handled in the design: if the agent tries to write a handover note but the previous note was not read. I think that should return, refusing to do that unless the agent passes a force command, a force parameter on the command line. It should return, I think, with the body of the previous handover note. Let's discuss that, but my inclination is to say: refuse the write and say, "The previous handover note was never read. Please read it before replacing it." Our options, I think, are two, here to discuss: 1. The CLI: the daemon would directly return the body of the previous handover note and mark it read. 2. The daemon would respond: "Please read the previous handover note using this command." Give the exact command, and then, once the agent issues the command, that will mark it as read. The other thing I'm unsure on is the read red timestamp. I don't know if that should be the first time it was read or the latest time it was read. I feel like it should be the latest time it was read."
+
+The aide recommended option 2 (a refusal changes nothing; `show` stays the only command that reads a note) and the latest read time, noting that each `show` then makes a commit.
+
+The human, 2026-12-05 (via aide, verbatim): "I would not include or replace it unread. I don't want to encourage that behavior at all. The agent could do that and figure that out through the CLI. It's going to be an allowed behavior because sometimes we might want it, but let's have the default behavior (the suggested correct thing we want the agent to do) be to read it first. With that change, I approve this ticket. We can start working on it."
