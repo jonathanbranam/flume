@@ -1,0 +1,46 @@
+---
+id: fl-v7pe
+title: "Flume's own workflow text: the workflow, roles (advisor, manager, worker) and guides (messaging, handover, landing) that flume's development runs on"
+kind: docs
+created: 2026-12-05
+created_by: external:aide
+repos: [flume]
+changes: []
+specs: []
+blocked_by: []
+related: []
+---
+
+## The ask
+
+Write the instructions flume agents need to develop flume with flume instead of bridle: the workflow, three roles (advisor, manager, worker) and three guides (messaging, handover, landing). Draw them from the bridle rules flume still needs. This is ticket 2 of the dogfooding minimum (docs/research/dogfooding.md section 5). It is writing only, no code. Flume ships no roles today, only the `none` and `light` workflows.
+
+## Design
+
+### What gets written
+
+- **Workflow:** how a change moves through flume's development. Start from `light`: a task per code change; test, merge, close.
+- **Roles:**
+  - advisor: discussion and research with the human, filing tasks;
+  - manager: plans, reviews and lands workers' work;
+  - worker: claims a task, builds it on a branch, reports.
+  The human starts every agent in a pane. No role spawns agents.
+- **Guides:**
+  - messaging: which command to send a message with. Here that is `bridle send`; at work it would be Claude Code's messaging. Swapping it is a text change.
+  - handover: when and how to write a note with `flume agent handover write` (fl-b6z4).
+  - landing: `just check` green, merge to main, bump the version (fl-xsrg), close the task.
+- **Rules carried over from bridle:** only the ones flume's development still needs. Candidates: read-the-principles, ticket-layout, cli-json-output, assume-and-record, ready-without-asking, no-kill-by-name, no-whole-disk-search, no-case-colliding-paths. Rules about bridle's own machinery (queues, the gateway, mail) stay out.
+- Each file follows the layer rules (`flume help usage`, "Changing the workflow"). `flume check` and `flume preview` must pass on them.
+
+## Discussion (for reference, not authoritative)
+
+Drafted by the aide, 2026-12-05, from the dogfooding research. The human asked to be walked through tickets 1 to 3 in order. They approved ticket 1 (fl-b6z4) and asked: "After that's done, then show me the next ticket in order and link me to it in the UI."
+
+Open points for the human:
+
+- Where the text lives:
+  - (a) in flume's own flume root, as workspace-layer files. That needs the flume root that ticket 3 sets up, so 3's setup step would come first.
+  - (b) as a built-in workflow shipped in `workflows/flume-dev/`, installed with `flume workflow install`. Today install copies only `workflow.md`, so roles and guides would need it extended. That overlaps with packs (fl-j4dn).
+  - The aide recommends (a) for now: no code, and it is how any user would do it.
+- Which bridle rules to carry over: the list above is a starting point.
+- Whether flume keeps a separate advisor role, or only manager and worker plus the human.
