@@ -8,7 +8,7 @@ repos: [flume]
 changes: []
 specs: []
 blocked_by: []
-related: []
+related: [fl-b6z4]
 ---
 
 > **Intent change (P8):** this changes docs/flume.md's Agents bullet, which says flume tracks agents, so that flume also starts, stops and restarts the agents it tracks when management is switched on. It also touches the draft intent on fl-acpm (i-bf0d, "the human starts"). Not to be built until the human confirms the intent change explicitly, quoted here.
