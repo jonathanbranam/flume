@@ -26,7 +26,7 @@ Write the instructions flume agents need to develop flume with flume instead of 
   - worker: claims a task, builds it on a branch, reports.
   The human starts every agent in a pane. No role spawns agents.
 - **Guides:**
-  - messaging: which command to send a message with. Here that is `bridle send`; at work it would be Claude Code's messaging. Swapping it is a text change.
+  - messaging: agents message each other with Claude Code's own messaging (local sessions on one machine), not bridle. Bridle stays only for the human's aide, the orchestrator and mail.
   - handover: when and how to write a note with `flume agent handover write` (fl-b6z4).
   - landing: `just check` green, merge to main, bump the version (fl-xsrg), close the task.
 - **Rules carried over from bridle:** only the ones flume's development still needs. Candidates: read-the-principles, ticket-layout, cli-json-output, assume-and-record, ready-without-asking, no-kill-by-name, no-whole-disk-search, no-case-colliding-paths. Rules about bridle's own machinery (queues, the gateway, mail) stay out.
@@ -44,3 +44,5 @@ Open points for the human:
   - The aide recommends (a) for now: no code, and it is how any user would do it.
 - Which bridle rules to carry over: the list above is a starting point.
 - Whether flume keeps a separate advisor role, or only manager and worker plus the human.
+
+The human, 2026-12-05 (via aide, verbatim), choosing messaging option B (Claude Code's own) over A (bridle messaging) and C (bridle keeps running the agents): "Yeah, I definitely want to do B because otherwise we're relying way too much on bridle."
