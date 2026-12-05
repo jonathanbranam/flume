@@ -1,17 +1,4 @@
----
-id: fl-kwv4
-title: "Agent session management (opt-in): flume starts, stops and restarts agents in tmux panes; restart is separate from writing a handover note"
-kind: feature
-created: 2026-12-05
-created_by: external:aide
-repos: [flume]
-changes: []
-specs: []
-blocked_by: []
-related: [fl-b6z4]
----
-
-> **Intent change (P8):** this changes docs/flume.md's Agents bullet, which says flume tracks agents, so that flume also starts, stops and restarts the agents it tracks when management is switched on. It also touches the draft intent on fl-acpm (i-bf0d, "the human starts"). Not to be built until the human confirms the intent change explicitly, quoted here.
+> **Intent change (P8), confirmed by the human 2026-12-05:** "yes, definnitely. that flume principle is wrong. Flume supports both modes of operation: managing agents or tracking them, at the user's discretion." docs/flume.md's Agents bullet is updated in this ticket to say so.
 
 ## The ask
 
@@ -21,6 +8,7 @@ Optional agent session management in flume, off unless a workspace's configurati
 
 ### The switch
 
+- docs/flume.md's Agents bullet says flume either tracks agents or manages them (starts, stops, restarts), at the user's choice.
 - `agents: managed` in the workspace's `.flume/config.yaml`. With it absent, everything behaves as today.
 
 ### Start and stop
@@ -41,6 +29,11 @@ Optional agent session management in flume, off unless a workspace's configurati
   ```
 - With management on, the daemon types the exit command into the agent's pane, then the launch command after a short delay. The relaunch picks up the unread handover note (fl-b6z4).
 - `restart` warns, but does not refuse, when the agent has no unread note.
+- Anyone may run `start`, `stop` and `restart` on any agent (`--name N`, else `AGENT_NAME`): an agent on itself, the human, or another agent. Flume has no permissions model.
+
+### Not in this ticket
+
+- Stop all, resume all, and bringing agents back after a reboot: a later ticket (fl-q9gy). It may need machine-level configuration.
 
 ### Assumptions
 
@@ -83,3 +76,5 @@ Open points for the human:
 
 - Who may run `flume agent restart`: only the agent on itself, or also the human and other agents (a manager restarting a worker)?
 - Is "stop all" and "resume all" (`flume agent stop --all`, `agent up` after a reboot) part of this ticket, or later?
+
+The human, 2026-12-05 (via aide, verbatim), answering the aide's questions: "1. yes, definnitely. that flume principle is wrong. Flume supports both modes of operation: managing agents or tracking them, at the user's discretion. 2. anyone, flume doesn't enforce a permissions model currently 3. Stop all, resume all, and reboots are a later ticket. I rarely restart my laptops. Also this might need machine-level configuration"

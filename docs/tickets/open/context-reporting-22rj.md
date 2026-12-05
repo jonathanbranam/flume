@@ -28,9 +28,9 @@ Flume knows how much context each agent has used, and tells the agent when it is
 | At | The agent is told |
 |---|---|
 | 200k tokens | "It may be time to write a handover note and restart." |
-| 250k tokens | "Write a handover note now. You will be restarted in 2 minutes." With management off (fl-kwv4), it asks the agent to write the note and ask the human to restart it. |
+| 250k tokens | "Write a handover note now. You will be restarted in 5 minutes." With management off (fl-kwv4), it asks the agent to write the note and ask the human to restart it. |
 
-- Built-in defaults of 200k and 250k, overridable in `.flume/config.yaml`. Per-role settings come later.
+- Built-in defaults: notice at 200k, final notice at 250k, restart 5 minutes after the final notice. All three are settings in the workspace's `.flume/config.yaml`. Per-role settings come later.
 - With management on, the 250k restart uses `flume agent restart` (fl-kwv4) after the delay.
 
 ### Assumptions
@@ -79,3 +79,7 @@ Open points for the human:
 
 - Is "one system-wide setting" the workspace's `.flume/config.yaml` (the aide's pick: it travels with the workspace), or a machine-wide `~/.flume` setting?
 - 2 minutes between the 250k notice and the restart: is that right?
+
+The human, 2026-12-05 (via aide, verbatim): "4. yes, context threshold in the workspace. IDK about the 2minutes, does bridle have a setting for that? 2 minutes feels like enough for most agents, but I'm fine with longer as needed. 5 minutes is fine."
+
+Aide's answer: bridle has no delay setting. It nudges at 200k, writing the note is what triggers the restart, and nothing is forced before 300k.
