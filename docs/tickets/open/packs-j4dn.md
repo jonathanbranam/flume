@@ -17,7 +17,7 @@ Define, before building anything, a way to package related flume documents (work
 
 ## Design
 
-None yet: this is research. It should come back with:
+### What the research delivers
 
 - the name, plus flume-themed names for flume's other parts;
 - what a pack is on disk, and where it comes from (a git repo? a folder?);
@@ -35,11 +35,12 @@ None yet: this is research. It should come back with:
 - One project built on an internal library on top of Kubeflow, which needs its own guides on top of that.
 - Packs of guides especially should be very useful.
 
-### Seed for the research (aide, not agreed)
+## Discussion (for reference, not authoritative)
+
+A seed from the aide, 2026-12-05 (not agreed):
 
 A pack could install as its own layer between base and workspace (or between workspace and project). Then an update replaces the pack's files wholesale, and local changes stay in the workspace or project overlays above it, so they are never overwritten. Installing would mean recording the pack and its source, not copying over the user's files.
 
-## Discussion (for reference, not authoritative)
 
 The human, 2026-12-05 (via aide, verbatim, dictated):
 

@@ -17,8 +17,6 @@ An agent (or the human) records a handover note before the agent stops. The agen
 
 ## Design
 
-Draft for the human's review. The open points are listed below.
-
 ### The file
 
 - One file per agent: `<flume-root>/agents/<agent>/handover.md`. Markdown body, YAML front matter. The per-agent folder leaves room for more files per agent later.
@@ -43,27 +41,19 @@ Draft for the human's review. The open points are listed below.
 
 - `flume agent handover write [--name N] [--file PATH|-]` writes the note. The name defaults to `AGENT_NAME`, and the human uses `--name`. With an existing note it replaces the body, sets `written` and `machine`, and clears `read`. It commits.
 - `flume agent handover show [--name N] [--json]` prints the current note.
-  - If the note is unread, it sets `read` and commits, the same as a launch (the human's choice).
+  - If the note is unread, it sets `read` and commits, the same as a launch.
   - If the note was already read, it prints a first line to stderr: "this note was already read at <time>". It still prints the note and leaves `read` as it is. No flag is needed.
   - With no note it prints "no handover note for <name>" and exits 1.
   - `--json` prints the front matter fields and `body` (rule cli-json-output).
 - `flume agent handover mark read|unread [--name N]` sets `read` to now, or clears it, and commits. Marking an unread note unread, or a read note read, changes nothing and says so. With no note it exits 1. So an agent or the human can put a note back for the next launch, or set it aside.
 - `flume agent handover --help` says what a good note contains (state, what is in flight, next steps, open questions), so "write a handover note" works with no other instructions (P5).
+- `handover` is a subcommand of `flume agent`, routed the way `list` and `show` are. A launch whose prompt is the bare word "handover" is taken as the subcommand, as with `list` and `show` today.
 - Specs and tests for each (P7). `flume check` reports a note with bad front matter.
 
 ### Assumptions
 
 - The writes go through the daemon, because it owns the files and commits. With no daemon running, `write` and `show` fail the way other daemon commands do. A launch with no daemon uses the default prompt and prints one line saying a note may be waiting.
 - The machine is `os.hostname()`. There is no separate machine identity in flume yet.
-
-- `handover` is a subcommand of `flume agent`, routed the way `list` and `show` are. A launch whose prompt is the bare word "handover" is taken as the subcommand, as with `list` and `show` today.
-
-### Decided by the human (2026-12-05)
-
-- Folder: `agents/<agent>/handover.md`.
-- Command: `flume agent handover`.
-- Any first read marks the note read: the launch, or `flume agent handover show`.
-- A command marks the note read or unread (`flume agent handover mark read|unread`).
 
 ## Discussion (for reference, not authoritative)
 
@@ -100,3 +90,9 @@ When the agent reads it, that should add the read timestamp and commit to get. W
 ("OneNote" is dictation for "one note". "resisted" is likely "existed".)
 
 The human, 2026-12-05 (via aide, verbatim): "To follow up on the last question, the agent should be able to control. There should be a command with the handover command to mark the note as read or unread, both."
+
+Decisions, 2026-12-05 (the human, via aide, answering the aide's questions):
+
+- Folder: `agents/<agent>/handover.md`, chosen over the aide's suggestion `handovers/<agent>.md`.
+- Command: `flume agent handover`, chosen over the aide's suggestion of a top-level `flume handover`.
+- Any first read marks the note read (the launch or `show`), not only the launch.

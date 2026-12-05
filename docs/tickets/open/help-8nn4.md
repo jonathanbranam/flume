@@ -17,8 +17,6 @@ The human wants to be able to tell an agent "write a flume guide for how to draw
 
 ## Design
 
-Draft, not agreed. Held for the human, who is still thinking it through.
-
 - Move the "Changing the workflow" section of `docs/help/usage.md` into its own help topic, `flume help layers`. It covers the layers (base, workspace, project), merging by heading, and the tags.
 - Add an authoring walkthrough that takes an agent from the ask to a finished guide:
   - where to write the file: `workspace/guides/<name>.md` for every project, or `projects/<project>/guides/<name>.md` for one;
@@ -28,19 +26,20 @@ Draft, not agreed. Held for the human, who is still thinking it through.
   - commit the file yourself, because the daemon doesn't commit instruction files.
 - `flume guide --help` (and the help topic list) points to that walkthrough.
 
-### Facts found (2026-12-04)
+## Discussion (for reference, not authoritative)
+
+Facts found by the aide, 2026-12-04:
 
 - These exist: `flume check`, `flume preview guide G [--layers|--json]` and `flume guide NAME`.
 - `flume help <topic>` works anywhere, with no daemon or workspace. `flume guide` needs the daemon running.
 - Flume ships no built-in guides: `base/` has no `guides/` folder.
 
-### Open points for the human
+Open points for the human:
 
 - Is the walkthrough a help topic (`flume help guides`), or a built-in guide ("a guide to authoring a guide")?
 - Should flume's help be shipped as guides in the base layer? The drawback: `flume guide` needs the daemon, and guides live under a flume root, so they wouldn't work before `flume init`. `flume help` works anywhere.
 - Is a Claude Code skill also worth having?
 
-## Discussion (for reference, not authoritative)
 
 The human, 2026-12-04 (via aide, verbatim, dictated):
 
