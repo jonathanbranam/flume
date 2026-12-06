@@ -8,7 +8,7 @@ repos: [flume]
 changes: []
 specs: []
 blocked_by: []
-related: [fl-srjf]
+related: [fl-srjf, fl-zmv8]
 hold: design
 ---
 
@@ -18,18 +18,84 @@ A design, worked out with the human and the packs advisor (`advisor/packs`), bef
 
 ## Design
 
-Not agreed yet: the design is being worked out with the human. Until then this section lists what the design must settle.
+Being worked out with the human; still `hold: design`. What is below is agreed unless it sits under "Open questions". Later needs (same-named packs, archives, excluding parts of a pack) are in fl-zmv8, not here.
 
-### What the design settles
+### A pack
 
-- what a pack is on disk, and where it comes from (a git repo? a folder?);
-- how installing works:
-  - show what's in the pack and let the user choose;
-  - interactive, or detailed logging when not interactive;
-  - confirm anything destructive (overwriting workflows or guides), with a force mode;
-- how a later update reaches each workspace or project that installed it (this can come after the first version);
-- how packs relate to the existing layers (base, workspace, project);
-- whether any of this bends a principle (P1 small, P3 dynamic workflows, P6 plain files).
+- A pack is a folder laid out like a layer: `pack.yaml` (name, description, version) plus any of the files a layer can hold (`workflow.md`, `project.md`, `first-prompt.md`, `templates/`, `roles/`, `guides/`; later skills).
+- Pack files are plain flat files; no build step. A pack is the same files wherever it comes from.
+
+### Where packs come from
+
+- A source is a git URL or a local folder path.
+- A source holds many packs, one folder each at its top level (each with its `pack.yaml`). E.g. a Kubernetes packs repo with `knative/`, `kubernetes/`, `kubeflow/`, `kserve/`; a coding-standards repo with `spark/`, `python/`, `typescript/`.
+- Flume ships built-in packs in its own repo, as many as are useful (the first: Vitest, fl-srjf).
+- The human will keep a public flume-packs repo on GitHub, open to contributions, and an internal one at work. Nothing in flume depends on either.
+
+### Packs as layers
+
+- Installed packs are their own layers; installing never copies pack files over the user's files.
+- Each layer folder has a visible `packs/` folder holding the installed pack folders and `packs.yaml`:
+
+  ```
+  flume/workspace/packs/packs.yaml
+  flume/workspace/packs/kubernetes/
+  flume/workspace/packs/kubeflow/
+  flume/projects/web/packs/packs.yaml
+  flume/projects/web/packs/internal-lib/
+  ```
+
+- The full order, each merged onto the ones before it by the existing heading rules (design/specs/layers.md): base, the workspace's enabled packs in `packs.yaml` order, the workspace files, the project's enabled packs in `packs.yaml` order, the project files.
+- Later wins: a pack lower in `packs.yaml` overrides one above it, as project overrides workspace.
+- The user's own changes stay in the workspace or project files above the packs, so replacing a pack's folder never touches them.
+- When two packs' files of the same name don't merge (e.g. a heading that matches nothing), `flume check` reports it like any layer error; the fix is to reorder or disable a pack.
+
+### packs.yaml
+
+One list per layer; its order is the merge order. Each entry records the pack's local name, where it came from and whether it is on:
+
+```yaml
+# Later packs override earlier ones.
+packs:
+  - name: kubernetes
+    source: https://github.com/you/flume-packs-k8s
+    path: kubernetes        # the pack's folder in the source
+    version: 3f2a91c        # the source's commit (and tag, if any)
+  - name: kubeflow
+    source: https://github.com/you/flume-packs-k8s
+    path: kubeflow
+    version: 3f2a91c
+    enabled: false
+```
+
+- `enabled` defaults to true. A disabled pack's folder stays on disk, so a pack can be fetched, explored and turned off without deleting it.
+- The human may edit the file by hand; the CLI edits it too.
+- The pack's own `pack.yaml` comes from upstream and flume never edits it; what flume records lives in `packs.yaml`.
+
+### Commands (MVP)
+
+Without `--project`, a command acts on the workspace layer (`flume/workspace/`); with `--project P`, on that project's layer, as `flume workflow install` does. None needs the daemon; each change is one commit in the tasks repo; nothing is pushed.
+
+- `flume pack install <source> <pack> [--project P]`: fetches the source, shows what is in the pack and what it would change, and on confirmation copies the pack's folder into the layer's `packs/`, adds an entry at the end of `packs.yaml` (enabled) and commits. Logs each step as it goes, so a non-interactive run shows everything it did. With no `<pack>`, lists the packs in the source.
+- `flume pack list [--project P] [--json]`: shows every installed pack, in order, layer by layer (workspace, then the project's when given), with enabled or disabled marked plainly, its source and version. It also flags a pack folder that `packs.yaml` doesn't list and an entry whose folder is missing. Disabled packs are always shown, so a forgotten disabled pack is easy to see.
+- `flume pack enable <name>` / `flume pack disable <name>` `[--project P]`: flip `enabled` and commit.
+
+### What needs confirming (or --force)
+
+- Installing never overwrites the user's files.
+- Confirm (or `--force`): installing a pack whose local name is already installed from the same source (it replaces the folder); a pack whose `workflow.md` replaces the whole workflow (H1 tagged `@replace`).
+- Refuse: a local name already installed from a different source (renaming on install is fl-zmv8).
+
+### Principles
+
+None is bent: packs reuse the existing layers and merge rules (P1, P3), and everything is plain committed files (P6). Fetching a git source must work in the work sandbox (P4); a local folder path is the fallback.
+
+### Open questions
+
+- Is `flume pack update <name>` (fetch again from the recorded source, show the diff, replace the folder, run `flume check`) in the MVP, or later (fl-zmv8)? The recorded source and version make it easy to add.
+- Removing a pack: `flume pack remove <name>`, or delete the folder and its entry by hand?
+- How to name a built-in pack on install (e.g. a bare pack name with no source means built-in)?
+- At work: where will the internal packs repo live, and can the sandbox `git clone` from that host?
 
 ### Use case (the human's job)
 
@@ -65,3 +131,41 @@ I should talk about the use case, really. The main thing here is that at work, I
 The other piece that is really important here is having those packs be updatable in the future. We could build it in a simple way to begin with, but I really want the packs themselves to be able to be updated. If I update it in one place and if I update the pack definition, I want to be able to go to each project or workspace that uses it and somehow update the local copy of the pack as well. That's an advanced thing that could come later after we make sure that packs work."
 
 The human, 2026-12-06 (via aide, verbatim, dictated): "Let's talk about packs because this is something we need. We've discovered we need it soon, and I know I need it at work pretty much immediately. We'll just name packs for now. We can rename it later. What I'm looking for in this ticket, J4DN, is a design. I don't want a research ticket. Let's change this to an actual design ticket and work out the design together." And: an advisor named packs works on it with the human; the naming document is linked from this ticket for reference.
+
+Advisor packs, 2026-12-06, first proposal (summary): a pack is its own layer, a folder laid out like one with a `pack.yaml`; sources are a local folder or a git URL; flume ships built-in packs; install copies the pack whole into the tasks repo, records source and version and commits, after showing what it holds and what it changes; order base, workspace packs, workspace, project packs, project; update re-fetches and replaces the pack's folder, never the user's files. The alternative, copying pack files into `workspace/` like `flume workflow install`, was set aside: every update would have to find the user's edits.
+
+The human, 2026-12-06 (to advisor packs, verbatim, dictated):
+
+"Okay, on the first design point, completely agree. Pack is a folder laid out on disk in terms of where they're stored. Also agree: Flume can ship with as many as we want.
+
+I think I'll also start a Flume packs public GitHub repository and start putting a bunch of them in there, and that would be something I would leave open for contributions. At work, I would do the same thing. I probably create an enterprise internal-only version of a Flume packs repo.
+
+At end state, installing a pack would be able to take a Git URL or local file system path, and packs should all be organized as flat files in that folder structure. This would also make it easy in the future to ship packs as tar.gz files or zip files or something, because it would just contain exactly the same thing as the GitHub repo does. We could actually have versioned releases of a packs-only repo.
+
+We also need a way to resolve the ordering of packs. I think that's a must-have for the first version. We have a strict ordering for base workspace and projects. We need the same thing for packs.
+
+Please give me some proposals on how to do that. We could have, in the workspace or the project, a configuration file, like a YAML file, not a hidden file, but a visible YAML file in the packs folder. That would indicate which packs are active, as well as the order.
+
+I should be able to clone a pack down, then explore it, and then disable it without having to actually delete the whole folder. That would be really handy for experimentation purposes.
+
+And just to be clear, when we posted these in a GitHub repo, a GitHub repo would contain many packs, not just one pack. I would have an enterprise, like a Kubernetes repo or something, and it would contain things about Knative, Kubernetes, Kubeflow, and KServe. Those would all be separate packs, and then I would have some sort of coding standards pack repo, and it would have Spark, Python, and TypeScript coding standards packs in it.
+
+Agree with this. In terms of MVP, I think this is very close. Let's make sure we have a long-term plan ticket or roadmap item to cover future needs."
+
+(Its non-MVP list is quoted in fl-zmv8.)
+
+Advisor packs, 2026-12-06, ordering proposals: (A) a plain list of names in `packs.yaml`, unlisted folders off; (B) a list of entries with name, source, path, version and `enabled`; (C) number prefixes on folder names. Recommended B. In A and B the list order is the merge order and later wins.
+
+The human, 2026-12-06 (to advisor packs, verbatim, dictated):
+
+"Let's go ahead and go with B. I think this is a good way to keep the metadata about the packs in the same place.
+
+Yeah, I was considering C as well. It's very clear what's happening, but I also think it's a little bit annoying, frankly, to rename the folders.
+
+One thing I don't fully understand is, when installing for the `install` command, how do I install into the workspace? Because the workspace isn't actually a project, right?
+
+And then one more thing is that we should have sufficient logging or debugging, or there should be a command (maybe `packs list`, `pack list`, or something) that shows which packs are installed, as well as listing the disabled packs. That way, I can easily see somebody downloading and installing a pack and then forgetting that it's disabled and being confused by that.
+
+Please, when you're done, update the ticket right now with everything we've been talking about, as well as the latest design decisions that we've made. And as you have open questions, issues, and discussions, please keep updating the ticket."
+
+Advisor packs: on the workspace question, without `--project` every pack command acts on the workspace layer (`flume/workspace/`), as `flume workflow install` does; `--project P` targets one project. `flume pack list` added to the design.
