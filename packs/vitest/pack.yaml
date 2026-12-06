@@ -1,0 +1,2 @@
+name: vitest
+description: Vitest setup for a project that uses Claude worktrees and Node 25+.

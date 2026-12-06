@@ -136,6 +136,12 @@ When flume pack install SOURCE PATH [--ref REF] [--project PROJECT] [--force] is
 - **WHEN** flume pack install --builtin is run with no pack, then with the pack's name
 - **THEN** the first lists the pack, and the second installs it with an entry whose source is builtin, whose path is the pack's name and whose version is flume's version, with no ref or commit, and makes one commit
 
+#### Scenario: The vitest built-in pack installs and checks  {#s-4490}
+*Verification*: **executable**
+- **GIVEN** a workspace made by flume init in a git repository, and flume's built-in packs as shipped
+- **WHEN** flume pack install --builtin vitest --force is run, then flume check is run
+- **THEN** the install exits with code 0 and packs/vitest holds the guide vitest-worktrees, and flume check prints nothing and exits with code 0
+
 ### Requirement: Updating a pack  {#r-3f21}
 When flume pack update NAME [--ref REF] [--project PROJECT] [--force] is run in a workspace, flume SHALL fetch the pack again from the source, path and ref of its entry (for a git source a branch gives its latest commit and a tag what the tag points at; for a built-in pack, flume's own copy; for a local folder, its current files), or from REF to move to another branch or tag, print the installed and the new commit and version, ask for confirmation (which --force gives; with no terminal on standard input and no --force it SHALL change nothing, say to use --force and exit with code 1), overwrite the whole pack folder, record the new commit and version (and REF as the new ref) in the entry while keeping its place and its enabled value, report the problems the layer check finds in the packs of that layer, commit the packs folder as one commit and exit with code 0. For a name packs.yaml does not list it SHALL change nothing and exit with code 1. A REF with a local folder or built-in pack SHALL be exit code 2.
 

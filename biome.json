@@ -1,6 +1,14 @@
 {
   "formatter": { "indentStyle": "space", "lineWidth": 100 },
   "files": {
-    "includes": ["**", "!node_modules", "!package-lock.json", "!.bridle", "!docs", "!design"]
+    "includes": [
+      "**",
+      "!node_modules",
+      "!package-lock.json",
+      "!.bridle",
+      "!docs",
+      "!design",
+      "!packs"
+    ]
   }
 }

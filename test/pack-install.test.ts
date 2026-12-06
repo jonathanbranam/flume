@@ -239,6 +239,23 @@ describe("pack install, update and remove", { timeout: 60_000 }, () => {
     expect(count(d)).toBe(n + 1);
   });
 
+  it("s-4490 installs the shipped vitest built-in pack and it checks", () => {
+    const d = workspace();
+    // FLUME_BUILTIN_PACKS empty: use the packs/ folder shipped in this checkout.
+    const r = spawnSync("node", [bin, "pack", "install", "--builtin", "vitest", "--force"], {
+      cwd: d,
+      encoding: "utf8",
+      env: { ...env, FLUME_BUILTIN_PACKS: "" },
+    });
+    expect(r.status).toBe(0);
+    expect(existsSync(join(d, "flume/workspace/packs/vitest/guides/vitest-worktrees.md"))).toBe(
+      true,
+    );
+    const c = flume(d, "check");
+    expect(c.stdout).toBe("");
+    expect(c.status).toBe(0);
+  });
+
   it("s-3f22 updates to a branch, overwriting the folder", () => {
     const d = workspace();
     const b = bare();
