@@ -2,11 +2,14 @@
 id = "fl-jjhh"
 title = "Guides from an enabled pack are not listed, printed or primed; flume guide <name> exits 0 when there is no such guide"
 kind = "bug"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-06T19:26:32.342Z"
-updated_at = "2026-12-06T19:32:43.895699117Z"
+updated_at = "2026-12-06T19:33:01.839546791Z"
 created_by = "external:aide"
-watchers = ["external:aide"]
+watchers = [
+    "external:aide",
+    "agent:pack-files",
+]
 ticket = "jjhh"
 +++
 
