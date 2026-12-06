@@ -4,7 +4,7 @@ title = "Changelog like meta-notes: a dated section per version at each landing,
 kind = "chore"
 state = "integrated"
 created_at = "2026-12-06T16:57:20.282Z"
-updated_at = "2026-12-06T17:41:21.590443270Z"
+updated_at = "2026-12-06T17:41:25.796002155Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -75,3 +75,6 @@ integrated: 4592d17d76901c741a40896e663fc48646a833eb (branch bridle/changelog)
 
 ### note · agent:manager-1 · 2026-12-06T17:41:21.590Z
 ticket file moved to docs/tickets/resolved/changelog-sections-z2t6.md
+
+### note · agent:manager-1 · 2026-12-06T17:41:25.796Z
+cleanup: removed agent changelog, origin branch bridle/changelog, branch bridle/changelog
