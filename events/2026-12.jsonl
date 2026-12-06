@@ -114,3 +114,5 @@
 {"actor":"external:orchestrator","at":"2026-12-06T19:38:14.033148865Z","from":"pending","task":"fl-pyjm","to":"open"}
 {"actor":"external:orchestrator","at":"2026-12-06T19:45:59.462247654Z","from":"open","task":"fl-pyjm","to":"planned"}
 {"actor":"external:orchestrator","at":"2026-12-06T19:45:59.470284149Z","queue":"reprioritized"}
+{"actor":"agent:spec-ids","at":"2026-12-06T19:47:33.994860116Z","from":"claimed","task":"fl-pyjm","to":"built"}
+{"actor":"agent:manager-1","at":"2026-12-06T19:47:45.995154909Z","from":"built","task":"fl-pyjm","to":"integrated"}
