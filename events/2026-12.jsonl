@@ -108,3 +108,4 @@
 {"actor":"external:aide","at":"2026-12-06T19:26:44.738242911Z","from":"pending","task":"fl-jjhh","to":"open"}
 {"actor":"external:orchestrator","at":"2026-12-06T19:32:43.845544875Z","from":"open","task":"fl-jjhh","to":"planned"}
 {"actor":"external:orchestrator","at":"2026-12-06T19:32:43.856700487Z","queue":"reprioritized"}
+{"actor":"agent:pack-files","at":"2026-12-06T19:36:58.324857404Z","from":"claimed","task":"fl-jjhh","to":"built"}
