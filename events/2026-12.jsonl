@@ -23,3 +23,4 @@
 {"actor":"external:orchestrator","at":"2026-12-06T05:12:19.278891435Z","from":"open","task":"fl-22rj","to":"planned"}
 {"actor":"external:orchestrator","at":"2026-12-06T05:12:19.288509155Z","queue":"reprioritized"}
 {"actor":"external:orchestrator","at":"2026-12-06T05:12:19.298197732Z","queue":"reprioritized"}
+{"actor":"agent:agent-mgmt","at":"2026-12-06T05:16:35.065935784Z","from":"claimed","task":"fl-kwv4","to":"built"}
