@@ -103,7 +103,7 @@ describe("handover notes", () => {
     const r = flume(repo, ["agent", "handover", "write"], "new", { AGENT_NAME: "alpha" });
     expect(r.status).toBe(1);
     expect(r.stderr).toBe(
-      `the previous handover note for alpha (written ${written}) was never read.\nRead it before replacing it: flume agent handover show\n`,
+      `the previous handover note for alpha (written ${written}) was never read.\nRead it (flume agent handover show), then mark it read before replacing it (flume agent handover mark read).\n`,
     );
     expect(note(repo)).toBe(was);
     expect(commits(repo)).toBe(before + 1);
@@ -111,16 +111,17 @@ describe("handover notes", () => {
     expect(cmd(repo, ["write", "--force"], "forced\n").status).toBe(0);
     expect(note(repo)).toMatch(/---\nforced\n$/);
 
-    cmd(repo, ["show"]);
+    expect(cmd(repo, ["show"]).status).toBe(0);
     writeFileSync(join(repo, ".flume", "next.md"), "from a file\n");
+    expect(cmd(repo, ["write", "--file", join(repo, ".flume", "next.md")]).status).toBe(1);
+    expect(cmd(repo, ["mark", "read"]).status).toBe(0);
     expect(cmd(repo, ["write", "--file", join(repo, ".flume", "next.md")]).status).toBe(0);
     expect(readOf(repo)).toBe("");
     expect(note(repo)).toMatch(/---\nfrom a file\n$/);
-  });
+  }, 15000);
 
-  // s-b9ec
-  // s-5809
-  it("s-5987 show", async () => {
+  // s-5987
+  it("s-5987 show does not mark the note read", async () => {
     const { repo } = await project();
     const none = cmd(repo, ["show"]);
     expect(none.status).toBe(1);
@@ -131,22 +132,29 @@ describe("handover notes", () => {
     const first = cmd(repo, ["show"]);
     expect([first.status, first.stderr]).toEqual([0, ""]);
     expect(first.stdout).toBe(note(repo));
-    const at = readOf(repo);
+    expect(readOf(repo)).toBe("");
     const second = cmd(repo, ["show"]);
-    expect(second.status).toBe(0);
-    expect(second.stderr).toBe(`this note was already read at ${at}\n`);
-    expect(second.stdout).toContain("BODY");
-    expect(commits(repo)).toBe(before + 2);
+    expect([second.status, second.stderr]).toEqual([0, ""]);
+    expect(second.stdout).toBe(first.stdout);
+    expect(commits(repo)).toBe(before);
 
     const j = JSON.parse(cmd(repo, ["show", "--json"]).stdout);
     expect(j).toEqual({
       agent: "alpha",
       written: expect.any(String),
       machine: hostname(),
-      read: readOf(repo),
+      read: "",
       body: "BODY\n",
     });
-  });
+    expect(commits(repo)).toBe(before);
+
+    expect(cmd(repo, ["mark", "read"]).status).toBe(0);
+    const at = readOf(repo);
+    const read = cmd(repo, ["show"]);
+    expect(read.status).toBe(0);
+    expect(read.stdout).toContain(`read: ${at}`);
+    expect(read.stdout).toContain("BODY");
+  }, 15000);
 
   // s-9cd4
   it("s-cd49 mark", async () => {
@@ -207,17 +215,27 @@ describe("handover notes", () => {
   it("s-212d handover over HTTP", async () => {
     const { repo, url } = await project();
     const call = async (method: string, path: string, body: unknown = {}) => {
-      const r = await fetch(`${url}/api/agents/${path}`, { method, body: JSON.stringify(body) });
+      const r = await fetch(`${url}/api/agents/${path}`, {
+        method,
+        body: method === "GET" || method === "DELETE" ? undefined : JSON.stringify(body),
+      });
       return { status: r.status, body: (await r.json()) as any };
     };
     expect((await call("POST", "alpha/handover/read")).status).toBe(404);
+    expect((await call("GET", "alpha/handover")).status).toBe(404);
     expect((await call("PUT", "alpha/handover", { body: "a" })).status).toBe(200);
     expect((await call("PUT", "alpha/handover", { body: "b" })).status).toBe(409);
+    const before = commits(repo);
+    const shown = await call("GET", "alpha/handover");
+    expect([shown.status, shown.body.note.read, shown.body.note.body]).toEqual([200, "", "a\n"]);
+    expect(commits(repo)).toBe(before);
+    expect((await call("DELETE", "alpha/handover")).status).toBe(405);
     const first = await call("POST", "alpha/handover/read", { unread_only: true });
     expect([first.status, first.body.previous_read]).toEqual([200, ""]);
-    const before = commits(repo);
+    expect((await call("GET", "alpha/handover")).body.note.read).toMatch(/Z$/);
+    const again = commits(repo);
     expect((await call("POST", "alpha/handover/read", { unread_only: true })).status).toBe(200);
-    expect(commits(repo)).toBe(before);
+    expect(commits(repo)).toBe(again);
     expect((await call("PUT", "Bad/handover", { body: "a" })).status).toBe(400);
   });
 

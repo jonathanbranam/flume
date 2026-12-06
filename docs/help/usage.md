@@ -69,12 +69,12 @@ daemon. `flume agent handover --help` says what a good note holds.
 
 ```sh
 flume agent handover write [--name N] [--file PATH]   # the text from a file or stdin
-flume agent handover show [--name N] [--json]         # print it and mark it read
+flume agent handover show [--name N] [--json]         # print it (does not mark it read)
 flume agent handover mark read|unread [--name N]      # set it aside, or put it back
 ```
 
 The name defaults to `AGENT_NAME`. A launch with no prompt starts with an unread note and marks it
-read; with a prompt, the note stays unread. A note nobody has read is not replaced: read it first.
+read; with a prompt, the note stays unread. A note nobody has read is not replaced: read it, then `mark read`.
 These need the daemon.
 
 ## Changing the workflow

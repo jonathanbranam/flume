@@ -63,12 +63,12 @@ async function write(o: { name?: string; file?: string; force?: boolean }): Prom
   return 0;
 }
 
+/** Prints the note and its state (the read line of its front matter); changes nothing (fl-c64j). */
 async function show(o: { name?: string; json?: boolean }): Promise<number> {
   const name = noteName(o.name);
-  const r = await call("POST", name, "/read", {});
+  const r = await call("GET", name, "", undefined);
   if (!r) return 1;
   const note = r.note as Handover;
-  if (r.previous_read) process.stderr.write(`this note was already read at ${r.previous_read}\n`);
   process.stdout.write(o.json ? `${JSON.stringify(note)}\n` : formatHandover(note));
   return 0;
 }
@@ -105,7 +105,7 @@ export function handoverCommand(): CommandUnknownOpts {
   group
     .command("show")
     .helpOption("-h, --help")
-    .description("print the handover note and mark it read")
+    .description("print the handover note (does not mark it read)")
     .option("--name <name>", "the agent (default: AGENT_NAME)")
     .option("--json", "print JSON")
     .action(function (o) {

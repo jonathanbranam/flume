@@ -155,7 +155,7 @@ export function startDaemon(opts: {
     }
   };
 
-  /** The handover note requests: PUT the note, POST .../read and POST .../mark. */
+  /** The handover note requests: GET and PUT the note, POST .../read and POST .../mark. */
   const handover = (
     method: string,
     name: string,
@@ -165,7 +165,8 @@ export function startDaemon(opts: {
     if (!AGENT_NAME_RE.test(name)) throw new HttpError(400, `agent name '${name}' is not allowed`);
     if (what !== undefined && what !== "read" && what !== "mark")
       throw new HttpError(404, "no such path");
-    if (method !== (what ? "POST" : "PUT")) throw new HttpError(405, `${method} not allowed here`);
+    if (what ? method !== "POST" : method !== "PUT" && method !== "GET")
+      throw new HttpError(405, `${method} not allowed here`);
     const save = (note: Handover, change: string) => {
       writeHandover(root, note);
       commitAs(`agent ${name}: ${change}`, [handoverPath(root, name)]);
@@ -178,6 +179,12 @@ export function startDaemon(opts: {
       }
     };
     const now = new Date().toISOString();
+    // Reading the note changes nothing (fl-c64j): only a launch or mark read sets read.
+    if (method === "GET") {
+      const note = current();
+      if (!note) throw new HttpError(404, `no handover note for ${name}`);
+      return [200, { note }];
+    }
     if (!what) {
       const text = body.body;
       if (typeof text !== "string" || text.trim() === "")
@@ -186,7 +193,7 @@ export function startDaemon(opts: {
       if (old && old.read === "")
         throw new HttpError(
           409,
-          `the previous handover note for ${name} (written ${old.written}) was never read.\nRead it before replacing it: flume agent handover show`,
+          `the previous handover note for ${name} (written ${old.written}) was never read.\nRead it (flume agent handover show), then mark it read before replacing it (flume agent handover mark read).`,
         );
       const note = {
         agent: name,

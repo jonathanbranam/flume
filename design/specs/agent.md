@@ -530,7 +530,7 @@ flume SHALL keep at most one handover note per agent, in the file agents/<agent>
 
 ### Requirement: Handover write  {#r-a4df}
 
-When the user runs "flume agent handover write [--name <name>] [--force] [--file <path>|-]", flume SHALL store the text of the file, or of standard input when no file or - is given, as the agent's note, setting written and machine and clearing read, and exit with code 0. The name is --name, else AGENT_NAME; with neither, a name that is not an allowed agent name, or an empty text, flume SHALL exit with code 2. When the existing note is unread and --force is not given, flume SHALL change nothing, print to standard error the line "the previous handover note for <name> (written <time>) was never read." and the line "Read it before replacing it: flume agent handover show", mention no option there, and exit with code 1. Only the help of write SHALL document --force. When no daemon answers, flume SHALL say so on standard error and exit with code 1.
+When the user runs "flume agent handover write [--name <name>] [--force] [--file <path>|-]", flume SHALL store the text of the file, or of standard input when no file or - is given, as the agent's note, setting written and machine and clearing read, and exit with code 0. The name is --name, else AGENT_NAME; with neither, a name that is not an allowed agent name, or an empty text, flume SHALL exit with code 2. When the existing note is unread and --force is not given, flume SHALL change nothing, print to standard error the line "the previous handover note for <name> (written <time>) was never read." and the line "Read it (flume agent handover show), then mark it read before replacing it (flume agent handover mark read).", mention no option there, and exit with code 1. Only the help of write SHALL document --force. When no daemon answers, flume SHALL say so on standard error and exit with code 1.
 
 #### Scenario: Unread note is not replaced  {#s-16a6}
 
@@ -574,15 +574,15 @@ When the user runs "flume agent handover write [--name <name>] [--force] [--file
 
 ### Requirement: Handover show  {#r-7fd2}
 
-When the user runs "flume agent handover show [--name <name>] [--json]", flume SHALL set the note's read to the current time, commit, print the note as stored and exit with code 0; when the note had been read before, it SHALL first print to standard error "this note was already read at <previous time>". With --json it SHALL print instead one JSON object holding agent, written, machine, read and body. With no note it SHALL print to standard error a line holding "no handover note for <name>" and exit with code 1; when no daemon answers it SHALL say so and exit with code 1.
+When the user runs "flume agent handover show [--name <name>] [--json]", flume SHALL print the note as stored, its read line showing whether and when it was read, and exit with code 0, changing nothing and making no commit. Only a launch that gives the note to a new session, or "flume agent handover mark read", sets read. With --json it SHALL print instead one JSON object holding agent, written, machine, read and body. With no note it SHALL print to standard error a line holding "no handover note for <name>" and exit with code 1; when no daemon answers it SHALL say so and exit with code 1.
 
-#### Scenario: Show marks the note read  {#s-5987}
+#### Scenario: Show does not mark the note read  {#s-5987}
 
 *Verification*: **executable**
 
 - **GIVEN** an unread note for alpha
-- **WHEN** the user runs flume agent handover show --name alpha twice
-- **THEN** both print the body and exit 0, the first prints nothing on standard error, the second says the note was already read at the first time, and each adds one commit
+- **WHEN** the user runs flume agent handover show --name alpha twice, then marks it read and shows it again
+- **THEN** the two shows print the note and exit 0 with nothing on standard error and add no commit, the read line stays empty, and after the mark the show prints a read line holding the time of the mark
 
 #### Scenario: Show as JSON  {#s-b9ec}
 
