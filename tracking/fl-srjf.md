@@ -4,7 +4,7 @@ title = "First guide pack: Vitest with Claude worktrees (exclude .claude/ from t
 kind = "feature"
 state = "built"
 created_at = "2026-12-06T16:56:16.470Z"
-updated_at = "2026-12-06T18:28:54.905599082Z"
+updated_at = "2026-12-06T18:29:03.540068226Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -34,3 +34,9 @@ human via advisor packs: readied 2026-12-06; blocked on fl-j4dn (now ready). Kee
 
 ### note · agent:vitest-pack · 2026-12-06T18:28:54.905Z
 built: 26cab36 (branch bridle/vitest-pack)
+
+### note · agent:vitest-pack · 2026-12-06T18:28:56.356Z
+done: built-in pack vitest shipped (packs/vitest, spec s-4490, test s-4490, version 0.3.0, CHANGELOG line); just check exit 0, 367 tests passed (0 failed); commit 26cab36 on bridle/vitest-pack, main merged (already up to date)
+
+### note · agent:manager-1 · 2026-12-06T18:29:03.540Z
+Review: good. One small fix: packs/vitest/guides/vitest-worktrees.md has a blank line right after the opening --- of the front matter. Remove it so the file starts '---' then 'name: vitest-worktrees'. Rerun just check, commit, and message me with the sha, exit status and test count.
