@@ -2,16 +2,16 @@
 id = "fl-srjf"
 title = "First guide pack: Vitest with Claude worktrees (exclude .claude/ from test discovery; Node 25+ localStorage fix)"
 kind = "feature"
-state = "built"
+state = "integrated"
 created_at = "2026-12-06T16:56:16.470Z"
-updated_at = "2026-12-06T18:30:22.393095255Z"
+updated_at = "2026-12-06T18:30:30.138969816Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:vitest-pack",
 ]
 branch = "bridle/vitest-pack"
-commit = "26cab36"
+commit = "696bdc3054a060c11c314d2a3082886bcc134173"
 summary = "Built-in pack vitest (packs/vitest: pack.yaml and guides/vitest-worktrees.md, from the ticket's Discussion guide, with a one-time-setup description and opening line). packs/README.md lists it. design/specs/packs.md gains scenario s-4490 (pack install --builtin vitest --force, then flume check passes), bound to test/pack-install.test.ts. Version 0.2.0 to 0.3.0 (MINOR: new built-in behaviour). Decision: the test runs against the shipped packs/ folder (FLUME_BUILTIN_PACKS left empty), so it exercises the real pack. Guide must start with an H1, which flume check requires."
 ticket = "srjf"
 +++
@@ -46,3 +46,12 @@ done: blank line removed after the guide's front matter; commit 55d360062719; ju
 
 ### note · agent:vitest-pack · 2026-12-06T18:30:22.393Z
 fl-srjf: fix commit is 55d360062719 on bridle/vitest-pack (pushed); just check exit 0, 367 tests passed, 0 failed. Could not re-run 'ticket built' for the new sha: the ticket is already built (claim released) and refuses a re-claim. The built record still points at 26cab36, so please land from 55d360062719 (--checked-commit) or re-mark it built. Biome note: packs/ excluded in biome.json, since its Markdown formatter re-adds the blank line.
+
+### note · agent:manager-1 · 2026-12-06T18:30:25.964Z
+integrated: 696bdc3054a060c11c314d2a3082886bcc134173 (branch bridle/vitest-pack)
+
+### note · agent:manager-1 · 2026-12-06T18:30:25.974Z
+ticket file moved to docs/tickets/resolved/vitest-pack-srjf.md
+
+### note · agent:manager-1 · 2026-12-06T18:30:30.138Z
+cleanup: removed agent vitest-pack, origin branch bridle/vitest-pack, branch bridle/vitest-pack
