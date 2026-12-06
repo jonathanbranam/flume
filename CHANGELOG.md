@@ -2,19 +2,23 @@
 
 ## Unreleased
 
-### Added
+- Internal: packs intent and provenance in docs/intent/packs.md (fl-hevg)
+
+## 0.3.0 - 2026-12-06
 
 - Added: built-in pack vitest: one-time Vitest setup to skip agent worktree tests under .claude/ and the Node 25+ localStorage fix (fl-srjf)
+
+## 0.2.0 - 2026-12-06
+
 - Added: `flume pack install`, `update` and `remove`: packs from a git URL, a folder or flume's built-in packs, with confirmation or `--force` (fl-z6bp)
+
+## 0.1.0 - 2026-12-06
+
 - Added: packs as layers: `packs/` folders and `packs.yaml` in the workspace and project layers, merged between base, workspace and project, with `flume pack list`, `enable` and `disable` (fl-j4dn)
 
-### Changed
+## 0.0.12 - 2026-12-06
 
 - Changed: the changelog has a dated section per version with short user-facing lines (fl-z2t6)
-
-### Internal
-
-- Internal: packs intent and provenance in docs/intent/packs.md (fl-hevg)
 
 ## 0.0.11 - 2026-12-06
 
