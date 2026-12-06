@@ -70,3 +70,4 @@
 {"actor":"agent:semver","at":"2026-12-06T17:20:40.435640512Z","from":"claimed","task":"fl-67cy","to":"built"}
 {"actor":"agent:manager-1","at":"2026-12-06T17:20:55.113523114Z","from":"built","task":"fl-67cy","to":"integrated"}
 {"actor":"agent:bug-fm","at":"2026-12-06T17:22:47.716755963Z","from":"claimed","task":"fl-ubb3","to":"built"}
+{"actor":"agent:manager-1","at":"2026-12-06T17:24:05.714121967Z","from":"built","task":"fl-ubb3","to":"integrated"}
