@@ -2,7 +2,15 @@ import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { Command, type CommandUnknownOpts } from "@commander-js/extra-typings";
 import { stringify } from "yaml";
-import { agentsDir, type Entry, flumeHome, readEntry, writeEntry } from "../core/agents.ts";
+import {
+  agentsDir,
+  type Entry,
+  flumeHome,
+  readEntry,
+  tokensText,
+  withContext,
+  writeEntry,
+} from "../core/agents.ts";
 import {
   documentText,
   joinedText,
@@ -278,17 +286,17 @@ function list(json: boolean): number {
     files = readdirSync(dir).filter((f) => f.endsWith(".yaml"));
   } catch {}
   const panes = process.env.TMUX_PANE ? tmuxPanes() : undefined;
-  const entries: (Entry & { live: Live | null })[] = [];
+  const entries: (ReturnType<typeof withContext> & { live: Live | null })[] = [];
   for (const f of files.sort()) {
     const e = readEntry(f.slice(0, -5));
     if (!e) continue;
-    entries.push({ ...e, live: panes ? liveness(e.name, e.pane, panes) : null });
+    entries.push({ ...withContext(e), live: panes ? liveness(e.name, e.pane, panes) : null });
   }
   if (json) {
     process.stdout.write(`${JSON.stringify(entries)}\n`);
     return 0;
   }
-  const rows = [["NAME", "PANE", "PROJECT", "LIVE", "LAST-LAUNCH", "LAST-SEEN"]];
+  const rows = [["NAME", "PANE", "PROJECT", "LIVE", "LAST-LAUNCH", "LAST-SEEN", "CONTEXT"]];
   for (const e of entries)
     rows.push([
       e.name,
@@ -297,6 +305,7 @@ function list(json: boolean): number {
       e.live ?? "",
       e.last_launch,
       e.last_seen || "-",
+      tokensText(e.context_tokens),
     ]);
   const widths =
     rows[0]?.map((_, c) => Math.max(...rows.map((r) => (r[c] as string).length))) ?? [];
@@ -317,7 +326,8 @@ function show(name: string, json: boolean): number {
     process.stderr.write(`flume: no agent '${name}'\n`);
     return 1;
   }
-  process.stdout.write(json ? `${JSON.stringify(e, null, 2)}\n` : stringify(e));
+  const out = withContext(e);
+  process.stdout.write(json ? `${JSON.stringify(out, null, 2)}\n` : stringify(out));
   return 0;
 }
 

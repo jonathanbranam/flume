@@ -321,3 +321,14 @@ The daemon SHALL answer POST /api/agents/{name}/start, /stop and /restart (the a
 - **GIVEN** a running daemon and an agent alpha whose pane runs claude
 - **WHEN** POST /api/agents/alpha/stop is requested with management off, and then with management on, and POST /api/agents/Bad/stop and GET /api/agents/alpha/stop are requested
 - **THEN** the answers are 409, 200, 400 and 405
+
+### Requirement: Agent context endpoint  {#r-c0d1}
+
+The daemon SHALL answer POST /api/agents/{name}/context with a JSON body holding tokens (a non-negative integer) and optional session (a string) by recording them in the agent's entry (context_tokens, context_updated) and answering 200 with name and tokens. It answers 404 for an agent with no entry, 400 for a name that is not an allowed agent name or a bad body, and 405 for any other method. A response to any other request that carries the header X-Flume-Agent naming an agent with a notice waiting (the agent spec's Context notices requirement) SHALL carry the notice, as one line of text, in the response header X-Flume-Notice, once.
+
+#### Scenario: Context over HTTP  {#s-c0d2}
+*Verification*: **executable**
+- **GIVEN** a running daemon and an agent alpha
+- **WHEN** POST /api/agents/alpha/context is requested with tokens 5, with tokens -1, and for nope with tokens 5, POST /api/agents/Bad/context with tokens 5 and GET /api/agents/alpha/context
+- **THEN** the answers are 200, 400, 404, 400 and 405
+

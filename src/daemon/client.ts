@@ -34,6 +34,9 @@ export async function request(
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(5000),
     });
+    // A notice owed to this agent (fl-22rj, e.g. its context is high) arrives as a header.
+    const notice = res.headers.get("x-flume-notice");
+    if (notice) process.stderr.write(`flume: ${notice}\n`);
     return { status: res.status, body: await res.json().catch(() => null) };
   } catch {
     return undefined;

@@ -106,20 +106,31 @@ const busy = (pane: string) => lastLines(pane, 6).some((l) => /esc to interrupt/
  * ten minutes by default), then run the guard and type /exit. Returns whether it typed it; a
  * refusal or timeout goes to the daemon's standard error and nothing is typed.
  */
-async function exitWhenIdle(name: string, pane: string): Promise<boolean> {
+async function exitWhenIdle(name: string, pane: string, text = "/exit"): Promise<boolean> {
   const limit = Date.now() + (Number(process.env.FLUME_SESSION_IDLE_TIMEOUT_MS) || 600_000);
   while (busy(pane)) {
     if (Date.now() > limit) {
-      process.stderr.write(`flume: ${name} stayed busy; /exit not typed in pane ${pane}\n`);
+      process.stderr.write(`flume: ${name} stayed busy; ${text} not typed in pane ${pane}\n`);
       return false;
     }
     await sleep(pollMs());
   }
   try {
     const why = typingRefusal(pane, "claude");
-    if (why) throw new SessionError(409, `not typing /exit for ${name} in pane ${pane}: ${why}`);
-    typeLine(pane, "/exit");
+    if (why) throw new SessionError(409, `not typing for ${name} in pane ${pane}: ${why}`);
+    typeLine(pane, text);
     return true;
+  } catch (e) {
+    process.stderr.write(`flume: ${(e as Error).message}\n`);
+    return false;
+  }
+}
+
+/** Type `text` into the agent's pane once its turn ends (fl-22rj notices); false when it could not. */
+export async function typeWhenIdle(name: string, text: string): Promise<boolean> {
+  try {
+    const pane = livePane(name);
+    return pane ? await exitWhenIdle(name, pane, text) : false;
   } catch (e) {
     process.stderr.write(`flume: ${(e as Error).message}\n`);
     return false;

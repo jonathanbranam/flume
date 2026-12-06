@@ -360,7 +360,7 @@ When flume prime or flume agent builds the prime text and the daemon returns gui
 
 ### Requirement: list  {#r-b1c0}
 
-When the user runs "flume agent list", flume SHALL print a header line NAME PANE PROJECT LIVE LAST-LAUNCH LAST-SEEN and one line per entry, where LIVE is yes when the entry's pane exists, its pane option @flume_agent is the agent's name and it runs claude; other when that pane exists with another agent's name or none in that option; no when it has the agent's name but runs something else, when it does not exist or when the entry records no pane; and empty when the command is not run inside tmux or tmux cannot be asked for its panes. LAST-SEEN is the entry's last_seen, or - when it has none. With --json, flume SHALL print one JSON array with one object per entry instead, holding the entry's fields and live ("yes", "no", "other", or null where the column is empty). In every case flume SHALL exit with code 0.
+When the user runs "flume agent list", flume SHALL print a header line NAME PANE PROJECT LIVE LAST-LAUNCH LAST-SEEN CONTEXT and one line per entry, where LIVE is yes when the entry's pane exists, its pane option @flume_agent is the agent's name and it runs claude; other when that pane exists with another agent's name or none in that option; no when it has the agent's name but runs something else, when it does not exist or when the entry records no pane; and empty when the command is not run inside tmux or tmux cannot be asked for its panes. LAST-SEEN is the entry's last_seen, or - when it has none. CONTEXT is the context in use that the agent last reported (see the Context reporting requirement) in thousands of tokens, such as 123k, or - when it has reported none. With --json, flume SHALL print one JSON array with one object per entry instead, holding the entry's fields, context_tokens (a number, or null when none was reported) and live ("yes", "no", "other", or null where the column is empty). In every case flume SHALL exit with code 0.
 
 #### Scenario: Live column  {#s-b1c1}
 
@@ -388,7 +388,7 @@ When the user runs "flume agent list", flume SHALL print a header line NAME PANE
 
 ### Requirement: show  {#r-b2c0}
 
-When the user runs "flume agent show <name>", flume SHALL print the entry as YAML and exit with code 0; with --json it SHALL print the entry as one JSON object instead; and for an unknown name SHALL print an error to standard error and exit with code 1.
+When the user runs "flume agent show <name>", flume SHALL print the entry, with its context_tokens (a number, or null when none was reported) and context_updated (the time of the report, or null), as YAML and exit with code 0; with --json it SHALL print that as one JSON object instead; and for an unknown name SHALL print an error to standard error and exit with code 1.
 
 #### Scenario: Show  {#s-b2c1}
 
@@ -745,3 +745,59 @@ flume SHALL NOT type into a pane while the last few lines of claude's screen sho
 - **WHEN** the pane of alpha shows "Do you want to proceed?" and the user runs flume agent stop --name alpha, and then the pane's input line holds "half a sentence" and the user runs it again
 - **THEN** nothing is typed
 - **AND** when "Do you want to" appears only far above the bottom of the screen, "/exit" is typed
+
+### Requirement: Context reporting  {#r-c0c1}
+
+When the user runs "flume statusline" with a Claude Code status line JSON on standard input, flume SHALL print one short line, the agent's name and its context in use in thousands of tokens, and exit with code 0; and when the agent's name is known (AGENT_NAME, else the tmux pane's @flume_agent), a daemon is running and the context in use is known, flume SHALL send it to the daemon, which records it in the agent's entry. The context in use is the sum of input_tokens, cache_creation_input_tokens and cache_read_input_tokens of context_window.current_usage in the JSON; when the JSON has none, it is that sum for the last assistant message with usage in the session transcript the JSON names in transcript_path. With no daemon, no name, unreadable input or no context found, flume SHALL still print a line and exit with code 0, and SHALL not start a daemon.
+
+#### Scenario: Statusline reports the context  {#s-c0c2}
+*Verification*: **executable**
+- **GIVEN** a running daemon and an entry for alpha
+- **WHEN** flume statusline is run as agent alpha with a JSON on standard input whose context_window.current_usage has input_tokens 1000, cache_creation_input_tokens 2000 and cache_read_input_tokens 3000
+- **THEN** standard output is one line holding alpha and 6k, the exit code is 0, and flume agent show alpha --json holds context_tokens 6000
+
+#### Scenario: Statusline falls back to the transcript  {#s-c0c3}
+*Verification*: **executable**
+- **GIVEN** a running daemon, an entry for alpha, and a transcript file whose last assistant message has usage input_tokens 10, cache_creation_input_tokens 20 and cache_read_input_tokens 30
+- **WHEN** flume statusline is run as agent alpha with a JSON on standard input that has transcript_path naming the file and no context_window
+- **THEN** flume agent show alpha --json holds context_tokens 60
+
+#### Scenario: Statusline never fails  {#s-c0c4}
+*Verification*: **executable**
+- **GIVEN** no daemon running
+- **WHEN** flume statusline is run as agent alpha with the text not json on standard input
+- **THEN** standard output is one line, the exit code is 0, and no daemon was started
+
+#### Scenario: Context in list  {#s-c0c5}
+*Verification*: **executable**
+- **GIVEN** entries for alpha with a reported context of 123456 tokens and for beta with none
+- **WHEN** the user runs flume agent list and flume agent list --json
+- **THEN** the CONTEXT column shows 123k for alpha and - for beta, and the JSON holds context_tokens 123456 for alpha and null for beta
+
+### Requirement: Context notices  {#r-c0c6}
+
+When an agent's reported context first reaches the notice threshold (200000 tokens unless the workspace's .flume/config.yaml sets context_notice_tokens), the daemon SHALL tell the agent, in the next response to a request that carries its name, that it may be time to write a handover note and restart; and when it first reaches the final threshold (250000 unless context_final_tokens), the daemon SHALL tell it to write a handover note now. With "agents: managed" in the workspace's config, the final notice SHALL say the agent will be restarted in the configured number of minutes (5 unless context_restart_minutes), and that many minutes after it the daemon SHALL restart the agent as flume agent restart does; without it, the final notice SHALL ask the agent to write the note and ask the human to restart it, and nothing is restarted. Each notice is given once per Claude session; a report with a different session, or below the notice threshold, starts the counting again and cancels a restart not yet done. The flume client SHALL print a notice to standard error, prefixed "flume: ", after the command's own output, and SHALL never change a command's standard output or exit code for it.
+
+#### Scenario: Notice at the first threshold  {#s-c0c7}
+*Verification*: **executable**
+- **GIVEN** a running daemon, an entry for alpha and a config with context_notice_tokens 1000 and context_final_tokens 2000
+- **WHEN** alpha's context is reported as 1500 tokens and then flume task list is run as alpha twice
+- **THEN** the first run prints a line on standard error holding "may be time to write a handover note", the second prints no notice, and both exit with code 0
+
+#### Scenario: Final notice with management off  {#s-c0c8}
+*Verification*: **executable**
+- **GIVEN** a running daemon with management off, an entry for alpha and a config with context_notice_tokens 1000 and context_final_tokens 2000
+- **WHEN** alpha's context is reported as 2500 tokens and then flume task list is run as alpha
+- **THEN** standard error holds "Write a handover note now" and "ask the human to restart you", and no restart is attempted
+
+#### Scenario: Final notice with management on  {#s-c0c9}
+*Verification*: **executable**
+- **GIVEN** a running daemon with "agents: managed", an entry for alpha and a config with context_final_tokens 2000 and context_restart_minutes 5
+- **WHEN** alpha's context is reported as 2500 tokens and then flume task list is run as alpha
+- **THEN** standard error holds "Write a handover note now" and "restarted in 5 minutes"
+
+#### Scenario: Default thresholds  {#s-c0d0}
+*Verification*: **executable**
+- **GIVEN** a running daemon, an entry for alpha and no thresholds in the config
+- **WHEN** alpha's context is reported as 199000 tokens, then as 200000, then flume task list is run as alpha
+- **THEN** the notice about a handover note appears only on that run

@@ -605,3 +605,12 @@ When flume preview template is run with a name that is not a plain name, flume S
 - **GIVEN** no daemon running
 - **WHEN** flume preview template ../escape is run
 - **THEN** standard error names it, standard output is empty and the exit code is 1
+
+### Requirement: statusline  {#r-c0d3}
+When the user runs "flume statusline --help", flume SHALL describe the command as a Claude Code status line command that reports the agent's context use (the behaviour is the agent spec's Context reporting requirement), and "flume help setup" SHALL explain how to add it to a project-level .claude/settings.json.
+
+#### Scenario: Setup help names statusline  {#s-c0d4}
+*Verification*: **executable**
+- **GIVEN** nothing
+- **WHEN** the user runs flume help setup
+- **THEN** the output holds "flume statusline" and "statusLine" and the exit code is 0

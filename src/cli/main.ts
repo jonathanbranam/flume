@@ -9,6 +9,7 @@ import { previewCommand } from "./preview.ts";
 import { outcome } from "./program.ts";
 import { cloneCommand, projectCommand } from "./project.ts";
 import { roadmapCommand } from "./roadmap.ts";
+import { statuslineCommand } from "./statusline.ts";
 import { taskCommand } from "./task.ts";
 import { version } from "./version.ts";
 import { workflowCommand } from "./workflow.ts";
@@ -53,6 +54,7 @@ export async function main(args: string[]): Promise<number> {
     .addCommand(primeCommand())
     .addCommand(guideCommand())
     .addCommand(previewCommand())
+    .addCommand(statuslineCommand())
     .addCommand(bugCommand())
     .addCommand(helpCommand() as unknown as Command);
   configure(program);

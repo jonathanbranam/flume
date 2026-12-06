@@ -151,3 +151,13 @@ pane's, else `AGENT_NAME`); the agent must have been launched by hand once. With
 exit 1 and say what the human does by hand. flume refuses to type while claude shows a permission
 prompt or its input line has text (a fresh session's placeholder hint counts as text), and
 `restart` warns when there is no unread note.
+
+## Context reporting
+
+`flume statusline` (set up once by the human: `flume help setup`) reports each agent's context use.
+`flume agent list` shows it in the CONTEXT column and `flume agent show <name>` (also with `--json`)
+has `context_tokens`. At 200k tokens an agent is told it may be time to write a handover note; at
+250k, to write it now. With management on it is restarted 5 minutes later; with it off it is asked to
+have the human restart it. Notices appear on standard error of the agent's next flume command. The
+thresholds and delay are keys in `.flume/config.yaml` (`flume help setup`).
+

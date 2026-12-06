@@ -70,6 +70,28 @@ export function agentsManaged(ws: string): boolean {
   return readConfig(ws).agents === "managed";
 }
 
+/** Context thresholds (fl-22rj) from `<ws>/.flume/config.yaml`; a missing or invalid value is the default. */
+export interface ContextSettings {
+  /** Tokens at which the agent is told it may be time to hand over. */
+  notice: number;
+  /** Tokens at which it is told to write the note now and is restarted after `restartMinutes`. */
+  final: number;
+  restartMinutes: number;
+}
+
+export function contextSettings(ws: string | undefined): ContextSettings {
+  const cfg = ws ? readConfig(ws) : {};
+  const num = (k: string, dflt: number) => {
+    const v = Number(cfg[k]);
+    return typeof cfg[k] === "string" && cfg[k] !== "" && Number.isFinite(v) && v >= 0 ? v : dflt;
+  };
+  return {
+    notice: num("context_notice_tokens", 200_000),
+    final: num("context_final_tokens", 250_000),
+    restartMinutes: num("context_restart_minutes", 5),
+  };
+}
+
 /** The saved task root from `<ws>/.flume/config.yaml`, as an absolute path; undefined when none. */
 export function readConfigRoot(ws: string): string | undefined {
   const root = readConfig(ws).root;

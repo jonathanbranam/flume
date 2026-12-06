@@ -12,7 +12,29 @@ export interface Entry {
   created: string;
   last_launch: string;
   last_seen?: string;
+  /** Context use reported by `flume statusline` (fl-22rj): tokens, when, and the Claude session. */
+  context_tokens?: string;
+  context_updated?: string;
+  context_session?: string;
 }
+
+/** The entry with its context as JSON-friendly fields: context_tokens a number, or null when none reported. */
+export function withContext(e: Entry): Omit<Entry, "context_tokens" | "context_updated"> & {
+  context_tokens: number | null;
+  context_updated: string | null;
+} {
+  const n = e.context_tokens === undefined ? Number.NaN : Number(e.context_tokens);
+  const { context_session: _s, ...rest } = e;
+  return {
+    ...rest,
+    context_tokens: Number.isFinite(n) ? n : null,
+    context_updated: e.context_updated ?? null,
+  };
+}
+
+/** "123k" for a token count, "-" when there is none. */
+export const tokensText = (n: number | null): string =>
+  n === null ? "-" : `${Math.round(n / 1000)}k`;
 
 export const flumeHome = () => join(process.env.HOME ?? homedir(), ".flume");
 export const agentsDir = () => join(flumeHome(), "agents");

@@ -43,6 +43,7 @@ import {
   writeHandover,
   writePart,
 } from "../core/index.ts";
+import { createContext } from "./context.ts";
 import { commitPaths, inRepo } from "./git.ts";
 import { agentsManaged } from "./record.ts";
 import { restartAgent, SessionError, startAgent, stopAgent } from "./sessions.ts";
@@ -99,6 +100,22 @@ export function startDaemon(opts: {
         `the file was written but the commit failed: ${(e as Error).message}`,
       );
     }
+  };
+
+  const context = createContext(opts.workspace);
+
+  /** POST /api/agents/{name}/context (fl-22rj): the agent's context use, from `flume statusline`. */
+  const contextReport = (method: string, name: string, body: Json): [number, unknown] => {
+    if (!AGENT_NAME_RE.test(name)) throw new HttpError(400, `agent name '${name}' is not allowed`);
+    if (method !== "POST") throw new HttpError(405, `${method} not allowed here`);
+    const { tokens, session } = body;
+    if (typeof tokens !== "number" || !Number.isInteger(tokens) || tokens < 0)
+      throw new HttpError(400, "tokens must be a non-negative integer");
+    if (session !== undefined && typeof session !== "string")
+      throw new HttpError(400, "session must be a string");
+    if (!context.report(name, session ?? "", tokens))
+      throw new HttpError(404, `no agent '${name}'`);
+    return [200, { name, tokens }];
   };
 
   /** start, stop and restart (fl-kwv4); only when the workspace says agents are managed. */
@@ -258,6 +275,8 @@ export function startDaemon(opts: {
     }
     if (a === "agents" && c === "handover" && parts.length <= 5)
       return handover(method, id as string, parts[4], body);
+    if (a === "agents" && c === "context" && parts.length === 4)
+      return contextReport(method, id as string, body);
     if (
       a === "agents" &&
       (c === "start" || c === "stop" || c === "restart") &&
@@ -485,9 +504,10 @@ export function startDaemon(opts: {
     throw new HttpError(404, `no such path ${url.pathname}`);
   };
 
-  const send = (res: ServerResponse, status: number, payload: unknown) => {
+  const send = (res: ServerResponse, status: number, payload: unknown, notice?: string) => {
     const text = JSON.stringify(payload);
     res.writeHead(status, {
+      ...(notice ? { "x-flume-notice": notice } : {}),
       "content-type": "application/json; charset=utf-8",
       "content-length": Buffer.byteLength(text),
     });
@@ -534,7 +554,13 @@ export function startDaemon(opts: {
         if (url.pathname === "/api/stop") {
           res.on("finish", () => opts.onStop?.());
         }
-        send(res, status, payload);
+        // A notice owed to the agent (fl-22rj) rides on its next flume command, never on the
+        // statusline's own reports.
+        const notice =
+          typeof who === "string" && who && !url.pathname.endsWith("/context")
+            ? context.takeNotice(who)
+            : undefined;
+        send(res, status, payload, notice);
       } catch (e) {
         if (e instanceof HttpError) send(res, e.status, { error: e.message });
         else send(res, 500, { error: (e as Error).message });
@@ -551,6 +577,7 @@ export function startDaemon(opts: {
         url: `http://127.0.0.1:${port}`,
         close: () =>
           new Promise<void>((done) => {
+            context.close();
             server.close(() => done());
             server.closeAllConnections();
           }),

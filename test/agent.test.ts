@@ -337,7 +337,7 @@ describe("flume agent specs", () => {
     writeFileSync(join(dir, "panes"), "%1 claude a\n");
     const r = flume(["agent", "list"], env);
     expect(r.code).toBe(0);
-    expect(r.out.split("\n")[1]).toMatch(/^a\s+%1\s+-\s+t-a\s+-$/);
+    expect(r.out.split("\n")[1]).toMatch(/^a\s+%1\s+-\s+t-a\s+-\s+-$/);
     const j = flume(["agent", "list", "--json"], env);
     expect(j.code).toBe(0);
     expect(JSON.parse(j.out)[0].live).toBeNull();
@@ -367,7 +367,7 @@ describe("flume agent specs", () => {
     );
     const lines = flume(["agent", "list"]).out.split("\n");
     expect(lines[0]).toContain("LAST-SEEN");
-    expect(lines.find((l) => l.startsWith("alpha"))).toMatch(/2026-11-17T10:00:00.000Z$/);
+    expect(lines.find((l) => l.startsWith("alpha"))).toMatch(/2026-11-17T10:00:00.000Z +-$/);
     expect(lines.find((l) => l.startsWith("b"))).toMatch(/ -$/);
   });
 

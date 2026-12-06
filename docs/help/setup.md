@@ -78,6 +78,34 @@ flume stop      # ask the daemon to exit
 and asks the human to run `flume serve`. `flume status --json` and `flume check --json` print
 JSON for scripts. `flume check` validates the task files (one line per problem, exit 1 if any).
 
+## Context reporting (status line)
+
+Flume tells each agent when its context is getting full, so it can hand over. Claude Code reports
+context use to a status line command, and flume ships one: `flume statusline`. The human adds it
+once to a project-level `.claude/settings.json` in the workspace (a project-level file overrides
+the user-level `~/.claude/settings.json` there, which may already run another status line; flume
+never edits either file):
+
+```json
+{
+  "statusLine": { "type": "command", "command": "flume statusline" }
+}
+```
+
+The status line shows the agent's name and context, and sends the context to the daemon (which
+must be running; with none, the line still prints). `flume agent list` and `flume agent show` then
+show it. Thresholds are optional keys in `.flume/config.yaml`; the defaults are:
+
+```yaml
+context_notice_tokens: 200000   # "it may be time to write a handover note and restart"
+context_final_tokens: 250000    # "write a handover note now"
+context_restart_minutes: 5      # with "agents: managed", restart this long after the final notice
+```
+
+Without `agents: managed` the final notice asks the agent to write the note and ask you to restart
+it. Notices reach an agent on its next flume command (standard error), and with management on the
+daemon also types them into its pane when idle.
+
 ## Next
 
 `flume help usage` says what to run where and when, and the order of a task's life.
