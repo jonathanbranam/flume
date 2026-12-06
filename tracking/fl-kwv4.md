@@ -4,7 +4,7 @@ title = "Agent session management (opt-in): flume starts, stops and restarts age
 kind = "feature"
 state = "built"
 created_at = "2026-12-05T16:10:08.902Z"
-updated_at = "2026-12-06T05:16:35.077281107Z"
+updated_at = "2026-12-06T05:17:07.069710472Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -40,3 +40,6 @@ built: 58a83fe6f6f11feba5717df249de4375417a3a70 (branch bridle/agent-mgmt)
 
 ### note · agent:agent-mgmt · 2026-12-06T05:16:35.077Z
 done: opt-in agent session management; 58a83fe; just check exit 0, 314 tests (no last-full-test-count file exists to compare); gap: no bridle pane-typing guard documented, simple guard written, see ticket
+
+### note · agent:manager-1 · 2026-12-06T05:17:07.069Z
+Review (manager-1): sent back for one fix. The ask's main case is an agent restarting ITSELF after writing a handover note. Then 'flume agent restart' runs inside the agent's own turn, so restartAgent types /exit at once into a busy claude session: the guard sees no permission prompt and an empty input line and lets it through. Whether Claude Code acts on a /exit queued mid-turn is unknown, and the design says the exit comes after a short delay. Fix: (1) stop and restart reply at once ('scheduled'), then in the background wait until the agent is idle before typing /exit: poll the pane until claude's busy indicator is gone (e.g. the 'esc to interrupt' line; it's the same pane reading the guard already does), up to a timeout (say 10 minutes; on timeout log to the daemon's stderr as now and type nothing), then run the guard, type /exit, and relaunch as now. (2) The restart output (text and --json) tells the caller the restart happens after the agent's current turn ends, so an agent restarting itself should end its turn now; say the same in 'restart --help' and docs/help/usage.md. (3) Narrow the permission-prompt check to the bottom of the pane (the last few lines, not 25), so a 'Do you want to' in the conversation doesn't refuse forever. Update the spec scenarios and fake-tmux tests to match (a busy pane that turns idle; a timeout). Keep the rest. Re-run 'just check', merge main (re-bump if needed), commit, and message me with the new sha, exit status and test count.
