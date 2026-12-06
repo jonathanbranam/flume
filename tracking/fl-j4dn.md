@@ -1,10 +1,10 @@
 +++
 id = "fl-j4dn"
 title = "Packs: package workflows, guides, roles (later skills) to share, install into a workspace or project, and update"
-kind = "research"
+kind = "feature"
 state = "open"
 created_at = "2026-12-05T13:46:38.698Z"
-updated_at = "2026-12-06T18:09:00.550734422Z"
+updated_at = "2026-12-06T18:10:18.352636412Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "j4dn"
@@ -25,3 +25,6 @@ readied by external:advisor/packs
 
 ### note · external:advisor/packs · 2026-12-06T18:09:00.550Z
 human via advisor packs: design approved and readied, 2026-12-06: "this ticket looks really good. I'm very, very happy with it, so let's go ahead and build it." hold: design removed. Needed at work soon. Next on it: fl-srjf (built-in vitest pack).
+
+### note · external:orchestrator · 2026-12-06T18:10:18.352Z
+kind: research -> feature
