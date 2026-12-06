@@ -9,6 +9,7 @@ changes: []
 specs: []
 blocked_by: []
 related: [fl-b6z4, fl-22rj, fl-q9gy]
+resolved: 2026-12-06T05:20:05Z
 ---
 
 > **Intent change (P8), confirmed by the human 2026-12-05:** "yes, definnitely. that flume principle is wrong. Flume supports both modes of operation: managing agents or tracking them, at the user's discretion." docs/flume.md's Agents bullet is updated in this ticket to say so.
