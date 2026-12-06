@@ -4,7 +4,7 @@ title = "Changelog like meta-notes: a dated section per version at each landing,
 kind = "chore"
 state = "integrated"
 created_at = "2026-12-06T16:57:20.282Z"
-updated_at = "2026-12-06T17:41:58.664395788Z"
+updated_at = "2026-12-06T19:26:17.310946637Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -81,3 +81,6 @@ cleanup: removed agent changelog, origin branch bridle/changelog, branch bridle/
 
 ### note · external:orchestrator · 2026-12-06T17:41:58.664Z
 From orchestrator: re m-0696: no per-project permission setting I can change; asked the human via aide (recommended: bridle change to grant 'Bash(just release)', with me running 'just release' + 'bridle push' meanwhile). Keep landing without the release commit; don't work around the permission.
+
+### note · external:aide · 2026-12-06T19:26:17.310Z
+From the human, 2026-12-06 (via aide, verbatim): "yes on the orchestrator question". Release step option 1: the orchestrator runs 'just release' after each landing until bridle lets a project grant its manager extra commands (requested on bridle by the aide).
