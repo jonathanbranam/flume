@@ -77,25 +77,31 @@ packs:
 Without `--project`, a command acts on the workspace layer (`flume/workspace/`); with `--project P`, on that project's layer, as `flume workflow install` does. None needs the daemon; each change is one commit in the tasks repo; nothing is pushed.
 
 - `flume pack install <source> <pack> [--project P]`: fetches the source, shows what is in the pack and what it would change, and on confirmation copies the pack's folder into the layer's `packs/`, adds an entry at the end of `packs.yaml` (enabled) and commits. Logs each step as it goes, so a non-interactive run shows everything it did. With no `<pack>`, lists the packs in the source.
+- `flume pack install --builtin <pack> [--project P]`: the same for a pack shipped with flume. The entry records `source: builtin` and flume's version. With no `<pack>`, lists the built-in packs.
+- `flume pack update <name> [--project P]`: fetches the pack again from the source and path in its entry (for a built-in, the installed flume), shows the diff against the installed folder, and on confirmation replaces the folder, records the new version, runs the layer check and reports what it finds, and commits.
+- `flume pack remove <name> [--project P]`: on confirmation deletes the pack's folder and its entry, and commits.
 - `flume pack list [--project P] [--json]`: shows every installed pack, in order, layer by layer (workspace, then the project's when given), with enabled or disabled marked plainly, its source and version. It also flags a pack folder that `packs.yaml` doesn't list and an entry whose folder is missing. Disabled packs are always shown, so a forgotten disabled pack is easy to see.
 - `flume pack enable <name>` / `flume pack disable <name>` `[--project P]`: flip `enabled` and commit.
+
+These are run by the human from the command line, so fetching needs only what the human's shell can reach (at work: internal git and public GitHub). Agents need not fetch.
 
 ### What needs confirming (or --force)
 
 - Installing never overwrites the user's files.
-- Confirm (or `--force`): installing a pack whose local name is already installed from the same source (it replaces the folder); a pack whose `workflow.md` replaces the whole workflow (H1 tagged `@replace`).
+- Confirm (or `--force`): installing a pack whose local name is already installed from the same source (it replaces the folder); a pack whose `workflow.md` replaces the whole workflow (H1 tagged `@replace`); every update (the diff is shown first; edits made inside a pack's folder are lost, which is why changes belong in the layer files above); every remove.
 - Refuse: a local name already installed from a different source (renaming on install is fl-zmv8).
 
 ### Principles
 
-None is bent: packs reuse the existing layers and merge rules (P1, P3), and everything is plain committed files (P6). Fetching a git source must work in the work sandbox (P4); a local folder path is the fallback.
+None is bent: packs reuse the existing layers and merge rules (P1, P3), and everything is plain committed files (P6). Fetching is done by the human's shell (P4); a local folder path also works.
+
+### Assumptions
+
+- Built-in packs are named with a flag, `--builtin`, not by a bare name or a reserved prefix: a bare name can't be told from a folder path, and a reserved `flume-` prefix would stop people naming their own packs that way with nothing to warn them. Change it if the flag proves clumsy in use.
 
 ### Open questions
 
-- Is `flume pack update <name>` (fetch again from the recorded source, show the diff, replace the folder, run `flume check`) in the MVP, or later (fl-zmv8)? The recorded source and version make it easy to add.
-- Removing a pack: `flume pack remove <name>`, or delete the folder and its entry by hand?
-- How to name a built-in pack on install (e.g. a bare pack name with no source means built-in)?
-- At work: where will the internal packs repo live, and can the sandbox `git clone` from that host?
+None right now.
 
 ### Use case (the human's job)
 
@@ -169,3 +175,20 @@ And then one more thing is that we should have sufficient logging or debugging, 
 Please, when you're done, update the ticket right now with everything we've been talking about, as well as the latest design decisions that we've made. And as you have open questions, issues, and discussions, please keep updating the ticket."
 
 Advisor packs: on the workspace question, without `--project` every pack command acts on the workspace layer (`flume/workspace/`), as `flume workflow install` does; `--project P` targets one project. `flume pack list` added to the design.
+
+The human, 2026-12-06 (to advisor packs, verbatim, dictated):
+
+"Yeah, let's include update in the MVP. We can include remove as well. That seems fine.
+
+For a built-in pack, let's just go with the base. I don't know. I'm concerned: is the bare name? How do we disambiguate between a bare name and a folder? That would be my question.
+
+I'm not sure. A couple of options would be:
+
+* a CLI parameter for indicating a shipped pack
+* reserving a name like `flume-` at the beginning of the pack name to indicate a shipped pack
+
+That's pretty annoying, though: nobody can name their packs starting with `flume`, which would probably trip up some people. That's a bad idea because there's no step to verify somebody's name.
+
+Oh, I was thinking we could also have a short CLI parameter that points at the standard Flume packs GitHub repo, but that doesn't exist yet, so we can just put that in the future ticket. At work, I can get cloned from everything inside of work as well as from public GitHub, so there are no issues at all. I mean, the agents possibly cannot, but these are all run from the command line by a human anyway."
+
+Advisor packs: update and remove added to the MVP commands; built-ins take the flag `--builtin` (recorded under Assumptions); the shortcut to the standard flume packs repo went to fl-zmv8.

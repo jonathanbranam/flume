@@ -22,7 +22,7 @@ Not designed yet. The items, from the human (2026-12-06):
 - **Same-named packs.** Install two packs that share a name (someone else's `kfp` and mine) by giving one a different local name. The local folder name may differ from the name in the source. A CLI command does it; it fails when the local name exists with a different source URL.
 - **Packs as archives.** Install a pack from a tar.gz or zip file holding the same flat layout as a packs repo, so a packs-only repo can ship versioned releases.
 - **Turning parts of a pack on and off.** The whole pack is always installed, but the packs config can exclude parts of it (or select only some), e.g. skip a project pack's guide that would supersede the user's workspace guide or a workspace pack's. Terms (exclude/select, or allow/deny) to be settled.
-- **Updating a pack** from its recorded source, if fl-j4dn's first version leaves it out.
+- **A shortcut to the standard flume packs repo.** A short CLI option on `flume pack install` that points at the public flume packs GitHub repo, once that repo exists.
 
 ## Discussion (for reference, not authoritative)
 
@@ -36,3 +36,5 @@ Here are a few non-MVP needs:
 * The TarGZ would be non-MVP.
 * Non-MVP would be turning parts of the pack on and off. This is something we'll all want for sure, but it can come much later. That would be after installing the pack. The PAC YAML would support some level of either an excludes list or an allows list, like an allow list and a block list, whatever those are called. Use the correct, politically correct terms: deny list and allow list, or maybe just excludes or selects. We can work on the terminology, but basically users should be able to either exclude a list of which things to not install or not take into effect. They should all be installed, but they should be able to say, "I don't want this guide installed because I prefer something else."
 * Maybe they install a project pack, but it has a guide that would supersede their workspace file or their workspace pack. They want to just skip that from the project pack installation. That would be the use case there, and they could go either way, right? Exclude these, or only install these other ones."
+
+The human, 2026-12-06 (to advisor packs, verbatim): "Oh, I was thinking we could also have a short CLI parameter that points at the standard Flume packs GitHub repo, but that doesn't exist yet, so we can just put that in the future ticket." (Update is in fl-j4dn's MVP: "Yeah, let's include update in the MVP.")
