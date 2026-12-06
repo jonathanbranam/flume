@@ -4,9 +4,10 @@ title = "Intent: packs (docs/intent/packs.md and its provenance)"
 kind = "docs"
 state = "planned"
 created_at = "2026-12-06T17:54:26.352Z"
-updated_at = "2026-12-06T19:16:59.512515293Z"
+updated_at = "2026-12-06T19:19:24.686407539Z"
 created_by = "external:advisor/packs"
 watchers = ["external:advisor/packs"]
+summary = "Wrote docs/intent/packs.md (14 i- items) and docs/provenance/packs.md word for word from the two approved drafts (text between the --- lines), created docs/intent/.ids with the 14 IDs, and added a CHANGELOG '### Internal' line. No docs/README.md exists, so no index line. No version bump. Caveat: docs/intent/ is new; packs.md is flume's first intent file."
 ticket = "hevg"
 +++
 
