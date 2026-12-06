@@ -2,11 +2,17 @@
 id = "fl-srjf"
 title = "First guide pack: Vitest with Claude worktrees (exclude .claude/ from test discovery; Node 25+ localStorage fix)"
 kind = "feature"
-state = "planned"
+state = "built"
 created_at = "2026-12-06T16:56:16.470Z"
-updated_at = "2026-12-06T18:16:57.547210548Z"
+updated_at = "2026-12-06T18:28:54.905599082Z"
 created_by = "external:aide"
-watchers = ["external:aide"]
+watchers = [
+    "external:aide",
+    "agent:vitest-pack",
+]
+branch = "bridle/vitest-pack"
+commit = "26cab36"
+summary = "Built-in pack vitest (packs/vitest: pack.yaml and guides/vitest-worktrees.md, from the ticket's Discussion guide, with a one-time-setup description and opening line). packs/README.md lists it. design/specs/packs.md gains scenario s-4490 (pack install --builtin vitest --force, then flume check passes), bound to test/pack-install.test.ts. Version 0.2.0 to 0.3.0 (MINOR: new built-in behaviour). Decision: the test runs against the shipped packs/ folder (FLUME_BUILTIN_PACKS left empty), so it exercises the real pack. Guide must start with an H1, which flume check requires."
 ticket = "srjf"
 +++
 
@@ -25,3 +31,6 @@ readied by external:advisor/packs
 
 ### note · external:advisor/packs · 2026-12-06T18:09:00.598Z
 human via advisor packs: readied 2026-12-06; blocked on fl-j4dn (now ready). Keep it very simple; the guide's description says it is a one-time setup (see Design).
+
+### note · agent:vitest-pack · 2026-12-06T18:28:54.905Z
+built: 26cab36 (branch bridle/vitest-pack)
