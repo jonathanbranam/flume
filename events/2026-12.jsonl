@@ -38,3 +38,4 @@
 {"actor":"agent:liveness","at":"2026-12-06T16:27:26.449735394Z","from":"claimed","task":"fl-jhcr","to":"built"}
 {"actor":"agent:manager-1","at":"2026-12-06T16:27:49.693901063Z","from":"built","task":"fl-jhcr","to":"integrated"}
 {"actor":"agent:restart-note","at":"2026-12-06T16:30:14.820856865Z","from":"claimed","task":"fl-3ubu","to":"built"}
+{"actor":"agent:manager-1","at":"2026-12-06T16:30:28.891455725Z","from":"built","task":"fl-3ubu","to":"integrated"}
