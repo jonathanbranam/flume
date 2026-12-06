@@ -92,7 +92,11 @@ function mk(repo: string, ...args: string[]): { id: string; path: string } {
   return { id, path };
 }
 
-describe("flume task commands", () => {
+// Each test here starts its own daemon and makes 6-20 separate CLI runs (about 150 ms each on an
+// idle machine), so under load a test can pass 5 s. The timeout is for this file only (fl-wh4c).
+const SLOW_SUITE = { timeout: 30_000 };
+
+describe("flume task commands", SLOW_SUITE, () => {
   it("s-41e6 daemon not running", () => {
     const repo = tempRepo();
     const r = flume(repo, ["task", "list"]);
@@ -269,7 +273,7 @@ describe("flume task commands", () => {
       .sort();
     expect(got).toEqual([`${c1.id} open`, `${c2.id} resolved`].sort());
     flume(repo, ["stop"]);
-  }, 30_000);
+  });
 
   it("s-6b2f list as JSON", async () => {
     const repo = await project();
@@ -376,7 +380,7 @@ describe("flume task commands", () => {
     expect(readFile(repo, epic.path, "task.yaml")).toBe(yaml);
     expect(existsSync(join(repo, epic.path, "comments.md"))).toBe(false);
     flume(repo, ["stop"]);
-  }, 30_000);
+  });
 
   it("s-ca38 an epic with no open child closes", async () => {
     const repo = await project();
@@ -388,7 +392,7 @@ describe("flume task commands", () => {
     expect(flume(repo, ["task", "close", epic.id]).status).toBe(0);
     expect(ls(repo, "open")).toEqual([]);
     flume(repo, ["stop"]);
-  }, 30_000);
+  });
 
   it("s-b27b close twice, and reopen", async () => {
     const repo = await project();
@@ -437,7 +441,7 @@ describe("flume task commands", () => {
   });
 });
 
-describe("flume check as JSON", () => {
+describe("flume check as JSON", SLOW_SUITE, () => {
   it("s-938a check as JSON with no problems", () => {
     const repo = tempRepo();
     mkdirSync(join(repo, "flume/tasks"), { recursive: true });
@@ -465,7 +469,7 @@ describe("flume check as JSON", () => {
   });
 });
 
-describe("flume task history", () => {
+describe("flume task history", SLOW_SUITE, () => {
   it("s-0014 the history as text and as JSON", async () => {
     const repo = await project();
     const scout = { AGENT_NAME: "scout" };
