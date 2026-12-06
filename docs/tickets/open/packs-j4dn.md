@@ -9,7 +9,6 @@ changes: []
 specs: []
 blocked_by: []
 related: [fl-srjf, fl-zmv8, fl-hevg]
-hold: design
 ---
 
 ## The ask
@@ -18,7 +17,7 @@ A design, worked out with the human and the packs advisor (`advisor/packs`), bef
 
 ## Design
 
-Being worked out with the human; still `hold: design`. What is below is agreed unless it sits under "Open questions". Later needs (same-named packs, archives, excluding parts of a pack) are in fl-zmv8, not here.
+Agreed with the human, 2026-12-06: build from this. The name is "pack" (kept: a plain word anyone understands without knowing what a flume is). Later needs (same-named packs, archives, excluding parts of a pack) are in fl-zmv8, not here.
 
 ### A pack
 
@@ -263,3 +262,13 @@ Let me ask: can you add? Is there an example of what the pack.yaml looks like in
 I think the last thing to decide before we ship this is: we want to give it a different name. I feel like the name pack is fine. Another idea, maybe from Flume, would be bundle or something that would indicate a section of logs or a section of shoots. I don't like projects that go really, really too far with the whole metaphor analogy thing because it forces every user to learn a new language. Whatever we choose should be pretty generally acceptable to somebody who doesn't know what a flume is."
 
 Advisor packs: `pack.yaml` fields and an example source added under "A pack"; the content hash for local packs went to fl-zmv8; the name is discussed with the human next.
+
+The human, 2026-12-06 (to advisor packs, verbatim, dictated): "It's pretty compelling. Let's just stick with PAC. I'm fine with that.
+
+The use case: I think the use case, mostly for the SHA-256, the only use case I can think of, is for giving a warning for local editing. I can't, so you should just make it clear that that's the only use case I can think of, and I'm not sure that it's necessarily worth it.
+
+The idea is that if flume could do the SHA-256 over the pack folder, as well as the original pack definition folder, as well as the installation folder, then it could tell me. I could ensure that I'm actually running the same version and also get a warning if I've edited it. That's the only use case. It's kind of like a double-check: if somebody changed a file in the pack but didn't update the version, then it could tell me that. I suppose I could do the same. You could do the same thing with GitHub as well, but the GitHub commit will at least have moved, so we know. Even if the pack version didn't change, the commit moved, and we could do a diff in GitHub.
+
+Anyway, that's the idea. Let's stick with PAC, and this ticket looks really good. I'm very, very happy with it, so let's go ahead and build it. When that's done, or we should have just built a very simple Vitest pack or something like that. The guide there is really on Vitest configuration or setup. I want the guide to be clear that this is a thing you need to do one time in the description of the guide."
+
+Advisor packs: design approved by the human ("let's go ahead and build it"); `hold: design` removed and the ticket readied. The name stays "pack". The first pack to ship on it is fl-srjf (Vitest).

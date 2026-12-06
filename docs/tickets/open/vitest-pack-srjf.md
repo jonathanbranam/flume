@@ -17,8 +17,10 @@ A trial project asks flume to ship setup guides for common stacks as installable
 
 ## Design
 
-- **Waits for fl-j4dn**, the pack mechanism (held). When packs exist, ship a `vitest` pack whose first guide is `vitest-worktrees`, with the text below as its starting point.
-- **Until then:** nothing is built. The trial keeps its copy in `flume/workspace/guides/vitest-worktrees.md`, which passes `flume check`.
+- **Waits for fl-j4dn**, the pack mechanism (readied 2026-12-06). Build it once that lands.
+- Ship a built-in pack `vitest` (installed with `flume pack install --builtin vitest`), kept very simple: its `pack.yaml` (name `vitest`, a one-line description) and one guide, `guides/vitest-worktrees.md`, with the text in the Discussion as its starting point.
+- The guide is about Vitest configuration and setup. Its front matter `description` makes clear it is a one-time setup step for a project, e.g. "One-time setup: configure Vitest so npm test on main skips the copies of tests inside Claude worktrees under .claude/ (and the Node 25+ localStorage fix)." The guide's opening says the same.
+- **Until then:** the trial keeps its copy in `flume/workspace/guides/vitest-worktrees.md`, which passes `flume check`.
 
 ## Discussion (for reference, not authoritative)
 
@@ -88,3 +90,5 @@ test: {
 ````
 
 The human, 2026-12-06 (via aide, verbatim): "Can you read these issues that were filed by the trial project and create tickets for them?"
+
+The human, 2026-12-06 (to advisor packs, verbatim, dictated): "When that's done, or we should have just built a very simple Vitest pack or something like that. The guide there is really on Vitest configuration or setup. I want the guide to be clear that this is a thing you need to do one time in the description of the guide."
