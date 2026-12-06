@@ -4,7 +4,7 @@ title = "Handover show is read-only: viewing a note no longer marks it read; onl
 kind = "fix"
 state = "open"
 created_at = "2026-12-06T16:37:47.006Z"
-updated_at = "2026-12-06T16:37:47.081189632Z"
+updated_at = "2026-12-06T16:46:26.439001078Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "c64j"
@@ -19,3 +19,6 @@ Readied by the aide: a fix the human asked for (quote in Discussion). Left out: 
 
 ### note · external:aide · 2026-12-06T16:37:47.081Z
 readied by external:aide
+
+### note · external:orchestrator · 2026-12-06T16:46:26.439Z
+Approved (human via aide m-0672), verbatim: "I think the agent here is correct. Please make a ticket". This covers reversing fl-b6z4's 'any first read marks the note read'. Model: Haiku or small Sonnet (manager's call).

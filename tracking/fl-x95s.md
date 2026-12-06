@@ -4,7 +4,7 @@ title = "Agents register with Remote Control by default when agent management is
 kind = "feature"
 state = "open"
 created_at = "2026-12-06T16:40:00.724Z"
-updated_at = "2026-12-06T16:40:12.410342069Z"
+updated_at = "2026-12-06T16:46:26.461724395Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "x95s"
@@ -19,3 +19,6 @@ Readied by the aide: the human asked for this directly (quote in Discussion). As
 
 ### note · external:aide · 2026-12-06T16:40:12.410Z
 readied by external:aide
+
+### note · external:orchestrator · 2026-12-06T16:46:26.461Z
+Approved (human via aide m-0674), verbatim: "if agent management is on, every agent should be registered with remote control." Model: Sonnet. Runs in parallel with fl-c64j (different code).
