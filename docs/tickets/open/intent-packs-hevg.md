@@ -105,11 +105,11 @@ Before installing, flume shows what is in the pack and what it would change, and
 
 Why: a pack changes what every agent is told; the human must see and agree to that (P2), and still be able to script it.
 
-## i-ecb8 Updating replaces the pack, never the user's changes
+## i-ecb8 Updating overwrites the whole pack
 
-A pack can be updated from where it came from: flume shows what changed and replaces the installed pack with the new version. The user's own changes, kept in the layers above, are untouched.
+A pack can be updated from where it came from. An update completely overwrites the installed pack's folder with the new version: any edits made inside that folder are lost, and git history is their only backup. Flume does not look for such edits. The user's own changes belong in the workspace and project files above the packs, which an update never touches.
 
-Why: a pack improved in one place must reach every workspace and project that uses it without anyone redoing their own changes.
+Why: a pack improved in one place must reach every workspace and project that uses it, simply and predictably; changes kept in the layers above survive every update, and git already keeps whatever was overwritten.
 
 ---
 
@@ -183,6 +183,7 @@ Where each intent item in [packs](../intent/packs.md) came from. For reference o
 
 - 2026-12-05 (fl-j4dn): "I really want the packs themselves to be able to be updated. If I update it in one place and if I update the pack definition, I want to be able to go to each project or workspace that uses it and somehow update the local copy of the pack as well."
 - 2026-12-06 (fl-j4dn): "Yeah, let's include update in the MVP."
+- 2026-12-06 (fl-hevg review): "Updating the pack will completely overwrite the pack folder, so if the user has made any changes, they will be lost, and they'll be in Git history. That's the backup here." And: "If the user says, "Oh shoot, I accidentally edited my pack and didn't realize it," Flume is not responsible for doing any diffs or checking that at this point in time." (A warning about local edits is for later: fl-zmv8.)
 
 ---
 
@@ -202,3 +203,11 @@ Where each intent item in [packs](../intent/packs.md) came from. For reference o
 The human, 2026-12-06 (to advisor packs, verbatim, dictated): "Yeah, we could. No, I want to record all of these intents about packs while we're talking about it, because there are some really important things here. Yes, please include everything you've listed.
 
 Some other things to include are the enabling and the disabling. We can have things on disk that aren't actually enabled. The path is really important to me because, inside of that repo, inside of the source, I want people to be free to nest packs arbitrarily according to their own decisions. I want that captured as an explicit intent."
+
+The human, 2026-12-06 (to advisor packs, verbatim, dictated): "Under 14, I want to be explicit about how this works. I'm not sure exactly what you mean here. Updating replaces the pack whenever you're changing. Updating the pack will completely overwrite the pack folder, so if the user has made any changes, they will be lost, and they'll be in Git history. That's the backup here.
+
+If the user says, "Oh shoot, I accidentally edited my pack and didn't realize it," Flume is not responsible for doing any diffs or checking that at this point in time. You could add that to the packs later ticket.
+
+An optional sanity check for Flume would be: for Git-based pack installations, Flume could do a comparison to see if the user has any local edits and just give a warning. Tell the user, "Hey, you've edited this locally. Please either resolve these edits, remove them, or run a force command to update it." That's not something we're shipping now."
+
+Advisor packs: i-ecb8 rewritten (was "Updating replaces the pack, never the user's changes"); the local-edit warning went to fl-zmv8.

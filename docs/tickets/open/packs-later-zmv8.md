@@ -22,6 +22,7 @@ Not designed yet. The items, from the human (2026-12-06):
 - **Same-named packs.** Install two packs that share a name (someone else's `kfp` and mine) by giving one a different local name. The local folder name may differ from the name in the source. A CLI command does it; it fails when the local name exists with a different source URL.
 - **Packs as archives.** Install a pack from a tar.gz or zip file holding the same flat layout as a packs repo, so a packs-only repo can ship versioned releases.
 - **Turning parts of a pack on and off.** The whole pack is always installed, but the packs config can exclude parts of it (or select only some), e.g. skip a project pack's guide that would supersede the user's workspace guide or a workspace pack's. Terms (exclude/select, or allow/deny) to be settled.
+- **Warn about local edits before an update.** An optional check: for a pack installed from git, compare the installed folder with the recorded version and, if the user edited it, warn and stop: resolve or remove the edits, or update with force. Until then an update overwrites the folder and git history is the backup.
 - **A shortcut to the standard flume packs repo.** A short CLI option on `flume pack install` that points at the public flume packs GitHub repo, once that repo exists.
 
 ## Discussion (for reference, not authoritative)
@@ -38,3 +39,9 @@ Here are a few non-MVP needs:
 * Maybe they install a project pack, but it has a guide that would supersede their workspace file or their workspace pack. They want to just skip that from the project pack installation. That would be the use case there, and they could go either way, right? Exclude these, or only install these other ones."
 
 The human, 2026-12-06 (to advisor packs, verbatim): "Oh, I was thinking we could also have a short CLI parameter that points at the standard Flume packs GitHub repo, but that doesn't exist yet, so we can just put that in the future ticket." (Update is in fl-j4dn's MVP: "Yeah, let's include update in the MVP.")
+
+The human, 2026-12-06 (to advisor packs, verbatim, dictated): "Under 14, I want to be explicit about how this works. I'm not sure exactly what you mean here. Updating replaces the pack whenever you're changing. Updating the pack will completely overwrite the pack folder, so if the user has made any changes, they will be lost, and they'll be in Git history. That's the backup here.
+
+If the user says, "Oh shoot, I accidentally edited my pack and didn't realize it," Flume is not responsible for doing any diffs or checking that at this point in time. You could add that to the packs later ticket.
+
+An optional sanity check for Flume would be: for Git-based pack installations, Flume could do a comparison to see if the user has any local edits and just give a warning. Tell the user, "Hey, you've edited this locally. Please either resolve these edits, remove them, or run a force command to update it." That's not something we're shipping now."

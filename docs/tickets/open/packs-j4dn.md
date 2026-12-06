@@ -79,7 +79,7 @@ Without `--project`, a command acts on the workspace layer (`flume/workspace/`);
 
 - `flume pack install <source> <path> [--project P]`: `<path>` is the pack's path in the source. Fetches the source, shows what is in the pack and what it would change, and on confirmation copies the pack's folder into the layer's `packs/`, adds an entry at the end of `packs.yaml` (enabled) and commits. Logs each step as it goes, so a non-interactive run shows everything it did. With no `<path>`, lists every pack in the source, at any depth, by path.
 - `flume pack install --builtin <pack> [--project P]`: the same for a pack shipped with flume. The entry records `source: builtin` and flume's version. With no `<pack>`, lists the built-in packs.
-- `flume pack update <name> [--project P]`: fetches the pack again from the source and path in its entry (for a built-in, the installed flume), shows the diff against the installed folder, and on confirmation replaces the folder, records the new version, runs the layer check and reports what it finds, and commits.
+- `flume pack update <name> [--project P]`: fetches the pack again from the source and path in its entry (for a built-in, the installed flume), names the installed and the new version, and on confirmation completely overwrites the pack's folder, records the new version, runs the layer check and reports what it finds, and commits.
 - `flume pack remove <name> [--project P]`: on confirmation deletes the pack's folder and its entry, and commits.
 - `flume pack list [--project P] [--json]`: shows every installed pack, in order, layer by layer (workspace, then the project's when given), with enabled or disabled marked plainly, its source and version. It also flags a pack folder that `packs.yaml` doesn't list and an entry whose folder is missing. Disabled packs are always shown, so a forgotten disabled pack is easy to see.
 - `flume pack enable <name>` / `flume pack disable <name>` `[--project P]`: flip `enabled` and commit.
@@ -89,7 +89,7 @@ These are run by the human from the command line, so fetching needs only what th
 ### What needs confirming (or --force)
 
 - Installing never overwrites the user's files.
-- Confirm (or `--force`): installing a pack whose local name is already installed from the same source (it replaces the folder); a pack whose `workflow.md` replaces the whole workflow (H1 tagged `@replace`); every update (the diff is shown first; edits made inside a pack's folder are lost, which is why changes belong in the layer files above); every remove.
+- Confirm (or `--force`): installing a pack whose local name is already installed from the same source (it replaces the folder); a pack whose `workflow.md` replaces the whole workflow (H1 tagged `@replace`); every update (it overwrites the whole pack folder: edits made inside it are lost, git history is the backup, and flume does not look for them; the user's changes belong in the layer files above); every remove.
 - Refuse: a local name already installed from a different source (renaming on install is fl-zmv8).
 
 ### Principles
@@ -202,3 +202,11 @@ Oh, I was thinking we could also have a short CLI parameter that points at the s
 Advisor packs: update and remove added to the MVP commands; built-ins take the flag `--builtin` (recorded under Assumptions); the shortcut to the standard flume packs repo went to fl-zmv8.
 
 The human, 2026-12-06 (to advisor packs, verbatim, dictated), on intent: "The path is really important to me because, inside of that repo, inside of the source, I want people to be free to nest packs arbitrarily according to their own decisions. I want that captured as an explicit intent." Advisor packs: the design now finds packs at any depth and names them by path; packs inside packs, and the default local name, are recorded under Assumptions. The intent draft is fl-hevg.
+
+The human, 2026-12-06 (to advisor packs, verbatim, dictated): "Under 14, I want to be explicit about how this works. I'm not sure exactly what you mean here. Updating replaces the pack whenever you're changing. Updating the pack will completely overwrite the pack folder, so if the user has made any changes, they will be lost, and they'll be in Git history. That's the backup here.
+
+If the user says, "Oh shoot, I accidentally edited my pack and didn't realize it," Flume is not responsible for doing any diffs or checking that at this point in time. You could add that to the packs later ticket.
+
+An optional sanity check for Flume would be: for Git-based pack installations, Flume could do a comparison to see if the user has any local edits and just give a warning. Tell the user, "Hey, you've edited this locally. Please either resolve these edits, remove them, or run a force command to update it." That's not something we're shipping now."
+
+Advisor packs: update no longer shows a diff; it overwrites the folder, git history is the backup, and a local-edit warning is in fl-zmv8.
