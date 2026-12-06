@@ -105,3 +105,6 @@ tasks = [
 
 [[tier]]
 tasks = ["fl-wh4c"]
+
+[[tier]]
+tasks = ["fl-z2t6"]

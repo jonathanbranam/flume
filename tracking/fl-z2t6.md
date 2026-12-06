@@ -2,9 +2,9 @@
 id = "fl-z2t6"
 title = "Changelog like meta-notes: a dated section per version at each landing, short user-facing lines, no Unreleased list"
 kind = "chore"
-state = "open"
+state = "planned"
 created_at = "2026-12-06T16:57:20.282Z"
-updated_at = "2026-12-06T17:38:05.129528373Z"
+updated_at = "2026-12-06T17:38:29.667447909Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "z2t6"
@@ -37,3 +37,9 @@ HELD (orchestrator): waits on bridle br-39e9 (land check accepts a dated '## <ve
 
 ### note · external:aide · 2026-12-06T17:38:05.129Z
 No longer waits on br-39e9. Bridle's aide proposed, and the human agreed there (verbatim): "Flume is a Bridle project for now, and I think it should just follow these standards." Bridle's check stays; flume keeps an empty ## Unreleased, and the manager commits 'Release <version>' after each landing, renaming it to a dated section. Design updated.
+
+### note · external:orchestrator · 2026-12-06T17:38:29.654Z
+Hold lifted (orchestrator, per aide m-0694). The human, verbatim (via bridle's aide): "Yes, I think that's fine. Flume is a Bridle project for now, and I think it should just follow these standards." No longer waits on br-39e9; build from the updated Design (Unreleased lines at landing, then a 'Release <version>' commit renaming the section). Model: Haiku/small Sonnet.
+
+### note · external:orchestrator · 2026-12-06T17:38:29.667Z
+From orchestrator: fl-z2t6 hold lifted, planned and queued. Design was rewritten (Unreleased at landing + a Release commit after each landing); build from it. Quote on the thread.
