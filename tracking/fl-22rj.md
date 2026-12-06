@@ -2,11 +2,14 @@
 id = "fl-22rj"
 title = "Context reporting: flume statusline sends each agent's context use to the daemon; a handover notice at 200k and a restart at 250k"
 kind = "feature"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-05T16:10:27.539Z"
-updated_at = "2026-12-06T05:12:34.545749902Z"
+updated_at = "2026-12-06T05:20:25.863251909Z"
 created_by = "external:aide"
-watchers = ["external:aide"]
+watchers = [
+    "external:aide",
+    "agent:context",
+]
 ticket = "22rj"
 +++
 
