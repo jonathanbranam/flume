@@ -68,3 +68,4 @@
 {"actor":"external:orchestrator","at":"2026-12-06T17:15:27.398263174Z","from":"open","task":"fl-ubb3","to":"planned"}
 {"actor":"external:orchestrator","at":"2026-12-06T17:15:27.407596636Z","queue":"reprioritized"}
 {"actor":"agent:semver","at":"2026-12-06T17:20:40.435640512Z","from":"claimed","task":"fl-67cy","to":"built"}
+{"actor":"agent:manager-1","at":"2026-12-06T17:20:55.113523114Z","from":"built","task":"fl-67cy","to":"integrated"}
