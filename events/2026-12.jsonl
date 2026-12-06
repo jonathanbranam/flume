@@ -63,3 +63,4 @@
 {"actor":"external:aide","at":"2026-12-06T17:08:28.830603831Z","from":"pending","task":"fl-67cy","to":"open"}
 {"actor":"external:aide","at":"2026-12-06T17:08:28.858335835Z","from":"pending","task":"fl-ubb3","to":"open"}
 {"actor":"agent:guide-fm","at":"2026-12-06T17:12:07.121357337Z","from":"claimed","task":"fl-xsdn","to":"built"}
+{"actor":"agent:manager-1","at":"2026-12-06T17:12:46.627872577Z","from":"built","task":"fl-xsdn","to":"integrated"}
