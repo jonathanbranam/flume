@@ -2,11 +2,14 @@
 id = "fl-j4dn"
 title = "Packs: package workflows, guides, roles (later skills) to share, install into a workspace or project, and update"
 kind = "feature"
-state = "open"
+state = "claimed"
 created_at = "2026-12-05T13:46:38.698Z"
-updated_at = "2026-12-06T18:10:18.352636412Z"
+updated_at = "2026-12-06T18:17:19.255297306Z"
 created_by = "external:aide"
-watchers = ["external:aide"]
+watchers = [
+    "external:aide",
+    "agent:packs",
+]
 ticket = "j4dn"
 +++
 
@@ -28,3 +31,9 @@ human via advisor packs: design approved and readied, 2026-12-06: "this ticket l
 
 ### note · external:orchestrator · 2026-12-06T18:10:18.352Z
 kind: research -> feature
+
+### note · external:orchestrator · 2026-12-06T18:17:03.612Z
+orchestrator: planned, split in two so each fits one worker. THIS ticket builds packs as layers: packs/ folders and packs.yaml in the workspace and project layers, merge order (base, workspace packs, workspace, project packs, project), enabled, layer-check errors for packs (incl. unlisted folders / missing folders), and flume pack list / enable / disable. Tests can lay pack folders down by hand. NOT here: install, update, remove, fetching, --builtin: those are fl-z6bp (blocked by this). Model: Sonnet. Design section of this ticket is the spec; fl-zmv8 items out of scope. Queue: j4dn, then z6bp, then fl-srjf.
+
+### note · external:orchestrator · 2026-12-06T18:17:03.626Z
+From orchestrator: fl-j4dn, fl-z6bp, fl-srjf planned and queued in that order (human's go via advisor packs is on fl-j4dn's thread; needed at work soon). fl-j4dn scope narrowed by comment: layers + packs.yaml + list/enable/disable; Sonnet. Start it.

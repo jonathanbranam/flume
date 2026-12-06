@@ -87,3 +87,9 @@
 {"actor":"external:advisor/packs","at":"2026-12-06T18:09:00.580176564Z","from":"pending","task":"fl-srjf","to":"open"}
 {"actor":"human","at":"2026-12-06T18:10:03.050Z","from":"","task":"fl-z6bp","to":"pending"}
 {"actor":"external:orchestrator","at":"2026-12-06T18:10:12.488835160Z","from":"pending","task":"fl-z6bp","to":"open"}
+{"actor":"external:orchestrator","at":"2026-12-06T18:16:57.525116802Z","from":"open","task":"fl-j4dn","to":"planned"}
+{"actor":"external:orchestrator","at":"2026-12-06T18:16:57.537579719Z","from":"open","task":"fl-z6bp","to":"planned"}
+{"actor":"external:orchestrator","at":"2026-12-06T18:16:57.547210548Z","from":"open","task":"fl-srjf","to":"planned"}
+{"actor":"external:orchestrator","at":"2026-12-06T18:16:57.555851029Z","queue":"reprioritized"}
+{"actor":"external:orchestrator","at":"2026-12-06T18:16:57.566512964Z","queue":"reprioritized"}
+{"actor":"external:orchestrator","at":"2026-12-06T18:16:57.575979531Z","queue":"reprioritized"}
