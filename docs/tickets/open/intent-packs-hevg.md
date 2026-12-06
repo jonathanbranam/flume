@@ -71,7 +71,7 @@ Why: packs are published publicly (an open repository taking contributions) and 
 
 ## i-50af An installed pack is a committed copy
 
-Installing a pack copies it into the tasks repository and commits it, recording where it came from and which version.
+Installing a pack copies it into the tasks repository and commits it, recording where it came from and exactly which version: for a git source, the commit, the branch or tag it was installed from, and the pack's own version number when it has one. A pack can be installed from any branch or tag, so a tagged version can be installed by its tag.
 
 Why: the agents' instructions are then plain files in git that work with no fetching (P6), and the record of source and version is what makes an update possible.
 
@@ -156,6 +156,8 @@ Where each intent item in [packs](../intent/packs.md) came from. For reference o
 ## i-50af An installed pack is a committed copy
 
 - 2026-12-06 (fl-j4dn): agreed with advisor's first proposal ("Agree with this. In terms of MVP, I think this is very close."), which installs a pack by copying it whole into the tasks repository, recording its source and version, and committing.
+- 2026-12-06 (fl-hevg review): ""Installed pack" is a committed copy with its source and version recorded. Is that what you mean? If so, then yes, definitely."
+- 2026-12-06 (fl-hevg review): "I think for Git-based packs, I like having the commit SHA and a version if there's a version number." And: "if there's a Git tag at the same version, then we should be able to install that?" And: "we should be able to install a pack from a branch or a tag, and that should be recorded in the packs.yaml file."
 
 ## i-e171 A pack can be installed but off
 
@@ -194,7 +196,6 @@ Where each intent item in [packs](../intent/packs.md) came from. For reference o
 
 ### Open for the human
 
-- i-50af rests on general agreement with the first proposal; no words of the human's on copying versus referencing a pack specifically.
 - docs/intent/ does not exist yet; if this lands before the agents intent (fl-acpm), packs.md is flume's first intent file.
 - The layers intent (fl-e9dc) should list packs among the layers once both are approved.
 
@@ -211,3 +212,11 @@ If the user says, "Oh shoot, I accidentally edited my pack and didn't realize it
 An optional sanity check for Flume would be: for Git-based pack installations, Flume could do a comparison to see if the user has any local edits and just give a warning. Tell the user, "Hey, you've edited this locally. Please either resolve these edits, remove them, or run a force command to update it." That's not something we're shipping now."
 
 Advisor packs: i-ecb8 rewritten (was "Updating replaces the pack, never the user's changes"); the local-edit warning went to fl-zmv8.
+
+The human, 2026-12-06 (to advisor packs, verbatim, dictated): "I'm not sure what item 8 is that you asked about. "Installed pack" is a committed copy with its source and version recorded. Is that what you mean? If so, then yes, definitely.
+
+I think for Git-based packs, I like having the commit SHA and a version if there's a version number. I don't know. Not sure how to do that. Are we, if there's a Git tag at the same version, then we should be able to install that?
+
+Also, something that's free, we could do it now. If it's not free, add it to packs later, but we should be able to install a pack from a branch or a tag, and that should be recorded in the packs.yaml file."
+
+Advisor packs: i-50af confirmed and extended with the commit, branch or tag and version; its open point removed.

@@ -53,21 +53,28 @@ Being worked out with the human; still `hold: design`. What is below is agreed u
 
 ### packs.yaml
 
-One list per layer; its order is the merge order. Each entry records the pack's local name, where it came from and whether it is on:
+One list per layer; its order is the merge order. Each entry records the pack's local name, where it came from, which version and whether it is on:
 
 ```yaml
 # Later packs override earlier ones.
 packs:
   - name: kubernetes
     source: https://github.com/you/flume-packs-k8s
-    path: kubernetes        # the pack's folder in the source
-    version: 3f2a91c        # the source's commit (and tag, if any)
+    path: cloud/kubernetes  # the pack's folder in the source
+    ref: v1.4.0             # the branch or tag installed from, if one was given
+    commit: 3f2a91c...      # the full commit SHA installed
+    version: 1.4.0          # the version in the pack's own pack.yaml, if it has one
   - name: kubeflow
     source: https://github.com/you/flume-packs-k8s
-    path: kubeflow
-    version: 3f2a91c
+    path: cloud/kubeflow
+    ref: main
+    commit: 3f2a91c...
     enabled: false
 ```
+
+- `ref` is the branch or tag the human asked for; with none, the source's default branch is used and `ref` is left out. A tag is how a version is installed (e.g. tag `v1.4.0`); a tag versions the whole source, so a source with many packs may tag per pack (`kubeflow-v1.4.0`) as its authors choose.
+- `commit` is always recorded for a git source. A local folder source has no `ref` or `commit`.
+- `version` is copied from the pack's own `pack.yaml` when it has one; flume does not check it against the tag.
 
 - `enabled` defaults to true. A disabled pack's folder stays on disk, so a pack can be fetched, explored and turned off without deleting it.
 - The human may edit the file by hand; the CLI edits it too.
@@ -77,9 +84,9 @@ packs:
 
 Without `--project`, a command acts on the workspace layer (`flume/workspace/`); with `--project P`, on that project's layer, as `flume workflow install` does. None needs the daemon; each change is one commit in the tasks repo; nothing is pushed.
 
-- `flume pack install <source> <path> [--project P]`: `<path>` is the pack's path in the source. Fetches the source, shows what is in the pack and what it would change, and on confirmation copies the pack's folder into the layer's `packs/`, adds an entry at the end of `packs.yaml` (enabled) and commits. Logs each step as it goes, so a non-interactive run shows everything it did. With no `<path>`, lists every pack in the source, at any depth, by path.
+- `flume pack install <source> <path> [--ref <branch-or-tag>] [--project P]`: `<path>` is the pack's path in the source; `--ref` installs from that branch or tag (git sources only). Fetches the source, shows what is in the pack and what it would change, and on confirmation copies the pack's folder into the layer's `packs/`, adds an entry at the end of `packs.yaml` (enabled) and commits. Logs each step as it goes, so a non-interactive run shows everything it did. With no `<path>`, lists every pack in the source, at any depth, by path.
 - `flume pack install --builtin <pack> [--project P]`: the same for a pack shipped with flume. The entry records `source: builtin` and flume's version. With no `<pack>`, lists the built-in packs.
-- `flume pack update <name> [--project P]`: fetches the pack again from the source and path in its entry (for a built-in, the installed flume), names the installed and the new version, and on confirmation completely overwrites the pack's folder, records the new version, runs the layer check and reports what it finds, and commits.
+- `flume pack update <name> [--project P]`: fetches the pack again from the source, path and `ref` in its entry (a branch gives its latest commit; a tag gives what the tag points at; for a built-in, the installed flume), or from `--ref <branch-or-tag>` to move to another branch or tag (recorded as the new `ref`), names the installed and the new commit and version, and on confirmation completely overwrites the pack's folder, records the new version, runs the layer check and reports what it finds, and commits.
 - `flume pack remove <name> [--project P]`: on confirmation deletes the pack's folder and its entry, and commits.
 - `flume pack list [--project P] [--json]`: shows every installed pack, in order, layer by layer (workspace, then the project's when given), with enabled or disabled marked plainly, its source and version. It also flags a pack folder that `packs.yaml` doesn't list and an entry whose folder is missing. Disabled packs are always shown, so a forgotten disabled pack is easy to see.
 - `flume pack enable <name>` / `flume pack disable <name>` `[--project P]`: flip `enabled` and commit.
@@ -210,3 +217,11 @@ If the user says, "Oh shoot, I accidentally edited my pack and didn't realize it
 An optional sanity check for Flume would be: for Git-based pack installations, Flume could do a comparison to see if the user has any local edits and just give a warning. Tell the user, "Hey, you've edited this locally. Please either resolve these edits, remove them, or run a force command to update it." That's not something we're shipping now."
 
 Advisor packs: update no longer shows a diff; it overwrites the folder, git history is the backup, and a local-edit warning is in fl-zmv8.
+
+The human, 2026-12-06 (to advisor packs, verbatim, dictated): "I'm not sure what item 8 is that you asked about. "Installed pack" is a committed copy with its source and version recorded. Is that what you mean? If so, then yes, definitely.
+
+I think for Git-based packs, I like having the commit SHA and a version if there's a version number. I don't know. Not sure how to do that. Are we, if there's a Git tag at the same version, then we should be able to install that?
+
+Also, something that's free, we could do it now. If it's not free, add it to packs later, but we should be able to install a pack from a branch or a tag, and that should be recorded in the packs.yaml file."
+
+Advisor packs: entries now record `ref` (branch or tag, when given), `commit` (always, for git) and `version` (from the pack's own pack.yaml); install and update take `--ref`. It costs next to nothing (git fetches a branch or a tag the same way), so it is in the MVP.
