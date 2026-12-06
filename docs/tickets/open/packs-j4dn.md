@@ -1,6 +1,6 @@
 ---
 id: fl-j4dn
-title: "Packs: package workflows, guides, roles (later skills) to share, install into a workspace or project, and update"
+title: "Packs (design): package workflows, guides, roles (later skills) to share, install into a workspace or project, and update"
 kind: feature
 created: 2026-12-05
 created_by: external:aide
@@ -8,18 +8,20 @@ repos: [flume]
 changes: []
 specs: []
 blocked_by: []
-related: []
+related: [fl-srjf]
+hold: design
 ---
 
 ## The ask
 
-Define, before building anything, a way to package related flume documents (workflows, guides, roles, agents, and later skills: anything flume can ship or configure) as a shareable unit. People can see what is in one, install it into a workspace or a project, and later update it. The working name is "pack". The name is open, and the human also wants fun flume-themed names for flume's modular parts. This matters for the human's job.
+A design, worked out with the human and the packs advisor (`advisor/packs`), before building anything. Wanted soon: the human needs it at work almost at once. Define a way to package related flume documents (workflows, guides, roles, agents, and later skills: anything flume can ship or configure) as a shareable unit. People can see what is in one, install it into a workspace or a project, and later update it. The name is "pack" for now; it can be renamed later. Flume-themed names for flume's parts are collected in [docs/design/names.md](../../design/names.md) (for reference). This matters for the human's job.
 
 ## Design
 
-### What the research delivers
+Not agreed yet: the design is being worked out with the human. Until then this section lists what the design must settle.
 
-- the name, plus flume-themed names for flume's other parts;
+### What the design settles
+
 - what a pack is on disk, and where it comes from (a git repo? a folder?);
 - how installing works:
   - show what's in the pack and let the user choose;
@@ -61,3 +63,5 @@ If we install a pack, it could overwrite the workflows. It could overwrite guide
 I should talk about the use case, really. The main thing here is that at work, I have a bunch of Kubeflow projects, and maybe all of those need a pack related to how to use Kubeflow. It gets even more nuanced because I have a project that uses an internal library we've developed at work on top of Kubeflow, so I need guides, mostly associated with that. I also definitely want packs of guides to be incredibly useful.
 
 The other piece that is really important here is having those packs be updatable in the future. We could build it in a simple way to begin with, but I really want the packs themselves to be able to be updated. If I update it in one place and if I update the pack definition, I want to be able to go to each project or workspace that uses it and somehow update the local copy of the pack as well. That's an advanced thing that could come later after we make sure that packs work."
+
+The human, 2026-12-06 (via aide, verbatim, dictated): "Let's talk about packs because this is something we need. We've discovered we need it soon, and I know I need it at work pretty much immediately. We'll just name packs for now. We can rename it later. What I'm looking for in this ticket, J4DN, is a design. I don't want a research ticket. Let's change this to an actual design ticket and work out the design together." And: an advisor named packs works on it with the human; the naming document is linked from this ticket for reference.
