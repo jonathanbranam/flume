@@ -2,8 +2,3 @@
 task = "fl-x95s"
 claimed_by = "agent:remote-control"
 claimed_at = "2026-12-06T16:53:47.471985036Z"
-
-[[claim]]
-task = "fl-c64j"
-claimed_by = "agent:show-readonly"
-claimed_at = "2026-12-06T16:53:41.207807002Z"
