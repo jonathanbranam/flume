@@ -96,3 +96,4 @@
 {"actor":"agent:packs","at":"2026-12-06T18:20:44.016542622Z","from":"claimed","task":"fl-j4dn","to":"built"}
 {"actor":"agent:manager-1","at":"2026-12-06T18:21:08.860510391Z","from":"built","task":"fl-j4dn","to":"integrated"}
 {"actor":"agent:pack-install","at":"2026-12-06T18:25:22.673579797Z","from":"claimed","task":"fl-z6bp","to":"built"}
+{"actor":"agent:manager-1","at":"2026-12-06T18:25:36.089905819Z","from":"built","task":"fl-z6bp","to":"integrated"}
