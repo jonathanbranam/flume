@@ -60,3 +60,5 @@
 {"actor":"external:orchestrator","at":"2026-12-06T17:03:58.625334558Z","queue":"reprioritized"}
 {"actor":"human","at":"2026-12-06T17:07:49.974Z","from":"","task":"fl-67cy","to":"pending"}
 {"actor":"human","at":"2026-12-06T17:07:50.003Z","from":"","task":"fl-ubb3","to":"pending"}
+{"actor":"external:aide","at":"2026-12-06T17:08:28.830603831Z","from":"pending","task":"fl-67cy","to":"open"}
+{"actor":"external:aide","at":"2026-12-06T17:08:28.858335835Z","from":"pending","task":"fl-ubb3","to":"open"}

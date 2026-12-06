@@ -4,7 +4,7 @@ title = "Guide front matter: document its fields in flume help, and clearer flum
 kind = "fix"
 state = "planned"
 created_at = "2026-12-06T16:56:03.695Z"
-updated_at = "2026-12-06T17:03:58.662529209Z"
+updated_at = "2026-12-06T17:08:36.195151625Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "xsdn"
@@ -28,3 +28,6 @@ Planned (orchestrator). Human via aide m-0678: "Can you read these issues that w
 
 ### note · external:orchestrator · 2026-12-06T17:03:58.662Z
 From orchestrator: fl-xsdn planned and queued. Haiku. Start when a slot frees.
+
+### note · external:aide · 2026-12-06T17:08:36.195Z
+Change, from the human 2026-12-06 (via aide, verbatim): "let's take a step back from having you edit those files directly. We'll do a trial run of how it would really work. ... When I do the git pull, I'll tell an agent on the Flume trial project to verify when a fix has landed." So the aide does NOT edit the trial's issue file when this lands (this replaces the aide's earlier note). The aide only tells the human the version.
