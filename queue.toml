@@ -96,3 +96,9 @@ tasks = [
 
 [[tier]]
 tasks = ["fl-xsdn"]
+
+[[tier]]
+tasks = [
+    "fl-67cy",
+    "fl-ubb3",
+]
