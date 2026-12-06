@@ -1,1 +1,4 @@
-claim = []
+[[claim]]
+task = "fl-z6bp"
+claimed_by = "agent:pack-install"
+claimed_at = "2026-12-06T18:21:35.438685617Z"
