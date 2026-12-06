@@ -77,3 +77,4 @@
 {"actor":"external:orchestrator","at":"2026-12-06T17:31:26.163052750Z","queue":"reprioritized"}
 {"actor":"agent:slow-tests","at":"2026-12-06T17:33:55.480030131Z","from":"claimed","task":"fl-wh4c","to":"built"}
 {"actor":"agent:manager-1","at":"2026-12-06T17:34:12.780255646Z","from":"built","task":"fl-wh4c","to":"integrated"}
+{"actor":"human","at":"2026-12-06T17:35:03.310Z","from":"","task":"fl-zmv8","to":"pending"}
