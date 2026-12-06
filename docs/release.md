@@ -60,8 +60,10 @@ Spec: `design/specs/agent.md`.
 
 ## Bug reports
 
-`flume bug` prints a template that starts with the version line. Fill it in and email it; the
-version and commit say which code produced the bug. See `design/specs/releases.md`.
+`flume bug` prints a template that starts with front matter: `found_in` holds the release that
+produced the bug, and `flume --version` gives the commit too. Fill it in and email it; the project
+that files the issue keeps the file and updates its front matter as flume answers. See
+`design/specs/releases.md`.
 
 ## Deferred
 

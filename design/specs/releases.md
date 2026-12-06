@@ -32,15 +32,37 @@ The release is the version number of the checkout. The commit is the short git c
 
 ### Requirement: bug report template  {#r-4221}
 
-When the user runs "flume bug", flume SHALL print a bug-report template to standard output and exit with code 0, and the template SHALL contain the same version line that "flume --version" prints, and empty sections for the command run, the expected behaviour and the actual behaviour.
+When the user runs "flume bug", flume SHALL print a bug-report template to standard output and exit with code 0. The template SHALL begin with a front matter block between two lines of three dashes, with the fields title, kind, status, filed_with, task, found_in and fixed_in, in that order; found_in SHALL hold the release number that "flume --version" prints. The template SHALL have empty sections for the command run, the expected behaviour and the actual behaviour, and SHALL NOT contain a version line. After the template, flume SHALL print a note that the project filing the issue owns its copy of the template and how to keep it up to date; "flume bug --help" SHALL print the same note.
 
-#### Scenario: template has the version line  {#s-e49f}
+#### Scenario: template has the front matter  {#s-4e20}
 
 *Verification*: **executable**
 
 - **GIVEN** flume runs from a git checkout
 - **WHEN** the user runs flume with the argument bug
-- **THEN** the output contains the line printed by flume --version
+- **THEN** the output begins with a line that is three dashes
+- **AND** the front matter has the fields title, kind, status, filed_with, task, found_in and fixed_in, in that order
+- **AND** the field filed_with is flume
+- **AND** the field found_in is the release number that flume --version prints
+- **AND** the exit code is 0
+
+#### Scenario: template has no version line  {#s-d061}
+
+*Verification*: **executable**
+
+- **GIVEN** any checkout
+- **WHEN** the user runs flume with the argument bug
+- **THEN** no line of the output starts with the word Version
+
+#### Scenario: bug note explains the front matter  {#s-b02a}
+
+*Verification*: **executable**
+
+- **GIVEN** any checkout
+- **WHEN** the user runs flume with the arguments bug and --help
+- **THEN** the output says the project that files the issue owns the file
+- **AND** the output says to set task when flume answers with its ticket ID
+- **AND** the output says to set fixed_in and status to fixed from flume's CHANGELOG
 - **AND** the exit code is 0
 
 #### Scenario: template has sections to fill in  {#s-31d3}

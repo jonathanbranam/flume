@@ -162,7 +162,7 @@ flume roadmap check     # links to no task, resolved tasks listed as upcoming
 ## Getting help
 
 `flume --help` lists every command; `flume help` lists these guides; `flume bug` prints a
-bug-report template with the version line to paste into an email.
+bug-report template with front matter (its `found_in` is the release) to paste into an email.
 
 ## Agent session management (opt-in)
 

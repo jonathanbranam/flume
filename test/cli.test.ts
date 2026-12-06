@@ -80,9 +80,26 @@ describe("flume releases specs", () => {
     }
   });
 
-  it("s-e49f bug template has the version line", () => {
-    const line = run("--version").trimEnd();
-    expect(run("bug")).toContain(`Version: ${line}\n`);
+  it("s-4e20 bug template begins with front matter holding the release", () => {
+    const out = run("bug");
+    const fields = ["title", "kind", "status", "filed_with", "task", "found_in", "fixed_in"];
+    const block = out.split("---\n")[1] ?? "";
+    expect(out.startsWith("---\n")).toBe(true);
+    expect(block.split("\n").map((l) => l.split(":")[0])).toEqual([...fields, ""]);
+    expect(out).toContain("filed_with: flume\n");
+    expect(out).toContain(`found_in: ${pkgVersion}\n`);
+  });
+
+  it("s-d061 bug template has no version line", () => {
+    expect(run("bug")).not.toMatch(/^Version:/m);
+  });
+
+  it("s-b02a bug note explains the front matter, also in --help", () => {
+    for (const out of [run("bug"), run("bug", "--help")]) {
+      expect(out).toContain("the project that files the issue owns it");
+      expect(out).toContain("flume answers with its ticket ID, set task");
+      expect(out).toContain("set fixed_in to that version");
+    }
   });
 
   it("s-7662 version as a command is unknown", () => {

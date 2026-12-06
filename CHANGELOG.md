@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- 0.0.11 (fl-ubb3): `flume bug` prints the template with front matter on top (title, kind, status, filed_with, task, found_in filled with this release, fixed_in) and no `Version:` line. A note under the template, also in `flume bug --help`, explains that the project filing the issue owns the file: keep it in the repo, set `task` when flume answers, and set `fixed_in` and `status: fixed` from flume's CHANGELOG, then verify. Specs: `design/specs/releases.md`.
 - 0.0.10 (fl-xsdn): `flume check` says `front matter is empty (needs name, description)` for an empty `---` block and `front matter field name missing` for a guide with no `name` (no more `undefined`). `flume help usage` has a "Guide front matter" section (name and description, both required; an overlay needs its own front matter today), and `flume help setup` points to it. Specs: `design/specs/cli.md`.
 - 0.0.6 (fl-jhcr): an agent is running when the launcher it recorded is alive: `flume agent` records its own process ID and start time in the entry (`launcher_pid`, `launcher_start`) and clears them when claude exits. `agent list` and `show` LIVE (`yes` or `no`, also outside tmux), the launch refusal, `start`, `stop` and `restart` all use that one check, never a process name, so a pane showing `node` no longer looks stopped. `start` and `restart` type only into the agent's registered pane when its own process has no children (not into vim or a server), and open a new window only with `--new-window`; otherwise they explain and exit 1. Specs: `design/specs/agent.md`, `api.md`.
 

@@ -1,11 +1,31 @@
 import { Command } from "@commander-js/extra-typings";
-import { version } from "./version.ts";
+import { packageVersion } from "./version.ts";
 
-/** A bug-report template, ready to paste into an email. */
+/**
+ * The note that tells the filing project what the front matter is for. It is printed under the
+ * template and in `flume bug --help`; it is not part of the report.
+ */
+export const BUG_NOTE = `About this file: the project that files the issue owns it.
+- Keep this file in your repo, for example docs/issues/<slug>.md, and send its text to flume.
+- When flume answers with its ticket ID, set task.
+- When flume's CHANGELOG names that ticket under a version, set fixed_in to that version and
+  status to fixed.
+- Check the fix on that version. Then set status to verified, or delete the file.
+Flume never edits your copy.`;
+
+/** A bug-report template, ready to paste into an email, with its front matter filled in. */
 export function bugTemplate(): string {
-  return `Flume bug report
+  return `---
+title: "Bug: <one line>"
+kind: bug                # bug or feature
+status: submitted        # submitted -> fixed -> verified (then delete this file)
+filed_with: flume
+task:                    # flume's ticket ID, once flume answers with it
+found_in: ${packageVersion()}
+fixed_in:                # the flume version that fixes it, from flume's CHANGELOG
+---
 
-Version: ${version()}
+Flume bug report
 
 ## Command
 
@@ -25,7 +45,8 @@ Version: ${version()}
 export function bugCommand(): Command {
   return new Command("bug")
     .description("print a bug-report template to paste into an email")
+    .addHelpText("after", `\n${BUG_NOTE}`)
     .action(() => {
-      process.stdout.write(bugTemplate());
+      process.stdout.write(`${bugTemplate()}\n${BUG_NOTE}\n`);
     });
 }

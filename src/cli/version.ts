@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 const root = new URL("../../", import.meta.url);
 
-function packageVersion(): string {
+export function packageVersion(): string {
   const pkg = JSON.parse(readFileSync(new URL("package.json", root), "utf8")) as {
     version: string;
   };
