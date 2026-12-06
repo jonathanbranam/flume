@@ -1,6 +1,6 @@
 ---
 id: fl-jjhh
-title: Guides from an enabled pack are not listed, printed or primed; flume guide <name> exits 0 when there is no such guide
+title: Files from an enabled pack (guides, roles, templates, workflow parts) are not found by listing, printing or prime; a missing name exits 0
 kind: bug
 created: 2026-12-06
 created_by: external:aide
