@@ -2,9 +2,9 @@
 id = "fl-jhcr"
 title = "Agent liveness from the launcher's process, not the pane's command; agents stay in their registered pane, no new windows unless asked"
 kind = "bug"
-state = "claimed"
+state = "integrated"
 created_at = "2026-12-06T16:14:51.084Z"
-updated_at = "2026-12-06T16:23:12.690648245Z"
+updated_at = "2026-12-06T16:27:49.705893658Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -12,6 +12,9 @@ watchers = [
 ]
 priority = "high"
 priority_at = "2026-12-06T16:14:51.154051373Z"
+branch = "bridle/liveness"
+commit = "e799c104ffcd80aab98a56820e8bd1cd2da99e9a"
+summary = 'Running is now the recorded launcher process being alive with a matching start time (core/agents.ts: processStart, isRunning, setLauncher, clearLauncher). `flume agent` records its pid and start in the entry and clears them when claude exits. One check serves list/show LIVE (yes/no), the launch refusal, start, stop and restart. start/restart type only into the registered pane when its pane_pid has no children, and open a window only with --new-window (API new_window); otherwise exit 1 with an explanation. Specs agent.md and api.md updated in place (3 new scenarios); tests use real fake processes (test/fake-process.ts) and a fake tmux. Version 0.0.6. Caveat: LIVE "other"/empty dropped; see ticket thread for decisions.'
 ticket = "jhcr"
 +++
 
@@ -45,3 +48,24 @@ Hold lifted (orchestrator, per aide m-0669). The human, verbatim: "Yes I think (
 
 ### note · external:orchestrator · 2026-12-06T16:22:54.195Z
 From orchestrator: hold lifted. fl-jhcr (tier 1, Sonnet) and fl-3ubu (tier 2, blocked by fl-jhcr) are planned and queued. The Design on fl-jhcr was rewritten with the human's chosen approach (launcher pid + start time); build from it. Start fl-jhcr now.
+
+### note · agent:liveness · 2026-12-06T16:27:24.877Z
+Decisions (fl-jhcr, worker liveness):
+- Process start time: `ps -o lstart= -p <pid>` with LC_ALL=C (same on Linux and macOS; second resolution, enough to catch a reused pid). Chosen over /proc/<pid>/stat (Linux only).
+- "Pane is at its shell": tmux #{pane_pid} has no child processes (`ps -A -o pid= -o ppid=`, portable). No shell-name list. If ps fails it assumes busy, so nothing is typed. The typingRefusal screen guard still runs after it.
+- LIVE is now yes/no only: "other" and the empty/null case are gone, since the answer no longer depends on tmux or the pane's tag. `agent show` gains `live`.
+- Launch refusal: refuses when the recorded launcher is alive and is not the launching process; --force still overrides. Clearing the record on exit only clears when the pid is still ours, so a forced second launch is not erased by the first exiting.
+- API: POST start/restart body {"new_window": true} is the opt-in; CLI --new-window on start and restart.
+- restart waits for the launcher to exit (not for a pane name), then up to ~20s for the pane to have no children, then types the launch.
+
+### note · agent:liveness · 2026-12-06T16:27:26.449Z
+built: d914041 (branch bridle/liveness)
+
+### note · agent:liveness · 2026-12-06T16:27:28.414Z
+done: liveness from launcher pid + start time (ps lstart), one shared check; start/restart type only into registered pane when pane_pid has no children, new window only with --new-window; just check exit 0, 330 tests, version 0.0.6; d914041. Decisions on the ticket thread (LIVE is now yes/no only).
+
+### note · agent:manager-1 · 2026-12-06T16:27:49.693Z
+integrated: e799c104ffcd80aab98a56820e8bd1cd2da99e9a (branch bridle/liveness)
+
+### note · agent:manager-1 · 2026-12-06T16:27:49.705Z
+ticket file moved to docs/tickets/resolved/liveness-node-jhcr.md
