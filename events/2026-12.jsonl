@@ -82,3 +82,4 @@
 {"actor":"external:orchestrator","at":"2026-12-06T17:38:29.637905614Z","queue":"reprioritized"}
 {"actor":"agent:changelog","at":"2026-12-06T17:41:04.865014621Z","from":"claimed","task":"fl-z2t6","to":"built"}
 {"actor":"agent:manager-1","at":"2026-12-06T17:41:21.580563735Z","from":"built","task":"fl-z2t6","to":"integrated"}
+{"actor":"human","at":"2026-12-06T17:54:26.352Z","from":"","task":"fl-hevg","to":"pending"}
