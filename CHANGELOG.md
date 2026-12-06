@@ -12,6 +12,10 @@
 
 - Changed: the changelog has a dated section per version with short user-facing lines (fl-z2t6)
 
+### Internal
+
+- Internal: packs intent and provenance in docs/intent/packs.md (fl-hevg)
+
 ## 0.0.11 - 2026-12-06
 
 - Fixed: `flume bug` prints the template with front matter on top, and says that the project filing the issue owns the file and updates it from this changelog (fl-ubb3)
