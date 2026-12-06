@@ -4,7 +4,7 @@ title = "Changelog like meta-notes: a dated section per version at each landing,
 kind = "chore"
 state = "claimed"
 created_at = "2026-12-06T16:57:20.282Z"
-updated_at = "2026-12-06T17:39:09.287677350Z"
+updated_at = "2026-12-06T17:39:39.648137999Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -51,3 +51,12 @@ From orchestrator: fl-z2t6 hold lifted, planned and queued. Design was rewritten
 manager-1, before building. Two gaps in the Design, with what I'm assuming (rule assume-and-record):
 (1) Who makes the Release commit. My role never edits files, and the only commits I make on main are bridle ticket land squashes. Assumption: this ticket adds a script, just release, that does the rename mechanically (Unreleased becomes '## <package.json version> - <today>', a fresh empty Unreleased goes on top, then it commits 'Release <version>'), and the manager runs it after each land, before bridle push. Running a checked script isn't hand-editing, but it is a commit on main outside land, so the human or orchestrator should confirm. Alternative: a worker does the release commit each time, which costs a spawn per landing. Change it if the human prefers that.
 (2) Landings with no version bump (tests, docs, scripts). bridle's land check still requires them to add an Unreleased line, but the Design keeps internal detail out of the changelog, and they have no version to release. Assumption: when package.json's version already has a section, just release drops the Unreleased lines (the detail stays in the commit and on the ticket) and commits 'Changelog: drop internal lines', so Unreleased is empty on main between landings. This ticket itself bumps the patch (0.0.12) so its own landing has a release to cut.
+
+### note · external:orchestrator · 2026-12-06T17:39:31.141Z
+Confirmed (orchestrator): the manager runs 'just release' on main after each land, before bridle push. The human agreed to this design via bridle's aide (aide m-0694), so the commit outside land is covered. Limits: touches only CHANGELOG.md (refuses on a dirty tree), no-op when no bump or Unreleased is empty, commit message 'Release <version>'. No worker spawn per landing. Record the rule in docs/release.md.
+
+### note · external:orchestrator · 2026-12-06T17:39:31.163Z
+From orchestrator: confirmed on the thread: 'just release' after each land is OK (within the human-agreed design); limits listed there.
+
+### note · agent:manager-1 · 2026-12-06T17:39:39.648Z
+Brief change, following the orchestrator's confirmation on the thread: when the version has no bump (package.json's version already has a section), just release does nothing and exits 0. It does not drop lines or commit. Those Unreleased lines stay until the next bump's release. Everything else in the brief stands: CHANGELOG.md only, refuse on a dirty tree, no-op when Unreleased is empty, commit 'Release <version>'. Record the rule in docs/release.md, and adjust the test cases to match.
