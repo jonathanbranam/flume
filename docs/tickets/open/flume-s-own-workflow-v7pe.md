@@ -32,6 +32,17 @@ Write the instructions flume agents need to develop flume with flume instead of 
 - **Rules carried over from bridle:** only the ones flume's development still needs. Candidates: read-the-principles, ticket-layout, cli-json-output, assume-and-record, ready-without-asking, no-kill-by-name, no-whole-disk-search, no-case-colliding-paths. Rules about bridle's own machinery (queues, the gateway, mail) stay out.
 - Each file follows the layer rules (`flume help usage`, "Changing the workflow"). `flume check` and `flume preview` must pass on them.
 
+### The aide as bridge
+
+- The human's aide stays a bridle session. It relays between bridle (the human, other projects, mail) and flume agents over Claude Code messaging. The messaging guide says so: a flume agent reaches the human through the aide's session (`aide-flume` in ListAgents), and the aide carries the answer back.
+- The aide uses the flume CLI as agent `aide` (`AGENT_NAME=aide`) to read and file tasks.
+- A project note for the aide (`.bridle/roles/aide.md`) describes the bridge.
+
+### Reading in the bridle gateway
+
+- Requirement: the human can read every flume document, tasks included, in the bridle gateway (on the phone or remotely). Commenting and tickets in the gateway need not work.
+- How: flume's tasks live in the flume repo, in its flume root (`flume/`, set up by ticket 3), so the gateway's document pages show them with no code.
+
 ## Discussion (for reference, not authoritative)
 
 Drafted by the aide, 2026-12-05, from the dogfooding research. The human asked to be walked through tickets 1 to 3 in order. They approved ticket 1 (fl-b6z4) and asked: "After that's done, then show me the next ticket in order and link me to it in the UI."
@@ -46,3 +57,5 @@ Open points for the human:
 - Whether flume keeps a separate advisor role, or only manager and worker plus the human.
 
 The human, 2026-12-05 (via aide, verbatim), choosing messaging option B (Claude Code's own) over A (bridle messaging) and C (bridle keeps running the agents): "Yeah, I definitely want to do B because otherwise we're relying way too much on bridle."
+
+The human, 2026-12-06 (via aide, verbatim), agreeing that flume's tasks live inside the flume repo so the bridle gateway shows them: "Yes agree on 2 as well where flume tickets live." The bridge (the aide relaying between bridle and flume agents) is what the human asked for on 2026-12-05.
