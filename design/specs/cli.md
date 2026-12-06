@@ -626,3 +626,12 @@ When the user runs "flume statusline --help", flume SHALL describe the command a
 - **GIVEN** nothing
 - **WHEN** the user runs flume help setup
 - **THEN** the output holds "flume statusline" and "statusLine" and the exit code is 0
+
+### Requirement: A name asked for that does not exist  {#r-5f3a}
+When flume guide NAME or flume prime --role ROLE is run and no layer (base, packs, workspace or project) has a file of that name, flume SHALL print flume: no guide NAME (or flume: no role ROLE) to standard error, print nothing to standard output and exit with code 1.
+
+#### Scenario: A missing guide and a missing role  {#s-e0b2}
+*Verification*: **executable**
+- **GIVEN** a running daemon and no guide nope and no role nope in any layer
+- **WHEN** flume guide nope and flume prime --name a --role nope are run
+- **THEN** standard error holds flume: no guide nope and flume: no role nope, standard output is empty and both exit with code 1

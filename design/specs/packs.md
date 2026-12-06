@@ -31,6 +31,27 @@ flume SHALL merge the layered documents (see the layers spec) in this order, eac
 - **WHEN** flume preview guide kubectl is run, and the guides available are listed
 - **THEN** the guide's text is shown and the guide is in the list
 
+### Requirement: A pack's files are found by every command  {#r-9e41}
+flume SHALL find the files of an enabled pack, in the workspace layer or in a project layer, wherever it finds the files of the layer itself: the guide list (flume guide, with and without --json and --project, and prime's guides block), flume guide NAME, the roles (flume prime --role and the agent text), the templates (flume task template and the task instructions), and workflow.md, project.md and first-prompt.md. A name only a pack has SHALL be found, and the files of a disabled pack SHALL be found by no command.
+
+#### Scenario: Files only a workspace pack has  {#s-4d10}
+*Verification*: **executable**
+- **GIVEN** a running daemon and an enabled workspace pack holding guides/kubectl.md, roles/zed.md and templates/risks.md, and no such file in the workspace
+- **WHEN** flume guide, flume guide kubectl, flume prime --name a --role zed and flume task template risks are run
+- **THEN** the guide is listed and printed, the prime text holds the role's text and the guides block names kubectl, the template is printed, and every exit code is 0
+
+#### Scenario: Files only a project pack has  {#s-8b27}
+*Verification*: **executable**
+- **GIVEN** a running daemon and an enabled pack of project web holding guides/deploy.md, roles/lead.md and templates/notes.md
+- **WHEN** flume guide --project web, flume guide deploy --project web, flume prime --name a --project web --role lead and flume task template notes --project web are run
+- **THEN** each finds the pack's file with exit code 0, and flume guide with no project does not list deploy
+
+#### Scenario: A disabled pack's files are found nowhere  {#s-c36e}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a pack with enabled false holding guides/old.md, roles/ghost.md and templates/gone.md
+- **WHEN** flume guide, flume guide old, flume prime --name a --role ghost and flume task template gone are run
+- **THEN** the guide list does not hold old, flume guide old and flume prime --role ghost exit with code 1, and the template output is empty
+
 ### Requirement: Checking packs  {#r-f2b7}
 When flume check is run, flume SHALL treat as a problem, naming the file: a packs.yaml that cannot be read, or whose entry has no name, a name that is not a plain name, a name listed twice, or an enabled that is neither true nor false; an entry whose pack folder is missing; and a pack folder that packs.yaml does not list. flume SHALL also report the layer errors of the files of enabled packs as it does for the workspace and project files.
 

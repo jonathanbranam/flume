@@ -7,9 +7,9 @@ A pack is a shareable bundle of the documents flume uses to instruct agents (wor
 
 ## i-f3bc A pack is a layer
 
-An installed pack is its own layer, merged by the same rules as the other layers. Installing, updating or removing a pack never writes over the user's own workspace or project files.
+An installed pack is its own layer, merged by the same rules as the other layers. Installing, updating or removing a pack never writes over the user's own workspace or project files. An enabled pack's files are found and listed by every command, the same as the layer's own files (guides, roles, templates and the workflow documents; a pack in the workspace or in a project; a disabled pack counts nowhere).
 
-Why: the user's own changes sit in the layers above the packs, so a pack can be replaced wholesale and nothing the user wrote is lost or needs merging by hand.
+Why: the user's own changes sit in the layers above the packs, so a pack can be replaced wholesale and nothing the user wrote is lost or needs merging by hand. And an agent never learns of a file it isn't shown, so a file that only some commands find is as good as missing.
 
 ## i-10cf Packs go into the workspace or a project
 

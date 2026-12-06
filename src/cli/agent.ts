@@ -219,6 +219,7 @@ async function primeText(name: string, project: string, role: string): Promise<P
   const q = new URLSearchParams({ project, role });
   const r = url ? await request(url, "GET", `/api/prime?${q}`) : undefined;
   if (r?.status === 422) throw new Error(r.body?.error ?? "a workflow file has an error");
+  if (r?.status === 404) throw new Error(r.body?.error ?? "not found");
   let docs: PrimeDocuments;
   const after: string[] = [];
   if (r?.status === 200) {

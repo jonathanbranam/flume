@@ -194,6 +194,7 @@ describe("prime layout", () => {
   it("s-87a2 layout", async () => {
     const w = workspace();
     put(w, "workspace/workflow.md", "# Flume workflow\n\n## Mine @add\n\nBASE\n");
+    put(w, "workspace/roles/worker.md", "# Worker\n\nROLE\n");
     await serve(w);
     const r = flume(w, "prime", "--name", "a", "--project", "web", "--role", "worker");
     expect(r.status).toBe(0);

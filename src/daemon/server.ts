@@ -11,6 +11,7 @@ import {
   BrokenLayers,
   checkProject,
   createTask,
+  documentFiles,
   formatGroup,
   groupGuides,
   type Handover,
@@ -250,6 +251,12 @@ export function startDaemon(opts: {
       allow("GET");
       const project = url.searchParams.get("project") ?? "";
       const role = url.searchParams.get("role") ?? "";
+      if (
+        role &&
+        SEGMENT_RE.test(role) &&
+        bad(() => documentFiles(root, project, `roles/${role}.md`)).length === 0
+      )
+        throw new HttpError(404, `no role ${role}`);
       const { first_prompt, ...parts } = bad(() => primeDocuments(root, project, role));
       return [
         200,

@@ -7,6 +7,7 @@ Where each intent item in [packs](../intent/packs.md) came from. For reference o
 
 - 2026-12-06 (fl-j4dn), to advisor's proposal that a pack be its own layer rather than files copied into the workspace: "Okay, on the first design point, completely agree."
 - 2026-12-05 (fl-j4dn), the concern it answers: "If we install a pack, it could overwrite the workflows. It could overwrite guides. It could have some destructive effects".
+- 2026-12-06 (fl-jjhh, via aide): "be sure when fixing this bug to add tests for this and update the intent to reflect how this should work; be sure this works for guides in workspaces and projects and any other types of files such as agent roles". The bug: a pack's guide was found by flume preview but not listed or primed (found in 0.3.0 by the trial workspace).
 
 ## i-10cf Packs go into the workspace or a project
 
