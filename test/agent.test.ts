@@ -75,7 +75,45 @@ const writeEntry = (n: string, e: Record<string, string>) => {
   writeFileSync(join(dir, "home", ".flume", "agents", `${n}.yaml`), stringify(e));
 };
 
+const config = (text: string) => {
+  mkdirSync(join(dir, ".flume"), { recursive: true });
+  writeFileSync(join(dir, ".flume", "config.yaml"), text);
+};
+const rcArgs = () => {
+  const a = args(claudeRuns().at(-1) as string[]);
+  return a.flatMap((x, i) => (x === "--remote-control" ? [a[i + 1]] : []));
+};
+
 describe("flume agent specs", () => {
+  it("s-d24e s-a505 remote control defaulted with management", () => {
+    config("agents: managed\n");
+    flume(["agent", "--name", "alpha", "--project", "web"]);
+    expect(rcArgs()).toEqual(["alpha-web"]);
+    flume(["agent", "--name", "beta"]);
+    expect(rcArgs()).toEqual(["beta"]);
+  });
+
+  it("s-6cee remote control switched off", () => {
+    config("agents: managed\nremote_control: false\n");
+    flume(["agent", "--name", "alpha"]);
+    expect(rcArgs()).toEqual([]);
+  });
+
+  it("s-56a1 remote control with management off", () => {
+    config("context_notice_tokens: 5\n");
+    flume(["agent", "--name", "alpha"]);
+    expect(rcArgs()).toEqual([]);
+    config("remote_control: true\n");
+    flume(["agent", "--name", "alpha"]);
+    expect(rcArgs()).toEqual(["alpha"]);
+  });
+
+  it("s-a70c the human's own remote control wins", () => {
+    config("agents: managed\n");
+    flume(["agent", "--name", "alpha", "--", "--remote-control", "mine"]);
+    expect(rcArgs()).toEqual(["mine"]);
+  });
+
   it("s-a1c1 launch by name", () => {
     const r = flume(["agent", "--name", "alpha"], { FAKE_CLAUDE_EXIT: "3" });
     expect(r.code).toBe(3);

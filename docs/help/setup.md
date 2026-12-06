@@ -106,6 +106,14 @@ Without `agents: managed` the final notice asks the agent to write the note and 
 it. Notices reach an agent on its next flume command (standard error), and with management on the
 daemon also types them into its pane when idle.
 
+## Remote Control
+
+With `agents: managed`, `flume agent` starts every agent with `--remote-control <name>` (the agent's
+name, plus `-<project>` when it has one), so you can reach it from another device. Set
+`remote_control: false` in `.flume/config.yaml` to turn it off, or `remote_control: true` to turn it
+on without management. A `--remote-control` you pass after `--` wins. Remote Control may be blocked
+by enterprise policy; turn it off there.
+
 ## Next
 
 `flume help usage` says what to run where and when, and the order of a task's life.

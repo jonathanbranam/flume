@@ -70,6 +70,18 @@ export function agentsManaged(ws: string): boolean {
   return readConfig(ws).agents === "managed";
 }
 
+/**
+ * Whether agents launch with `--remote-control` (fl-x95s): `remote_control: true|false` in
+ * `<ws>/.flume/config.yaml`; unset means on exactly when agents are managed.
+ */
+export function remoteControlOn(ws: string | undefined): boolean {
+  if (!ws) return false;
+  const v = readConfig(ws).remote_control;
+  if (v === "true") return true;
+  if (v === "false") return false;
+  return agentsManaged(ws);
+}
+
 /** Context thresholds (fl-22rj) from `<ws>/.flume/config.yaml`; a missing or invalid value is the default. */
 export interface ContextSettings {
   /** Tokens at which the agent is told it may be time to hand over. */

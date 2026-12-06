@@ -853,3 +853,51 @@ When an agent's reported context first reaches the notice threshold (200000 toke
 - **GIVEN** a running daemon, an entry for alpha and no thresholds in the config
 - **WHEN** alpha's context is reported as 199000 tokens, then as 200000, then flume task list is run as alpha
 - **THEN** the notice about a handover note appears only on that run
+
+## Remote Control
+
+Ticket fl-x95s. With management on, every agent flume launches is registered with Claude Code's Remote Control, so the human can reach it from another device. The setting is remote_control: true or false in the workspace's .flume/config.yaml.
+
+### Requirement: Agents launch with Remote Control  {#r-6ab4}
+
+When the user launches an agent with flume agent (by hand, or by start or restart), flume SHALL pass "--remote-control <name>" to claude, where name is the agent's name followed by "-" and the project when the agent has one, when the workspace's .flume/config.yaml has "remote_control: true", or has no remote_control line and has "agents: managed"; flume SHALL pass no --remote-control when the config has "remote_control: false", or has no remote_control line and management is off; and flume SHALL pass none of its own when the user gave --remote-control after "--".
+
+#### Scenario: Managed workspace, defaulted  {#s-d24e}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace with "agents: managed" and no remote_control line
+- **WHEN** the user runs flume agent --name alpha --project web
+- **THEN** claude is started with "--remote-control alpha-web"
+
+#### Scenario: Agent without a project  {#s-a505}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace with "agents: managed" and no remote_control line
+- **WHEN** the user runs flume agent --name alpha
+- **THEN** claude is started with "--remote-control alpha"
+
+#### Scenario: Switched off  {#s-6cee}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace with "agents: managed" and "remote_control: false"
+- **WHEN** the user runs flume agent --name alpha
+- **THEN** claude is started without --remote-control
+
+#### Scenario: Management off  {#s-56a1}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace with no agents line, and then one with "remote_control: true"
+- **WHEN** the user runs flume agent --name alpha in each
+- **THEN** claude is started without --remote-control in the first, and with "--remote-control alpha" in the second
+
+#### Scenario: The human's own option wins  {#s-a70c}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace with "agents: managed"
+- **WHEN** the user runs flume agent --name alpha -- --remote-control mine
+- **THEN** claude is started with exactly one --remote-control, followed by "mine"

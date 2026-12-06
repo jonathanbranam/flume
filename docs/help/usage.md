@@ -152,6 +152,9 @@ pane's, else `AGENT_NAME`); the agent must have been launched by hand once. With
 exit 1 and say what the human does by hand. flume refuses to type while claude shows a permission
 prompt or its input line has text (a fresh session's placeholder hint counts as text).
 
+With management on, agents also launch with `--remote-control <name>[-<project>]` (setting
+`remote_control: true|false` in `.flume/config.yaml`; `flume help setup`).
+
 ## Context reporting
 
 `flume statusline` (set up once by the human: `flume help setup`) reports each agent's context use.

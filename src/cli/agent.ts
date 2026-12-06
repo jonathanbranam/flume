@@ -24,6 +24,7 @@ import { AGENT_NAME_RE } from "../core/handover.ts";
 import { xmlBlock, xmlOpen, xmlText } from "../core/prime.ts";
 import { paneName, shq, tmux } from "../core/tmux.ts";
 import { daemonUrl, findFlumeFolder, request } from "../daemon/index.ts";
+import { remoteControlOn } from "../daemon/record.ts";
 import { handoverCommand } from "./handover.ts";
 import { act, outcome, Usage } from "./program.ts";
 import { sessionCommands } from "./session.ts";
@@ -35,7 +36,9 @@ none, flume sends a short default. Before "--" flume accepts only --name, --proj
 after "--", which flume passes to claude in order and checks only for conflicts (a second
 prompt, -n/--name, --append-system-prompt[-file], a repeated single-value option, an option
 missing its value) and exits 2 on one. The prime text always goes to claude with
---append-system-prompt, and flume always passes --name <name>.
+--append-system-prompt, and flume always passes --name <name>. With "agents: managed" (or
+remote_control: true in .flume/config.yaml; remote_control: false turns it off) flume also passes
+--remote-control <name>[-<project>], unless the human gives --remote-control after "--".
 `;
 
 interface Parsed {
@@ -464,11 +467,21 @@ export async function agent(args: string[]): Promise<number> {
   // A prompt from the human wins; the note then stays unread for the next launch.
   const prompt = p.prompt ?? (await pickUpHandover(name)) ?? primed.firstPrompt;
 
+  // Remote Control (fl-x95s): on with management unless the workspace says otherwise; one the
+  // human passed after "--" wins. The name carries the project so workspaces stay apart.
+  const humanRc = p.passthrough.some(
+    (a) => a === "--remote-control" || a.startsWith("--remote-control="),
+  );
+  const rc =
+    !humanRc && remoteControlOn(findFlumeFolder(process.cwd(), flumeHome()))
+      ? ["--remote-control", project ? `${name}-${project}` : name]
+      : [];
   const claudeArgs = [
     "--append-system-prompt",
     primed.text,
     "--name",
     name,
+    ...rc,
     ...p.passthrough,
     "--",
     prompt,
