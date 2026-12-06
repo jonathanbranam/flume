@@ -95,7 +95,7 @@ function bare(): { url: string; tagCommit: string; mainCommit: string } {
 }
 
 describe("pack install, update and remove", { timeout: 60_000 }, () => {
-  it("s-1d02 lists packs at any depth, not inside a pack", () => {
+  it("s-f31a lists packs at any depth, not inside a pack", () => {
     const d = workspace();
     const n = count(d);
     const r = flume(d, "pack", "install", source());

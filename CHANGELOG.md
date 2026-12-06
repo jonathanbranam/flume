@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Internal
+
+- Internal: fresh IDs for two duplicated packs spec scenarios (fl-pyjm)
+
 ## 0.3.1 - 2026-12-06
 
 - Fixed: flume prime and flume agent with a role that has no file now stop with flume: no role NAME (exit 1) instead of silently going without it; tests and intent confirm an enabled pack's guides, roles, templates and workflow files are found by every command (fl-jjhh)

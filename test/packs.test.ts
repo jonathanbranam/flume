@@ -92,7 +92,7 @@ describe("packs as layers", { timeout: 30_000 }, () => {
 });
 
 describe("checking packs", { timeout: 30_000 }, () => {
-  it("s-5c03 each pack problem", () => {
+  it("s-e425 each pack problem", () => {
     const d = workspace({
       "workspace/packs/packs.yaml": yamlOf("name: gone", "name: bad"),
       "workspace/packs/loose/workflow.md": wf("Loose", "x"),

@@ -55,7 +55,7 @@ flume SHALL find the files of an enabled pack, in the workspace layer or in a pr
 ### Requirement: Checking packs  {#r-f2b7}
 When flume check is run, flume SHALL treat as a problem, naming the file: a packs.yaml that cannot be read, or whose entry has no name, a name that is not a plain name, a name listed twice, or an enabled that is neither true nor false; an entry whose pack folder is missing; and a pack folder that packs.yaml does not list. flume SHALL also report the layer errors of the files of enabled packs as it does for the workspace and project files.
 
-#### Scenario: Each pack problem  {#s-5c03}
+#### Scenario: Each pack problem  {#s-e425}
 *Verification*: **executable**
 - **GIVEN** a workspace with an entry whose folder is missing, a folder that packs.yaml does not list, and an enabled pack whose workflow.md has a heading matching nothing below it
 - **WHEN** flume check is run
@@ -106,7 +106,7 @@ When flume pack enable NAME or flume pack disable NAME [--project PROJECT] is ru
 ### Requirement: Listing the packs of a source  {#r-1d01}
 When flume pack install SOURCE [--ref REF] is run with no path (or flume pack install --builtin with no pack), flume SHALL print one line per pack found in the source at any depth, without looking inside a pack, holding the pack's path in the source, its name, its version (empty when it has none) and its description, separated by tabs, change nothing and exit with code 0. A source that cannot be fetched SHALL give exit code 1 and a message on standard error. A --ref with a local folder or with --builtin SHALL be exit code 2.
 
-#### Scenario: Packs at any depth  {#s-1d02}
+#### Scenario: Packs at any depth  {#s-f31a}
 *Verification*: **executable**
 - **GIVEN** a local folder holding packs cloud/kubeflow and serving/kserve, a folder cloud/kubeflow/inner that holds a pack.yaml inside the pack kubeflow, and a folder with no pack.yaml
 - **WHEN** flume pack install with that folder and no path is run
