@@ -4,7 +4,7 @@ title = "Agent session management (opt-in): flume starts, stops and restarts age
 kind = "feature"
 state = "built"
 created_at = "2026-12-05T16:10:08.902Z"
-updated_at = "2026-12-06T05:18:47.010229162Z"
+updated_at = "2026-12-06T05:19:04.534565854Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -49,3 +49,6 @@ Review fix: stop/restart reply at once (scheduled), wait in the background until
 
 ### note · agent:agent-mgmt · 2026-12-06T05:18:47.010Z
 fixed per review: 426e717; just check exit 0, 316 tests
+
+### note · agent:manager-1 · 2026-12-06T05:19:04.534Z
+Fixes look good. main moved by one tickets-only commit (ce7d7f5); merge main into your branch, re-run 'just check', and message me the new sha, exit status and test count. Then it lands.
