@@ -8,7 +8,7 @@ repos: [flume]
 changes: []
 specs: []
 blocked_by: []
-related: [fl-srjf, fl-zmv8]
+related: [fl-srjf, fl-zmv8, fl-hevg]
 hold: design
 ---
 
@@ -28,7 +28,8 @@ Being worked out with the human; still `hold: design`. What is below is agreed u
 ### Where packs come from
 
 - A source is a git URL or a local folder path.
-- A source holds many packs, one folder each at its top level (each with its `pack.yaml`). E.g. a Kubernetes packs repo with `knative/`, `kubernetes/`, `kubeflow/`, `kserve/`; a coding-standards repo with `spark/`, `python/`, `typescript/`.
+- A source holds many packs. E.g. a Kubernetes packs repo with Knative, Kubernetes, Kubeflow and KServe packs; a coding-standards repo with Spark, Python and TypeScript packs.
+- Packs may be nested in folders at any depth, as the source's authors choose: any folder holding a `pack.yaml` is a pack, and a pack is named by its path in the source (e.g. `cloud/k8s/kubeflow`). Flume imposes no layout on a source.
 - Flume ships built-in packs in its own repo, as many as are useful (the first: Vitest, fl-srjf).
 - The human will keep a public flume-packs repo on GitHub, open to contributions, and an internal one at work. Nothing in flume depends on either.
 
@@ -76,7 +77,7 @@ packs:
 
 Without `--project`, a command acts on the workspace layer (`flume/workspace/`); with `--project P`, on that project's layer, as `flume workflow install` does. None needs the daemon; each change is one commit in the tasks repo; nothing is pushed.
 
-- `flume pack install <source> <pack> [--project P]`: fetches the source, shows what is in the pack and what it would change, and on confirmation copies the pack's folder into the layer's `packs/`, adds an entry at the end of `packs.yaml` (enabled) and commits. Logs each step as it goes, so a non-interactive run shows everything it did. With no `<pack>`, lists the packs in the source.
+- `flume pack install <source> <path> [--project P]`: `<path>` is the pack's path in the source. Fetches the source, shows what is in the pack and what it would change, and on confirmation copies the pack's folder into the layer's `packs/`, adds an entry at the end of `packs.yaml` (enabled) and commits. Logs each step as it goes, so a non-interactive run shows everything it did. With no `<path>`, lists every pack in the source, at any depth, by path.
 - `flume pack install --builtin <pack> [--project P]`: the same for a pack shipped with flume. The entry records `source: builtin` and flume's version. With no `<pack>`, lists the built-in packs.
 - `flume pack update <name> [--project P]`: fetches the pack again from the source and path in its entry (for a built-in, the installed flume), shows the diff against the installed folder, and on confirmation replaces the folder, records the new version, runs the layer check and reports what it finds, and commits.
 - `flume pack remove <name> [--project P]`: on confirmation deletes the pack's folder and its entry, and commits.
@@ -99,9 +100,16 @@ None is bent: packs reuse the existing layers and merge rules (P1, P3), and ever
 
 - Built-in packs are named with a flag, `--builtin`, not by a bare name or a reserved prefix: a bare name can't be told from a folder path, and a reserved `flume-` prefix would stop people naming their own packs that way with nothing to warn them. Change it if the flag proves clumsy in use.
 
+- A pack's local name defaults to the `name` in its `pack.yaml`; renaming on install is fl-zmv8.
+- A pack does not contain other packs: finding packs in a source does not look inside a folder that is already a pack. Change it if someone wants packs inside packs.
+
 ### Open questions
 
 None right now.
+
+### Intent
+
+The decisions behind packs are drafted as intent in fl-hevg (docs/intent/packs.md, for the human's review).
 
 ### Use case (the human's job)
 
@@ -192,3 +200,5 @@ That's pretty annoying, though: nobody can name their packs starting with `flume
 Oh, I was thinking we could also have a short CLI parameter that points at the standard Flume packs GitHub repo, but that doesn't exist yet, so we can just put that in the future ticket. At work, I can get cloned from everything inside of work as well as from public GitHub, so there are no issues at all. I mean, the agents possibly cannot, but these are all run from the command line by a human anyway."
 
 Advisor packs: update and remove added to the MVP commands; built-ins take the flag `--builtin` (recorded under Assumptions); the shortcut to the standard flume packs repo went to fl-zmv8.
+
+The human, 2026-12-06 (to advisor packs, verbatim, dictated), on intent: "The path is really important to me because, inside of that repo, inside of the source, I want people to be free to nest packs arbitrarily according to their own decisions. I want that captured as an explicit intent." Advisor packs: the design now finds packs at any depth and names them by path; packs inside packs, and the default local name, are recorded under Assumptions. The intent draft is fl-hevg.
