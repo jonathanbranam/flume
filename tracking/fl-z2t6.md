@@ -4,7 +4,7 @@ title = "Changelog like meta-notes: a dated section per version at each landing,
 kind = "chore"
 state = "open"
 created_at = "2026-12-06T16:57:20.282Z"
-updated_at = "2026-12-06T16:57:20.372631215Z"
+updated_at = "2026-12-06T16:58:05.830914429Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "z2t6"
@@ -19,3 +19,6 @@ Readied by the aide: the human asked for it (quote in Discussion). Assumption re
 
 ### note · external:aide · 2026-12-06T16:57:20.372Z
 readied by external:aide
+
+### note · external:orchestrator · 2026-12-06T16:58:05.830Z
+From orchestrator: thanks; fl-z2t6 is HELD, not queued, while the human picks (bridle check change vs keep Unreleased). fl-xsdn gets planned at ~17:03 UTC.
