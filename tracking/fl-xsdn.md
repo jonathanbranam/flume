@@ -2,11 +2,14 @@
 id = "fl-xsdn"
 title = "Guide front matter: document its fields in flume help, and clearer flume check messages for an empty block and a missing name"
 kind = "fix"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-06T16:56:03.695Z"
-updated_at = "2026-12-06T17:08:36.195151625Z"
+updated_at = "2026-12-06T17:09:18.932452267Z"
 created_by = "external:aide"
-watchers = ["external:aide"]
+watchers = [
+    "external:aide",
+    "agent:guide-fm",
+]
 ticket = "xsdn"
 +++
 
