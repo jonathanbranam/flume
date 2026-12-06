@@ -1,10 +1,12 @@
 # Packs
 
-A pack is a folder of layer files (workflow.md, project.md, first-prompt.md, roles/, guides/, templates/) that is its own layer. Installed packs sit in the packs folder of the workspace layer or of a project layer, listed in packs.yaml there. This spec covers packs as layers, packs.yaml, the check and the commands pack list, pack enable and pack disable. Installing, updating and removing packs (fetching a pack from a source) is not covered yet. Tickets: fl-j4dn, fl-z6bp.
+A pack is a folder of layer files (workflow.md, project.md, first-prompt.md, roles/, guides/, templates/) that is its own layer. Installed packs sit in the packs folder of the workspace layer or of a project layer, listed in packs.yaml there. This spec covers packs as layers, packs.yaml, the check and the commands pack list, pack enable, pack disable, pack install, pack update and pack remove. Tickets: fl-j4dn, fl-z6bp.
 
 Terms: the packs folder of a layer is the folder packs inside the workspace folder or inside projects/PROJECT of the flume root; packs.yaml is the file in it named packs.yaml; a pack folder is a folder in the packs folder, named by the pack's local name.
 
 Assumptions (recorded on fl-j4dn): packs.yaml is a set of fields with one list, packs; an entry has name (required, a plain name) and may have source, path, ref, commit, version and enabled (true or false, default true); enabled and disabled packs alike are shown by pack list; a pack folder that packs.yaml does not list is not merged; a missing packs.yaml is an empty list; pack enable and disable change only enabled, leaving other fields and comments in the file; enabling removes the enabled field.
+
+Assumptions (recorded on fl-z6bp): a source is a git URL, a bare git repository on disk, or any other local folder (copied as it is, with no ref or commit); a local folder is recorded in packs.yaml by its absolute path; a pack is found by a folder holding pack.yaml with a name that is a plain name and a description, and a folder that is a pack is not searched for packs; flume's built-in packs are the folders holding pack.yaml in the folder packs at the root of flume's own checkout; when confirmation is needed, standard input is not a terminal and --force is not given, flume refuses with exit code 1 and says to use --force; the same pack installed again from the same source (same name) replaces the folder and keeps its place and its enabled value in packs.yaml.
 
 ## Requirements
 
@@ -79,3 +81,81 @@ When flume pack enable NAME or flume pack disable NAME [--project PROJECT] is ru
 - **GIVEN** a pack named alike in the workspace and in project web
 - **WHEN** flume pack disable is run for it with --project web
 - **THEN** only the entry in projects/web of the flume root is disabled
+
+### Requirement: Listing the packs of a source  {#r-1d01}
+When flume pack install SOURCE [--ref REF] is run with no path (or flume pack install --builtin with no pack), flume SHALL print one line per pack found in the source at any depth, without looking inside a pack, holding the pack's path in the source, its name, its version (empty when it has none) and its description, separated by tabs, change nothing and exit with code 0. A source that cannot be fetched SHALL give exit code 1 and a message on standard error. A --ref with a local folder or with --builtin SHALL be exit code 2.
+
+#### Scenario: Packs at any depth  {#s-1d02}
+*Verification*: **executable**
+- **GIVEN** a local folder holding packs cloud/kubeflow and serving/kserve, a folder cloud/kubeflow/inner that holds a pack.yaml inside the pack kubeflow, and a folder with no pack.yaml
+- **WHEN** flume pack install with that folder and no path is run
+- **THEN** it prints one line each for cloud/kubeflow and serving/kserve with name, version and description, none for the inner folder, exits with code 0 and makes no commit
+
+### Requirement: Installing a pack  {#r-2e11}
+When flume pack install SOURCE PATH [--ref REF] [--project PROJECT] [--force] is run in a workspace, with no daemon, flume SHALL fetch the source (a git URL or bare repository with git, at REF when given, else its default branch; a local folder as it is), print the pack's description and files and what it changes, copy the pack's folder to packs/NAME in the workspace layer (or the project's with --project), where NAME is the name in its pack.yaml, add an entry at the end of packs.yaml with name, source, path (the pack's path in the source), ref (when given), commit (the full commit, for a git source) and version (when its pack.yaml has one), commit the packs folder in the tasks repository as one commit, print a line for each step and exit with code 0. It SHALL NOT push, and SHALL NOT touch any file outside the packs folder. flume SHALL need confirmation, which --force gives, when the name is already installed from the same source (the folder is replaced; the entry keeps its place and its enabled value) and when the pack's workflow.md has a first heading tagged @replace; without it, flume SHALL ask on a terminal, and with no terminal on standard input SHALL change nothing, say on standard error to use --force, and exit with code 1. When the name is already installed from a different source, or packs/NAME exists and packs.yaml does not list it, flume SHALL change nothing, say so on standard error and exit with code 1. When PATH is not a folder of the source holding a valid pack.yaml, it SHALL change nothing and exit with code 1.
+
+#### Scenario: Install from a local folder  {#s-2e12}
+*Verification*: **executable**
+- **GIVEN** a workspace and a local folder holding the pack cloud/kubeflow with a version and a guide
+- **WHEN** flume pack install with that folder and cloud/kubeflow is run
+- **THEN** packs/kubeflow holds the pack's files, packs.yaml ends with an entry with name, source (the folder's absolute path), path and version and no ref or commit, one commit was made, the output has a line for fetching, copying and committing, and pack list shows it enabled
+
+#### Scenario: Install from git at a tag  {#s-2e13}
+*Verification*: **executable**
+- **GIVEN** a bare git repository whose default branch has a newer version of a pack than its tag v1.0.0
+- **WHEN** flume pack install with the repository, the pack's path and --ref v1.0.0 is run
+- **THEN** the folder holds the tagged files, and the entry records ref v1.0.0 and the full commit of the tag
+
+#### Scenario: Install into a project  {#s-2e14}
+*Verification*: **executable**
+- **GIVEN** a workspace and a local folder holding a pack
+- **WHEN** flume pack install with that folder, the pack's path and --project web is run
+- **THEN** the pack is in projects/web/packs and its packs.yaml, and the workspace's packs are unchanged
+
+#### Scenario: Name from another source, or an unlisted folder  {#s-2e15}
+*Verification*: **executable**
+- **GIVEN** an installed pack kubeflow, a second source holding a pack of the same name, and a folder packs/other that packs.yaml does not list, with a source holding a pack named other
+- **WHEN** flume pack install is run for each, with --force
+- **THEN** each exits with code 1 with a message on standard error and no new commit
+
+#### Scenario: Confirmation or --force  {#s-2e16}
+*Verification*: **executable**
+- **GIVEN** an installed pack, and a pack in the same source whose workflow.md has a first heading tagged @replace
+- **WHEN** flume pack install is run for the installed pack again, and for the replacing pack, each without --force and with no terminal on standard input, then each with --force
+- **THEN** the first runs exit with code 1, say to use --force and change nothing, and the runs with --force exit with code 0 and each make one commit
+
+#### Scenario: Not a pack  {#s-2e17}
+*Verification*: **executable**
+- **GIVEN** a local folder with a folder that holds no pack.yaml and one whose pack.yaml has no description
+- **WHEN** flume pack install is run for each, and for a source that is not a folder or a repository
+- **THEN** each exits with code 1 with a message on standard error and no new commit
+
+#### Scenario: A built-in pack  {#s-2e18}
+*Verification*: **executable**
+- **GIVEN** flume ships a built-in pack
+- **WHEN** flume pack install --builtin is run with no pack, then with the pack's name
+- **THEN** the first lists the pack, and the second installs it with an entry whose source is builtin, whose path is the pack's name and whose version is flume's version, with no ref or commit, and makes one commit
+
+### Requirement: Updating a pack  {#r-3f21}
+When flume pack update NAME [--ref REF] [--project PROJECT] [--force] is run in a workspace, flume SHALL fetch the pack again from the source, path and ref of its entry (for a git source a branch gives its latest commit and a tag what the tag points at; for a built-in pack, flume's own copy; for a local folder, its current files), or from REF to move to another branch or tag, print the installed and the new commit and version, ask for confirmation (which --force gives; with no terminal on standard input and no --force it SHALL change nothing, say to use --force and exit with code 1), overwrite the whole pack folder, record the new commit and version (and REF as the new ref) in the entry while keeping its place and its enabled value, report the problems the layer check finds in the packs of that layer, commit the packs folder as one commit and exit with code 0. For a name packs.yaml does not list it SHALL change nothing and exit with code 1. A REF with a local folder or built-in pack SHALL be exit code 2.
+
+#### Scenario: Update to the latest and to a tag  {#s-3f22}
+*Verification*: **executable**
+- **GIVEN** a pack installed from a git repository at tag v1.0.0 and a stray file added inside its installed folder, with a newer version on the default branch
+- **WHEN** flume pack update is run for it with --ref main and --force
+- **THEN** the folder holds exactly the new files (the stray file gone), the entry records ref main, the new commit and version, the output names the old and new commit, and one commit was made
+
+#### Scenario: Update needs confirmation  {#s-3f23}
+*Verification*: **executable**
+- **GIVEN** an installed pack
+- **WHEN** flume pack update is run for it with no terminal on standard input and no --force, and for a name that is not installed
+- **THEN** both exit with code 1 and nothing changes
+
+### Requirement: Removing a pack  {#r-4a31}
+When flume pack remove NAME [--project PROJECT] [--force] is run in a workspace, flume SHALL ask for confirmation (which --force gives; with no terminal on standard input and no --force it SHALL change nothing, say to use --force and exit with code 1), delete the pack's folder and its entry in packs.yaml, leaving the other entries, commit as one commit and exit with code 0. For a name packs.yaml does not list it SHALL change nothing and exit with code 1.
+
+#### Scenario: Remove  {#s-4a32}
+*Verification*: **executable**
+- **GIVEN** two installed packs
+- **WHEN** flume pack remove is run for the first with no terminal and no --force, then with --force, then again for the same name
+- **THEN** the first changes nothing and exits with code 1, the second deletes the folder and the entry, keeps the other pack and makes one commit, and the third exits with code 1

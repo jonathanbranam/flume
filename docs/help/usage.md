@@ -171,11 +171,25 @@ packs:
 flume pack list [--project P] [--json]      # every pack, in order, disabled ones too
 flume pack disable NAME [--project P]       # turn a pack off (its folder stays) and commit
 flume pack enable NAME [--project P]
+flume pack install SOURCE [PATH] [--ref R] [--project P] [--force]   # git URL, bare repo or folder
+flume pack install --builtin [PACK] [--project P] [--force]          # packs shipped with flume
+flume pack update NAME [--ref R] [--project P] [--force]
+flume pack remove NAME [--project P] [--force]
 ```
 
+`install` with no PATH lists the packs in the source (any folder holding a `pack.yaml`, at any
+depth; not inside a pack). With a PATH it fetches the source with your shell's git (or copies the
+folder), shows what the pack holds, copies it to `packs/NAME`, adds a `packs.yaml` entry (name,
+source, path, ref, commit, version) and commits; nothing is pushed. `--ref` is a branch or tag
+(git sources). It asks first when it replaces an installed pack of the same source or the pack's
+`workflow.md` is `@replace`; `update` and `remove` always ask. `--force` answers yes, and with no
+terminal on stdin you must give it. A name already installed from another source is refused.
+`update` overwrites the whole pack folder (edits inside it are lost; git history is the backup);
+keep your own changes in the workspace or project files above the packs. Built-in packs are the
+folders of `packs/` in flume's own checkout.
+
 `flume check` reports a pack folder that packs.yaml does not list (it is not merged), an entry whose
-folder is missing, and layer errors in a pack's files. Installing and updating packs from a source
-is not built yet; for now copy a pack folder in and add its entry by hand.
+folder is missing, and layer errors in a pack's files.
 
 ## Checks and the roadmap
 

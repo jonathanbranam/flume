@@ -3,6 +3,7 @@ import { Command, type CommandUnknownOpts } from "@commander-js/extra-typings";
 import { isMap, isSeq, parseDocument } from "yaml";
 import { listPacks, packsFile, packsFolder, readPacks, rel, SEGMENT_RE } from "../core/index.ts";
 import { commitPaths } from "../daemon/index.ts";
+import { Fail, install, remove, update } from "./pack-install.ts";
 import { act, Usage } from "./program.ts";
 import { locate } from "./project.ts";
 
@@ -78,9 +79,26 @@ function toggle(cwd: string, name: string, project: string | undefined, on: bool
   return 0;
 }
 
+/** Run an install, update or remove; a refusal prints its message and is exit 1. */
+async function run(cwd: string, project: string | undefined, fn: (r: string) => Promise<number>) {
+  const taskRoot = root(cwd, project);
+  if (taskRoot === undefined) return 1;
+  try {
+    return await fn(taskRoot);
+  } catch (e) {
+    if (e instanceof Fail) {
+      err(`flume: ${e.message}`);
+      return 1;
+    }
+    throw e;
+  }
+}
+
 /** The `flume pack` command. */
 export function packCommand(): CommandUnknownOpts {
-  const group = new Command("pack").description("list, enable and disable installed packs");
+  const group = new Command("pack").description(
+    "install, update, remove, list, enable and disable packs",
+  );
   group
     .command("list")
     .description("list the installed packs, layer by layer, in merge order, disabled ones too")
@@ -88,6 +106,44 @@ export function packCommand(): CommandUnknownOpts {
     .option("--json", "print JSON")
     .action(function (o) {
       return act(this, () => list(process.cwd(), o));
+    });
+  const project = [
+    "--project <project>",
+    "the project's packs (default: the workspace's)",
+  ] as const;
+  const force = ["--force", "do not ask for confirmation"] as const;
+  group
+    .command("install")
+    .description(
+      "install a pack from a git URL or a local folder, or --builtin; no path lists the packs",
+    )
+    .argument("[source]", "git URL or folder (with --builtin: the pack's name)")
+    .argument("[path]", "the pack's path in the source")
+    .option("--ref <ref>", "branch or tag (git sources)")
+    .option("--builtin", "a pack shipped with flume")
+    .option(...project)
+    .option(...force)
+    .action(function (source, path, o) {
+      return act(this, () => run(process.cwd(), o.project, (r) => install(r, source, path, o)));
+    });
+  group
+    .command("update")
+    .description("fetch an installed pack again and overwrite its folder")
+    .argument("<name>", "the pack's local name")
+    .option("--ref <ref>", "move to another branch or tag")
+    .option(...project)
+    .option(...force)
+    .action(function (name, o) {
+      return act(this, () => run(process.cwd(), o.project, (r) => update(r, name, o)));
+    });
+  group
+    .command("remove")
+    .description("delete an installed pack's folder and entry")
+    .argument("<name>", "the pack's local name")
+    .option(...project)
+    .option(...force)
+    .action(function (name, o) {
+      return act(this, () => run(process.cwd(), o.project, (r) => remove(r, name, o)));
     });
   for (const on of [true, false]) {
     group
