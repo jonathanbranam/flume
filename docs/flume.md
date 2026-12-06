@@ -29,8 +29,10 @@ Flume is made of:
   Markdown, and structured data as YAML (in files or front matter). Kinds, epics and a roadmap
   organize them.
 - **Agents**: Claude Code sessions started with flume agent, given the workflow, their identity
-  and a role when they start (flume prime). Agents work with flume through its CLI, and flume
-  tracks them: which agents exist, what each is working on and its state.
+  and a role when they start (flume prime). Agents work with flume through its CLI. Flume either
+  tracks agents (which agents exist, what each is working on and its state) or also manages them
+  (starts, stops and restarts their tmux sessions), at the user's choice: management is off unless
+  the workspace's configuration switches it on.
 - **Workflows**: text for agents, and enforcement by the CLI of the workflow's steps, which can
   include required gates and reviews. Each step has instructions and names its required
   artifacts, each with a template. Flume ships some; a workspace or project can change or replace

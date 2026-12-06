@@ -44,6 +44,8 @@ import {
   writePart,
 } from "../core/index.ts";
 import { commitPaths, inRepo } from "./git.ts";
+import { agentsManaged } from "./record.ts";
+import { restartAgent, SessionError, startAgent, stopAgent } from "./sessions.ts";
 
 /**
  * Who made a request, for the task history: the X-Flume-Agent header every command sends from
@@ -78,6 +80,8 @@ type Json = Record<string, unknown>;
  */
 export function startDaemon(opts: {
   root: string;
+  /** The workspace folder (its .flume/config.yaml says whether agents are managed). */
+  workspace?: string;
   port?: number;
   onStop?: () => void;
 }): Promise<Daemon> {
@@ -94,6 +98,31 @@ export function startDaemon(opts: {
         500,
         `the file was written but the commit failed: ${(e as Error).message}`,
       );
+    }
+  };
+
+  /** start, stop and restart (fl-kwv4); only when the workspace says agents are managed. */
+  const session = (name: string, what: "start" | "stop" | "restart"): [number, unknown] => {
+    if (!AGENT_NAME_RE.test(name)) throw new HttpError(400, `agent name '${name}' is not allowed`);
+    const ws = opts.workspace;
+    if (!ws || !agentsManaged(ws))
+      throw new HttpError(409, "agent session management is not enabled in this workspace");
+    try {
+      if (what === "start") return [200, startAgent(name, ws)];
+      if (what === "stop") return [200, stopAgent(name)];
+      const r = restartAgent(name, ws);
+      let note: Handover | undefined;
+      try {
+        note = readHandover(root, name);
+      } catch {}
+      const warning =
+        note && note.read === ""
+          ? undefined
+          : `no unread handover note for ${name}; it restarts without one (write it first: flume agent handover write)`;
+      return [200, { ...r, ...(warning ? { warning } : {}) }];
+    } catch (e) {
+      if (e instanceof SessionError) throw new HttpError(e.status, e.message);
+      throw e;
     }
   };
 
@@ -229,6 +258,14 @@ export function startDaemon(opts: {
     }
     if (a === "agents" && c === "handover" && parts.length <= 5)
       return handover(method, id as string, parts[4], body);
+    if (
+      a === "agents" &&
+      (c === "start" || c === "stop" || c === "restart") &&
+      parts.length === 4
+    ) {
+      allow("POST");
+      return session(id as string, c);
+    }
     if (a === "stop" && parts.length === 2) {
       allow("POST");
       return [200, { ok: true }];

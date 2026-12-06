@@ -65,6 +65,11 @@ function readConfig(ws: string): Record<string, unknown> {
   }
 }
 
+/** Whether `<ws>/.flume/config.yaml` says `agents: managed` (agent session management is on). */
+export function agentsManaged(ws: string): boolean {
+  return readConfig(ws).agents === "managed";
+}
+
 /** The saved task root from `<ws>/.flume/config.yaml`, as an absolute path; undefined when none. */
 export function readConfigRoot(ws: string): string | undefined {
   const root = readConfig(ws).root;

@@ -55,7 +55,12 @@ export async function serve(cwd: string, port: number): Promise<number> {
   const done = new Promise<void>((r) => {
     stopped = r;
   });
-  const daemon = await startDaemon({ root: taskRoot, port, onStop: () => stopped() });
+  const daemon = await startDaemon({
+    root: taskRoot,
+    workspace: ws,
+    port,
+    onStop: () => stopped(),
+  });
   writeRecord(ws, { url: daemon.url, pid: process.pid, root: taskRoot });
   process.stdout.write(`${daemon.url}\n`);
   const onSignal = () => stopped();

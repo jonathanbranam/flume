@@ -11,9 +11,11 @@ import {
 } from "../core/documents.ts";
 import { AGENT_NAME_RE } from "../core/handover.ts";
 import { xmlBlock, xmlOpen, xmlText } from "../core/prime.ts";
+import { type Live, liveness, paneName, shq, tmux, tmuxPanes } from "../core/tmux.ts";
 import { daemonUrl, findFlumeFolder, request } from "../daemon/index.ts";
 import { handoverCommand } from "./handover.ts";
 import { act, outcome, Usage } from "./program.ts";
+import { sessionCommands } from "./session.ts";
 
 const NOTE = `Launch Claude Code as a named agent. The name comes only from --name, else from the tmux
 pane option @flume_agent. One bare argument is the prompt sent to the agent (quote it); with
@@ -32,42 +34,6 @@ interface Parsed {
   force: boolean;
   prompt?: string;
   passthrough: string[];
-}
-
-function tmux(args: string[]): string | undefined {
-  const r = spawnSync("tmux", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-  return r.status === 0 ? r.stdout : undefined;
-}
-
-interface Pane {
-  command: string;
-  /** The @flume_agent pane option, "" when unset. */
-  tag: string;
-}
-
-/** pane id -> its command and agent tag, from one tmux call; undefined when tmux fails. */
-function tmuxPanes(): Map<string, Pane> | undefined {
-  const format = "#{pane_id} #{pane_current_command} #{@flume_agent}";
-  const out = tmux(["list-panes", "-a", "-F", format]);
-  if (out === undefined) return undefined;
-  const panes = new Map<string, Pane>();
-  for (const line of out.split("\n")) {
-    // The command may hold spaces; the id and the tag (a name, or empty) cannot.
-    const [id, ...rest] = line.split(" ");
-    const tag = rest.pop() ?? "";
-    if (id) panes.set(id, { command: rest.join(" "), tag });
-  }
-  return panes;
-}
-
-type Live = "yes" | "no" | "other";
-
-/** Whether the agent `name` is live in its saved pane. */
-function liveness(name: string, pane: string, panes: Map<string, Pane>): Live {
-  const p = panes.get(pane);
-  if (!p) return "no";
-  if (p.tag !== name) return "other";
-  return p.command === "claude" ? "yes" : "no";
 }
 
 type Kind = "one" | "many" | "opt" | "rep";
@@ -123,11 +89,6 @@ const OPTIONS: [Kind, string[]][] = [
 const OPTION = new Map<string, [Kind, string]>();
 for (const [kind, names] of OPTIONS)
   for (const n of names) OPTION.set(n, [kind, names[0] as string]);
-
-/** Shell-quote one word so it pastes back exactly. */
-function shq(w: string): string {
-  return /^[A-Za-z0-9_@%+=:,./-]+$/.test(w) ? w : `'${w.replaceAll("'", "'\\''")}'`;
-}
 
 function parse(args: string[]): Parsed | string {
   const p: Parsed = { force: false, passthrough: [] };
@@ -307,13 +268,6 @@ async function pickUpHandover(name: string): Promise<string | undefined> {
 function badName(name: string): string | undefined {
   if (AGENT_NAME_RE.test(name)) return undefined;
   return `agent name '${name}' is not allowed; use lowercase letters, digits and dashes, starting with a letter or digit (pattern ${AGENT_NAME_RE.source})`;
-}
-
-function paneName(): string | undefined {
-  const pane = process.env.TMUX_PANE;
-  if (!pane) return undefined;
-  const v = tmux(["show-options", "-p", "-q", "-v", "-t", pane, "@flume_agent"])?.trim();
-  return v || undefined;
 }
 
 /** `flume agent list [--json]`: one line per entry, or with --json a JSON array of entries plus live. */
@@ -517,7 +471,7 @@ export async function agent(args: string[]): Promise<number> {
 /** The `flume agent` group: Commander routes and prints the help; the launch reads its own words. */
 export function agentCommand(): CommandUnknownOpts {
   const group = new Command("agent")
-    .description("launch Claude as a named agent; list, show, handover")
+    .description("launch Claude as a named agent; list, show, start, stop, restart, handover")
     .usage("[--name <name>] [--project <p>] [--role <r>] [--force] [<prompt>] [-- <claude-arg>...]")
     .addHelpText("after", `\n${NOTE}`)
     .helpOption(false)
@@ -550,6 +504,7 @@ export function agentCommand(): CommandUnknownOpts {
     .action(function (name, o) {
       return act(this, () => show(name, o.json === true));
     });
+  for (const c of sessionCommands()) group.addCommand(c);
   group.addCommand(handoverCommand());
   return group;
 }

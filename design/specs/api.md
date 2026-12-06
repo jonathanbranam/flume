@@ -309,3 +309,15 @@ The daemon SHALL answer these and commit each change as one commit naming the ag
 - **GIVEN** a running daemon and no note for alpha
 - **WHEN** a note is read, written, written again, read with unread_only twice, and a note is requested for the name Bad
 - **THEN** the answers are 404, 200, 409, 200 with an empty previous_read, 200 with no new commit, and 400
+
+### Requirement: Agent session endpoints  {#r-5e40}
+
+The daemon SHALL answer POST /api/agents/{name}/start, /stop and /restart (the actions of the agent spec's session management). Without "agents: managed" in the workspace's config they answer 409 with an error saying session management is not enabled and type nothing; for an agent with no entry 404; for a name that is not an allowed agent name 400; for an agent already running (start) or not running (stop) 409; for a pane where typing is not safe 409. Otherwise they answer 200 at once with name and pane (stop and restart also scheduled; the typing follows the end of the agent's current turn), and restart also started and, when the agent has no unread handover note, warning. Any other method gets 405.
+
+#### Scenario: Session endpoints  {#s-5e41}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon and an agent alpha whose pane runs claude
+- **WHEN** POST /api/agents/alpha/stop is requested with management off, and then with management on, and POST /api/agents/Bad/stop and GET /api/agents/alpha/stop are requested
+- **THEN** the answers are 409, 200, 400 and 405

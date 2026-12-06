@@ -647,3 +647,101 @@ When flume agent launches with no prompt from the user and the agent's note is u
 - **GIVEN** a folder with a .flume folder and no daemon
 - **WHEN** the user runs flume agent --name alpha
 - **THEN** claude runs with the default prompt and one line on standard error says a handover note may be waiting
+
+## Session management
+
+Ticket fl-kwv4. Agent session management is opt-in: it is on only when the workspace's .flume/config.yaml holds the line "agents: managed". Every agent is an interactive claude session in a tmux pane tagged with the agent's name. Anyone may run start, stop and restart on any agent: the agent on itself, the human, or another agent. The agent is named by --name, else by the tmux pane tag, else by AGENT_NAME. The daemon types into the pane; it needs the agent to have been launched once by hand, so that its entry exists. Assumptions (recorded on fl-kwv4): typing is guarded as the next requirement says, a restart of an agent that is not running just starts it, and the wait before the launch command is until the pane is back at its shell (up to one minute), not a fixed time.
+
+### Requirement: Session management is off by default  {#r-5e01}
+
+When the user runs flume agent start, stop or restart in a workspace whose .flume/config.yaml does not say "agents: managed", flume SHALL type nothing into any pane, print on standard error that agent session management is not enabled in this workspace and what the human can do by hand, and exit with code 1.
+
+#### Scenario: Restart with management off  {#s-5e02}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace with no agents line in its config
+- **WHEN** the user runs flume agent restart --name alpha
+- **THEN** the exit code is 1 and nothing is typed into any pane
+- **AND** standard error is exactly: "Sorry, agent session management is not enabled in this workspace.", "Please ask the human to exit the agent and restart it:", "  /exit   (in the agent's pane)" and "  flume agent --name alpha", one per line
+
+#### Scenario: Start and stop with management off  {#s-5e03}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace with no agents line in its config
+- **WHEN** the user runs flume agent start --name alpha, and flume agent stop --name alpha
+- **THEN** both exit with code 1, nothing is typed, and the first line of standard error is "Sorry, agent session management is not enabled in this workspace."
+
+### Requirement: Start, stop and restart  {#r-5e10}
+
+When management is on, flume agent start --name N SHALL launch the agent by typing "flume agent --name N" (with its saved --project and --role) into a shell, and exit 1 when the agent is already running; flume agent stop --name N SHALL reply at once and exit 1 when the agent is not running, and then, once the agent's current turn has ended (claude no longer shows its esc to interrupt line), type "/exit" into the agent's pane; flume agent restart --name N SHALL likewise reply at once, type "/exit" after the turn ends and, once the pane is back at its shell, type the launch command. When the turn has not ended within ten minutes, flume SHALL type nothing. Each prints one line naming the pane and, for stop and restart, saying the action happens after the agent's current turn ends so that an agent acting on itself ends its turn now; with --json one JSON object with the fields name and pane (stop and restart also scheduled, true unless the agent was not running and restart only started it; restart also started and warning when there is one).
+
+#### Scenario: Start, stop and restart  {#s-5e11}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, agent alpha with a saved pane in which claude runs, and agent beta with no pane running
+- **WHEN** the user runs flume agent stop --name alpha, flume agent start --name beta, and flume agent restart --name alpha
+- **THEN** each exits 0, and the output of stop and restart says the action happens after the current turn ends
+- **AND** "/exit" is typed into the pane of alpha, twice, the second time followed, once the pane shows a shell, by "flume agent --name alpha"
+- **AND** the launch command for beta is typed into a pane tagged beta
+
+#### Scenario: A busy agent is exited after its turn  {#s-5e14}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on and agent alpha running, its pane showing esc to interrupt
+- **WHEN** the user runs flume agent restart --name alpha
+- **THEN** the command exits 0 at once and nothing is typed while the pane shows esc to interrupt
+- **AND** once the pane no longer shows it, "/exit" is typed, and after the pane shows a shell the launch command
+
+#### Scenario: A turn that never ends  {#s-5e15}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on and agent alpha running, its pane always showing esc to interrupt
+- **WHEN** the user runs flume agent stop --name alpha and the ten-minute limit passes (shortened in the test)
+- **THEN** nothing is ever typed
+
+#### Scenario: Start when running, stop when not  {#s-5e12}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, agent alpha running and agent beta not running
+- **WHEN** the user runs flume agent start --name alpha, and flume agent stop --name beta
+- **THEN** both exit with code 1 and nothing is typed
+
+#### Scenario: Unknown agent  {#s-5e13}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon and management on
+- **WHEN** the user runs flume agent start --name nobody
+- **THEN** the exit code is 1 and standard error says there is no agent nobody
+
+### Requirement: Restart and the handover note  {#r-5e20}
+
+When the agent has no unread handover note, flume agent restart SHALL still restart it and SHALL print a warning on standard error saying so; a restart SHALL NOT write a handover note, and writing one SHALL NOT restart the agent.
+
+#### Scenario: Restart without a note warns  {#s-5e21}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, agent alpha running and no unread note for alpha
+- **WHEN** the user runs flume agent restart --name alpha
+- **THEN** the exit code is 0 and standard error holds a warning that there is no unread handover note
+- **AND** with an unread note for alpha there is no warning
+
+### Requirement: Typing is guarded  {#r-5e30}
+
+flume SHALL NOT type into a pane while the last few lines of claude's screen show a permission prompt or its input line has text in it, nor into a shell whose last line is not an empty prompt; start SHALL then exit 1 saying why, and stop and restart (which have replied already) SHALL type nothing.
+
+#### Scenario: Permission prompt and typed text  {#s-5e31}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on and agent alpha running
+- **WHEN** the pane of alpha shows "Do you want to proceed?" and the user runs flume agent stop --name alpha, and then the pane's input line holds "half a sentence" and the user runs it again
+- **THEN** nothing is typed
+- **AND** when "Do you want to" appears only far above the bottom of the screen, "/exit" is typed

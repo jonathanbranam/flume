@@ -50,6 +50,7 @@ committed in the tasks repo and logged in the task's `history.jsonl`.
 flume agent --name scout [--project P] [--role R] ["a prompt"]   # launch Claude Code as scout
 flume agent list                  # agents, with live and last seen (--json too)
 flume agent show scout            # one agent's entry
+flume agent start|stop|restart [--name N] [--json]   # session management, see below
 flume prime --name scout          # print the prime text an agent starts with
 flume guide                       # list the guides
 flume guide <name>                # print one
@@ -137,3 +138,16 @@ flume roadmap check     # links to no task, resolved tasks listed as upcoming
 
 `flume --help` lists every command; `flume help` lists these guides; `flume bug` prints a
 bug-report template with the version line to paste into an email.
+
+## Agent session management (opt-in)
+
+Off unless the workspace's `.flume/config.yaml` has the line `agents: managed`. When on, the
+daemon types into an agent's tmux pane (the one tagged `@flume_agent=<name>`): `flume agent stop`
+types `/exit` once the agent's current turn ends (up to ten minutes of waiting); `flume agent start` opens a shell window and types the launch command; `flume agent
+restart` (which replies at once; an agent restarting itself should end its turn now) types `/exit` after the turn ends, then the launch command once the pane is back at its shell, and the
+relaunch picks up an unread handover note. Writing a note never restarts: run `flume agent
+handover write`, then `flume agent restart`. Anyone may run these on any agent (`--name N`, else the
+pane's, else `AGENT_NAME`); the agent must have been launched by hand once. With management off they
+exit 1 and say what the human does by hand. flume refuses to type while claude shows a permission
+prompt or its input line has text (a fresh session's placeholder hint counts as text), and
+`restart` warns when there is no unread note.

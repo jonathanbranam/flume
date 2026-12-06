@@ -1,0 +1,279 @@
+import { spawn } from "node:child_process";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { stringify } from "yaml";
+import { type Daemon, startDaemon } from "../src/daemon/index.ts";
+
+const bin = new URL("../bin/flume.js", import.meta.url).pathname;
+const saved = {
+  PATH: process.env.PATH,
+  HOME: process.env.HOME,
+  POLL: process.env.FLUME_SESSION_POLL_MS,
+};
+let dir: string;
+let ws: string;
+let d: Daemon | undefined;
+
+const tmuxScript = (st: string) => `#!/bin/sh
+case "$1" in
+  list-panes) cat "${st}/panes" ;;
+  capture-pane) cat "${st}/screen" 2>/dev/null ;;
+  send-keys) echo "$*" >> "${st}/keys" ;;
+  new-window) echo new-window >> "${st}/keys"; echo %9 ;;
+  set-option) echo "$*" >> "${st}/opts" ;;
+esac
+exit 0
+`;
+
+beforeEach(() => {
+  dir = realpathSync(mkdtempSync(join(tmpdir(), "flume-session-")));
+  mkdirSync(join(dir, "bin"));
+  mkdirSync(join(dir, "st"));
+  mkdirSync(join(dir, "home"));
+  ws = join(dir, "ws");
+  mkdirSync(join(ws, ".flume"), { recursive: true });
+  writeFileSync(join(dir, "bin", "tmux"), tmuxScript(join(dir, "st")));
+  chmodSync(join(dir, "bin", "tmux"), 0o755);
+  process.env.PATH = `${join(dir, "bin")}:${saved.PATH}`;
+  process.env.HOME = join(dir, "home");
+  process.env.FLUME_SESSION_POLL_MS = "20";
+});
+afterEach(async () => {
+  await d?.close();
+  d = undefined;
+  process.env.PATH = saved.PATH;
+  process.env.HOME = saved.HOME;
+  if (saved.POLL === undefined) delete process.env.FLUME_SESSION_POLL_MS;
+  else process.env.FLUME_SESSION_POLL_MS = saved.POLL;
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const managed = (on: boolean) =>
+  writeFileSync(join(ws, ".flume", "config.yaml"), on ? "agents: managed\n" : "root: .\n");
+const panes = (...lines: string[]) =>
+  writeFileSync(join(dir, "st", "panes"), lines.map((l) => `${l}\n`).join(""));
+const screen = (text: string) => writeFileSync(join(dir, "st", "screen"), text);
+const keys = (): string[] => {
+  try {
+    return readFileSync(join(dir, "st", "keys"), "utf8")
+      .split("\n")
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+};
+const typed = () => keys().filter((k) => k.includes(" -l ") || k === "new-window");
+const until = async (f: () => boolean, ms = 2000) => {
+  for (let t = 0; t < ms && !f(); t += 10) await new Promise((x) => setTimeout(x, 10));
+};
+const nap = (ms: number) => new Promise((x) => setTimeout(x, ms));
+const agentEntry = (name: string, pane: string) => {
+  mkdirSync(join(dir, "home", ".flume", "agents"), { recursive: true });
+  writeFileSync(
+    join(dir, "home", ".flume", "agents", `${name}.yaml`),
+    stringify({ name, project: "", role: "", pane, created: "x", last_launch: "x" }),
+  );
+};
+const start = async () => {
+  d = await startDaemon({ root: ws, workspace: ws });
+};
+
+/** Run flume async, so the in-process daemon can answer. */
+function flume(args: string[]): Promise<{ out: string; err: string; code: number | null }> {
+  return new Promise((res) => {
+    const c = spawn("node", [bin, ...args], {
+      cwd: ws,
+      env: { PATH: process.env.PATH, HOME: process.env.HOME, FLUME_URL: d?.url ?? "" },
+    });
+    let out = "";
+    let err = "";
+    c.stdout.on("data", (x) => {
+      out += x;
+    });
+    c.stderr.on("data", (x) => {
+      err += x;
+    });
+    c.on("close", (code) => res({ out, err, code }));
+  });
+}
+const post = async (path: string, method = "POST") => {
+  const r = await fetch(`${d?.url}${path}`, { method });
+  return { status: r.status, body: (await r.json()) as any };
+};
+
+describe("agent session management specs", () => {
+  it("s-5e02 restart with management off", async () => {
+    managed(false);
+    await start();
+    const r = await flume(["agent", "restart", "--name", "alpha"]);
+    expect(r.code).toBe(1);
+    expect(typed()).toEqual([]);
+    expect(r.err).toBe(
+      "Sorry, agent session management is not enabled in this workspace.\nPlease ask the human to exit the agent and restart it:\n  /exit   (in the agent's pane)\n  flume agent --name alpha\n",
+    );
+  });
+
+  it("s-5e03 start and stop with management off", async () => {
+    managed(false);
+    await start();
+    for (const what of ["start", "stop"]) {
+      const r = await flume(["agent", what, "--name", "alpha"]);
+      expect(r.code).toBe(1);
+      expect(r.err.split("\n")[0]).toBe(
+        "Sorry, agent session management is not enabled in this workspace.",
+      );
+    }
+    expect(typed()).toEqual([]);
+  });
+
+  it("s-5e11 start, stop and restart", async () => {
+    managed(true);
+    await start();
+    agentEntry("alpha", "%1");
+    agentEntry("beta", "");
+    panes("%1 claude alpha");
+    screen("some output\n> \n");
+    let r = await flume(["agent", "stop", "--name", "alpha", "--json"]);
+    expect(r.code).toBe(0);
+    expect(JSON.parse(r.out)).toEqual({ name: "alpha", pane: "%1", scheduled: true });
+    await until(() => typed().length > 0);
+    expect(typed()).toEqual(["send-keys -t %1 -l /exit"]);
+    r = await flume(["agent", "start", "--name", "beta"]);
+    expect(r.code).toBe(0);
+    expect(typed().slice(1)).toEqual(["new-window", "send-keys -t %9 -l flume agent --name beta"]);
+    expect(readFileSync(join(dir, "st", "opts"), "utf8")).toContain("@flume_agent beta");
+    // restart: /exit now; the pane returns to its shell shortly, then the launch is typed.
+    const before = typed().length;
+    const flip = setInterval(() => {
+      if (typed().length > before) {
+        panes("%1 zsh alpha");
+        screen("user@host $ \n");
+      }
+    }, 10);
+    r = await flume(["agent", "restart", "--name", "alpha"]);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("after the agent's current turn ends");
+    await until(() => typed().length >= before + 2);
+    clearInterval(flip);
+    expect(typed().slice(before)).toEqual([
+      "send-keys -t %1 -l /exit",
+      "send-keys -t %1 -l flume agent --name alpha",
+    ]);
+  });
+
+  it("s-5e12 start when running, stop when not", async () => {
+    managed(true);
+    await start();
+    agentEntry("alpha", "%1");
+    agentEntry("beta", "%2");
+    panes("%1 claude alpha", "%2 zsh beta");
+    screen("> \n");
+    expect((await flume(["agent", "start", "--name", "alpha"])).code).toBe(1);
+    expect((await flume(["agent", "stop", "--name", "beta"])).code).toBe(1);
+    expect(typed()).toEqual([]);
+  });
+
+  it("s-5e13 unknown agent", async () => {
+    managed(true);
+    await start();
+    panes();
+    const r = await flume(["agent", "start", "--name", "nobody"]);
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("no agent 'nobody'");
+  });
+
+  it("s-5e21 restart without a note warns", async () => {
+    managed(true);
+    await start();
+    agentEntry("alpha", "%1");
+    panes("%1 claude alpha");
+    screen("> \n");
+    let r = await flume(["agent", "restart", "--name", "alpha"]);
+    expect(r.code).toBe(0);
+    expect(r.err).toContain("no unread handover note");
+    await fetch(`${d?.url}/api/agents/alpha/handover`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ body: "note" }),
+    });
+    r = await flume(["agent", "restart", "--name", "alpha"]);
+    expect(r.code).toBe(0);
+    await nap(100);
+    expect(r.err).not.toContain("no unread handover note");
+  });
+
+  it("s-5e31 permission prompt and typed text", async () => {
+    managed(true);
+    await start();
+    agentEntry("alpha", "%1");
+    panes("%1 claude alpha");
+    screen("Do you want to proceed?\n> 1. Yes\n  2. No\n");
+    expect((await flume(["agent", "stop", "--name", "alpha"])).code).toBe(0);
+    await nap(150);
+    screen("output\n\u2502 > half a sentence \u2502\n");
+    expect((await flume(["agent", "stop", "--name", "alpha"])).code).toBe(0);
+    await nap(150);
+    expect(typed()).toEqual([]);
+    // An old prompt far above the bottom of the screen does not refuse.
+    screen(`Do you want to?\n${"line\n".repeat(10)}> \n`);
+    await flume(["agent", "stop", "--name", "alpha"]);
+    await until(() => typed().length > 0);
+    expect(typed()).toEqual(["send-keys -t %1 -l /exit"]);
+  });
+
+  it("s-5e14 a busy agent is exited after its turn", async () => {
+    managed(true);
+    await start();
+    agentEntry("alpha", "%1");
+    panes("%1 claude alpha");
+    screen("working\n  esc to interrupt\n> \n");
+    const r = await flume(["agent", "restart", "--name", "alpha"]);
+    expect(r.code).toBe(0);
+    await nap(150);
+    expect(typed()).toEqual([]);
+    screen("done\n> \n");
+    await until(() => typed().length > 0);
+    expect(typed()).toEqual(["send-keys -t %1 -l /exit"]);
+    panes("%1 zsh alpha");
+    screen("user@host $ \n");
+    await until(() => typed().length > 1);
+    expect(typed()[1]).toBe("send-keys -t %1 -l flume agent --name alpha");
+  });
+
+  it("s-5e15 a turn that never ends", async () => {
+    process.env.FLUME_SESSION_IDLE_TIMEOUT_MS = "200";
+    managed(true);
+    await start();
+    agentEntry("alpha", "%1");
+    panes("%1 claude alpha");
+    screen("working\n  esc to interrupt\n> \n");
+    expect((await flume(["agent", "stop", "--name", "alpha"])).code).toBe(0);
+    await nap(500);
+    delete process.env.FLUME_SESSION_IDLE_TIMEOUT_MS;
+    expect(typed()).toEqual([]);
+  });
+
+  it("s-5e41 session endpoints", async () => {
+    managed(false);
+    await start();
+    agentEntry("alpha", "%1");
+    panes("%1 claude alpha");
+    screen("> \n");
+    expect((await post("/api/agents/alpha/stop")).status).toBe(409);
+    managed(true);
+    expect((await post("/api/agents/alpha/stop")).status).toBe(200);
+    await until(() => typed().length > 0);
+    expect((await post("/api/agents/Bad/stop")).status).toBe(400);
+    expect((await post("/api/agents/alpha/stop", "GET")).status).toBe(405);
+  });
+});
