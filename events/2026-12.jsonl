@@ -49,3 +49,4 @@
 {"actor":"external:orchestrator","at":"2026-12-06T16:53:25.416317466Z","queue":"reprioritized"}
 {"actor":"human","at":"2026-12-06T16:56:03.695Z","from":"","task":"fl-xsdn","to":"pending"}
 {"actor":"human","at":"2026-12-06T16:56:16.470Z","from":"","task":"fl-srjf","to":"pending"}
+{"actor":"external:aide","at":"2026-12-06T16:56:27.660627971Z","from":"pending","task":"fl-xsdn","to":"open"}
