@@ -2,10 +2,9 @@
 
 ## Unreleased
 
-### Fixed
+## 0.3.1 - 2026-12-06
 
 - Fixed: flume prime and flume agent with a role that has no file now stop with flume: no role NAME (exit 1) instead of silently going without it; tests and intent confirm an enabled pack's guides, roles, templates and workflow files are found by every command (fl-jjhh)
-
 - Internal: packs intent and provenance in docs/intent/packs.md (fl-hevg)
 
 ## 0.3.0 - 2026-12-06
