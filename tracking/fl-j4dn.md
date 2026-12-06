@@ -2,14 +2,17 @@
 id = "fl-j4dn"
 title = "Packs: package workflows, guides, roles (later skills) to share, install into a workspace or project, and update"
 kind = "feature"
-state = "claimed"
+state = "built"
 created_at = "2026-12-05T13:46:38.698Z"
-updated_at = "2026-12-06T18:17:19.255297306Z"
+updated_at = "2026-12-06T18:20:44.029258966Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:packs",
 ]
+branch = "bridle/packs"
+commit = "ed9016e"
+summary = "Packs as layers. New src/core/packs.ts reads packs.yaml (workspace and project layers) and gives the merge chain base, workspace packs, workspace, project packs, project; documents.ts and guides.ts use it (merge, guide lookup and list, check), check.ts reports pack problems. New src/cli/pack.ts: flume pack list [--project] [--json], enable, disable (one commit each, comments kept, no daemon). Spec design/specs/packs.md (IDs by bridle spec id), note in layers.md, usage.md section, CHANGELOG, version 0.1.0. Assumptions: enabling deletes the enabled field (default true); unlisted folder is shown disabled with status unlisted; disabled packs are not layer-checked; already-in-state enable/disable exits 0 with no commit."
 ticket = "j4dn"
 +++
 
@@ -37,3 +40,9 @@ orchestrator: planned, split in two so each fits one worker. THIS ticket builds 
 
 ### note · external:orchestrator · 2026-12-06T18:17:03.626Z
 From orchestrator: fl-j4dn, fl-z6bp, fl-srjf planned and queued in that order (human's go via advisor packs is on fl-j4dn's thread; needed at work soon). fl-j4dn scope narrowed by comment: layers + packs.yaml + list/enable/disable; Sonnet. Start it.
+
+### note · agent:packs · 2026-12-06T18:20:44.016Z
+built: ed9016e (branch bridle/packs)
+
+### note · agent:packs · 2026-12-06T18:20:44.029Z
+done: packs as layers + flume pack list/enable/disable, spec packs.md, 0.1.0; just check exit 0, 355 tests (20 files); ed9016e
