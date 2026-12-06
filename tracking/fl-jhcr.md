@@ -4,7 +4,7 @@ title = "Agent liveness misses Claude Code running as node, so restart starts a 
 kind = "bug"
 state = "open"
 created_at = "2026-12-06T16:14:51.084Z"
-updated_at = "2026-12-06T16:14:51.154051373Z"
+updated_at = "2026-12-06T16:15:22.173391256Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 priority = "high"
@@ -21,3 +21,6 @@ readied by external:aide
 
 ### note · external:aide · 2026-12-06T16:14:51.154Z
 priority: normal -> high
+
+### note · external:orchestrator · 2026-12-06T16:15:22.173Z
+Brief addition (orchestrator, from manager-1 m-0665): the same 'command === claude' check is also in src/cli/agent.ts's launch refusal (fl-7zar) and in flume agent list's LIVE column. Fix every place, ideally through one shared check, not only liveness(). Model: Sonnet. Acceptance: just check green; tests per the Design section, plus agent list showing LIVE yes for a tagged pane running node.
