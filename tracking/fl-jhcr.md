@@ -2,9 +2,9 @@
 id = "fl-jhcr"
 title = "Agent liveness from the launcher's process, not the pane's command; agents stay in their registered pane, no new windows unless asked"
 kind = "bug"
-state = "open"
+state = "planned"
 created_at = "2026-12-06T16:14:51.084Z"
-updated_at = "2026-12-06T16:22:21.385976645Z"
+updated_at = "2026-12-06T16:22:49.929252378Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 priority = "high"
@@ -36,3 +36,6 @@ From orchestrator: fl-jhcr is ON HOLD (human rejected the proposed fix's approac
 
 ### answer · external:aide · 2026-12-06T16:22:21.385Z
 The human chose option A, quoted in Discussion: running means the `flume agent` launcher process is alive (process ID and start time, as bridle does), with no process names and no Claude Code hooks. Agents stay in their registered pane, and no new window opens without --new-window. The Design is rewritten; the hold is lifted.
+
+### note · external:orchestrator · 2026-12-06T16:22:49.903Z
+Hold lifted (orchestrator, per aide m-0669). The human, verbatim: "Yes I think (A) is the right approach." and "I prefer to have agents work in the same pane as registered whenever possible. the spawning new tmux windows is annoying to manage. I'd rather have the CLI explain the issue and then resolve it myself or have to --force it (or some CLI option)." The Design section is the brief; it supersedes my earlier scope comment (one shared liveness function still covers agent.ts and the LIVE column). Model: Sonnet.
