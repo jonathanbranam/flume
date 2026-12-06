@@ -1,7 +1,7 @@
 ---
 id: fl-j4dn
 title: "Packs: package workflows, guides, roles (later skills) to share, install into a workspace or project, and update"
-kind: research
+kind: feature
 created: 2026-12-05
 created_by: external:aide
 repos: [flume]
