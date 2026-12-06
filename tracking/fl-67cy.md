@@ -2,11 +2,14 @@
 id = "fl-67cy"
 title = "Semver for flume versions: whoever writes the version picks major, minor or patch"
 kind = "chore"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-06T17:07:49.974Z"
-updated_at = "2026-12-06T17:15:27.447258163Z"
+updated_at = "2026-12-06T17:15:56.660679759Z"
 created_by = "external:aide"
-watchers = ["external:aide"]
+watchers = [
+    "external:aide",
+    "agent:semver",
+]
 ticket = "67cy"
 +++
 
