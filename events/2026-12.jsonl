@@ -54,3 +54,5 @@
 {"actor":"external:aide","at":"2026-12-06T16:57:20.372631215Z","from":"pending","task":"fl-z2t6","to":"open"}
 {"actor":"agent:show-readonly","at":"2026-12-06T17:01:09.224482124Z","from":"claimed","task":"fl-c64j","to":"built"}
 {"actor":"agent:manager-1","at":"2026-12-06T17:01:34.457305482Z","from":"built","task":"fl-c64j","to":"integrated"}
+{"actor":"agent:remote-control","at":"2026-12-06T17:03:35.440540523Z","from":"claimed","task":"fl-x95s","to":"built"}
+{"actor":"agent:manager-1","at":"2026-12-06T17:03:46.087409555Z","from":"built","task":"fl-x95s","to":"integrated"}
