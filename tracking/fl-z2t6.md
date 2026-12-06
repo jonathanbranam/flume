@@ -4,7 +4,7 @@ title = "Changelog like meta-notes: a dated section per version at each landing,
 kind = "chore"
 state = "integrated"
 created_at = "2026-12-06T16:57:20.282Z"
-updated_at = "2026-12-06T17:41:25.796002155Z"
+updated_at = "2026-12-06T17:41:58.664395788Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -78,3 +78,6 @@ ticket file moved to docs/tickets/resolved/changelog-sections-z2t6.md
 
 ### note · agent:manager-1 · 2026-12-06T17:41:25.796Z
 cleanup: removed agent changelog, origin branch bridle/changelog, branch bridle/changelog
+
+### note · external:orchestrator · 2026-12-06T17:41:58.664Z
+From orchestrator: re m-0696: no per-project permission setting I can change; asked the human via aide (recommended: bridle change to grant 'Bash(just release)', with me running 'just release' + 'bridle push' meanwhile). Keep landing without the release commit; don't work around the permission.
