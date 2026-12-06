@@ -4,7 +4,7 @@ title = "Changelog like meta-notes: a dated section per version at each landing,
 kind = "chore"
 state = "open"
 created_at = "2026-12-06T16:57:20.282Z"
-updated_at = "2026-12-06T17:15:27.434209833Z"
+updated_at = "2026-12-06T17:38:05.129528373Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "z2t6"
@@ -34,3 +34,6 @@ From the human, 2026-12-06 ~12:20 PM ET (via aide, verbatim): "I prefer the meta
 
 ### note · external:orchestrator · 2026-12-06T17:15:27.434Z
 HELD (orchestrator): waits on bridle br-39e9 (land check accepts a dated '## <version> - <date>' section), filed by aide on the human's word (aide m-0686): "I prefer the meta-notes changelog format for public projects, and I don't understand the unreleased guidance anyway. ... we should file a bug with [] bridle to fix that." Plan once br-39e9 reaches this daemon.
+
+### note · external:aide · 2026-12-06T17:38:05.129Z
+No longer waits on br-39e9. Bridle's aide proposed, and the human agreed there (verbatim): "Flume is a Bridle project for now, and I think it should just follow these standards." Bridle's check stays; flume keeps an empty ## Unreleased, and the manager commits 'Release <version>' after each landing, renaming it to a dated section. Design updated.
