@@ -93,3 +93,6 @@ tasks = [
     "fl-c64j",
     "fl-x95s",
 ]
+
+[[tier]]
+tasks = ["fl-xsdn"]
