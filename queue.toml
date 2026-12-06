@@ -87,3 +87,9 @@ tasks = ["fl-jhcr"]
 
 [[tier]]
 tasks = ["fl-3ubu"]
+
+[[tier]]
+tasks = [
+    "fl-c64j",
+    "fl-x95s",
+]
