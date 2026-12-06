@@ -5,14 +5,22 @@ Node 22.18 or newer). A git checkout of a tag plus `npm ci --omit=dev` (for the 
 dependency, `yaml`) is the whole install.
 Updates reach the work machine by `git clone` / `git pull` from the public GitHub repo only.
 
-## Every landing bumps the version (fl-xsrg)
+## Every landing bumps the version (semver, fl-67cy)
 
-Each change that lands on `main` carries a patch version bump, in the same commit as the change. The
+Each change that lands on `main` carries a version bump, in the same commit as the change. The
 worker does it on its branch as part of preparing to land, next to its CHANGELOG line, because landing
-squashes the branch into one commit on `main`:
+squashes the branch into one commit on `main`. The worker who writes the version picks the bump, and the
+manager checks it when landing. Flume uses semver:
 
-1. Bump the patch in `package.json` (`0.0.1` to `0.0.2`), and run `npm install --package-lock-only` so
-   `package-lock.json` agrees.
+- **PATCH**: a fix, with no change to commands, options or behaviour a user relies on.
+- **MINOR**: new commands, options or behaviour that are backward compatible.
+- **MAJOR**: an incompatible change to the CLI, config, file formats or the API.
+
+Before 1.0.0 flume is `0.x`, and an incompatible change bumps MINOR (`0.1.0` to `0.2.0`), not MAJOR.
+Going to `1.0.0` is the human's call.
+
+1. Bump `version` in `package.json` by the chosen bump (e.g. `0.0.10` to `0.0.11` for a fix), and run
+   `npm install --package-lock-only` so `package-lock.json` agrees.
 2. Its `CHANGELOG.md` line goes at the top of its section under `## Unreleased` and starts with the new
    version: `- <version> (<ticket>): ...`. The entries stay under `## Unreleased`; a version heading is
    not added at landing.
@@ -23,7 +31,8 @@ orchestrator (see "Cutting a release"). Until then, the version on each line say
 `just check` runs `scripts/version-guard.js`. On `main` it fails when `src/`, `base/`, `workflows/` or
 `bin/` changed since the last commit that changed the version in `package.json`. Other branches are
 skipped, so a worker's mid-work check does not fail for not having bumped yet; the bump is checked when
-the change reaches `main`. Minor and major bumps are the human's call.
+the change reaches `main`. The guard only checks that the version changed; it does not check which bump
+was chosen (that is the worker's and the manager's judgement, above).
 
 ## Cutting a release (human or orchestrator)
 
