@@ -57,3 +57,5 @@ The human, 2026-12-06 (via aide, verbatim), choosing a separate repo (option B) 
 The human, 2026-12-06 (via aide, verbatim): "I don't want the new repo set up yet anyway so I'll think on the name. This same name should be the pattern for all other projects as well. Eg bridle-root or bridle-hq, datacontracts-hq, raft-hq, Helios-workflow. Selene-hq. I don't think root feels right for other projects. I'm partial to workflow and docs and ops and hq." So: the ticket waits (not readied); the suffix is a pattern for every project, `<project>-<suffix>`; the name is still open.
 
 The human, 2026-12-06 (via aide, verbatim), on the name: "Stil thinking. Won't decide yet but my top picks are: works, mill, yard. Hq and ops and docs all also fine IMO. Docs is catch all but also accurate. This repo will contain the context and guidance for agents. It's a context repo that also has the workflow inside it."
+
+The human, 2026-12-06 (via aide, verbatim): "To be clear - a project can always pick its own name for this repo, we're just establishing the convention". So the name is a default convention, not something flume enforces.
