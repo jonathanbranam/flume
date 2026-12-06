@@ -25,3 +25,4 @@
 {"actor":"external:orchestrator","at":"2026-12-06T05:12:19.298197732Z","queue":"reprioritized"}
 {"actor":"agent:agent-mgmt","at":"2026-12-06T05:16:35.065935784Z","from":"claimed","task":"fl-kwv4","to":"built"}
 {"actor":"agent:manager-1","at":"2026-12-06T05:20:05.631817723Z","from":"built","task":"fl-kwv4","to":"integrated"}
+{"actor":"agent:context","at":"2026-12-06T05:24:07.688154644Z","from":"claimed","task":"fl-22rj","to":"built"}
