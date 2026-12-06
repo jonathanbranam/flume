@@ -100,3 +100,5 @@
 {"actor":"agent:vitest-pack","at":"2026-12-06T18:28:54.905599082Z","from":"claimed","task":"fl-srjf","to":"built"}
 {"actor":"agent:manager-1","at":"2026-12-06T18:30:25.964707398Z","from":"built","task":"fl-srjf","to":"integrated"}
 {"actor":"external:advisor/packs","at":"2026-12-06T19:10:46.969608045Z","from":"pending","task":"fl-hevg","to":"open"}
+{"actor":"external:orchestrator","at":"2026-12-06T19:16:59.466822861Z","from":"open","task":"fl-hevg","to":"planned"}
+{"actor":"external:orchestrator","at":"2026-12-06T19:16:59.479747993Z","queue":"reprioritized"}
