@@ -21,12 +21,10 @@ Going to `1.0.0` is the human's call.
 
 1. Bump `version` in `package.json` by the chosen bump (e.g. `0.0.10` to `0.0.11` for a fix), and run
    `npm install --package-lock-only` so `package-lock.json` agrees.
-2. Its `CHANGELOG.md` line goes at the top of its section under `## Unreleased` and starts with the new
-   version: `- <version> (<ticket>): ...`. The entries stay under `## Unreleased`; a version heading is
-   not added at landing.
-
-Version headings (`## <version> - <YYYY-MM-DD>`) are cut only at a release, by the human or the
-orchestrator (see "Cutting a release"). Until then, the version on each line says which bump shipped it.
+2. Its `CHANGELOG.md` lines go under `## Unreleased` (bridle's land check requires one). Each is one
+   short user-facing line starting `Added:`, `Changed:` or `Fixed:` and ending with the ticket, e.g.
+   `- Fixed: flume bug prints the template with front matter (fl-ubb3)`. Specs, tests and internal detail
+   stay out; they live on the ticket and in the commit. At most two lines per change.
 
 `just check` runs `scripts/version-guard.js`. On `main` it fails when `src/`, `base/`, `workflows/` or
 `bin/` changed since the last commit that changed the version in `package.json`. Other branches are
@@ -34,13 +32,22 @@ skipped, so a worker's mid-work check does not fail for not having bumped yet; t
 the change reaches `main`. The guard only checks that the version changed; it does not check which bump
 was chosen (that is the worker's and the manager's judgement, above).
 
-## Cutting a release (human or orchestrator)
+## The release step (manager, after each landing)
 
-1. On `main`, bump `version` in `package.json` (and run `npm install --package-lock-only` so
-   `package-lock.json` agrees). Skip this if the landed change already bumped it.
-2. In `CHANGELOG.md`, move the `## Unreleased` entries under a new `## <version> - <YYYY-MM-DD>` heading
-   and leave an empty `## Unreleased` above it. The lines already name their versions.
-3. Commit on `main` and push it. No tags are cut for now.
+`CHANGELOG.md` has a `## <version> - <YYYY-MM-DD>` section per version, newest first, and
+`## Unreleased` is empty on `main` between landings. Right after each `bridle ticket land`, and
+before `bridle push`, the manager runs `just release` on `main` (`scripts/release.js`; rule
+`release-after-landing`). It touches only `CHANGELOG.md` and refuses (exit 1) when the worktree has
+other uncommitted changes:
+
+- The version in `package.json` has no section yet: `## Unreleased` becomes
+  `## <version> - <today>`, a fresh empty `## Unreleased` goes above it, and it commits
+  `Release <version>`.
+- The version already has a section (a landing with no bump): it does nothing and exits 0. Those
+  Unreleased lines stay until the next bump's release.
+- `## Unreleased` is empty: it does nothing and exits 0.
+
+No tags are cut for now.
 
 ## Installing and updating at work
 

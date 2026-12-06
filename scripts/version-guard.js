@@ -33,8 +33,8 @@ export function checkVersionGuard(cwd = process.cwd()) {
     ok: false,
     message: [
       `version guard: src/, base/, workflows/ or bin/ changed since the last version bump (${bump.slice(0, 7)}).`,
-      "Bump the version in package.json and package-lock.json (semver: see docs/release.md) and move CHANGELOG.md's Unreleased",
-      "entries under a new version heading, in the same commit (see docs/release.md).",
+      "Bump the version in package.json and package-lock.json (semver: see docs/release.md) in the same commit,",
+      "with its line under CHANGELOG.md's Unreleased (see docs/release.md).",
       "Changed files:",
       ...changed.split("\n").map((f) => `  ${f}`),
     ].join("\n"),
