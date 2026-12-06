@@ -119,15 +119,19 @@ export function startDaemon(opts: {
   };
 
   /** start, stop and restart (fl-kwv4); only when the workspace says agents are managed. */
-  const session = (name: string, what: "start" | "stop" | "restart"): [number, unknown] => {
+  const session = (
+    name: string,
+    what: "start" | "stop" | "restart",
+    newWindow: boolean,
+  ): [number, unknown] => {
     if (!AGENT_NAME_RE.test(name)) throw new HttpError(400, `agent name '${name}' is not allowed`);
     const ws = opts.workspace;
     if (!ws || !agentsManaged(ws))
       throw new HttpError(409, "agent session management is not enabled in this workspace");
     try {
-      if (what === "start") return [200, startAgent(name, ws)];
+      if (what === "start") return [200, startAgent(name, ws, newWindow)];
       if (what === "stop") return [200, stopAgent(name)];
-      const r = restartAgent(name, ws);
+      const r = restartAgent(name, ws, newWindow);
       let note: Handover | undefined;
       try {
         note = readHandover(root, name);
@@ -283,7 +287,7 @@ export function startDaemon(opts: {
       parts.length === 4
     ) {
       allow("POST");
-      return session(id as string, c);
+      return session(id as string, c, body.new_window === true);
     }
     if (a === "stop" && parts.length === 2) {
       allow("POST");

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- 0.0.6 (fl-jhcr): an agent is running when the launcher it recorded is alive: `flume agent` records its own process ID and start time in the entry (`launcher_pid`, `launcher_start`) and clears them when claude exits. `agent list` and `show` LIVE (`yes` or `no`, also outside tmux), the launch refusal, `start`, `stop` and `restart` all use that one check, never a process name, so a pane showing `node` no longer looks stopped. `start` and `restart` type only into the agent's registered pane when its own process has no children (not into vim or a server), and open a new window only with `--new-window`; otherwise they explain and exit 1. Specs: `design/specs/agent.md`, `api.md`.
+
 ### Changed
 
 - 0.0.2 (fl-xsrg): each change that lands on `main` bumps the patch version in `package.json` and `package-lock.json` on its branch, and its CHANGELOG line starts with the new version. `just check` runs `scripts/version-guard.js`, which fails on `main` when `src/`, `base/`, `workflows/` or `bin/` changed since the last version bump; other branches are skipped. See `docs/release.md`.

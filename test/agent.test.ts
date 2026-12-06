@@ -12,6 +12,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parse, stringify } from "yaml";
+import { processStart } from "../src/core/agents.ts";
+import { fakeProcess, killAllFakes } from "./fake-process.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
 let dir: string;
@@ -40,7 +42,10 @@ exit 0
     chmodSync(join(dir, "bin", n), 0o755);
   }
 });
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
+afterEach(() => {
+  killAllFakes();
+  rmSync(dir, { recursive: true, force: true });
+});
 
 function flume(args: string[], env: Record<string, string> = {}) {
   const e: Record<string, string> = {
@@ -137,14 +142,33 @@ describe("flume agent specs", () => {
     expect(r.err.split("\n")).toContain("flume agent 'pick up it'\\''s xyz' -- --model opus");
   });
 
-  const alphaIn7 = () =>
-    writeEntry("alpha", { name: "alpha", project: "", pane: "%7", created: "", last_launch: "" });
+  /** An entry for alpha in %7, with a launcher of the given kind: live, gone (dead pid), reused (live pid, other start) or none. */
+  const alphaIn7 = async (launcher: "live" | "gone" | "reused" | "none" = "none") => {
+    const e: Record<string, string> = {
+      name: "alpha",
+      project: "",
+      pane: "%7",
+      created: "",
+      last_launch: "",
+    };
+    if (launcher === "live" || launcher === "reused") {
+      const pid = await fakeProcess();
+      e.launcher_pid = String(pid);
+      e.launcher_start =
+        launcher === "live" ? (processStart(pid) as string) : "Thu Jan  1 00:00:00 1970";
+    }
+    if (launcher === "gone") {
+      e.launcher_pid = "2147483000";
+      e.launcher_start = "Thu Jan  1 00:00:00 1970";
+    }
+    writeEntry("alpha", e);
+  };
   const panes = (...lines: string[]) =>
     writeFileSync(join(dir, "panes"), lines.map((l) => `${l}\n`).join(""));
 
-  it("s-a5c1 refused while running in another pane", () => {
-    alphaIn7();
-    panes("%1 zsh ", "%7 claude alpha");
+  it("s-a5c1 refused while running in another pane", async () => {
+    await alphaIn7("live");
+    panes("%1 1 ", "%7 2 alpha");
     const r = flume(["agent", "--name", "alpha"], { TMUX_PANE: "%1" });
     expect(r.code).toBe(1);
     expect(r.err).toContain("%7");
@@ -152,9 +176,9 @@ describe("flume agent specs", () => {
     expect(entry("alpha").pane).toBe("%7");
   });
 
-  it("s-a5c2 forced", () => {
-    alphaIn7();
-    panes("%7 claude alpha");
+  it("s-a5c2 forced", async () => {
+    await alphaIn7("live");
+    panes("%7 2 alpha");
     const r = flume(["agent", "--name", "alpha", "--force"], { TMUX_PANE: "%1" });
     expect(r.code).toBe(0);
     expect(claudeRuns()).toHaveLength(1);
@@ -163,17 +187,32 @@ describe("flume agent specs", () => {
   });
 
   it.each([
-    ["the pane is gone", "%1 claude alpha"],
-    ["the pane runs something else", "%7 zsh alpha"],
-    ["the pane has another agent", "%7 claude beta"],
-  ])("s-16ed takes over when %s", (_, line) => {
-    alphaIn7();
+    ["no launcher is recorded", "none", "%7 2 alpha"],
+    ["its launcher process is gone", "gone", "%1 2 alpha"],
+    ["its process ID is reused by a later process", "reused", "%7 2 beta"],
+  ] as const)("s-16ed takes over when %s", async (_, launcher, line) => {
+    await alphaIn7(launcher);
     panes(line);
     const r = flume(["agent", "--name", "alpha"], { TMUX_PANE: "%1" });
     expect(r.code).toBe(0);
     expect(claudeRuns()).toHaveLength(1);
     expect(entry("alpha").pane).toBe("%1");
     expect(r.err).toMatch(/^[^\n]*%7[^\n]*\n$/);
+  });
+
+  it("s-16ed the launcher is recorded while claude runs and cleared after", () => {
+    // The fake claude logs the entry it finds at its start.
+    writeFileSync(
+      join(dir, "bin", "claude"),
+      `#!/bin/sh\ncp "${dir}/home/.flume/agents/alpha.yaml" "${dir}/during.yaml"\nexit 0\n`,
+    );
+    const r = flume(["agent", "--name", "alpha"]);
+    expect(r.code).toBe(0);
+    const during = parse(readFileSync(join(dir, "during.yaml"), "utf8"));
+    expect(Number(during.launcher_pid)).toBeGreaterThan(0);
+    expect(during.launcher_start).not.toBe("");
+    expect(entry("alpha").launcher_pid).toBeUndefined();
+    expect(entry("alpha").launcher_start).toBeUndefined();
   });
 
   it("s-a6c1 prime in the system prompt", () => {
@@ -291,34 +330,34 @@ describe("flume agent specs", () => {
     expect(r.out).toContain("Read that project's CLAUDE.md and follow its instructions.");
   });
 
-  const listEntry = (n: string, pane: string, project = "") =>
-    writeEntry(n, { name: n, project, pane, created: "", last_launch: `t-${n}` });
+  const listEntry = (n: string, pane: string, project = "", extra: Record<string, string> = {}) =>
+    writeEntry(n, { name: n, project, pane, created: "", last_launch: `t-${n}`, ...extra });
+  const launcherOf = async (kind: "live" | "reused"): Promise<Record<string, string>> => {
+    const pid = await fakeProcess();
+    return {
+      launcher_pid: String(pid),
+      launcher_start: kind === "live" ? (processStart(pid) as string) : "Thu Jan  1 00:00:00 1970",
+    };
+  };
   const inTmux = { TMUX_PANE: "%9" };
 
-  it("s-b1c1 list live column", () => {
-    listEntry("a", "%1");
+  it("s-b1c1 list live column", async () => {
+    listEntry("a", "%1", "", await launcherOf("live"));
     listEntry("b", "%2");
-    listEntry("c", "%3");
-    listEntry("d", "%4");
-    listEntry("e", "%5");
-    writeFileSync(join(dir, "panes"), "%1 claude a\n%2 zsh b\n%4 claude a\n%5 claude \n");
+    listEntry("c", "%3", "", { launcher_pid: "2147483000", launcher_start: "x" });
+    listEntry("d", "%4", "", await launcherOf("reused"));
+    // a's pane shows node; the pane plays no part in the answer.
+    writeFileSync(join(dir, "panes"), "%1 11 a\n%2 12 b\n");
     const r = flume(["agent", "list"], inTmux);
     const row = (n: string) =>
       (r.out.split("\n").find((l) => l.startsWith(`${n} `)) ?? "").split(/\s+/);
     expect(r.out).toMatch(/^NAME\s+PANE\s+PROJECT\s+LIVE\s+LAST-LAUNCH/);
-    expect(["a", "b", "c", "d", "e"].map((n) => row(n)[3])).toEqual([
-      "yes",
-      "no",
-      "no",
-      "other",
-      "other",
-    ]);
+    expect(["a", "b", "c", "d"].map((n) => row(n)[3])).toEqual(["yes", "no", "no", "no"]);
   });
 
-  it("s-b1c2 list as JSON", () => {
-    listEntry("a", "%1", "web");
+  it("s-b1c2 list as JSON", async () => {
+    listEntry("a", "%1", "web", await launcherOf("live"));
     listEntry("b", "%2");
-    writeFileSync(join(dir, "panes"), "%1 claude a\n%2 zsh b\n");
     const r = flume(["agent", "list", "--json"], inTmux);
     expect(r.code).toBe(0);
     const rows = JSON.parse(r.out) as Record<string, string>[];
@@ -332,15 +371,14 @@ describe("flume agent specs", () => {
   it.each([
     ["outside tmux", {} as Record<string, string>],
     ["when the query fails", { TMUX_PANE: "%9", FAKE_PANES_FAIL: "1" }],
-  ])("s-2532 live is empty %s", (_, env) => {
-    listEntry("a", "%1");
-    writeFileSync(join(dir, "panes"), "%1 claude a\n");
+  ])("s-2532 list needs no tmux %s", async (_, env) => {
+    listEntry("a", "%1", "", await launcherOf("live"));
     const r = flume(["agent", "list"], env);
     expect(r.code).toBe(0);
-    expect(r.out.split("\n")[1]).toMatch(/^a\s+%1\s+-\s+t-a\s+-\s+-$/);
+    expect(r.out.split("\n")[1]).toMatch(/^a\s+%1\s+-\s+yes\s+t-a\s+-\s+-$/);
     const j = flume(["agent", "list", "--json"], env);
     expect(j.code).toBe(0);
-    expect(JSON.parse(j.out)[0].live).toBeNull();
+    expect(JSON.parse(j.out)[0].live).toBe("yes");
   });
 
   it("s-b2c1 show", () => {

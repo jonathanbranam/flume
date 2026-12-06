@@ -157,33 +157,34 @@ When no --name is given, flume SHALL read the name from the tmux pane option @fl
 - **AND** standard error mentions --name
 - **AND** standard error has a line, starting at the left edge, equal to: flume agent 'pick up it'\''s xyz' --model opus
 
-### Requirement: One running pane per agent  {#r-a5c0}
+### Requirement: Running means the launcher is alive  {#r-a5c0}
 
-When a launch finds a pane other than the current one whose pane option @flume_agent is the agent's name and whose running command is claude, flume SHALL change nothing, name that pane on standard error and exit with code 1, unless --force is given; otherwise, whatever pane the entry records, flume SHALL launch, record the current pane and, inside tmux, set the pane option @flume_agent of the current pane to the name, and when the entry recorded a different pane SHALL print one line naming that pane to standard error. flume SHALL NOT read what is shown on any pane, and when tmux cannot be asked for its panes SHALL NOT refuse the launch.
+An agent is running when the launcher process it recorded in its entry (launcher_pid and launcher_start, its process ID and its start time) is alive and started at that time; flume SHALL NOT judge it from a process name, from what a pane runs or from what a pane shows, and a process ID reused by a later process (another start time) SHALL NOT count. A launch SHALL record its own process ID and start time in the entry before it runs claude, and SHALL remove them when claude exits. When a launch finds the agent running, other than in the launch itself, flume SHALL change nothing, name the recorded pane (or say it was launched outside tmux) on standard error and exit with code 1, unless --force is given; otherwise, whatever pane the entry records, flume SHALL launch, record the current pane and, inside tmux, set the pane option @flume_agent of the current pane to the name, and when the entry recorded a different pane SHALL print one line naming that pane to standard error.
 
 #### Scenario: Refused while running in another pane  {#s-a5c1}
 
 *Verification*: **executable**
 
-- **GIVEN** a pane %7 whose @flume_agent option is alpha and which runs claude
+- **GIVEN** an entry for alpha recording pane %7 and a live launcher process, whatever pane %7 shows or runs
 - **WHEN** the user runs flume agent --name alpha in pane %1
-- **THEN** claude does not run, standard error names %7, the exit code is 1 and no entry is written
+- **THEN** claude does not run, standard error names %7, the exit code is 1 and the entry still records pane %7
 
 #### Scenario: Forced  {#s-a5c2}
 
 *Verification*: **executable**
 
-- **GIVEN** a pane %7 whose @flume_agent option is alpha and which runs claude
+- **GIVEN** an entry for alpha recording pane %7 and a live launcher process
 - **WHEN** the user runs flume agent --name alpha --force in pane %1
 - **THEN** claude runs, the entry records pane %1 and the pane option @flume_agent is set to alpha
 
-#### Scenario: Takes over a pane that is not running the agent  {#s-16ed}
+#### Scenario: Takes over a pane when the agent is not running  {#s-16ed}
 
 *Verification*: **executable**
 
-- **GIVEN** an entry for alpha recording pane %7, where %7 is gone, or carries the tag alpha and runs zsh, or carries the tag beta and runs claude
+- **GIVEN** an entry for alpha recording pane %7 and no live launcher: no launcher recorded, its process gone, or its process ID now held by a process with another start time; and pane %7 gone, or tagged alpha, or tagged beta
 - **WHEN** the user runs flume agent --name alpha in pane %1
 - **THEN** claude runs, the entry records pane %1 and one line on standard error names %7
+- **AND** while claude runs the entry holds the launch's process ID and start time, and after claude exits it holds neither
 
 ### Requirement: Prime in the system prompt  {#r-a6c0}
 
@@ -360,35 +361,35 @@ When flume prime or flume agent builds the prime text and the daemon returns gui
 
 ### Requirement: list  {#r-b1c0}
 
-When the user runs "flume agent list", flume SHALL print a header line NAME PANE PROJECT LIVE LAST-LAUNCH LAST-SEEN CONTEXT and one line per entry, where LIVE is yes when the entry's pane exists, its pane option @flume_agent is the agent's name and it runs claude; other when that pane exists with another agent's name or none in that option; no when it has the agent's name but runs something else, when it does not exist or when the entry records no pane; and empty when the command is not run inside tmux or tmux cannot be asked for its panes. LAST-SEEN is the entry's last_seen, or - when it has none. CONTEXT is the context in use that the agent last reported (see the Context reporting requirement) in thousands of tokens, such as 123k, or - when it has reported none. With --json, flume SHALL print one JSON array with one object per entry instead, holding the entry's fields, context_tokens (a number, or null when none was reported) and live ("yes", "no", "other", or null where the column is empty). In every case flume SHALL exit with code 0.
+When the user runs "flume agent list", flume SHALL print a header line NAME PANE PROJECT LIVE LAST-LAUNCH LAST-SEEN CONTEXT and one line per entry, where LIVE is yes when the agent is running (the requirement "Running means the launcher is alive": its recorded launcher is alive) and no otherwise, in or outside tmux. LAST-SEEN is the entry's last_seen, or - when it has none. CONTEXT is the context in use that the agent last reported (see the Context reporting requirement) in thousands of tokens, such as 123k, or - when it has reported none. With --json, flume SHALL print one JSON array with one object per entry instead, holding the entry's fields, context_tokens (a number, or null when none was reported) and live ("yes" or "no"). In every case flume SHALL exit with code 0.
 
 #### Scenario: Live column  {#s-b1c1}
 
 *Verification*: **executable**
 
-- **GIVEN** inside tmux, entries for a in pane %1 (tagged a, running claude), b in pane %2 (tagged b, running zsh), c in pane %3 (not listed), d in pane %4 (tagged a, running claude) and e in pane %5 (no tag, running claude)
+- **GIVEN** entries for a (launcher process alive), b (no launcher recorded), c (launcher process gone) and d (launcher process ID alive but with another start time than recorded), where a runs in a pane whose command is node
 - **WHEN** the user runs flume agent list
-- **THEN** the lines for a, b, c, d and e show yes, no, no, other and other in the LIVE column
+- **THEN** the lines for a, b, c and d show yes, no, no and no in the LIVE column
 
 #### Scenario: List as JSON  {#s-b1c2}
 
 *Verification*: **executable**
 
-- **GIVEN** inside tmux, entries for a in pane %1 (tagged a, running claude) and b in pane %2 (tagged b, running zsh)
+- **GIVEN** entries for a (launcher alive) and b (no launcher)
 - **WHEN** the user runs flume agent list --json
 - **THEN** standard output is a JSON array of two objects, a with live yes and b with live no, each with name, project and last_launch
 
-#### Scenario: No tmux to ask  {#s-2532}
+#### Scenario: List needs no tmux  {#s-2532}
 
 *Verification*: **executable**
 
-- **GIVEN** an entry for a in pane %1
+- **GIVEN** an entry for a with a live launcher, and tmux not answering
 - **WHEN** the user runs flume agent list and flume agent list --json outside tmux, or inside tmux when the pane query fails
-- **THEN** the list prints the line for a with an empty LIVE column, the JSON holds live null, and the exit code is 0
+- **THEN** the list prints yes in the LIVE column, the JSON holds live yes, and the exit code is 0
 
 ### Requirement: show  {#r-b2c0}
 
-When the user runs "flume agent show <name>", flume SHALL print the entry, with its context_tokens (a number, or null when none was reported) and context_updated (the time of the report, or null), as YAML and exit with code 0; with --json it SHALL print that as one JSON object instead; and for an unknown name SHALL print an error to standard error and exit with code 1.
+When the user runs "flume agent show <name>", flume SHALL print the entry, with its context_tokens (a number, or null when none was reported) and context_updated (the time of the report, or null), as YAML and exit with code 0, with live (yes or no, as the list shows it) added; with --json it SHALL print that as one JSON object instead; and for an unknown name SHALL print an error to standard error and exit with code 1.
 
 #### Scenario: Show  {#s-b2c1}
 
@@ -675,17 +676,17 @@ When the user runs flume agent start, stop or restart in a workspace whose .flum
 
 ### Requirement: Start, stop and restart  {#r-5e10}
 
-When management is on, flume agent start --name N SHALL launch the agent by typing "flume agent --name N" (with its saved --project and --role) into a shell, and exit 1 when the agent is already running; flume agent stop --name N SHALL reply at once and exit 1 when the agent is not running, and then, once the agent's current turn has ended (claude no longer shows its esc to interrupt line), type "/exit" into the agent's pane; flume agent restart --name N SHALL likewise reply at once, type "/exit" after the turn ends and, once the pane is back at its shell, type the launch command. When the turn has not ended within ten minutes, flume SHALL type nothing. Each prints one line naming the pane and, for stop and restart, saying the action happens after the agent's current turn ends so that an agent acting on itself ends its turn now; with --json one JSON object with the fields name and pane (stop and restart also scheduled, true unless the agent was not running and restart only started it; restart also started and warning when there is one).
+When management is on, flume agent start --name N SHALL launch the agent by typing "flume agent --name N" (with its saved --project and --role) into the agent's registered pane when that pane is at its shell (its own process has no child processes, so nothing is typed into an editor or a server), and exit 1 when the agent is already running (saying where); flume agent stop --name N SHALL reply at once and exit 1 when the agent is not running, and then, once the agent's current turn has ended (claude no longer shows its esc to interrupt line), type "/exit" into the agent's pane; flume agent restart --name N SHALL likewise reply at once, type "/exit" after the turn ends and, once the pane is back at its shell, type the launch command in that same pane. flume SHALL NOT open a tmux window unless --new-window is given to start or restart: when the registered pane is gone, busy (something runs in it) or has another agent's tag, or the agent has no pane, start (and the launch of a restart) SHALL type nothing, say what it found and what the human can do, and exit 1. Stop and restart of a running agent whose pane is gone or unknown (launched outside tmux) SHALL exit 1 and say so. When the turn has not ended within ten minutes, flume SHALL type nothing. Each prints one line naming the pane and, for stop and restart, saying the action happens after the agent's current turn ends so that an agent acting on itself ends its turn now; with --json one JSON object with the fields name and pane (stop and restart also scheduled, true unless the agent was not running and restart only started it; restart also started and warning when there is one).
 
 #### Scenario: Start, stop and restart  {#s-5e11}
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon, management on, agent alpha with a saved pane in which claude runs, and agent beta with no pane running
+- **GIVEN** a running daemon, management on, agent alpha running (live launcher) with a saved pane whose command is node, and agent beta not running, with a saved pane at its shell
 - **WHEN** the user runs flume agent stop --name alpha, flume agent start --name beta, and flume agent restart --name alpha
 - **THEN** each exits 0, and the output of stop and restart says the action happens after the current turn ends
-- **AND** "/exit" is typed into the pane of alpha, twice, the second time followed, once the pane shows a shell, by "flume agent --name alpha"
-- **AND** the launch command for beta is typed into a pane tagged beta
+- **AND** "/exit" is typed into the pane of alpha, twice, the second time followed, once the launcher of alpha has exited and its pane is at its shell, by "flume agent --name alpha" in that same pane, and no window is opened
+- **AND** the launch command for beta is typed into its saved pane, tagged beta, and no window is opened
 
 #### Scenario: A busy agent is exited after its turn  {#s-5e14}
 
@@ -708,9 +709,34 @@ When management is on, flume agent start --name N SHALL launch the agent by typi
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon, management on, agent alpha running and agent beta not running
+- **GIVEN** a running daemon, management on, agent alpha running (live launcher) and agent beta not running
 - **WHEN** the user runs flume agent start --name alpha, and flume agent stop --name beta
 - **THEN** both exit with code 1 and nothing is typed
+
+#### Scenario: A busy or missing pane gets no new window  {#s-e821}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agent beta not running whose saved pane runs an editor (its process has a child process), and agent gamma not running whose saved pane is gone
+- **WHEN** the user runs flume agent start --name beta, and flume agent start --name gamma
+- **THEN** both exit with code 1, standard error says what was found, and nothing is typed and no window is opened
+- **AND** flume agent start --name gamma --new-window exits 0, opens one window and types the launch command into it
+
+#### Scenario: A pane running an editor after the agent exited  {#s-7920}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, an agent alpha whose launcher has exited, and its pane now running an editor
+- **WHEN** the user runs flume agent restart --name alpha
+- **THEN** alpha is reported not running, nothing is typed into the pane and no window is opened
+
+#### Scenario: Running agent without a pane  {#s-0c06}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on and agent alpha running (live launcher) with no registered pane
+- **WHEN** the user runs flume agent restart --name alpha
+- **THEN** the exit code is 1, standard error says it was launched outside tmux, and nothing is typed
 
 #### Scenario: Unknown agent  {#s-5e13}
 

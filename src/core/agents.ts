@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -12,6 +13,9 @@ export interface Entry {
   created: string;
   last_launch: string;
   last_seen?: string;
+  /** The `flume agent` launcher's process ID and start time while it runs (fl-jhcr); absent when not. */
+  launcher_pid?: string;
+  launcher_start?: string;
   /** Context use reported by `flume statusline` (fl-22rj): tokens, when, and the Claude session. */
   context_tokens?: string;
   context_updated?: string;
@@ -60,4 +64,45 @@ export function touchSeen(name: string): void {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) return;
   const e = readEntry(name);
   if (e) writeEntry({ ...e, last_seen: new Date().toISOString() });
+}
+
+/**
+ * When process `pid` started, as ps prints it (`ps -o lstart=`, which Linux and macOS share;
+ * C locale so the text is stable), or undefined when there is no such process.
+ */
+export function processStart(pid: number): string | undefined {
+  const r = spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], {
+    encoding: "utf8",
+    env: { ...process.env, LC_ALL: "C" },
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  const t = r.status === 0 ? r.stdout.trim() : "";
+  return t === "" ? undefined : t;
+}
+
+/**
+ * Whether the agent is running (fl-jhcr): the launcher process it recorded is alive and started
+ * when it recorded (a reused process ID has another start time). Nothing else counts: no process
+ * names, no pane contents.
+ */
+export function isRunning(e: Entry | undefined): boolean {
+  const pid = Number(e?.launcher_pid);
+  if (!e || !Number.isInteger(pid) || pid <= 0 || !e.launcher_start) return false;
+  return processStart(pid) === e.launcher_start;
+}
+
+/** Record process `pid` as the agent's launcher. */
+export function setLauncher(name: string, pid: number): void {
+  const e = readEntry(name);
+  const start = processStart(pid);
+  if (e && start !== undefined)
+    writeEntry({ ...e, launcher_pid: String(pid), launcher_start: start });
+}
+
+/** Clear the launcher record, only when it is still `pid`'s (a forced launch may have replaced it). */
+export function clearLauncher(name: string, pid: number): void {
+  const e = readEntry(name);
+  if (!e || e.launcher_pid !== String(pid)) return;
+  const { launcher_pid: _p, launcher_start: _s, ...rest } = e;
+  writeEntry(rest);
 }

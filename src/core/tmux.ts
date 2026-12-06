@@ -8,34 +8,37 @@ export function tmux(args: string[]): string | undefined {
 }
 
 export interface Pane {
-  command: string;
+  /** The pane's own process (usually its shell). */
+  pid: number;
   /** The @flume_agent pane option, "" when unset. */
   tag: string;
 }
 
-/** pane id -> its command and agent tag, from one tmux call; undefined when tmux fails. */
+/** pane id -> its process and agent tag, from one tmux call; undefined when tmux fails. */
 export function tmuxPanes(): Map<string, Pane> | undefined {
-  const format = "#{pane_id} #{pane_current_command} #{@flume_agent}";
-  const out = tmux(["list-panes", "-a", "-F", format]);
+  const out = tmux(["list-panes", "-a", "-F", "#{pane_id} #{pane_pid} #{@flume_agent}"]);
   if (out === undefined) return undefined;
   const panes = new Map<string, Pane>();
   for (const line of out.split("\n")) {
-    // The command may hold spaces; the id and the tag (a name, or empty) cannot.
-    const [id, ...rest] = line.split(" ");
-    const tag = rest.pop() ?? "";
-    if (id) panes.set(id, { command: rest.join(" "), tag });
+    // The id, the pid and the tag (a name, or empty) hold no spaces.
+    const [id, pid, tag] = line.split(" ");
+    if (id) panes.set(id, { pid: Number(pid), tag: tag ?? "" });
   }
   return panes;
 }
 
-export type Live = "yes" | "no" | "other";
-
-/** Whether the agent `name` is live in its saved pane. */
-export function liveness(name: string, pane: string, panes: Map<string, Pane>): Live {
-  const p = panes.get(pane);
-  if (!p) return "no";
-  if (p.tag !== name) return "other";
-  return p.command === "claude" ? "yes" : "no";
+/**
+ * Whether process `pid` has child processes, from one ps call (`ps -A -o pid= -o ppid=`, the
+ * same on Linux and macOS). A pane's shell with no children is at its prompt, whatever it is
+ * called; with children it is running something (an agent, vim, a dev server).
+ */
+export function hasChildren(pid: number): boolean {
+  const r = spawnSync("ps", ["-A", "-o", "pid=", "-o", "ppid="], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  if (r.status !== 0) return true; // cannot tell: assume busy, so nothing is typed
+  return r.stdout.split("\n").some((l) => Number(l.trim().split(/\s+/)[1]) === pid);
 }
 
 /** Shell-quote one word so it pastes back exactly. */

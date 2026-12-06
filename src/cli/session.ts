@@ -26,7 +26,10 @@ Please ask the human to ${
   }
 `;
 
-async function run(what: What, o: { name?: string; json?: boolean }): Promise<number> {
+async function run(
+  what: What,
+  o: { name?: string; json?: boolean; newWindow?: boolean },
+): Promise<number> {
   const name = o.name ?? paneName() ?? process.env.AGENT_NAME;
   if (!name) throw new Usage("no agent name given (use --name <name>) and none in the tmux pane");
   if (!AGENT_NAME_RE.test(name))
@@ -37,7 +40,11 @@ async function run(what: What, o: { name?: string; json?: boolean }): Promise<nu
     return 1;
   }
   const url = daemonUrl(process.cwd());
-  const r = url ? await request(url, "POST", `/api/agents/${name}/${what}`, {}) : undefined;
+  const r = url
+    ? await request(url, "POST", `/api/agents/${name}/${what}`, {
+        ...(o.newWindow ? { new_window: true } : {}),
+      })
+    : undefined;
   if (!r) {
     process.stderr.write(NOT_RUNNING);
     return 1;
@@ -59,7 +66,8 @@ async function run(what: What, o: { name?: string; json?: boolean }): Promise<nu
 }
 
 const TEXT: Record<What, string> = {
-  start: "open a window and launch the agent (needs agents: managed in .flume/config.yaml)",
+  start:
+    "launch the agent in its registered pane, at its shell (needs agents: managed in .flume/config.yaml)",
   stop: "type /exit into the agent's pane once its current turn ends (needs agents: managed)",
   restart:
     "once the agent's current turn ends (an agent restarting itself should end its turn now), type /exit, then launch again, which picks up an unread handover note (needs agents: managed)",
@@ -72,6 +80,10 @@ export function sessionCommands(): Command[] {
       .description(TEXT[what])
       .option("--name <name>", "the agent (else the tmux pane's, else AGENT_NAME)")
       .option("--json", "print JSON")
+      .option(
+        "--new-window",
+        "open a new tmux window when the registered pane is gone or busy (never done otherwise)",
+      )
       .action(function (o) {
         return act(this, () => run(what, o));
       }),

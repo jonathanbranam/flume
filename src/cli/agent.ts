@@ -4,9 +4,12 @@ import { Command, type CommandUnknownOpts } from "@commander-js/extra-typings";
 import { stringify } from "yaml";
 import {
   agentsDir,
+  clearLauncher,
   type Entry,
   flumeHome,
+  isRunning,
   readEntry,
+  setLauncher,
   tokensText,
   withContext,
   writeEntry,
@@ -19,7 +22,7 @@ import {
 } from "../core/documents.ts";
 import { AGENT_NAME_RE } from "../core/handover.ts";
 import { xmlBlock, xmlOpen, xmlText } from "../core/prime.ts";
-import { type Live, liveness, paneName, shq, tmux, tmuxPanes } from "../core/tmux.ts";
+import { paneName, shq, tmux } from "../core/tmux.ts";
 import { daemonUrl, findFlumeFolder, request } from "../daemon/index.ts";
 import { handoverCommand } from "./handover.ts";
 import { act, outcome, Usage } from "./program.ts";
@@ -278,6 +281,9 @@ function badName(name: string): string | undefined {
   return `agent name '${name}' is not allowed; use lowercase letters, digits and dashes, starting with a letter or digit (pattern ${AGENT_NAME_RE.source})`;
 }
 
+type Live = "yes" | "no";
+const liveText = (e: Entry): Live => (isRunning(e) ? "yes" : "no");
+
 /** `flume agent list [--json]`: one line per entry, or with --json a JSON array of entries plus live. */
 function list(json: boolean): number {
   const dir = agentsDir();
@@ -285,12 +291,11 @@ function list(json: boolean): number {
   try {
     files = readdirSync(dir).filter((f) => f.endsWith(".yaml"));
   } catch {}
-  const panes = process.env.TMUX_PANE ? tmuxPanes() : undefined;
-  const entries: (ReturnType<typeof withContext> & { live: Live | null })[] = [];
+  const entries: (ReturnType<typeof withContext> & { live: Live })[] = [];
   for (const f of files.sort()) {
     const e = readEntry(f.slice(0, -5));
     if (!e) continue;
-    entries.push({ ...withContext(e), live: panes ? liveness(e.name, e.pane, panes) : null });
+    entries.push({ ...withContext(e), live: liveText(e) });
   }
   if (json) {
     process.stdout.write(`${JSON.stringify(entries)}\n`);
@@ -326,7 +331,7 @@ function show(name: string, json: boolean): number {
     process.stderr.write(`flume: no agent '${name}'\n`);
     return 1;
   }
-  const out = withContext(e);
+  const out = { ...withContext(e), live: liveText(e) };
   process.stdout.write(json ? `${JSON.stringify(out, null, 2)}\n` : stringify(out));
   return 0;
 }
@@ -425,13 +430,11 @@ export async function agent(args: string[]): Promise<number> {
   const project = p.project ?? old?.project ?? "";
   const role = p.role ?? old?.role ?? "";
   const pane = process.env.TMUX_PANE ?? "";
-  // Only a real conflict refuses: another pane tagged with this name and running claude.
-  const running = [...(tmuxPanes() ?? [])].find(
-    ([id, x]) => id !== pane && x.tag === name && x.command === "claude",
-  )?.[0];
-  if (running && !p.force) {
+  // Only a real conflict refuses: the agent's recorded launcher is alive (and is not this process).
+  if (isRunning(old) && Number(old?.launcher_pid) !== process.pid && !p.force) {
+    const where = old?.pane ? `pane ${old.pane}` : "another terminal (outside tmux)";
     process.stderr.write(
-      `flume: agent '${name}' is running in pane ${running}; use --force to launch it anyway\n`,
+      `flume: agent '${name}' is running in ${where}; use --force to launch it anyway\n`,
     );
     return 1;
   }
@@ -445,6 +448,8 @@ export async function agent(args: string[]): Promise<number> {
     created: old?.created ?? now,
     last_launch: now,
   };
+  delete entry.launcher_pid;
+  delete entry.launcher_start;
   writeEntry(entry);
   if (old?.pane && old.pane !== pane)
     process.stderr.write(`flume: agent '${name}' was tied to pane ${old.pane}; taking it over\n`);
@@ -470,7 +475,11 @@ export async function agent(args: string[]): Promise<number> {
   ];
   const env: NodeJS.ProcessEnv = { ...process.env, AGENT_NAME: name };
   if (project) env.AGENT_PROJECT = project;
+  // This process stays the parent of claude for the whole session; its pid and start time say
+  // whether the agent is running (fl-jhcr).
+  setLauncher(name, process.pid);
   const r = spawnSync("claude", claudeArgs, { stdio: "inherit", env });
+  clearLauncher(name, process.pid);
   if (r.error) {
     process.stderr.write(`flume: cannot run claude: ${r.error.message}\n`);
     return 1;

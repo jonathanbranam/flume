@@ -1,7 +1,7 @@
 // Agent session management (fl-kwv4): start, stop and restart agents in tmux panes by typing into
 // them. Only when the workspace's .flume/config.yaml says `agents: managed`.
-import { readEntry } from "../core/agents.ts";
-import { liveness, shq, tmux, tmuxPanes } from "../core/tmux.ts";
+import { type Entry, isRunning, readEntry } from "../core/agents.ts";
+import { hasChildren, shq, tmux, tmuxPanes } from "../core/tmux.ts";
 
 export class SessionError extends Error {
   readonly status: number;
@@ -11,7 +11,6 @@ export class SessionError extends Error {
   }
 }
 
-const SHELLS = new Set(["bash", "zsh", "sh", "dash", "fish", "ksh"]);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const pollMs = () => Number(process.env.FLUME_SESSION_POLL_MS) || 500;
 
@@ -58,14 +57,14 @@ export function launchCommand(name: string): string {
   return parts.map(shq).join(" ");
 }
 
-function known(name: string): { pane: string } {
+function known(name: string): Entry {
   const e = readEntry(name);
   if (!e)
     throw new SessionError(
       404,
       `no agent '${name}'; launch it once by hand first: flume agent --name ${name}`,
     );
-  return { pane: e.pane };
+  return e;
 }
 
 function panesNow() {
@@ -74,28 +73,55 @@ function panesNow() {
   return panes;
 }
 
-/** The pane to launch in: the saved one when it is the agent's idle shell, else a new window. */
-function launch(name: string, cwd: string): string {
+/**
+ * The pane to launch in (fl-jhcr): the agent's registered pane, when it is there and at its
+ * shell (its own process has no children, so nothing is typed into vim or a dev server). A new
+ * window opens only with `newWindow`; otherwise a pane that is gone or busy is explained.
+ */
+function launch(name: string, cwd: string, newWindow: boolean): string {
   const { pane: saved } = known(name);
   const p = saved ? panesNow().get(saved) : undefined;
   let pane = saved;
-  if (p && (p.tag === name || p.tag === "") && SHELLS.has(p.command)) {
+  let problem: string | undefined;
+  if (!saved)
+    problem = `${name} has no registered pane (it was launched outside tmux), so nothing can be typed for it`;
+  else if (!p) problem = `its registered pane ${saved} is gone`;
+  else if (p.tag !== name && p.tag !== "")
+    problem = `its registered pane ${saved} now belongs to agent ${p.tag}`;
+  else if (hasChildren(p.pid))
+    problem = `its registered pane ${saved} is busy: something is running in it (not at a shell)`;
+  const usable = problem === undefined;
+  if (usable) {
     const why = typingRefusal(pane, "shell");
     if (why) throw new SessionError(409, `not typing into pane ${pane}: ${why}`);
-  } else {
+  } else if (newWindow) {
     // A new window is ours alone, so there is no line to clobber; its shell buffers what we type.
     const id = tmux(["new-window", "-d", "-P", "-F", "#{pane_id}", "-n", name, "-c", cwd])?.trim();
     if (!id) throw new SessionError(500, "tmux could not open a window");
     pane = id;
+  } else {
+    throw new SessionError(
+      409,
+      `${problem}. Nothing was started. Launch it by hand (flume agent --name ${name}) in a shell pane, or use --new-window to open a window`,
+    );
   }
   tmux(["set-option", "-p", "-t", pane, "@flume_agent", name]);
   typeLine(pane, launchCommand(name));
   return pane;
 }
 
-function livePane(name: string): string | undefined {
-  const { pane } = known(name);
-  return liveness(name, pane, panesNow()) === "yes" ? pane : undefined;
+/** The pane the running agent's launcher recorded; throws when the agent is not running or has none. */
+function runningPane(name: string): string | undefined {
+  const e = known(name);
+  if (!isRunning(e)) return undefined;
+  if (!e.pane)
+    throw new SessionError(
+      409,
+      `agent '${name}' is running but was launched outside tmux, so there is no pane to type into; exit it by hand (/exit in its terminal)`,
+    );
+  if (!panesNow().has(e.pane))
+    throw new SessionError(409, `agent '${name}' is running but its pane ${e.pane} is gone`);
+  return e.pane;
 }
 
 /** Whether claude is in the middle of a turn (its "esc to interrupt" line shows at the bottom). */
@@ -129,7 +155,7 @@ async function exitWhenIdle(name: string, pane: string, text = "/exit"): Promise
 /** Type `text` into the agent's pane once its turn ends (fl-22rj notices); false when it could not. */
 export async function typeWhenIdle(name: string, text: string): Promise<boolean> {
   try {
-    const pane = livePane(name);
+    const pane = runningPane(name);
     return pane ? await exitWhenIdle(name, pane, text) : false;
   } catch (e) {
     process.stderr.write(`flume: ${(e as Error).message}\n`);
@@ -137,15 +163,23 @@ export async function typeWhenIdle(name: string, text: string): Promise<boolean>
   }
 }
 
-export function startAgent(name: string, cwd: string): { name: string; pane: string } {
-  const live = livePane(name);
-  if (live) throw new SessionError(409, `agent '${name}' is already running in pane ${live}`);
-  return { name, pane: launch(name, cwd) };
+export function startAgent(
+  name: string,
+  cwd: string,
+  newWindow = false,
+): { name: string; pane: string } {
+  const e = known(name);
+  if (isRunning(e))
+    throw new SessionError(
+      409,
+      `agent '${name}' is already running${e.pane ? ` in pane ${e.pane}` : " (launched outside tmux)"}`,
+    );
+  return { name, pane: launch(name, cwd, newWindow) };
 }
 
 /** Schedule /exit for after the agent's current turn; replies at once. */
 export function stopAgent(name: string): { name: string; pane: string; scheduled: true } {
-  const pane = livePane(name);
+  const pane = runningPane(name);
   if (!pane) throw new SessionError(409, `agent '${name}' is not running`);
   void exitWhenIdle(name, pane);
   return { name, pane, scheduled: true };
@@ -159,19 +193,23 @@ export function stopAgent(name: string): { name: string; pane: string; scheduled
 export function restartAgent(
   name: string,
   cwd: string,
+  newWindow = false,
 ): { name: string; pane: string; started: boolean; scheduled: boolean } {
-  const pane = livePane(name);
-  if (!pane) return { ...startAgent(name, cwd), started: true, scheduled: false };
+  const pane = runningPane(name);
+  if (!pane) return { ...startAgent(name, cwd, newWindow), started: true, scheduled: false };
   void (async () => {
     if (!(await exitWhenIdle(name, pane))) return;
     for (let i = 0; i < 120; i++) {
       await sleep(pollMs());
-      if (liveness(name, pane, tmuxPanes() ?? new Map()) !== "yes") break;
+      if (!isRunning(readEntry(name))) break;
     }
     try {
-      if (liveness(name, pane, tmuxPanes() ?? new Map()) === "yes")
-        throw new SessionError(500, "the agent did not exit");
-      launch(name, cwd);
+      if (isRunning(readEntry(name))) throw new SessionError(500, "the agent did not exit");
+      // The launcher is gone; the pane's shell may take a moment to be at its prompt.
+      const shell = tmuxPanes()?.get(pane)?.pid;
+      for (let i = 0; i < 40 && shell !== undefined && hasChildren(shell); i++)
+        await sleep(pollMs());
+      launch(name, cwd, newWindow);
     } catch (e) {
       process.stderr.write(`flume: restart of ${name} failed: ${(e as Error).message}\n`);
     }
