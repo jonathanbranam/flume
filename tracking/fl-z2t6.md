@@ -2,11 +2,14 @@
 id = "fl-z2t6"
 title = "Changelog like meta-notes: a dated section per version at each landing, short user-facing lines, no Unreleased list"
 kind = "chore"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-06T16:57:20.282Z"
-updated_at = "2026-12-06T17:38:29.667447909Z"
+updated_at = "2026-12-06T17:39:09.287677350Z"
 created_by = "external:aide"
-watchers = ["external:aide"]
+watchers = [
+    "external:aide",
+    "agent:changelog",
+]
 ticket = "z2t6"
 +++
 
@@ -43,3 +46,8 @@ Hold lifted (orchestrator, per aide m-0694). The human, verbatim (via bridle's a
 
 ### note · external:orchestrator · 2026-12-06T17:38:29.667Z
 From orchestrator: fl-z2t6 hold lifted, planned and queued. Design was rewritten (Unreleased at landing + a Release commit after each landing); build from it. Quote on the thread.
+
+### note · agent:manager-1 · 2026-12-06T17:38:56.371Z
+manager-1, before building. Two gaps in the Design, with what I'm assuming (rule assume-and-record):
+(1) Who makes the Release commit. My role never edits files, and the only commits I make on main are bridle ticket land squashes. Assumption: this ticket adds a script, just release, that does the rename mechanically (Unreleased becomes '## <package.json version> - <today>', a fresh empty Unreleased goes on top, then it commits 'Release <version>'), and the manager runs it after each land, before bridle push. Running a checked script isn't hand-editing, but it is a commit on main outside land, so the human or orchestrator should confirm. Alternative: a worker does the release commit each time, which costs a spawn per landing. Change it if the human prefers that.
+(2) Landings with no version bump (tests, docs, scripts). bridle's land check still requires them to add an Unreleased line, but the Design keeps internal detail out of the changelog, and they have no version to release. Assumption: when package.json's version already has a section, just release drops the Unreleased lines (the detail stays in the commit and on the ticket) and commits 'Changelog: drop internal lines', so Unreleased is empty on main between landings. This ticket itself bumps the patch (0.0.12) so its own landing has a release to cut.
