@@ -5,6 +5,7 @@ import { checkCommand } from "./check.ts";
 import { daemonCommands } from "./daemon.ts";
 import { guideText, helpCommand, isCommandPath, topicList } from "./help.ts";
 import { initCommand } from "./init.ts";
+import { packCommand } from "./pack.ts";
 import { previewCommand } from "./preview.ts";
 import { outcome } from "./program.ts";
 import { cloneCommand, projectCommand } from "./project.ts";
@@ -48,6 +49,7 @@ export async function main(args: string[]): Promise<number> {
     .addCommand(stop as Command)
     .addCommand(taskCommand())
     .addCommand(workflowCommand())
+    .addCommand(packCommand())
     .addCommand(roadmapCommand())
     .addCommand(checkCommand())
     .addCommand(agentCommand())

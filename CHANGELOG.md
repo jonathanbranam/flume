@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Added: packs as layers: `packs/` folders and `packs.yaml` in the workspace and project layers, merged between base, workspace and project, with `flume pack list`, `enable` and `disable` (fl-j4dn)
+
 ### Changed
 
 - Changed: the changelog has a dated section per version with short user-facing lines (fl-z2t6)

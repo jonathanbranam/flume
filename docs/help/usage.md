@@ -151,6 +151,32 @@ The copies are yours to edit; a flume update does not change them. An existing f
 install (`--force` overwrites the workflow's files). To go back to the standard workflow, remove
 the installed files.
 
+## Packs
+
+A pack is a folder of layer files (workflow.md, roles/, guides/, templates/ ...) that is a layer of
+its own. Installed packs sit in `packs/` inside the workspace folder (`flume/workspace/packs/`) or a
+project's (`flume/projects/P/packs/`), listed in `packs/packs.yaml`, whose order is the merge order:
+base, workspace packs, workspace, project packs, project. Later wins.
+
+```yaml
+packs:
+  - name: kubeflow
+    source: https://example.com/flume-packs-k8s   # where it came from (optional)
+    version: 1.4.0
+  - name: experiment
+    enabled: false          # on unless false
+```
+
+```sh
+flume pack list [--project P] [--json]      # every pack, in order, disabled ones too
+flume pack disable NAME [--project P]       # turn a pack off (its folder stays) and commit
+flume pack enable NAME [--project P]
+```
+
+`flume check` reports a pack folder that packs.yaml does not list (it is not merged), an entry whose
+folder is missing, and layer errors in a pack's files. Installing and updating packs from a source
+is not built yet; for now copy a pack folder in and add its entry by hand.
+
 ## Checks and the roadmap
 
 ```sh

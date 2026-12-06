@@ -1,11 +1,12 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { checkDocuments } from "./documents.ts";
+import { checkDocuments, projectNames } from "./documents.ts";
 import { checkGuides } from "./guides.ts";
 import { checkHandovers } from "./handover.ts";
 import { isValidId } from "./ids.ts";
 import { formatLayerError } from "./layers.ts";
 import { rel } from "./layout.ts";
+import { checkLayerPacks } from "./packs.ts";
 import { checkProjects } from "./projects.ts";
 import { checkRoadmap } from "./roadmap.ts";
 import { SLUG_MAX, SLUG_PATTERN } from "./slug.ts";
@@ -167,6 +168,8 @@ export function checkProject(root: string): Problem[] {
   }
   problems.push(...checkProjects(root));
   problems.push(...checkRoadmap(root));
+  for (const project of ["", ...projectNames(root)])
+    problems.push(...checkLayerPacks(root, project));
   for (const { file, errors } of checkDocuments(root))
     problems.push(...errors.map((e) => ({ path: file, message: formatLayerError(e) })));
   problems.push(...checkGuides(root));

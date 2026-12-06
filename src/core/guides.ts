@@ -10,6 +10,7 @@ import {
   renderSection,
 } from "./layers.ts";
 import { flumeRoot, rel } from "./layout.ts";
+import { chainFolders, ownLayerFolders } from "./packs.ts";
 import { SEGMENT_RE } from "./prime.ts";
 
 /** What a guide's front matter says about it. A stage key, if a file has one, is ignored. */
@@ -60,10 +61,9 @@ export function parseGuide(name: string, text: string): Parsed {
   return { ok: true, guide, offset: before.split("\n").length - 1 };
 }
 
-const dirs = (root: string, project: string): string[] => {
-  const workspace = join(flumeRoot(root), "workspace", "guides");
-  return project ? [join(flumeRoot(root), "projects", project, "guides"), workspace] : [workspace];
-};
+/** The guides folders of the layers that apply to `project`, lowest layer first. */
+const dirs = (root: string, project: string): string[] =>
+  chainFolders(root, project).map((f) => join(flumeRoot(root), f, "guides"));
 
 const names = (dir: string): string[] =>
   listFiles(dir)
@@ -109,7 +109,7 @@ export function readGuide(root: string, project: string, name: string): GuideRes
 export function listGuides(root: string, project: string): GuideInfo[] {
   plainName("project", project);
   const out = new Map<string, GuideInfo>();
-  for (const d of [...dirs(root, project)].reverse())
+  for (const d of dirs(root, project))
     for (const n of names(d)) {
       const r = parseGuide(n, readFileSync(join(d, `${n}.md`), "utf8"));
       if (r.ok) {
@@ -128,21 +128,21 @@ export function checkGuides(root: string): { path: string; message: string }[] {
   const out: { path: string; message: string }[] = [];
   const projects = listFiles(join(flumeRoot(root), "projects")).filter((p) => SEGMENT_RE.test(p));
   for (const project of ["", ...projects]) {
-    const dir = project ? `projects/${project}` : "workspace";
-    for (const n of names(join(flumeRoot(root), dir, "guides"))) {
-      const path = rel(root, dir, "guides", `${n}.md`);
-      const r = parseGuide(n, readFileSync(join(root, path), "utf8"));
-      if (!r.ok) {
-        out.push({ path, message: r.error });
-        continue;
+    for (const dir of ownLayerFolders(root, project))
+      for (const n of names(join(flumeRoot(root), dir, "guides"))) {
+        const path = rel(root, dir, "guides", `${n}.md`);
+        const r = parseGuide(n, readFileSync(join(root, path), "utf8"));
+        if (!r.ok) {
+          out.push({ path, message: r.error });
+          continue;
+        }
+        if (!SEGMENT_RE.test(n)) continue;
+        const found = guideLayers(root, project, n);
+        // A broken lower file is reported in its own turn.
+        if ("error" in found) continue;
+        for (const e of mergeLayers(found.layers).errors)
+          if (e.file === path) out.push({ path, message: formatLayerError(e) });
       }
-      if (!SEGMENT_RE.test(n)) continue;
-      const found = guideLayers(root, project, n);
-      // A broken lower file is reported in its own turn.
-      if ("error" in found) continue;
-      for (const e of mergeLayers(found.layers).errors)
-        if (e.file === path) out.push({ path, message: formatLayerError(e) });
-    }
   }
   return out;
 }

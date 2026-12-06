@@ -11,7 +11,7 @@ Assumptions (recorded on fl-mv4r): flume enforces the rules below and does not r
 ## Requirements
 
 ### Requirement: The documents and their layers  {#r-8072}
-flume SHALL have the base documents workflow.md, project.md, first-prompt.md and templates/PART.md (PART being body, design, spec or plan), and for each of these, for templates/PART.md of any other plain part name and for roles/ROLE.md and guides/NAME.md SHALL merge the files of that name that exist, in this order, each into the result of those before it: the base document, the one in the workspace layer, and the one in the project layer (when a project is known). With no file in the flume root, flume SHALL use the base document word for word.
+flume SHALL have the base documents workflow.md, project.md, first-prompt.md and templates/PART.md (PART being body, design, spec or plan), and for each of these, for templates/PART.md of any other plain part name and for roles/ROLE.md and guides/NAME.md SHALL merge the files of that name that exist, in this order, each into the result of those before it: the base document, the one in the workspace layer, and the one in the project layer (when a project is known); installed packs are layers too, between those (see the packs spec). With no file in the flume root, flume SHALL use the base document word for word.
 
 #### Scenario: Base documents alone  {#s-0df4}
 *Verification*: **executable**
