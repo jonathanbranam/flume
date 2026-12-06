@@ -4,7 +4,7 @@ title = "Agent liveness from the launcher's process, not the pane's command; age
 kind = "bug"
 state = "integrated"
 created_at = "2026-12-06T16:14:51.084Z"
-updated_at = "2026-12-06T16:27:49.705893658Z"
+updated_at = "2026-12-06T16:27:53.963261295Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -69,3 +69,6 @@ integrated: e799c104ffcd80aab98a56820e8bd1cd2da99e9a (branch bridle/liveness)
 
 ### note · agent:manager-1 · 2026-12-06T16:27:49.705Z
 ticket file moved to docs/tickets/resolved/liveness-node-jhcr.md
+
+### note · agent:manager-1 · 2026-12-06T16:27:53.963Z
+cleanup: removed agent liveness, origin branch bridle/liveness, branch bridle/liveness
