@@ -13,7 +13,7 @@ related: [fl-j4dn, fl-srst, fl-e9dc]
 
 ## The ask
 
-Write the packs intent, docs/intent/packs.md, with docs/provenance/packs.md: the decisions behind packs, each with its why, in the form fl-srst defines (durable i- IDs, plain words, no CLI syntax or file formats). Drafted below from the packs design talk of 2026-12-06 (fl-j4dn) for the human's review; nothing is in force until the human approves it. With it: the IDs added to docs/intent/.ids.
+Write the packs intent, docs/intent/packs.md, with docs/provenance/packs.md: the decisions behind packs, each with its why, in the form fl-srst defines (durable i- IDs, plain words, no CLI syntax or file formats). Drafted below from the packs design talk of 2026-12-06 (fl-j4dn); approved by the human as is, 2026-12-06. Write the files word for word from the drafts. With it: the IDs added to docs/intent/.ids.
 
 ## Design
 
@@ -220,3 +220,5 @@ I think for Git-based packs, I like having the commit SHA and a version if there
 Also, something that's free, we could do it now. If it's not free, add it to packs later, but we should be able to install a pack from a branch or a tag, and that should be recorded in the packs.yaml file."
 
 Advisor packs: i-50af confirmed and extended with the commit, branch or tag and version; its open point removed.
+
+The human, 2026-12-06 (to advisor packs, verbatim): "approved as is"
