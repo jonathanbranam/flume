@@ -676,7 +676,7 @@ When the user runs flume agent start, stop or restart in a workspace whose .flum
 
 ### Requirement: Start, stop and restart  {#r-5e10}
 
-When management is on, flume agent start --name N SHALL launch the agent by typing "flume agent --name N" (with its saved --project and --role) into the agent's registered pane when that pane is at its shell (its own process has no child processes, so nothing is typed into an editor or a server), and exit 1 when the agent is already running (saying where); flume agent stop --name N SHALL reply at once and exit 1 when the agent is not running, and then, once the agent's current turn has ended (claude no longer shows its esc to interrupt line), type "/exit" into the agent's pane; flume agent restart --name N SHALL likewise reply at once, type "/exit" after the turn ends and, once the pane is back at its shell, type the launch command in that same pane. flume SHALL NOT open a tmux window unless --new-window is given to start or restart: when the registered pane is gone, busy (something runs in it) or has another agent's tag, or the agent has no pane, start (and the launch of a restart) SHALL type nothing, say what it found and what the human can do, and exit 1. Stop and restart of a running agent whose pane is gone or unknown (launched outside tmux) SHALL exit 1 and say so. When the turn has not ended within ten minutes, flume SHALL type nothing. Each prints one line naming the pane and, for stop and restart, saying the action happens after the agent's current turn ends so that an agent acting on itself ends its turn now; with --json one JSON object with the fields name and pane (stop and restart also scheduled, true unless the agent was not running and restart only started it; restart also started and warning when there is one).
+When management is on, flume agent start --name N SHALL launch the agent by typing "flume agent --name N" (with its saved --project and --role) into the agent's registered pane when that pane is at its shell (its own process has no child processes, so nothing is typed into an editor or a server), and exit 1 when the agent is already running (saying where); flume agent stop --name N SHALL reply at once and exit 1 when the agent is not running, and then, once the agent's current turn has ended (claude no longer shows its esc to interrupt line), type "/exit" into the agent's pane; flume agent restart --name N SHALL likewise reply at once, type "/exit" after the turn ends and, once the pane is back at its shell, type the launch command in that same pane. flume SHALL NOT open a tmux window unless --new-window is given to start or restart: when the registered pane is gone, busy (something runs in it) or has another agent's tag, or the agent has no pane, start (and the launch of a restart) SHALL type nothing, say what it found and what the human can do, and exit 1. Stop and restart of a running agent whose pane is gone or unknown (launched outside tmux) SHALL exit 1 and say so. When the turn has not ended within ten minutes, flume SHALL type nothing. Each prints one line naming the pane and, for stop and restart, saying the action happens after the agent's current turn ends so that an agent acting on itself ends its turn now; with --json one JSON object with the fields name and pane (stop and restart also scheduled, true unless the agent was not running and restart only started it; restart also started and asked, true when it asked the agent for a handover note).
 
 #### Scenario: Start, stop and restart  {#s-5e11}
 
@@ -748,16 +748,42 @@ When management is on, flume agent start --name N SHALL launch the agent by typi
 
 ### Requirement: Restart and the handover note  {#r-5e20}
 
-When the agent has no unread handover note, flume agent restart SHALL still restart it and SHALL print a warning on standard error saying so; a restart SHALL NOT write a handover note, and writing one SHALL NOT restart the agent.
+When the agent is running and has no unread handover note, flume agent restart SHALL reply at once, saying it asked the agent for a handover note and restarts it once the note is written, and then, once the agent's current turn has ended, type "Write your handover note now with `flume agent handover write`, then end your turn. You will be restarted." into its pane; it SHALL restart the agent (as the previous requirement says) once an unread note exists, and SHALL NOT restart it when none appears within ten minutes of the request (FLUME_SESSION_IDLE_TIMEOUT_MS), leaving it running and reporting that on the daemon's standard error. When an unread note already exists, restart SHALL type no request and restart as before. flume agent restart --no-handover SHALL type no request and restart without a note, with no warning. The automatic restart at the final context threshold SHALL follow the same rules. A restart SHALL NOT write a handover note, and writing one SHALL NOT restart the agent unless a restart is waiting for it.
 
-#### Scenario: Restart without a note warns  {#s-5e21}
+#### Scenario: Restart without a note asks for one  {#s-5e21}
 
 *Verification*: **executable**
 
 - **GIVEN** a running daemon, management on, agent alpha running and no unread note for alpha
 - **WHEN** the user runs flume agent restart --name alpha
-- **THEN** the exit code is 0 and standard error holds a warning that there is no unread handover note
-- **AND** with an unread note for alpha there is no warning
+- **THEN** the exit code is 0, the output says it asked for a handover note, and with --json asked is true
+- **AND** the request text is typed into the pane of alpha once its turn has ended, and "/exit" is not typed until the note exists
+- **AND** once alpha writes its note and its turn ends, "/exit" is typed, and after the pane shows a shell the launch command
+
+#### Scenario: Restart with an unread note asks for nothing  {#s-5e22}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, agent alpha running and an unread note for alpha
+- **WHEN** the user runs flume agent restart --name alpha
+- **THEN** the exit code is 0 and asked is false with --json
+- **AND** only "/exit" and then the launch command are typed, no request
+
+#### Scenario: Restart with no handover  {#s-5e23}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, agent alpha running and no unread note for alpha
+- **WHEN** the user runs flume agent restart --no-handover --name alpha
+- **THEN** the exit code is 0, standard error is empty, and only "/exit" and then the launch command are typed
+
+#### Scenario: No note in time means no restart  {#s-5e24}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, agent alpha running and no unread note for alpha, and a wait limit of 200 milliseconds
+- **WHEN** the user runs flume agent restart --name alpha and alpha writes no note
+- **THEN** only the request is typed, never "/exit" nor the launch command
 
 ### Requirement: Typing is guarded  {#r-5e30}
 
@@ -802,7 +828,7 @@ When the user runs "flume statusline" with a Claude Code status line JSON on sta
 
 ### Requirement: Context notices  {#r-c0c6}
 
-When an agent's reported context first reaches the notice threshold (200000 tokens unless the workspace's .flume/config.yaml sets context_notice_tokens), the daemon SHALL tell the agent, in the next response to a request that carries its name, that it may be time to write a handover note and restart; and when it first reaches the final threshold (250000 unless context_final_tokens), the daemon SHALL tell it to write a handover note now. With "agents: managed" in the workspace's config, the final notice SHALL say the agent will be restarted in the configured number of minutes (5 unless context_restart_minutes), and that many minutes after it the daemon SHALL restart the agent as flume agent restart does; without it, the final notice SHALL ask the agent to write the note and ask the human to restart it, and nothing is restarted. Each notice is given once per Claude session; a report with a different session, or below the notice threshold, starts the counting again and cancels a restart not yet done. The flume client SHALL print a notice to standard error, prefixed "flume: ", after the command's own output, and SHALL never change a command's standard output or exit code for it.
+When an agent's reported context first reaches the notice threshold (200000 tokens unless the workspace's .flume/config.yaml sets context_notice_tokens), the daemon SHALL tell the agent, in the next response to a request that carries its name, that it may be time to write a handover note and restart; and when it first reaches the final threshold (250000 unless context_final_tokens), the daemon SHALL tell it to write a handover note now. With "agents: managed" in the workspace's config, the final notice SHALL say the agent will be restarted in the configured number of minutes (5 unless context_restart_minutes), and that many minutes after it the daemon SHALL restart the agent as flume agent restart does (asking for a note first when it has none unread); without it, the final notice SHALL ask the agent to write the note and ask the human to restart it, and nothing is restarted. Each notice is given once per Claude session; a report with a different session, or below the notice threshold, starts the counting again and cancels a restart not yet done. The flume client SHALL print a notice to standard error, prefixed "flume: ", after the command's own output, and SHALL never change a command's standard output or exit code for it.
 
 #### Scenario: Notice at the first threshold  {#s-c0c7}
 *Verification*: **executable**

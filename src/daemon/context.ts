@@ -13,7 +13,7 @@ interface State {
 
 const k = (n: number) => `${Math.round(n / 1000)}k`;
 
-export function createContext(workspace: string | undefined) {
+export function createContext(workspace: string | undefined, root: string) {
   const states = new Map<string, State>();
 
   const reset = (s: State) => {
@@ -60,7 +60,7 @@ export function createContext(workspace: string | undefined) {
         const ws = workspace;
         s.timer = setTimeout(() => {
           try {
-            restartAgent(name, ws);
+            restartAgent(name, ws, root);
           } catch (err) {
             process.stderr.write(`flume: restart of ${name} failed: ${(err as Error).message}\n`);
           }

@@ -102,7 +102,7 @@ export function startDaemon(opts: {
     }
   };
 
-  const context = createContext(opts.workspace);
+  const context = createContext(opts.workspace, root);
 
   /** POST /api/agents/{name}/context (fl-22rj): the agent's context use, from `flume statusline`. */
   const contextReport = (method: string, name: string, body: Json): [number, unknown] => {
@@ -123,6 +123,7 @@ export function startDaemon(opts: {
     name: string,
     what: "start" | "stop" | "restart",
     newWindow: boolean,
+    noHandover = false,
   ): [number, unknown] => {
     if (!AGENT_NAME_RE.test(name)) throw new HttpError(400, `agent name '${name}' is not allowed`);
     const ws = opts.workspace;
@@ -131,16 +132,7 @@ export function startDaemon(opts: {
     try {
       if (what === "start") return [200, startAgent(name, ws, newWindow)];
       if (what === "stop") return [200, stopAgent(name)];
-      const r = restartAgent(name, ws, newWindow);
-      let note: Handover | undefined;
-      try {
-        note = readHandover(root, name);
-      } catch {}
-      const warning =
-        note && note.read === ""
-          ? undefined
-          : `no unread handover note for ${name}; it restarts without one (write it first: flume agent handover write)`;
-      return [200, { ...r, ...(warning ? { warning } : {}) }];
+      return [200, restartAgent(name, ws, root, { newWindow, noHandover })];
     } catch (e) {
       if (e instanceof SessionError) throw new HttpError(e.status, e.message);
       throw e;
@@ -287,7 +279,7 @@ export function startDaemon(opts: {
       parts.length === 4
     ) {
       allow("POST");
-      return session(id as string, c, body.new_window === true);
+      return session(id as string, c, body.new_window === true, body.no_handover === true);
     }
     if (a === "stop" && parts.length === 2) {
       allow("POST");

@@ -1,6 +1,7 @@
 // Agent session management (fl-kwv4): start, stop and restart agents in tmux panes by typing into
 // them. Only when the workspace's .flume/config.yaml says `agents: managed`.
 import { type Entry, isRunning, readEntry } from "../core/agents.ts";
+import { readHandover } from "../core/handover.ts";
 import { hasChildren, shq, tmux, tmuxPanes } from "../core/tmux.ts";
 
 export class SessionError extends Error {
@@ -12,6 +13,7 @@ export class SessionError extends Error {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const idleLimitMs = () => Number(process.env.FLUME_SESSION_IDLE_TIMEOUT_MS) || 600_000;
 const pollMs = () => Number(process.env.FLUME_SESSION_POLL_MS) || 500;
 
 const lastLines = (pane: string, n: number): string[] =>
@@ -133,7 +135,7 @@ const busy = (pane: string) => lastLines(pane, 6).some((l) => /esc to interrupt/
  * refusal or timeout goes to the daemon's standard error and nothing is typed.
  */
 async function exitWhenIdle(name: string, pane: string, text = "/exit"): Promise<boolean> {
-  const limit = Date.now() + (Number(process.env.FLUME_SESSION_IDLE_TIMEOUT_MS) || 600_000);
+  const limit = Date.now() + idleLimitMs();
   while (busy(pane)) {
     if (Date.now() > limit) {
       process.stderr.write(`flume: ${name} stayed busy; ${text} not typed in pane ${pane}\n`);
@@ -185,19 +187,50 @@ export function stopAgent(name: string): { name: string; pane: string; scheduled
   return { name, pane, scheduled: true };
 }
 
+/** Whether the agent has a handover note nobody has read yet. */
+export function hasUnreadNote(root: string, name: string): boolean {
+  try {
+    return readHandover(root, name)?.read === "";
+  } catch {
+    return false;
+  }
+}
+
+const HANDOVER_REQUEST =
+  "Write your handover note now with `flume agent handover write`, then end your turn. You will be restarted.";
+
 /**
- * Replies at once. In the background: wait for the agent's turn to end, type /exit, wait until the
+ * Replies at once. In the background: with no unread handover note (and not `noHandover`), wait
+ * for the agent's turn to end, ask it for a note and wait up to the idle limit for the note to
+ * appear; no note means no restart. Then wait for the turn to end, type /exit, wait until the
  * pane is back at its shell (polled, up to a minute), then type the launch command. A failure
  * goes to the daemon's standard error. An agent not running is just started.
  */
 export function restartAgent(
   name: string,
   cwd: string,
-  newWindow = false,
-): { name: string; pane: string; started: boolean; scheduled: boolean } {
+  root: string,
+  opts: { newWindow?: boolean; noHandover?: boolean } = {},
+): { name: string; pane: string; started: boolean; scheduled: boolean; asked: boolean } {
+  const newWindow = opts.newWindow ?? false;
   const pane = runningPane(name);
-  if (!pane) return { ...startAgent(name, cwd, newWindow), started: true, scheduled: false };
+  if (!pane)
+    return { ...startAgent(name, cwd, newWindow), started: true, scheduled: false, asked: false };
+  const ask = !opts.noHandover && !hasUnreadNote(root, name);
   void (async () => {
+    if (ask) {
+      if (!(await exitWhenIdle(name, pane, HANDOVER_REQUEST))) return;
+      const limit = Date.now() + idleLimitMs();
+      while (!hasUnreadNote(root, name)) {
+        if (Date.now() > limit) {
+          process.stderr.write(
+            `flume: ${name} wrote no handover note in time; not restarting it (restart --no-handover to skip the note)\n`,
+          );
+          return;
+        }
+        await sleep(pollMs());
+      }
+    }
     if (!(await exitWhenIdle(name, pane))) return;
     for (let i = 0; i < 120; i++) {
       await sleep(pollMs());
@@ -214,5 +247,5 @@ export function restartAgent(
       process.stderr.write(`flume: restart of ${name} failed: ${(e as Error).message}\n`);
     }
   })();
-  return { name, pane, started: false, scheduled: true };
+  return { name, pane, started: false, scheduled: true, asked: ask };
 }

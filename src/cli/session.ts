@@ -28,7 +28,7 @@ Please ask the human to ${
 
 async function run(
   what: What,
-  o: { name?: string; json?: boolean; newWindow?: boolean },
+  o: { name?: string; json?: boolean; newWindow?: boolean; handover?: boolean },
 ): Promise<number> {
   const name = o.name ?? paneName() ?? process.env.AGENT_NAME;
   if (!name) throw new Usage("no agent name given (use --name <name>) and none in the tmux pane");
@@ -43,6 +43,7 @@ async function run(
   const r = url
     ? await request(url, "POST", `/api/agents/${name}/${what}`, {
         ...(o.newWindow ? { new_window: true } : {}),
+        ...(what === "restart" && o.handover === false ? { no_handover: true } : {}),
       })
     : undefined;
   if (!r) {
@@ -53,10 +54,13 @@ async function run(
     process.stderr.write(`flume: ${r.body?.error ?? `request failed (${r.status})`}\n`);
     return 1;
   }
-  if (r.body.warning) process.stderr.write(`flume: ${r.body.warning}\n`);
   if (o.json) process.stdout.write(`${JSON.stringify(r.body)}\n`);
   else {
-    if (r.body.scheduled)
+    if (r.body.asked)
+      process.stdout.write(
+        `${name}: asked for a handover note; restarts in pane ${r.body.pane} once it is written (--no-handover skips the note)\n`,
+      );
+    else if (r.body.scheduled)
       process.stdout.write(
         `${name}: ${what} scheduled in pane ${r.body.pane}; it happens after the agent's current turn ends (an agent doing this to itself should end its turn now)\n`,
       );
@@ -70,12 +74,12 @@ const TEXT: Record<What, string> = {
     "launch the agent in its registered pane, at its shell (needs agents: managed in .flume/config.yaml)",
   stop: "type /exit into the agent's pane once its current turn ends (needs agents: managed)",
   restart:
-    "once the agent's current turn ends (an agent restarting itself should end its turn now), type /exit, then launch again, which picks up an unread handover note (needs agents: managed)",
+    "with no unread handover note, ask the agent to write one first (--no-handover skips this); once its turn ends (an agent restarting itself should end its turn now) type /exit, then launch again, which picks up the note (needs agents: managed)",
 };
 
 export function sessionCommands(): Command[] {
-  return (["start", "stop", "restart"] as const).map((what) =>
-    new Command(what)
+  return (["start", "stop", "restart"] as const).map((what) => {
+    const c = new Command(what)
       .helpOption("-h, --help")
       .description(TEXT[what])
       .option("--name <name>", "the agent (else the tmux pane's, else AGENT_NAME)")
@@ -83,9 +87,11 @@ export function sessionCommands(): Command[] {
       .option(
         "--new-window",
         "open a new tmux window when the registered pane is gone or busy (never done otherwise)",
-      )
-      .action(function (o) {
-        return act(this, () => run(what, o));
-      }),
-  );
+      );
+    if (what === "restart")
+      c.option("--no-handover", "restart without asking the agent for a handover note first");
+    return c.action(function (o) {
+      return act(this, () => run(what, o as Parameters<typeof run>[1]));
+    });
+  });
 }

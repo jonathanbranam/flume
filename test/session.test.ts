@@ -183,7 +183,7 @@ describe("agent session management specs", () => {
         screen("user@host $ \n");
       }
     }, 10);
-    r = await flume(["agent", "restart", "--name", "alpha"]);
+    r = await flume(["agent", "restart", "--name", "alpha", "--no-handover"]);
     expect(r.code).toBe(0);
     expect(r.out).toContain("after the agent's current turn ends");
     await until(() => typed().length >= before + 2);
@@ -265,24 +265,78 @@ describe("agent session management specs", () => {
     expect(r.err).toContain("no agent 'nobody'");
   });
 
-  it("s-5e21 restart without a note warns", async () => {
+  const writeNote = () =>
+    fetch(`${d?.url}/api/agents/alpha/handover`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ body: "note" }),
+    });
+  const REQ = "send-keys -t %1 -l Write your handover note now";
+
+  it("s-5e21 restart without a note asks for one", async () => {
+    managed(true);
+    await start();
+    const launcher = await running("alpha", "%1");
+    const shell = await fakeProcess();
+    panes(`%1 ${shell} alpha`);
+    screen("> \n");
+    const r = await flume(["agent", "restart", "--name", "alpha", "--json"]);
+    expect(r.code).toBe(0);
+    expect(JSON.parse(r.out)).toMatchObject({ asked: true, scheduled: true });
+    expect(r.err).toBe("");
+    await until(() => typed().length > 0);
+    expect(typed()).toHaveLength(1);
+    expect(typed()[0]).toContain(REQ);
+    await nap(150);
+    expect(typed()).toHaveLength(1);
+    await writeNote();
+    await until(() => typed().length > 1);
+    expect(typed()[1]).toBe("send-keys -t %1 -l /exit");
+    killFake(launcher);
+    screen("user@host $ \n");
+    await until(() => typed().length > 2);
+    expect(typed()[2]).toBe("send-keys -t %1 -l flume agent --name alpha");
+  });
+
+  it("s-5e22 restart with an unread note asks for nothing", async () => {
     managed(true);
     await start();
     await running("alpha", "%1");
     panes("%1 1 alpha");
     screen("> \n");
-    let r = await flume(["agent", "restart", "--name", "alpha"]);
+    await writeNote();
+    const r = await flume(["agent", "restart", "--name", "alpha", "--json"]);
     expect(r.code).toBe(0);
-    expect(r.err).toContain("no unread handover note");
-    await fetch(`${d?.url}/api/agents/alpha/handover`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ body: "note" }),
-    });
-    r = await flume(["agent", "restart", "--name", "alpha"]);
+    expect(JSON.parse(r.out)).toMatchObject({ asked: false });
+    await until(() => typed().length > 0);
+    expect(typed()).toEqual(["send-keys -t %1 -l /exit"]);
+  });
+
+  it("s-5e23 restart with no handover", async () => {
+    managed(true);
+    await start();
+    await running("alpha", "%1");
+    panes("%1 1 alpha");
+    screen("> \n");
+    const r = await flume(["agent", "restart", "--no-handover", "--name", "alpha"]);
     expect(r.code).toBe(0);
-    await nap(100);
-    expect(r.err).not.toContain("no unread handover note");
+    expect(r.err).toBe("");
+    await until(() => typed().length > 0);
+    expect(typed()).toEqual(["send-keys -t %1 -l /exit"]);
+  });
+
+  it("s-5e24 no note in time means no restart", async () => {
+    process.env.FLUME_SESSION_IDLE_TIMEOUT_MS = "200";
+    managed(true);
+    await start();
+    await running("alpha", "%1");
+    panes("%1 1 alpha");
+    screen("> \n");
+    expect((await flume(["agent", "restart", "--name", "alpha"])).code).toBe(0);
+    await nap(600);
+    delete process.env.FLUME_SESSION_IDLE_TIMEOUT_MS;
+    expect(typed()).toHaveLength(1);
+    expect(typed()[0]).toContain(REQ);
   });
 
   it("s-5e31 permission prompt and typed text", async () => {
@@ -311,7 +365,7 @@ describe("agent session management specs", () => {
     const shell = await fakeProcess();
     panes(`%1 ${shell} alpha`);
     screen("working\n  esc to interrupt\n> \n");
-    const r = await flume(["agent", "restart", "--name", "alpha"]);
+    const r = await flume(["agent", "restart", "--name", "alpha", "--no-handover"]);
     expect(r.code).toBe(0);
     await nap(150);
     expect(typed()).toEqual([]);
