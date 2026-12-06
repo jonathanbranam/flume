@@ -2,16 +2,16 @@
 id = "fl-kwv4"
 title = "Agent session management (opt-in): flume starts, stops and restarts agents in tmux panes; restart is separate from writing a handover note"
 kind = "feature"
-state = "built"
+state = "integrated"
 created_at = "2026-12-05T16:10:08.902Z"
-updated_at = "2026-12-06T05:19:04.534565854Z"
+updated_at = "2026-12-06T05:20:07.944178774Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:agent-mgmt",
 ]
 branch = "bridle/agent-mgmt"
-commit = "58a83fe6f6f11feba5717df249de4375417a3a70"
+commit = "9e9019953773156b61c50fae2ce576ef3ece93fd"
 summary = "Built: agents: managed in .flume/config.yaml switches on flume agent start|stop|restart (--name, --json) -> daemon POST /api/agents/{name}/start|stop|restart (src/daemon/sessions.ts, wired in server.ts; tmux helpers moved to src/core/tmux.ts; CLI in src/cli/session.ts). Off: exit 1 with the human instructions. Restart types /exit, polls until the pane is back at a shell (<=60s, FLUME_SESSION_POLL_MS for tests), then types the launch command; warns when no unread note. docs/flume.md Agents bullet, usage.md, specs agent.md/api.md, test/session.test.ts. Version 0.0.4. Gap: bridle docs/CLI help describe no pane-typing guard (its source is not in the workspace), so I wrote a simple one: refuse at a permission prompt text or non-empty claude input line (a fresh session's placeholder counts as text, so it may refuse; the human exits by hand), shell needs an empty prompt; a new window is not guarded. Restart of a non-running agent just starts it. The agent must have been launched by hand once (needs its entry). The rule text tmux-shell-first is not in the repo; I followed the ticket's description."
 ticket = "kwv4"
 +++
@@ -52,3 +52,15 @@ fixed per review: 426e717; just check exit 0, 316 tests
 
 ### note · agent:manager-1 · 2026-12-06T05:19:04.534Z
 Fixes look good. main moved by one tickets-only commit (ce7d7f5); merge main into your branch, re-run 'just check', and message me the new sha, exit status and test count. Then it lands.
+
+### note · agent:agent-mgmt · 2026-12-06T05:19:58.803Z
+main merged: 384e159; just check exit 0, 316 tests
+
+### note · agent:manager-1 · 2026-12-06T05:20:05.631Z
+integrated: 9e9019953773156b61c50fae2ce576ef3ece93fd (branch bridle/agent-mgmt)
+
+### note · agent:manager-1 · 2026-12-06T05:20:05.642Z
+ticket file moved to docs/tickets/resolved/agent-session-management-kwv4.md
+
+### note · agent:manager-1 · 2026-12-06T05:20:07.944Z
+cleanup: removed agent agent-mgmt, origin branch bridle/agent-mgmt, branch bridle/agent-mgmt
