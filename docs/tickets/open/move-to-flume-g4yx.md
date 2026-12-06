@@ -49,3 +49,5 @@ Open points (a worker may assume and record):
 
 - Bridle threads live on the bridle daemon, not in the ticket files. Should a moved task carry its thread? Suggested: one comment per task linking the bridle thread (`bridle ticket show`), not a full copy.
 - Not yet checked: whether the gateway renders paths outside `docs/`. The aide saw only an HTTP 200 for `design/specs/cli.md`. The human was asked to open the page once.
+
+The human, 2026-12-06 (via aide, verbatim), reopening where the flume root lives: "For flumes own workflow, I'm not entirely sure. It does not live inside the flume system itself. It definitely lives in flume's own workflow definition for the flume project, but should that be in the main flume git repo itself? I don't kind necessarily but it might be messy with a lot of commits and merge issues from work trees and branches". Open again: is the flume root `flume/` in the flume repo, or a separate repo? Settled: the text is not a built-in workflow (option b is out).

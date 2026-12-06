@@ -59,3 +59,5 @@ Open points for the human:
 The human, 2026-12-05 (via aide, verbatim), choosing messaging option B (Claude Code's own) over A (bridle messaging) and C (bridle keeps running the agents): "Yeah, I definitely want to do B because otherwise we're relying way too much on bridle."
 
 The human, 2026-12-06 (via aide, verbatim), agreeing that flume's tasks live inside the flume repo so the bridle gateway shows them: "Yes agree on 2 as well where flume tickets live." The bridge (the aide relaying between bridle and flume agents) is what the human asked for on 2026-12-05.
+
+The human, 2026-12-06 (via aide, verbatim), reopening where the flume root lives: "For flumes own workflow, I'm not entirely sure. It does not live inside the flume system itself. It definitely lives in flume's own workflow definition for the flume project, but should that be in the main flume git repo itself? I don't kind necessarily but it might be messy with a lot of commits and merge issues from work trees and branches". Open again: is the flume root `flume/` in the flume repo, or a separate repo? Settled: the text is not a built-in workflow (option b is out).
