@@ -20,7 +20,8 @@ pushes and never starts the daemon.
 Inside the flume-root folder of the tasks repo live your own files: `workspace/` and
 `projects/<project>/` (workflow text, roles, guides, templates) and `roadmap.md`. Agents receive
 them through `flume prime`, never by reading the files. How your files change the built-in ones is in
-`flume help usage` under "Changing the workflow".
+`flume help usage` under "Changing the workflow". A guide needs front matter (`name` and
+`description`); its fields are under "Guide front matter" in that same section.
 
 ## A new project
 

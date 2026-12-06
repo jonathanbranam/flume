@@ -328,4 +328,24 @@ describe("guides", () => {
     expect(r.status).toBe(1);
     expect(r.stdout).toContain("workspace/guides/deploy.md");
   });
+
+  it("s-bd05 check reports an empty front matter block without undefined", () => {
+    const w = workspace();
+    put(w, "workspace/guides/deploy.md", "---\n---\n\n# Deploy\n\nSTEPS\n");
+    const r = flume(w, "check");
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain("workspace/guides/deploy.md");
+    expect(r.stdout).toContain("front matter is empty (needs name, description)");
+    expect(r.stdout).not.toContain("undefined");
+  });
+
+  it("s-513ff check reports a missing name without undefined", () => {
+    const w = workspace();
+    put(w, "workspace/guides/deploy.md", "---\ndescription: Ship it\n---\n\n# Deploy\n\nSTEPS\n");
+    const r = flume(w, "check");
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain("workspace/guides/deploy.md");
+    expect(r.stdout).toContain("front matter field name missing");
+    expect(r.stdout).not.toContain("undefined");
+  });
 });

@@ -505,13 +505,25 @@ When flume check is run, it SHALL print the result of the check described in the
 - **THEN** one problem line names that task folder and the exit code is 1
 
 ### Requirement: Check reports bad guides  {#r-353a}
-When flume check is run, it SHALL also report each guide file (workspace/guides/NAME.md or projects/PROJECT/guides/NAME.md of the flume root) whose front matter is missing, unparsable, not flat, has a name differing from the file name, or has no description, as one problem naming the file.
+When flume check is run, it SHALL also report each guide file (workspace/guides/NAME.md or projects/PROJECT/guides/NAME.md of the flume root) whose front matter is missing, unparsable, not flat, has a name differing from the file name, or has no description, as one problem naming the file. A front matter block with nothing between its two --- lines SHALL be reported as front matter is empty (needs name, description), and a front matter with no name field as front matter field name missing; neither message SHALL contain the word undefined.
 
 #### Scenario: Guide without front matter  {#s-0630}
 *Verification*: **executable**
 - **GIVEN** a workspace/guides/deploy.md with no front matter
 - **WHEN** flume check is run
 - **THEN** one problem line names workspace/guides/deploy.md and the exit code is 1
+
+#### Scenario: Guide with an empty front matter block  {#s-bd05}
+*Verification*: **executable**
+- **GIVEN** a workspace/guides/deploy.md whose front matter is two --- lines with nothing between them
+- **WHEN** flume check is run
+- **THEN** one problem line names workspace/guides/deploy.md and says front matter is empty (needs name, description), the output does not contain the word undefined, and the exit code is 1
+
+#### Scenario: Guide with no name field  {#s-513ff}
+*Verification*: **executable**
+- **GIVEN** a workspace/guides/deploy.md whose front matter holds only description Ship it
+- **WHEN** flume check is run
+- **THEN** one problem line names workspace/guides/deploy.md and says front matter field name missing, the output does not contain the word undefined, and the exit code is 1
 
 ### Requirement: Status takes --json  {#r-9bef}
 

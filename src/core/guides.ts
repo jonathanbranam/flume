@@ -32,18 +32,22 @@ export type GuideResult =
 
 /** Parse a guide file's text: flat YAML front matter between --- lines, then the body. */
 export function parseGuide(name: string, text: string): Parsed {
-  const m = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)([\s\S]*)$/.exec(text);
+  // The block may be empty (`---` on two lines), so its inside is optional.
+  const m = /^---\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)([\s\S]*)$/.exec(text);
   if (!m) return { ok: false, error: "front matter missing (a --- block at the top)" };
-  const doc = parseDocument(m[1] as string, { schema: "failsafe" });
+  const doc = parseDocument(m[1] ?? "", { schema: "failsafe" });
   if (doc.errors.length > 0)
     return { ok: false, error: `front matter not parsable: ${doc.errors[0]?.message}` };
   const f = doc.toJS();
-  if (!f || typeof f !== "object" || Array.isArray(f))
+  if (f === null || f === undefined)
+    return { ok: false, error: "front matter is empty (needs name, description)" };
+  if (typeof f !== "object" || Array.isArray(f))
     return { ok: false, error: "front matter is not a set of fields" };
   const r = f as Record<string, unknown>;
   for (const [k, v] of Object.entries(r))
     if (typeof v !== "string")
       return { ok: false, error: `front matter field ${k} is not flat text` };
+  if (r.name === undefined) return { ok: false, error: "front matter field name missing" };
   if (r.name !== name)
     return {
       ok: false,

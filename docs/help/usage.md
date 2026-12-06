@@ -105,6 +105,31 @@ Read the guide testing before you write any code.
 Ask the human to read the plan before you start.
 ```
 
+### Guide front matter
+
+A guide file (`guides/<name>.md`) starts with a front matter block: two `---` lines around flat
+`key: value` lines. Both fields are required:
+
+```markdown
+---
+name: vitest-worktrees        # required; equals the file name without .md
+description: One line shown by flume guide.   # required
+---
+
+# Vitest with Claude worktrees
+```
+
+- `name` must equal the file name without `.md`. Otherwise `flume check` reports a `front matter
+  name ... differs from the file name ...` line, and `front matter field name missing` when there
+  is no `name` field.
+- `description` is what `flume guide` lists. A block with nothing in it reports `front matter is
+  empty (needs name, description)`.
+- A `stage` key, if present, is ignored.
+- An overlay (a guide of the same name in `projects/<project>/` or `workspace/`) needs its own
+  front matter too, with both fields: today flume parses the front matter of every layer's file,
+  so a layer without it is an error, and `flume check` names it. The overlay's front matter is the
+  one used.
+
 ## Previewing a merged document
 
 ```sh
