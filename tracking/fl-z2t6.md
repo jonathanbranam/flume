@@ -2,14 +2,17 @@
 id = "fl-z2t6"
 title = "Changelog like meta-notes: a dated section per version at each landing, short user-facing lines, no Unreleased list"
 kind = "chore"
-state = "claimed"
+state = "integrated"
 created_at = "2026-12-06T16:57:20.282Z"
-updated_at = "2026-12-06T17:39:39.648137999Z"
+updated_at = "2026-12-06T17:41:21.590443270Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:changelog",
 ]
+branch = "bridle/changelog"
+commit = "4592d17d76901c741a40896e663fc48646a833eb"
+summary = "CHANGELOG.md rewritten into dated per-version sections (0.0.1 to 0.0.11) with short user-facing lines; scripts/release.js (just release) renames Unreleased to '## <version> - <today>' with a fresh empty Unreleased and commits 'Release <version>'; no-op when the version already has a section (no bump) or Unreleased is empty; refuses on a dirty tree; test/release.test.ts covers these. docs/release.md, version-guard message and rule .bridle/rules/release-after-landing.md updated. Bumped to 0.0.12. 0.0.1 is dated 2026-11-16 (scaffold commit). No CLAUDE.md exists, so no contributor note to change."
 ticket = "z2t6"
 +++
 
@@ -60,3 +63,15 @@ From orchestrator: confirmed on the thread: 'just release' after each land is OK
 
 ### note · agent:manager-1 · 2026-12-06T17:39:39.648Z
 Brief change, following the orchestrator's confirmation on the thread: when the version has no bump (package.json's version already has a section), just release does nothing and exits 0. It does not drop lines or commit. Those Unreleased lines stay until the next bump's release. Everything else in the brief stands: CHANGELOG.md only, refuse on a dirty tree, no-op when Unreleased is empty, commit 'Release <version>'. Record the rule in docs/release.md, and adjust the test cases to match.
+
+### note · agent:changelog · 2026-12-06T17:41:04.865Z
+built: 7dcbcfd (branch bridle/changelog)
+
+### note · agent:changelog · 2026-12-06T17:41:04.878Z
+done: dated per-version changelog, just release (no-op on no bump), docs/rule, 0.0.12; just check exit 0, 345 tests passed (19 files); 7dcbcfd
+
+### note · agent:manager-1 · 2026-12-06T17:41:21.580Z
+integrated: 4592d17d76901c741a40896e663fc48646a833eb (branch bridle/changelog)
+
+### note · agent:manager-1 · 2026-12-06T17:41:21.590Z
+ticket file moved to docs/tickets/resolved/changelog-sections-z2t6.md
