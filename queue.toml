@@ -75,3 +75,9 @@ tasks = ["fl-xsrg"]
 
 [[tier]]
 tasks = ["fl-b6z4"]
+
+[[tier]]
+tasks = ["fl-kwv4"]
+
+[[tier]]
+tasks = ["fl-22rj"]
