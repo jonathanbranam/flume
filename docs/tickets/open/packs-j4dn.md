@@ -24,6 +24,32 @@ Being worked out with the human; still `hold: design`. What is below is agreed u
 
 - A pack is a folder laid out like a layer: `pack.yaml` (name, description, version) plus any of the files a layer can hold (`workflow.md`, `project.md`, `first-prompt.md`, `templates/`, `roles/`, `guides/`; later skills).
 - Pack files are plain flat files; no build step. A pack is the same files wherever it comes from.
+- `pack.yaml` fields: `name` (required; the default local name), `description` (required; one line, shown when listing a source or the installed packs) and `version` (optional; the pack's own version, so packs in one source can be versioned independently). Example, in a source with nested packs:
+
+  ```
+  flume-packs-k8s/
+    README.md
+    cloud/
+      kubernetes/
+        pack.yaml
+        guides/kubectl.md
+      kubeflow/
+        pack.yaml
+        guides/pipelines.md
+        roles/ml-engineer.md
+    serving/
+      kserve/
+        pack.yaml
+        guides/inference-services.md
+  ```
+
+  `cloud/kubeflow/pack.yaml`:
+
+  ```yaml
+  name: kubeflow
+  description: How to build and run Kubeflow Pipelines and notebooks on the team's cluster.
+  version: 1.4.0   # optional
+  ```
 
 ### Where packs come from
 
@@ -74,7 +100,7 @@ packs:
 
 - `ref` is the branch or tag the human asked for; with none, the source's default branch is used and `ref` is left out. A tag is how a version is installed (e.g. tag `v1.4.0`); a tag versions the whole source, so a source with many packs may tag per pack (`kubeflow-v1.4.0`) as its authors choose.
 - `commit` is always recorded for a git source. A local folder source has no `ref` or `commit`.
-- `version` is copied from the pack's own `pack.yaml` when it has one; flume does not check it against the tag.
+- `version` is copied from the pack's own `pack.yaml` when it has one (it is optional); flume does not check it against the tag.
 
 - `enabled` defaults to true. A disabled pack's folder stays on disk, so a pack can be fetched, explored and turned off without deleting it.
 - The human may edit the file by hand; the CLI edits it too.
@@ -225,3 +251,15 @@ I think for Git-based packs, I like having the commit SHA and a version if there
 Also, something that's free, we could do it now. If it's not free, add it to packs later, but we should be able to install a pack from a branch or a tag, and that should be recorded in the packs.yaml file."
 
 Advisor packs: entries now record `ref` (branch or tag, when given), `commit` (always, for git) and `version` (from the pack's own pack.yaml); install and update take `--ref`. It costs next to nothing (git fetches a branch or a tag the same way), so it is in the MVP.
+
+The human, 2026-12-06 (to advisor packs, verbatim, dictated): "Okay, yeah, this is an improvement. I didn't notice that was my fault there, or maybe we didn't have this earlier, but I didn't think of having a pack of its own version. That's super, super good. That's a little bit of a pain on the person managing the pack, but I think it's really nice to have because a repository containing many packs, we'd want to independently version them so that you can tell at a glance: "Hey, this pack has had some changes or not," even though we have a repository with bunches and bunches of packs in them.
+
+I'm pretty happy with that as an addition. That should be optional, of course, so that's fine. Something maybe for later, just as an idea, is: is there a platform-independent way to compute SHA-256 or something for a local pack, like a pack that doesn't come from Git, and store that as the SHA or commit?
+
+Anyway, let's put that in maybe just later because I'm really not actually sure of the use case for it. It seems like a nice check that would enable us to do the same check if the user has modified the pack after installation. Let's put that in the packs later ticket, and I'm very happy with this.
+
+Let me ask: can you add? Is there an example of what the pack.yaml looks like inside of a pack folder in the GitHub repo? I don't see one, so add that to the design.
+
+I think the last thing to decide before we ship this is: we want to give it a different name. I feel like the name pack is fine. Another idea, maybe from Flume, would be bundle or something that would indicate a section of logs or a section of shoots. I don't like projects that go really, really too far with the whole metaphor analogy thing because it forces every user to learn a new language. Whatever we choose should be pretty generally acceptable to somebody who doesn't know what a flume is."
+
+Advisor packs: `pack.yaml` fields and an example source added under "A pack"; the content hash for local packs went to fl-zmv8; the name is discussed with the human next.
