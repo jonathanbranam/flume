@@ -1,9 +1,4 @@
 [[claim]]
-task = "fl-67cy"
-claimed_by = "agent:semver"
-claimed_at = "2026-12-06T17:15:56.660679759Z"
-
-[[claim]]
 task = "fl-ubb3"
 claimed_by = "agent:bug-fm"
 claimed_at = "2026-12-06T17:15:48.262833955Z"

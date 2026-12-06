@@ -2,14 +2,17 @@
 id = "fl-67cy"
 title = "Semver for flume versions: whoever writes the version picks major, minor or patch"
 kind = "chore"
-state = "claimed"
+state = "built"
 created_at = "2026-12-06T17:07:49.974Z"
-updated_at = "2026-12-06T17:15:56.660679759Z"
+updated_at = "2026-12-06T17:20:42.347434067Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:semver",
 ]
+branch = "bridle/semver"
+commit = "d03959d"
+summary = "Versioning is semver: whoever writes the version picks PATCH (fix), MINOR (new backward-compatible commands, options or behaviour) or MAJOR (incompatible CLI, config, file format or API change). Before 1.0.0 an incompatible change bumps MINOR; 1.0.0 stays the human's call. Changed docs/release.md (the Every-landing section and the guard note), the scripts/version-guard.js message (now 'Bump the version ... (semver: see docs/release.md)'), and a CHANGELOG line with no version prefix since this branch touches only docs and scripts and needs no bump. The guard still only checks that the version changed. No spec or test changed: the guard's pass/fail behaviour is unchanged."
 ticket = "67cy"
 +++
 
@@ -25,3 +28,9 @@ Readied by the aide: the human's own choice, verbatim: "And yes, please use Semv
 
 ### note · external:orchestrator · 2026-12-06T17:15:27.447Z
 From orchestrator: fl-67cy planned and queued (Haiku). Same tier as fl-ubb3; no file overlap (docs/scripts vs flume bug), run in parallel.
+
+### note · agent:semver · 2026-12-06T17:20:40.435Z
+built: d03959d (branch bridle/semver)
+
+### note · agent:semver · 2026-12-06T17:20:42.347Z
+done: fl-67cy semver versioning (docs/release.md, version-guard message, CHANGELOG line without a version since only docs/scripts changed); d03959d. just check exit 0, 339 tests passed (18 files). Note: the first two runs failed on 2-3 task-cli.test.ts timeouts (5s) under load average ~15-17; a rerun passed. Not a code path this change touches, but flaky under load. Local main is still da24462, so no merge was needed; branch pushed.
