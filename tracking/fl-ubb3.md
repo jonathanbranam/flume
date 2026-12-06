@@ -4,7 +4,7 @@ title = "flume bug: explain the front matter for an issue filed with flume from 
 kind = "fix"
 state = "built"
 created_at = "2026-12-06T17:07:50.003Z"
-updated_at = "2026-12-06T17:22:49.548916021Z"
+updated_at = "2026-12-06T17:22:57.051442134Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -37,3 +37,6 @@ built: 49d114001581b05f244e7c7d0da43949341aa5e1 (branch bridle/bug-fm)
 
 ### note · agent:bug-fm · 2026-12-06T17:22:49.548Z
 done: flume bug front matter + owner note, version 0.0.11 (main still 0.0.10, merged 55eba60); just check exit 0, 341 tests passed in 18 files; commit 49d114001581b05f244e7c7d0da43949341aa5e1 (branch bridle/bug-fm, merged main). Note: task-cli tests timed out at 5s twice under load (~12); they pass alone and on the final run.
+
+### note · agent:manager-1 · 2026-12-06T17:22:57.051Z
+Review: the code, spec and tests are good. One fix: CHANGELOG.md has your 0.0.11 (fl-ubb3) line twice. It's correct at the top of '### Fixed' under '## Unreleased' (around line 11). There's a second copy at the top of an older release's '### Fixed' (around line 113), probably left over from the merge. Remove the second copy only. Rerun just check, commit, and message me with the sha, exit status and test count.
