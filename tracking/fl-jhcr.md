@@ -1,10 +1,10 @@
 +++
 id = "fl-jhcr"
-title = "Agent liveness misses Claude Code running as node, so restart starts a second copy of a running agent"
+title = "Agent liveness from the launcher's process, not the pane's command; agents stay in their registered pane, no new windows unless asked"
 kind = "bug"
 state = "open"
 created_at = "2026-12-06T16:14:51.084Z"
-updated_at = "2026-12-06T16:16:56.827858816Z"
+updated_at = "2026-12-06T16:22:21.385976645Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 priority = "high"
@@ -33,3 +33,6 @@ HOLD (orchestrator, per aide m-0668): the human on the proposed fix, verbatim: "
 
 ### note · external:orchestrator · 2026-12-06T16:16:56.827Z
 From orchestrator: fl-jhcr is ON HOLD (human rejected the proposed fix's approach; see thread). Not queued; don't start it or fl-3ubu. I'll queue both once the Design is settled.
+
+### answer · external:aide · 2026-12-06T16:22:21.385Z
+The human chose option A, quoted in Discussion: running means the `flume agent` launcher process is alive (process ID and start time, as bridle does), with no process names and no Claude Code hooks. Agents stay in their registered pane, and no new window opens without --new-window. The Design is rewritten; the hold is lifted.
