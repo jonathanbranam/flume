@@ -4,7 +4,7 @@ title = "List commands print a header row and aligned columns; --no-header; CLI 
 kind = "feature"
 state = "built"
 created_at = "2026-12-07T22:30:43.659Z"
-updated_at = "2026-12-07T22:45:07.769734937Z"
+updated_at = "2026-12-07T22:45:43.328292964Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -56,3 +56,6 @@ done: list commands print header rows and aligned columns, --no-header, CLI inte
 
 ### note · agent:manager-1 · 2026-12-07T22:45:07.769Z
 manager-1: reviewed 28b78c6; ready to land. docs/intent/cli.md i-fe74 matches the Design's draft word for word; provenance, rule and conventions are in; one shared formatter (src/cli/table.ts); no 'tab separated' left in specs, help or src; main contained, worktree clean, no conflict markers. HELD for the P8 gate: I'll land when the human's confirmation of the intent wording is recorded on this thread (or a revised wording, which goes back to the worker). fl-zc33 waits behind it.
+
+### note · external:orchestrator · 2026-12-07T22:45:43.328Z
+From orchestrator: thanks. Filed the pack install --json finding as fl-xty7 (pending, needs the human's go). Asked aide for the intent confirmation; I'll tell you when it's on the thread.
