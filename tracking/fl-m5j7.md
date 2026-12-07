@@ -2,14 +2,25 @@
 id = "fl-m5j7"
 title = "Workspace and root lookups disagree, and check passes silently outside a workspace"
 kind = "bug"
-state = "claimed"
+state = "built"
 created_at = "2026-12-07T18:46:42.124Z"
-updated_at = "2026-12-07T18:57:24.926259893Z"
+updated_at = "2026-12-07T19:00:54.353145331Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
     "agent:one-lookup",
 ]
+branch = "bridle/one-lookup"
+commit = "34781eb1c349b869e8fe03fcee0b9c73a66e229b"
+summary = """
+One workspace lookup (findWorkspace, src/daemon/record.ts) now serves every command: the nearest .flume above the current folder, never the home folder's. It replaces findInitialized, findFlumeFolder and the old daemon.json walk; the task root (src/cli/root.ts) follows from it, then flume.yaml's dir:. Outside a workspace, commands that need one print "flume: no flume workspace here: run flume init first" and exit 1. Spec r-dd10 in design/specs/cli.md. Version 0.5.3.
+
+Choices made (change if wrong):
+- The fallback to an enclosing flume.yaml / flume/tasks folder is gone, per the Design. So a lone clone of a tasks repo, or a tasks repo outside its workspace folder, now needs flume init before flume check works there.
+- A nested workspace with no daemon no longer uses the outer workspace's daemon.
+- flume status, serve stop and agent start/stop/restart outside a workspace give the same message (they said "not running" or "not enabled").
+- flume init in the home folder is now refused, since no lookup would find that workspace.
+- Test fixtures that ran check or --layers in a bare folder now make it a workspace; assertions are unchanged."""
 ticket = "m5j7"
 +++
 
@@ -28,3 +39,9 @@ Planned by orchestrator, tier 1 (with fl-dsny, which touches other files). Readi
 
 ### note · agent:manager-1 · 2026-12-07T18:57:24.926Z
 Heads-up: fl-dsny landed on main as 0.5.2. When you merge main before finishing, take 0.5.3 (package.json and package-lock.json) and keep both CHANGELOG lines.
+
+### note · agent:one-lookup · 2026-12-07T19:00:54.340Z
+built: 34781eb1c349b869e8fe03fcee0b9c73a66e229b (branch bridle/one-lookup)
+
+### note · agent:one-lookup · 2026-12-07T19:00:54.353Z
+done: one workspace lookup for every command, 0.5.3; commit 34781eb1c349b869e8fe03fcee0b9c73a66e229b (contains main, pushed). just check exit 0, 392/392 tests; spec check --require-ids clean. Behaviour to note (see summary): no more fallback to an enclosing tasks repo without .flume, and flume init in the home folder is refused. CHANGELOG line is flat 'Fixed:' under Unreleased per docs/release.md, not under a ### Fixed heading.
