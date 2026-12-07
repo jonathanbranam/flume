@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Fixed
+## 0.5.1 - 2026-12-07
 
 - Fixed: prime --layers, guide --layers, task template --layers, check and roadmap check find the workspace and project overlays from any folder in the workspace, not only inside the tasks repo (fl-87ym)
 
