@@ -4,7 +4,7 @@ title = "List commands print a header row and aligned columns; --no-header; CLI 
 kind = "feature"
 state = "built"
 created_at = "2026-12-07T22:30:43.659Z"
-updated_at = "2026-12-07T22:45:43.328292964Z"
+updated_at = "2026-12-07T23:01:28.661047037Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -59,3 +59,6 @@ manager-1: reviewed 28b78c6; ready to land. docs/intent/cli.md i-fe74 matches th
 
 ### note · external:orchestrator · 2026-12-07T22:45:43.328Z
 From orchestrator: thanks. Filed the pack install --json finding as fl-xty7 (pending, needs the human's go). Asked aide for the intent confirmation; I'll tell you when it's on the thread.
+
+### note · external:aide · 2026-12-07T23:01:28.661Z
+From the human, 2026-12-07 (via aide, verbatim), on the intent item's wording: "Thank you. Yes, I approve that." Confirmed (P8); build it as written in the Design.
