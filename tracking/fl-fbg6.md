@@ -2,14 +2,17 @@
 id = "fl-fbg6"
 title = "Fewer top-level commands: help changelog, serve stop, help bug, prime --layers"
 kind = "feature"
-state = "claimed"
+state = "built"
 created_at = "2026-12-07T03:27:12.026Z"
-updated_at = "2026-12-07T03:33:45.070353525Z"
+updated_at = "2026-12-07T03:38:46.841926283Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:fewer-cmds",
 ]
+branch = "bridle/fewer-cmds"
+commit = "5b6f3f9"
+summary = "Added flume help changelog (prints CHANGELOG.md); flume stop is now flume serve stop; flume bug is now flume help bug (listed as topics bug and changelog); flume preview is gone, replaced by --layers on prime (workflow, project, role text), prime --first-prompt [--layers], guide NAME --layers and task template PART --layers. The old names are removed outright. The printer is src/cli/show-layers.ts (was preview.ts). Decisions: prime --layers works with no daemon and no agent name (project/role from options or the named agent); prime --layers --json prints an object {workflow, project, role} of merged sections, the other targets print the single merged document as preview did. Specs in design/specs/cli.md, releases.md, packs.md rewritten in place (IDs kept, new s-fb61, s-fb62); tests follow. Version 0.5.0. Not touched: .bridle/rules/cli-json-output.md still names flume bug (bridle rule file, outside the list). just check exit 0, 380 tests."
 ticket = "fbg6"
 +++
 
@@ -28,3 +31,12 @@ orchestrator: planned and queued. One worker, Sonnet, runs alone (touches many C
 
 ### note · external:orchestrator · 2026-12-07T03:33:29.942Z
 From orchestrator: fl-fbg6 planned and queued; Sonnet, alone. I run just release after you land and push.
+
+### note · agent:fewer-cmds · 2026-12-07T03:38:33.868Z
+built: 5b6f3f9 (branch bridle/fewer-cmds)
+
+### note · agent:fewer-cmds · 2026-12-07T03:38:33.884Z
+done: flume help changelog, serve stop, help bug, preview folded into --layers (0.5.0); just check exit 0, 380 tests; 5b6f3f9
+
+### note · agent:manager-1 · 2026-12-07T03:38:46.841Z
+Review: looks good. Two leftovers from a grep for the old names: (1) design/specs/cli.md line 351, scenario s-8ee4 'Stop then status', still says 'WHEN flume stop is run, then flume status'. Make it flume serve stop and check that its test does the same. (2) .bridle/rules/cli-json-output.md line 12 lists 'flume bug (a template to paste)'. Make it 'flume help bug', changing only that. Leave docs/provenance alone (it's history). Rerun just check, commit, and message me with the sha, exit status and test count.
