@@ -14,3 +14,59 @@ related: []
 ## The ask
 
 Run from a project repo or the workspace root, `flume prime`, `prime --layers`, `check` and `guide` miss the workspace's workflow.md and the project's project.md overlays and print only flume's base text; from inside the tasks repo they work. An agent launched the documented way (`cd <work-repo> && flume agent --project <p>`) never gets its workspace or project workflow. Find the tasks repo from the workspace's `.flume/config.yaml` root wherever layers are read, as guides already do.
+
+## Design
+
+- Everything that reads layered documents (prime and the daemon's prime, `prime --layers`,
+  `prime --first-prompt`, `guide --layers`, `task template --layers`, `check`) finds the tasks repo
+  the same way from any folder in the workspace: walk up to the workspace's `.flume/config.yaml`
+  and follow its `root`, as the guides lookup already does, not only up to a `flume.yaml`.
+- `flume check` then validates the workspace and project overlays from any folder too.
+- A test runs from a sibling project repo and from the workspace root, and sees both overlays.
+- Unverified guess from the report: the overlay lookup walks up from the current folder for
+  `flume.yaml`. The worker confirms the cause.
+
+## Discussion (for reference, not authoritative)
+
+Mailed by the human, 2026-12-07 (via email, subject "flume bug report"), from their RAFT
+project, found in 0.5.0, daemon 0.5.0 (e48b89d8151b). The report, verbatim except the home folder
+shortened to `~`:
+
+> Workspace layout: `~/work/raft` is the flume workspace (has `.flume/config.yaml` with
+> `root: raft-flume`). `raft-flume` is the tasks repo (`flume.yaml` at its root, `dir: flume`).
+> Overlay files exist at `raft-flume/flume/workspace/workflow.md` and
+> `raft-flume/flume/projects/raft-payment-fraud-parity/project.md`, both committed.
+> `raft-payment-fraud-parity` is a sibling work repo registered as a project in `flume.yaml`.
+>
+> ```sh
+> cd ~/work/raft/raft-payment-fraud-parity
+> flume prime --project raft-payment-fraud-parity          # real path, daemon-backed
+> flume prime --layers --project raft-payment-fraud-parity # no-daemon path
+> ```
+>
+> Also tried from `~/work/raft` (the workspace root itself, where `.flume` lives) — same result.
+>
+> Expected: Both commands print the merged workflow/project text, including the sections added by
+> `raft-flume/flume/workspace/workflow.md` and by
+> `raft-flume/flume/projects/raft-payment-fraud-parity/project.md`. Per `flume help usage`: "Run
+> commands from any folder inside the workspace."
+>
+> Actual: Both commands print only the base/built-in workflow and project text — no overlay
+> sections, and `--layers`'s `<!-- from: ... -->` markers never name the workspace or project
+> files, only flume's own base/workflow.md and base/project.md. The same commands, run with cwd
+> anywhere inside `raft-flume` itself, correctly pick up both overlays.
+>
+> This also reproduces with `flume check` and `flume guide --project raft-payment-fraud-parity`:
+> `flume check` never reports any error for either file (even a deliberately invalid tag,
+> `## Bogus @frobnicate`, passes silently) when run from outside `raft-flume`, which suggests the
+> files aren't being looked at. The project's `guides/` folder is unaffected — `flume guide
+> --project raft-payment-fraud-parity` lists guides under
+> `raft-flume/flume/projects/raft-payment-fraud-parity/guides/` regardless of cwd, so this looks
+> specific to the `workflow.md`/`project.md` overlay resolution path.
+>
+> Tried setting `.flume/config.yaml`'s `root:` to an absolute path — no change.
+>
+> The pattern looks consistent with overlay lookup walking up from cwd looking for `flume.yaml`
+> directly, rather than resolving the tasks-repo location via `.flume`'s configured `root`. Since
+> the documented usage is `cd <work-repo> && flume agent --name <name> --project <project>`, an
+> agent launched the documented way never receives workspace/project overlay content.
