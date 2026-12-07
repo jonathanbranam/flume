@@ -55,12 +55,12 @@ describe("packs as layers", { timeout: 30_000 }, () => {
       "projects/web/packs/packs.yaml": yamlOf("name: webpack"),
       "projects/web/packs/webpack/workflow.md": over("Alpha", "from web pack"),
     });
-    const ws = flume(d, "preview", "workflow");
+    const ws = flume(d, "prime", "--layers");
     expect(ws.status).toBe(0);
     expect(ws.stdout).toContain("## Alpha\n\nfrom two");
     expect(ws.stdout).toContain("## Beta\n\nfrom workspace");
     expect(ws.stdout).not.toContain("pack beta");
-    const web = flume(d, "preview", "workflow", "--project", "web");
+    const web = flume(d, "prime", "--layers", "--project", "web");
     expect(web.status).toBe(0);
     expect(web.stdout).toContain("## Alpha\n\nfrom web pack");
     expect(web.stdout).toContain("## Beta\n\nfrom workspace");
@@ -72,7 +72,7 @@ describe("packs as layers", { timeout: 30_000 }, () => {
       "workspace/packs/off/workflow.md": wf("Off", "off text"),
       "workspace/packs/loose/workflow.md": wf("Loose", "loose text"),
     });
-    const r = flume(d, "preview", "workflow");
+    const r = flume(d, "prime", "--layers");
     expect(r.status).toBe(0);
     expect(r.stdout).not.toContain("off text");
     expect(r.stdout).not.toContain("loose text");
@@ -84,7 +84,7 @@ describe("packs as layers", { timeout: 30_000 }, () => {
       "workspace/packs/k8s/guides/kubectl.md":
         "---\nname: kubectl\ndescription: use kubectl\n---\n# Kubectl\n\nRun it.\n",
     });
-    const r = flume(d, "preview", "guide", "kubectl");
+    const r = flume(d, "guide", "kubectl", "--layers");
     expect(r.status).toBe(0);
     expect(r.stdout).toContain("Run it.");
     expect(listGuides(d, "").map((g) => g.name)).toContain("kubectl");

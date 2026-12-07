@@ -130,16 +130,17 @@ description: One line shown by flume guide.   # required
   so a layer without it is an error, and `flume check` names it. The overlay's front matter is the
   one used.
 
-## Previewing a merged document
+## Printing a merged document with its layers
 
 ```sh
-flume preview workflow --project P          # the merged text, as prime uses it
-flume preview role worker --layers          # each section preceded by the file it came from
-flume preview guide NAME --json             # the sections as JSON, each with its sources
+flume prime --layers --project P --role worker   # prime's text, each section preceded by the file it came from
+flume prime --first-prompt --layers              # the first prompt, the same way
+flume guide NAME --layers                        # a guide
+flume task template PART --layers                # a part's template
+flume guide NAME --layers --json                 # the sections as JSON, each with its sources
 ```
 
-`preview` takes `workflow`, `project`, `first-prompt`, `role R`, `guide G` and
-`template PART`. A layer error prints its file, line and heading and exits 1.
+`--layers` reads the files, so it needs no daemon. A layer error prints its file, line and heading and exits 1.
 Flume also has built-in whole workflows to use instead of its standard one, for repos that need less:
 
 ```sh
@@ -201,7 +202,7 @@ flume roadmap check     # links to no task, resolved tasks listed as upcoming
 
 ## Getting help
 
-`flume --help` lists every command; `flume help` lists these guides; `flume bug` prints a
+`flume --help` lists every command; `flume help` lists these guides (`flume help changelog` prints what changed in each version); `flume help bug` prints a
 bug-report template with front matter (its `found_in` is the release) to paste into an email.
 
 ## Agent session management (opt-in)

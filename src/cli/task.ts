@@ -5,6 +5,7 @@ import { guideBlocks } from "../core/plan-guides.ts";
 import { actorName, isAgent } from "../daemon/actor.ts";
 import { daemonUrl, NOT_RUNNING, request } from "../daemon/index.ts";
 import { act, Usage } from "./program.ts";
+import { showLayers } from "./show-layers.ts";
 
 const err = (s: string) => process.stderr.write(`${s}\n`);
 const out = (s: string) => process.stdout.write(`${s}\n`);
@@ -58,6 +59,7 @@ interface Opts {
   assignee?: string;
   text?: string;
   force?: boolean;
+  layers?: boolean;
   json?: boolean;
 }
 
@@ -138,6 +140,12 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
         ...(sub === "skip" ? { reason: o.reason } : {}),
       });
       if (json) out(JSON.stringify(t));
+    } else if (sub === "template" && o.layers) {
+      const code = showLayers([{ key: "template", target: "template", arg: pos[0] }], {
+        project: o.project,
+        json,
+      });
+      if (code !== 0) return code;
     } else if (sub === "template") {
       const q = o.project === undefined ? "" : `?project=${enc(o.project)}`;
       const r = await call("GET", `/api/templates/${enc(pos[0] as string)}${q}`);
@@ -279,6 +287,7 @@ export function taskCommand(): Command {
   sub("template", "print the template to start a part from")
     .argument("<part>")
     .option("--project <p>", "project")
+    .option("--layers", "print the template with the file each section came from (reads the files)")
     .option(J, JD)
     .action(function (part, o) {
       return run(this, "template", [part], o);

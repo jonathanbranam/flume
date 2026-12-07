@@ -72,7 +72,7 @@ flume never starts it for you.
 ```sh
 flume serve     # foreground; prints its address; leave it running in its own pane
 flume status    # in another terminal: "running at <address>" and the task root; exit 1 if not running
-flume stop      # ask the daemon to exit
+flume serve stop  # ask the daemon to exit
 ```
 
 `flume serve` before `flume init` fails. A command that needs the daemon and finds none says so

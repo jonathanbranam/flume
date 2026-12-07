@@ -81,7 +81,7 @@ describe("flume releases specs", () => {
   });
 
   it("s-4e20 bug template begins with front matter holding the release", () => {
-    const out = run("bug");
+    const out = run("help", "bug");
     const fields = ["title", "kind", "status", "filed_with", "task", "found_in", "fixed_in"];
     const block = out.split("---\n")[1] ?? "";
     expect(out.startsWith("---\n")).toBe(true);
@@ -91,11 +91,11 @@ describe("flume releases specs", () => {
   });
 
   it("s-d061 bug template has no version line", () => {
-    expect(run("bug")).not.toMatch(/^Version:/m);
+    expect(run("help", "bug")).not.toMatch(/^Version:/m);
   });
 
-  it("s-b02a bug note explains the front matter, also in --help", () => {
-    for (const out of [run("bug"), run("bug", "--help")]) {
+  it("s-b02a bug note explains the front matter", () => {
+    for (const out of [run("help", "bug")]) {
       expect(out).toContain("the project that files the issue owns it");
       expect(out).toContain("flume answers with its ticket ID, set task");
       expect(out).toContain("set fixed_in to that version");
@@ -116,7 +116,7 @@ describe("flume releases specs", () => {
   });
 
   it("s-31d3 bug template has sections to fill in", () => {
-    const out = run("bug");
+    const out = run("help", "bug");
     const at = ["## Command", "## Expected", "## Actual"].map((h) => out.indexOf(h));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect(at).toEqual([...at].sort((a, b) => a - b));
@@ -177,7 +177,7 @@ describe("flume help guides", () => {
     for (const [name] of topics) expect(r.stdout).toMatch(new RegExp(`^ +${name} +\\S`, "m"));
   });
   it("s-71b0 each topic prints a guide", () => {
-    expect(topics.map(([n]) => n)).toEqual(["install", "setup", "usage"]);
+    expect(topics.map(([n]) => n)).toEqual(["install", "setup", "usage", "bug", "changelog"]);
     for (const [name] of topics) {
       const r = go("help", name);
       expect(r.status, name).toBe(0);
@@ -208,5 +208,24 @@ describe("flume help guides", () => {
     expect(text).toMatch(/^ {2}help /m);
     expect(text.indexOf("flume help setup")).toBeGreaterThan(-1);
     expect(text.indexOf("flume help setup")).toBeLessThan(text.indexOf("Commands:"));
+  });
+});
+
+describe("flume help changelog and removed commands", () => {
+  it("s-fb61 help changelog prints the changelog", () => {
+    const out = run("help", "changelog");
+    expect(out.startsWith("# Changelog\n")).toBe(true);
+    expect(out).toMatch(/^## Unreleased$/m);
+  });
+
+  it("s-fb62 stop, bug and preview are unknown commands", () => {
+    for (const c of ["stop", "bug", "preview"]) {
+      const r = spawnSync("node", [bin, c], {
+        encoding: "utf8",
+        env: { ...process.env, FLUME_URL: "" },
+      });
+      expect(r.status, c).toBe(2);
+      expect(r.stderr).toMatch(/unknown command/);
+    }
   });
 });

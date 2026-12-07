@@ -16,19 +16,19 @@ flume SHALL merge the layered documents (see the layers spec) in this order, eac
 #### Scenario: Packs merge in order  {#s-7d12}
 *Verification*: **executable**
 - **GIVEN** a workspace with packs one then two in packs.yaml, each with workflow.md replacing the same section, a workspace workflow.md replacing another section, and a project web with a pack of its own
-- **WHEN** flume preview workflow is run, and flume preview workflow --project web
+- **WHEN** flume prime --layers is run, and flume prime --layers --project web
 - **THEN** the section shows the text of pack two (the later pack), the other section shows the workspace file's text, and the project's output shows the project pack's text over both
 
 #### Scenario: A disabled or unlisted pack is not read  {#s-1b6c}
 *Verification*: **executable**
 - **GIVEN** a pack with enabled false, a pack folder not listed in packs.yaml, and an entry with no folder, each holding a workflow.md that replaces a section
-- **WHEN** flume preview workflow is run
+- **WHEN** flume prime --layers is run
 - **THEN** the output holds none of their text and the exit code is 0
 
 #### Scenario: A pack's guide  {#s-a94e}
 *Verification*: **executable**
 - **GIVEN** an enabled pack holding guides/kubectl.md
-- **WHEN** flume preview guide kubectl is run, and the guides available are listed
+- **WHEN** flume guide kubectl --layers is run, and the guides available are listed
 - **THEN** the guide's text is shown and the guide is in the list
 
 ### Requirement: A pack's files are found by every command  {#r-9e41}

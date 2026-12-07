@@ -595,7 +595,7 @@ describe("flume serve, status and stop", () => {
     const { url } = await serve(repo, "--port", "0");
     expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
     expect(flume(repo, "status").status).toBe(0);
-    expect(flume(repo, "stop").status).toBe(0);
+    expect(flume(repo, "serve", "stop").status).toBe(0);
   });
 
   it("s-7e28 two serves", async () => {
@@ -604,7 +604,7 @@ describe("flume serve, status and stop", () => {
     const second = flume(repo, "serve");
     expect(second.status).toBe(1);
     expect(second.stderr).toContain(url);
-    flume(repo, "stop");
+    flume(repo, "serve", "stop");
   });
 
   it("s-62cc status when stopped", () => {
@@ -627,7 +627,7 @@ describe("flume serve, status and stop", () => {
       version: expect.any(String),
       commit: expect.any(String),
     });
-    expect(flume(repo, "stop").status).toBe(0);
+    expect(flume(repo, "serve", "stop").status).toBe(0);
   });
 
   it("s-7007 status as JSON when stopped", () => {
@@ -641,11 +641,11 @@ describe("flume serve, status and stop", () => {
   it("s-8ee4 stop then status", async () => {
     const repo = tempRepo();
     await serve(repo);
-    expect(flume(repo, "stop").status).toBe(0);
+    expect(flume(repo, "serve", "stop").status).toBe(0);
     const r = flume(repo, "status");
     expect(r.stdout).toContain("not running");
     expect(r.status).toBe(1);
-    expect(flume(repo, "stop").status).toBe(1);
+    expect(flume(repo, "serve", "stop").status).toBe(1);
   });
 
   it("s-bdbc a folder inside the workspace reaches the daemon", async () => {
@@ -655,7 +655,7 @@ describe("flume serve, status and stop", () => {
     const s = flume(join(repo, "sub"), "status");
     expect(s.status).toBe(0);
     expect(s.stdout).toContain(url);
-    expect(flume(join(repo, "sub"), "stop").status).toBe(0);
+    expect(flume(join(repo, "sub"), "serve", "stop").status).toBe(0);
   });
 
   it("s-fe02 the flume folder is ignored", async () => {
@@ -664,7 +664,7 @@ describe("flume serve, status and stop", () => {
     expect(readFileSync(join(repo, ".flume/.gitignore"), "utf8")).toBe("*\n");
     expect(existsSync(join(repo, ".flume/daemon.json"))).toBe(true);
     expect(git(repo, "status", "--porcelain")).toBe("");
-    flume(repo, "stop");
+    flume(repo, "serve", "stop");
   });
 
   it("s-fe04 root is saved and reused", async () => {
@@ -679,10 +679,10 @@ describe("flume serve, status and stop", () => {
     await serve(ws, "--root", "tasks");
     expect(readFileSync(join(ws, ".flume/config.yaml"), "utf8")).toContain("root: tasks");
     expect(existsSync(join(ws, ".git"))).toBe(false);
-    flume(ws, "stop");
+    flume(ws, "serve", "stop");
     await serve(ws);
     expect(flume(ws, "status").stdout).toContain(`root ${tasks}`);
-    flume(ws, "stop");
+    flume(ws, "serve", "stop");
   });
 
   it("s-bdb3 a bad flume.yaml stops serve", () => {
@@ -714,7 +714,7 @@ describe("flume serve, status and stop", () => {
     expect(r.status).toBe(201);
     expect(git(tasks, "log", "--oneline")).toContain("task ");
     expect(git(repo, "log", "--oneline").split("\n")).toHaveLength(1);
-    flume(repo, "stop");
+    flume(repo, "serve", "stop");
   });
 
   it("s-fe01 FLUME_URL overrides the recorded address", async () => {
@@ -727,7 +727,7 @@ describe("flume serve, status and stop", () => {
       env: { ...gitEnv, FLUME_URL: url },
     });
     expect(r.status).toBe(0);
-    flume(repo, "stop");
+    flume(repo, "serve", "stop");
   });
 
   it("s-1d01 serve without init", () => {
@@ -877,7 +877,7 @@ describe("daemon version (fl-vdds)", () => {
     const lines = r.err.trimEnd().split("\n");
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatch(
-      /^flume: the daemon runs .* but this flume is 9\.9\.9 \(abc\); restart flume serve \(flume stop, then flume serve\)$/,
+      /^flume: the daemon runs .* but this flume is 9\.9\.9 \(abc\); restart flume serve \(flume serve stop, then flume serve\)$/,
     );
   });
 
@@ -889,7 +889,7 @@ describe("daemon version (fl-vdds)", () => {
   });
 
   it("s-9773 bug names the daemon right after found_in", async () => {
-    const r = await cli(["bug"]);
+    const r = await cli(["help", "bug"]);
     const lines = r.out.split("\n");
     const i = lines.findIndex((l) => l.startsWith("found_in:"));
     expect(lines[i + 1]).toMatch(new RegExp(`^daemon: ${own.replaceAll(".", "\\.")} \\(\\S+\\)$`));

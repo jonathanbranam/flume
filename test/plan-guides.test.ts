@@ -93,7 +93,7 @@ describe("plan groups name guides", () => {
     const late = writePlan(repo, id, "## 1. G\n\n- [ ] 1.1 a\nGuide: testing\n");
     expect(late.status).toBe(1);
     expect(plan(repo, id)).toBe(before);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   }, 30_000);
 
   it("s-0b7c the group's guides follow it", async () => {
@@ -126,6 +126,6 @@ describe("plan groups name guides", () => {
     const n2 = next().stdout;
     expect(n2).toMatch(/^## 2\. Second\n/);
     expect(n2).not.toContain("<guide");
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   }, 30_000);
 });

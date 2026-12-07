@@ -76,7 +76,7 @@ describe("roadmap", () => {
     const s = r.body.sections;
     expect(s.map((x: { heading: string }) => x.heading)).toEqual(["Roadmap", "Now", "Later"]);
     expect(s[1].entries.map((e: { link: string }) => e.link)).toEqual([FIX, SETUP]);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-b25e entries carry task state", async () => {
@@ -95,7 +95,7 @@ describe("roadmap", () => {
       note: "- shipped already",
     });
     expect(s[2].entries[0].state).toBeNull();
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-5c0d no roadmap file", async () => {
@@ -104,7 +104,7 @@ describe("roadmap", () => {
     const r = await get(url, "/api/roadmap");
     expect(r.status).toBe(404);
     expect(typeof r.body.error).toBe("string");
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-a870 show without a roadmap", async () => {
@@ -113,7 +113,7 @@ describe("roadmap", () => {
     const s = flume(repo, ["roadmap", "show"]);
     expect(s.status).toBe(1);
     expect(s.stderr).toContain("roadmap");
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-7e41 show", async () => {
@@ -124,7 +124,7 @@ describe("roadmap", () => {
     expect(r.stdout).toContain("Now\n");
     expect(r.stdout).toContain("aaaa\topen\tFix redirect");
     expect(r.stdout).toContain("bbbb\tresolved\tSetup");
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-0f93 show as JSON", async () => {
@@ -132,7 +132,7 @@ describe("roadmap", () => {
     await serve(repo);
     const j = flume(repo, ["roadmap", "show", "--json"]);
     expect(JSON.parse(j.stdout).sections[0].entries[0].state).toBe("open");
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-c4b8 show without a daemon", () => {

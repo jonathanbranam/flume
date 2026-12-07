@@ -1,12 +1,11 @@
 import { Command, CommanderError, type CommandUnknownOpts } from "@commander-js/extra-typings";
 import { agentCommand, guideCommand, primeCommand } from "./agent.ts";
-import { bugCommand } from "./bug.ts";
+import { bugText } from "./bug.ts";
 import { checkCommand } from "./check.ts";
 import { daemonCommands } from "./daemon.ts";
 import { guideText, helpCommand, isCommandPath, topicList } from "./help.ts";
 import { initCommand } from "./init.ts";
 import { packCommand } from "./pack.ts";
-import { previewCommand } from "./preview.ts";
 import { outcome } from "./program.ts";
 import { cloneCommand, projectCommand } from "./project.ts";
 import { roadmapCommand } from "./roadmap.ts";
@@ -24,7 +23,7 @@ function configure(cmd: CommandUnknownOpts): void {
 /** Run the CLI with the given arguments; returns the exit code. */
 export async function main(args: string[]): Promise<number> {
   outcome.code = 0;
-  const [serve, status, stop] = daemonCommands();
+  const [serve, status] = daemonCommands();
   const program = new Command("flume")
     .description(
       [
@@ -46,7 +45,6 @@ export async function main(args: string[]): Promise<number> {
     .addCommand(projectCommand())
     .addCommand(serve as Command)
     .addCommand(status as Command)
-    .addCommand(stop as Command)
     .addCommand(taskCommand())
     .addCommand(workflowCommand())
     .addCommand(packCommand())
@@ -55,14 +53,16 @@ export async function main(args: string[]): Promise<number> {
     .addCommand(agentCommand())
     .addCommand(primeCommand())
     .addCommand(guideCommand())
-    .addCommand(previewCommand())
     .addCommand(statuslineCommand())
-    .addCommand(bugCommand())
     .addCommand(helpCommand() as unknown as Command);
   configure(program);
   if (args[0] === "help" && args.length > 1 && args[1] !== "--help" && args[1] !== "-h") {
     // flume help <topic> prints a guide; flume help <command> [<subcommand>] is --help.
     const rest = args.slice(1);
+    if (rest.length === 1 && rest[0] === "bug") {
+      process.stdout.write(await bugText());
+      return 0;
+    }
     const guide = rest.length === 1 ? guideText(rest[0] as string) : undefined;
     if (guide !== undefined) {
       process.stdout.write(guide);

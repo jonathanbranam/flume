@@ -73,7 +73,7 @@ describe("workflow fields and assignment", { timeout: 30_000 }, () => {
     const repo = await project();
     const y = yaml(repo, mk(repo));
     expect(y).not.toMatch(/assignee|agent|phase/);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-8367 assign to an agent, then to the human", async () => {
@@ -85,7 +85,7 @@ describe("workflow fields and assignment", { timeout: 30_000 }, () => {
     const y = yaml(repo, id);
     expect(y).toMatch(/assignee: human/);
     expect(y).toMatch(/agent: scout/);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-2bb8 assign with no name uses AGENT_NAME", async () => {
@@ -94,7 +94,7 @@ describe("workflow fields and assignment", { timeout: 30_000 }, () => {
     expect(flume(repo, ["task", "assign", id], undefined, as("scout")).status).toBe(0);
     const t = show(repo, id);
     expect([t.assignee, t.agent]).toEqual(["scout", "scout"]);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-6f57 assign with no name and no AGENT_NAME", async () => {
@@ -102,7 +102,7 @@ describe("workflow fields and assignment", { timeout: 30_000 }, () => {
     const id = mk(repo);
     expect(flume(repo, ["task", "assign", id]).status).toBe(2);
     expect(show(repo, id).assignee).toBe("");
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-b38b an unnamed agent acts under its own name", async () => {
@@ -129,7 +129,7 @@ describe("workflow fields and assignment", { timeout: 30_000 }, () => {
     expect(
       show(repo, id).comments ?? flume(repo, ["task", "show", id, "comments"]).stdout,
     ).toContain("agent-abcdef01");
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-55e0 an agent needs force to take a held task", async () => {
@@ -141,7 +141,7 @@ describe("workflow fields and assignment", { timeout: 30_000 }, () => {
     expect(r.stderr).toContain("scout");
     expect(r.stderr).toContain("--force");
     expect(show(repo, id).assignee).toBe("scout");
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-35b3 force takes it over", async () => {
@@ -152,7 +152,7 @@ describe("workflow fields and assignment", { timeout: 30_000 }, () => {
     expect(r.status).toBe(0);
     const t = show(repo, id);
     expect([t.assignee, t.agent]).toEqual(["rook", "rook"]);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-56c8 the human re-assigns freely, the holder re-assigns to itself", async () => {
@@ -162,7 +162,7 @@ describe("workflow fields and assignment", { timeout: 30_000 }, () => {
     expect(flume(repo, ["task", "assign", id, "rook"]).status).toBe(0);
     expect(flume(repo, ["task", "assign", id], undefined, as("rook")).status).toBe(0);
     expect(show(repo, id).assignee).toBe("rook");
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-418e claim behaves like assign", async () => {
@@ -175,7 +175,7 @@ describe("workflow fields and assignment", { timeout: 30_000 }, () => {
     expect(a.stderr).toContain("--force");
     expect(flume(repo, ["task", "claim", id, "--force"], undefined, as("rook")).status).toBe(0);
     expect(show(repo, id).assignee).toBe("rook");
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 });
 
@@ -187,7 +187,7 @@ describe("claim", { timeout: 30_000 }, () => {
     expect([r.status, r.stdout]).toEqual([0, ""]);
     const h = JSON.parse(flume(repo, ["task", "history", id, "--json"]).stdout);
     expect(h.map((x: { action: string }) => x.action)).toEqual(["create", "assign"]);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 });
 
@@ -203,7 +203,7 @@ describe("old task fields", { timeout: 30_000 }, () => {
     expect(Object.keys(show(repo, id))).not.toContain("guides");
     expect(flume(repo, ["task", "update", id, "title", "New"]).status).toBe(0);
     expect(readFileSync(path, "utf8")).toContain(old);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 });
 
@@ -215,7 +215,7 @@ describe("task parts and templates", { timeout: 30_000 }, () => {
     expect(r.status).toBe(0);
     expect(r.stdout).toMatch(/\nparts: body\n$/);
     expect(r.stdout).not.toContain("flume/tasks");
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-9260 a missing part", async () => {
@@ -224,7 +224,7 @@ describe("task parts and templates", { timeout: 30_000 }, () => {
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("no design");
     expect(r.stderr).toContain("flume task template design");
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-4bba write, read and remove a design", async () => {
@@ -235,7 +235,7 @@ describe("task parts and templates", { timeout: 30_000 }, () => {
     expect(flume(repo, ["task", "show", id]).stdout).toMatch(/parts: body, design\n$/);
     expect(flume(repo, ["task", "write", id, "design", "--remove"]).status).toBe(0);
     expect(flume(repo, ["task", "show", id]).stdout).toMatch(/parts: body\n$/);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-9b0f write from a file and refuse bad requests", async () => {
@@ -249,7 +249,7 @@ describe("task parts and templates", { timeout: 30_000 }, () => {
     expect(flume(repo, ["task", "write", id, "comments"], "x").status).toBe(1);
     expect(flume(repo, ["task", "write", id, "body", "--remove"]).status).toBe(1);
     expect(flume(repo, ["task", "write", id, "plan", "--remove"]).status).toBe(1);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-6438 a part by any plain name", async () => {
@@ -262,7 +262,7 @@ describe("task parts and templates", { timeout: 30_000 }, () => {
     expect(flume(repo, ["task", "write", id, "Release-Notes"], "x").status).toBe(1);
     expect(flume(repo, ["task", "show", id, "release-notes"]).stdout).toBe("Notes\n");
     expect(show(repo, id).parts).toEqual(["body", "release-notes"]);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-2677 a part with no template, or one of its own", async () => {
@@ -274,7 +274,7 @@ describe("task parts and templates", { timeout: 30_000 }, () => {
     expect([t("notes").status, t("notes").stdout]).toEqual([0, ""]);
     expect(t("risks").stdout).toContain("RISKS");
     expect(t("../escape").status).toBe(1);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-3a2d built-in templates", async () => {
@@ -285,7 +285,7 @@ describe("task parts and templates", { timeout: 30_000 }, () => {
     expect(t("plan")).toMatch(/^## 1\. .*\n[\s\S]*- \[ \] 1\.1 /m);
     // The template, title and all, is itself a plan that can be written.
     expect(flume(repo, ["task", "write", mk(repo), "plan"], t("plan")).status).toBe(0);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-dd9e template layers merge", async () => {
@@ -302,7 +302,7 @@ describe("task parts and templates", { timeout: 30_000 }, () => {
     expect(t("design")).toContain("## Context\n\nBASE\n\n## Goals / Non-goals\n");
     expect(t("design", "--project", "web")).toBe("# Design\n\nWEB\n");
     expect(t("spec", "--project", "web")).toBe(builtin);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 });
 
@@ -335,7 +335,7 @@ describe("the plan", { timeout: 30_000 }, () => {
 `;
     expect(writePlan(repo, id, text).status).toBe(0);
     expect(plan(repo, id)).toBe(text);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-bcce bad plans are refused", async () => {
@@ -354,7 +354,7 @@ describe("the plan", { timeout: 30_000 }, () => {
       expect(r.stderr).toContain("plan form");
     }
     expect(flume(repo, ["task", "show", id]).stdout).toMatch(/parts: body\n$/);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-276f groups come in turn", async () => {
@@ -371,7 +371,7 @@ describe("the plan", { timeout: 30_000 }, () => {
     expect(next()).toMatch(/plan is complete/);
     const j = JSON.parse(flume(repo, ["task", "next", id, "--json"]).stdout);
     expect(j.complete).toBe(true);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-4a75 next with no plan", async () => {
@@ -379,7 +379,7 @@ describe("the plan", { timeout: 30_000 }, () => {
     const r = flume(repo, ["task", "next", mk(repo)]);
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("no plan");
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-c986 done and skip", async () => {
@@ -391,7 +391,7 @@ describe("the plan", { timeout: 30_000 }, () => {
     expect(plan(repo, id)).toBe(
       "## 1. G\n\n- [x] 1.1 a\n- [-] 1.2 b\n  Skipped: not needed\n- [ ] 1.3 c\n",
     );
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-7d6a refused marks change nothing", async () => {
@@ -403,7 +403,7 @@ describe("the plan", { timeout: 30_000 }, () => {
     expect(flume(repo, ["task", "done", id, "9.9"]).status).toBe(1);
     expect(flume(repo, ["task", "skip", id, "1.1"]).status).toBe(2);
     expect(plan(repo, id)).toBe(before);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 });
 
@@ -430,7 +430,7 @@ describe("list", { timeout: 30_000 }, () => {
       expect(Object.keys(t)).toEqual(expect.arrayContaining(["assignee", "agent"]));
       expect(Object.keys(t)).not.toContain("phase");
     }
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 });
 

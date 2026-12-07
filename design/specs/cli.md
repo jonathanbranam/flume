@@ -25,18 +25,18 @@ When --help (or -h) is given to flume, to any command or to any subcommand, flum
 - **THEN** each prints a usage line to standard output, nothing to standard error, exits with code 0, and flume help prints the same text as --help for the same command
 
 ### Requirement: Help prints guides  {#r-99ef}
-When flume help is run with no argument, flume SHALL print the list of help topics (install, setup and usage), one line each with a one-line summary, and say how to print one, and exit with code 0; when flume help TOPIC is run, flume SHALL print that topic's guide to standard output and exit with code 0; when the argument is neither a topic nor a command, flume SHALL print the topic list to standard error and exit with code 1; and no topic name SHALL be the name of a command. The top-level help SHALL list the help command and say, before the command list, what flume is and that flume help setup is the place to start.
+When flume help is run with no argument, flume SHALL print the list of help topics (install, setup, usage, bug and changelog), one line each with a one-line summary, and say how to print one, and exit with code 0; when flume help TOPIC is run, flume SHALL print that topic's guide to standard output and exit with code 0; when the argument is neither a topic nor a command, flume SHALL print the topic list to standard error and exit with code 1; and no topic name SHALL be the name of a command. The top-level help SHALL list the help command and say, before the command list, what flume is and that flume help setup is the place to start.
 
 #### Scenario: The topic list  {#s-b8ca}
 *Verification*: **executable**
 - **GIVEN** any folder
 - **WHEN** flume help is run
-- **THEN** standard output names install, setup and usage, each with a summary, and the exit code is 0
+- **THEN** standard output names install, setup, usage, bug and changelog, each with a summary, and the exit code is 0
 
 #### Scenario: Each topic prints  {#s-71b0}
 *Verification*: **executable**
 - **GIVEN** any folder
-- **WHEN** flume help install, flume help setup and flume help usage are run
+- **WHEN** flume help install, flume help setup, flume help usage, flume help bug and flume help changelog are run
 - **THEN** each prints a non-empty guide to standard output, nothing to standard error, and exits with code 0
 
 #### Scenario: An unknown topic  {#s-56a4}
@@ -342,13 +342,13 @@ When flume status is run, it SHALL print the daemon's address, the task root and
 - **WHEN** flume status is run
 - **THEN** it prints not running and exits with code 1
 
-### Requirement: Stop ends the daemon  {#r-563a}
-When flume stop is run, it SHALL ask the daemon to exit, wait until it has, and exit with code 0; when no daemon runs it SHALL print "not running" and exit with code 1.
+### Requirement: Serve stop ends the daemon  {#r-563a}
+When flume serve stop is run, it SHALL ask the daemon to exit, wait until it has, and exit with code 0; when no daemon runs it SHALL print "not running" and exit with code 1.
 
 #### Scenario: Stop then status  {#s-8ee4}
 *Verification*: **executable**
 - **GIVEN** a daemon running
-- **WHEN** flume stop is run, then flume status
+- **WHEN** flume serve stop is run, then flume status
 - **THEN** stop exits with code 0 and status prints not running with exit code 1
 
 ### Requirement: Task new creates a task  {#r-9812}
@@ -568,62 +568,80 @@ When flume check is run with --json, flume SHALL print one JSON array on standar
 - **WHEN** flume check --json is run
 - **THEN** standard output is a JSON array of one object whose path names that task folder and whose message is not empty, and the exit code is 1
 
-### Requirement: Preview prints a merged document  {#r-7ebf}
-When flume preview is run with one of the targets workflow, project, first-prompt, role NAME, guide NAME or template PART, and with --project P when given, flume SHALL print to standard output the merged document of that target, as text, holding the same text that flume prime holds for it (the first prompt is the text under its H1), with placeholders left as written, and exit with code 0.
+### Requirement: Layers print merged documents  {#r-7ebf}
+When flume prime is run with --layers (and --project P, --role R and --name N when given, else those of the named agent), flume SHALL print to standard output the merged workflow text, then the project's text when a project is known, then the role's text when a role is given, each as text holding the same text that flume prime holds for it with placeholders left as written, and exit with code 0, reading the files without a daemon. When flume prime is run with --first-prompt, flume SHALL print the first prompt (the text under its H1 of the merged first-prompt document) instead of the prime text, and with --layers the document marked as below. When flume guide NAME is run with --layers (and --project P when given), or flume task template PART is run with --layers (and --project P when given), flume SHALL print that merged document the same way. flume prime SHALL refuse --json without --layers.
 
-#### Scenario: A project's override in the preview  {#s-0117}
+#### Scenario: A project's override in the layers  {#s-0117}
 *Verification*: **executable**
 - **GIVEN** no daemon running, a workspace whose workspace-layer workflow file has a section Extra and a project folder acme whose workflow file replaces Extra
-- **WHEN** flume preview workflow --project acme is run
+- **WHEN** flume prime --layers --project acme is run
 - **THEN** standard output holds the whole workflow with the section Extra showing the project's text, and the exit code is 0
 
-#### Scenario: Each other target prints its document  {#s-d4a8}
+#### Scenario: Guide, template and first prompt print their documents  {#s-d4a8}
 *Verification*: **executable**
-- **GIVEN** no daemon running, and a workspace role file, a workspace guide and a workspace template for body
-- **WHEN** flume preview role NAME, flume preview guide NAME and flume preview template body are run
+- **GIVEN** no daemon running, and a workspace role file, a workspace guide, a workspace template for body and a workspace first prompt
+- **WHEN** flume prime --layers --role NAME, flume guide NAME --layers, flume task template body --layers and flume prime --first-prompt --layers are run
 - **THEN** each prints its merged text to standard output and exits with code 0
 
-### Requirement: Preview marks the source of each section  {#r-7c9b}
-When flume preview is run with --layers, flume SHALL print before each section's heading a line of the form "<!-- from: FILES -->", where FILES names, separated by commas, the files the section's text came from, each named as the layer errors name it (for example flume/workspace/workflow.md or flume/projects/acme/workflow.md).
+### Requirement: Layers mark the source of each section  {#r-7c9b}
+When flume prime, flume guide or flume task template is run with --layers, flume SHALL print before each section's heading a line of the form "<!-- from: FILES -->", where FILES names, separated by commas, the files the section's text came from, each named as the layer errors name it (for example flume/workspace/workflow.md or flume/projects/acme/workflow.md).
 
 #### Scenario: Sources of an overridden document  {#s-9c6a}
 *Verification*: **executable**
 - **GIVEN** no daemon running, and the workspace and project of the previous scenario with a project section added
-- **WHEN** flume preview workflow --project acme --layers is run
+- **WHEN** flume prime --layers --project acme is run
 - **THEN** the line before the heading Extra names the project's workflow file, and the line before a section only the workspace file has names the workspace file, and the exit code is 0
 
-### Requirement: Preview takes --json  {#r-a44b}
-When flume preview is run with --json, flume SHALL print one JSON object on standard output holding the document's root section, with the fields level, name, text, sources (the list of files its text came from) and children (the same shape, one per sub-section, in order), and exit with code 0.
+### Requirement: Layers take --json  {#r-a44b}
+When flume guide NAME, flume task template PART or flume prime --first-prompt is run with --layers and --json, flume SHALL print one JSON object on standard output holding the document's root section, with the fields level, name, text, sources (the list of files its text came from) and children (the same shape, one per sub-section, in order), and exit with code 0. When flume prime is run with --layers and --json, flume SHALL print one JSON object with the fields workflow, project and role, each such a root section (project and role only when there is one).
 
-#### Scenario: Preview as JSON  {#s-abcd}
+#### Scenario: Layers as JSON  {#s-abcd}
 *Verification*: **executable**
 - **GIVEN** no daemon running and a workspace whose workspace-layer workflow file has a section Extra
-- **WHEN** flume preview workflow --json is run
-- **THEN** standard output is one JSON object whose children include an object named Extra with a sources list naming the workspace-layer workflow file, and the exit code is 0
+- **WHEN** flume prime --layers --json is run
+- **THEN** standard output is one JSON object whose workflow field has children including an object named Extra with a sources list naming the workspace-layer workflow file, and the exit code is 0
 
-### Requirement: A layer error stops preview  {#r-1413}
-When flume preview is run and a layer of the previewed document has an error, flume SHALL print each error to standard error with the file, the line and the heading, print nothing to standard output and exit with code 1.
+### Requirement: A layer error stops --layers  {#r-1413}
+When flume prime, flume guide or flume task template is run with --layers and a layer of the document has an error, flume SHALL print each error to standard error with the file, the line and the heading, print nothing to standard output and exit with code 1.
 
 #### Scenario: A broken project layer  {#s-830d}
 *Verification*: **executable**
 - **GIVEN** no daemon running and a project workflow file with a heading that matches nothing below it
-- **WHEN** flume preview workflow --project acme is run
+- **WHEN** flume prime --layers --project acme is run
 - **THEN** standard error names the project's workflow file, the line and the heading, standard output is empty, and the exit code is 1
 
 #### Scenario: A document no layer has  {#s-f7b7}
 *Verification*: **executable**
 - **GIVEN** no daemon running and a workspace with no guide named nope
-- **WHEN** flume preview guide nope is run
+- **WHEN** flume guide nope --layers is run
 - **THEN** standard error names the guide, standard output is empty, and the exit code is 1
 
-### Requirement: Preview refuses a bad template name  {#r-383a}
-When flume preview template is run with a name that is not a plain name, flume SHALL print a message to standard error, print nothing on standard output and exit with code 1.
+### Requirement: Layers refuse a bad template name  {#r-383a}
+When flume task template is run with --layers and a name that is not a plain name, flume SHALL print a message to standard error, print nothing on standard output and exit with code 1.
 
 #### Scenario: A name that is not plain  {#s-ce44}
 *Verification*: **executable**
 - **GIVEN** no daemon running
-- **WHEN** flume preview template ../escape is run
+- **WHEN** flume task template ../escape --layers is run
 - **THEN** standard error names it, standard output is empty and the exit code is 1
+
+### Requirement: help changelog  {#r-fb6c}
+When flume help changelog is run, flume SHALL print flume's own CHANGELOG.md to standard output as written and exit with code 0.
+
+#### Scenario: The changelog is printed  {#s-fb61}
+*Verification*: **executable**
+- **GIVEN** any checkout
+- **WHEN** flume help changelog is run
+- **THEN** standard output begins with the line "# Changelog", holds a line starting "## Unreleased", and the exit code is 0
+
+### Requirement: The old command names are gone  {#r-fb6d}
+When flume stop, flume bug or flume preview is run, flume SHALL treat it as an unknown command: print a usage error to standard error and exit with code 2.
+
+#### Scenario: Removed commands  {#s-fb62}
+*Verification*: **executable**
+- **GIVEN** any checkout
+- **WHEN** flume stop, flume bug and flume preview are run
+- **THEN** each exits with code 2
 
 ### Requirement: statusline  {#r-c0d3}
 When the user runs "flume statusline --help", flume SHALL describe the command as a Claude Code status line command that reports the agent's context use (the behaviour is the agent spec's Context reporting requirement), and "flume help setup" SHALL explain how to add it to a project-level .claude/settings.json.
@@ -645,14 +663,14 @@ When flume guide NAME or flume prime --role ROLE is run and no layer (base, pack
 
 ### Requirement: A daemon from another flume is warned about  {#r-ae9b}
 
-When a flume command talks to the daemon and the daemon's version or commit differs from the running flume's own, flume SHALL print one line on standard error, "flume: the daemon runs <daemon version> (<commit>) but this flume is <version> (<commit>); restart flume serve (flume stop, then flume serve)", at most once per command, and carry on: standard output and the exit code SHALL be the same as without the warning. The text printed by flume prime and flume agent SHALL also hold the line, in a daemon_version_mismatch element. When the versions match, flume SHALL print no such line.
+When a flume command talks to the daemon and the daemon's version or commit differs from the running flume's own, flume SHALL print one line on standard error, "flume: the daemon runs <daemon version> (<commit>) but this flume is <version> (<commit>); restart flume serve (flume serve stop, then flume serve)", at most once per command, and carry on: standard output and the exit code SHALL be the same as without the warning. The text printed by flume prime and flume agent SHALL also hold the line, in a daemon_version_mismatch element. When the versions match, flume SHALL print no such line.
 
 #### Scenario: Mismatch warns on standard error  {#s-49e9}
 
 *Verification*: **executable**
 - **GIVEN** a daemon running, and a flume whose version differs from the daemon's
 - **WHEN** flume status --json is run
-- **THEN** standard error holds exactly one line starting with "flume: the daemon runs" and ending with "restart flume serve (flume stop, then flume serve)", standard output is one JSON object, and the exit code is 0
+- **THEN** standard error holds exactly one line starting with "flume: the daemon runs" and ending with "restart flume serve (flume serve stop, then flume serve)", standard output is one JSON object, and the exit code is 0
 
 #### Scenario: Match prints no warning  {#s-46c5}
 

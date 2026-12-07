@@ -27,7 +27,7 @@ function checkDaemonVersion(theirs: string | null): void {
   // FLUME_TEST_CLI_VERSION is a test seam: it stands in for this flume's own version.
   const ours = process.env.FLUME_TEST_CLI_VERSION || version();
   if (theirs === ours) return;
-  mismatch = `flume: the daemon runs ${theirs} but this flume is ${ours}; restart flume serve (flume stop, then flume serve)`;
+  mismatch = `flume: the daemon runs ${theirs} but this flume is ${ours}; restart flume serve (flume serve stop, then flume serve)`;
   process.stderr.write(`${mismatch}\n`);
 }
 

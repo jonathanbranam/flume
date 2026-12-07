@@ -123,7 +123,7 @@ describe("flume task commands", SLOW_SUITE, () => {
       expect(r.status).toBe(2);
       expect(r.stderr).toMatch(/error:|flume:/);
     }
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("--help for each command lists its options", () => {
@@ -147,7 +147,7 @@ describe("flume task commands", SLOW_SUITE, () => {
       .path as string;
     expect(readFile(repo, path, "task.yaml")).toMatch(/kind: bug/);
     expect(readFile(repo, path, "body.md").trim()).toBe("Users land on the home page");
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-ed18 new with a project", async () => {
@@ -155,14 +155,14 @@ describe("flume task commands", SLOW_SUITE, () => {
     const t = mk(repo, "Mine", "--project", "backend");
     expect(readFile(repo, t.path, "task.yaml")).toContain("project: backend\n");
     expect(flume(repo, ["task", "new", "Bad", "--project", "../x"]).status).toBe(1);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-803e default kind", async () => {
     const repo = await project();
     const t = mk(repo, "Add search");
     expect(read(repo, t.path)).toMatch(/kind: feature/);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-a33e bad parent", async () => {
@@ -171,7 +171,7 @@ describe("flume task commands", SLOW_SUITE, () => {
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("abcd");
     expect(ls(repo, "open")).toEqual([]);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-5a1c links and a body argument", async () => {
@@ -192,7 +192,7 @@ describe("flume task commands", SLOW_SUITE, () => {
     expect(text).toMatch(new RegExp(`blocked_by:\\n  - "?${a.id}"?`));
     expect(text).toMatch(new RegExp(`related:\\n  - "?${b.id}"?`));
     expect(text.trim().endsWith("Details here")).toBe(true);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-8c13 show a task by bare ID", async () => {
@@ -204,7 +204,7 @@ describe("flume task commands", SLOW_SUITE, () => {
     const missing = flume(repo, ["task", "show", "abcd"]);
     expect(missing.status).toBe(1);
     expect(missing.stderr).toContain("abcd");
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-e84a show a resolved task", async () => {
@@ -215,7 +215,7 @@ describe("flume task commands", SLOW_SUITE, () => {
     expect(r.stdout).toBe(
       `${readFile(repo, t.path.replace("flume/tasks/", "flume/archive/tasks/"), "task.yaml")}\nparts: body\n`,
     );
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-9e76 list default is open only", async () => {
@@ -227,7 +227,7 @@ describe("flume task commands", SLOW_SUITE, () => {
     const open = flume(repo, ["task", "list"]).stdout.trim().split("\n");
     expect(open).toHaveLength(2);
     for (const line of open) expect(line.split("\t")[2]).toBe("open");
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-fcb0 closed and all", async () => {
@@ -240,7 +240,7 @@ describe("flume task commands", SLOW_SUITE, () => {
     expect(closed).toHaveLength(1);
     expect(closed[0]?.split("\t")).toEqual([three.id, "feature", "resolved", "", "Three"]);
     expect(flume(repo, ["task", "list", "--all"]).stdout.trim().split("\n")).toHaveLength(3);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-c56f filter by parent", async () => {
@@ -257,7 +257,7 @@ describe("flume task commands", SLOW_SUITE, () => {
     expect(ids).toEqual([c1.id, c2.id].sort());
     const bugs = flume(repo, ["task", "list", "--kind", "bug"]).stdout.trim().split("\n");
     expect(bugs).toHaveLength(1);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-8dba an epic's children, all of them, as JSON", async () => {
@@ -272,7 +272,7 @@ describe("flume task commands", SLOW_SUITE, () => {
       .map((t) => `${t.id} ${t.state}`)
       .sort();
     expect(got).toEqual([`${c1.id} open`, `${c2.id} resolved`].sort());
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-6b2f list as JSON", async () => {
@@ -289,7 +289,7 @@ describe("flume task commands", SLOW_SUITE, () => {
     }
     const one = JSON.parse(flume(repo, ["task", "show", list[0].id, "--json"]).stdout);
     expect(one.id).toBe(list[0].id);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-9277 set blocked-by", async () => {
@@ -300,7 +300,7 @@ describe("flume task commands", SLOW_SUITE, () => {
     expect(r.status).toBe(0);
     expect(r.stdout).toBe("");
     expect(read(repo, b.path)).toMatch(new RegExp(`blocked_by:\\n  - "?${a.id}"?`));
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-cf95 clear the parent", async () => {
@@ -313,7 +313,7 @@ describe("flume task commands", SLOW_SUITE, () => {
     expect(read(repo, kid.path)).not.toMatch(/parent:/);
     r = flume(repo, ["task", "update", b.id, "title", "Renamed"]);
     expect(r.status).toBe(0);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-4fd6 unknown field refused", async () => {
@@ -326,7 +326,7 @@ describe("flume task commands", SLOW_SUITE, () => {
     const bad = flume(repo, ["task", "update", t.id, "kind", "idea"]);
     expect(bad.status).toBe(1);
     expect(read(repo, t.path)).toBe(before);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-2660 two comments in order", async () => {
@@ -343,7 +343,7 @@ describe("flume task commands", SLOW_SUITE, () => {
       /^### \d{4}-\d\d-\d\d \d\d:\d\d [+-]\d\d:\d\d, scout\n\nFirst\n\n### [^\n]*, scout\n\nSecond\n$/,
     );
     expect(flume(repo, ["task", "comment", t.id]).status).toBe(2);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-e7f4 close as dropped", async () => {
@@ -358,7 +358,7 @@ describe("flume task commands", SLOW_SUITE, () => {
     expect(flume(repo, ["task", "close", u.id, "--dropped", ""]).status).toBe(2);
     expect(flume(repo, ["task", "close", u.id, "--dropped"]).status).toBe(2);
     expect(ls(repo, "open")).toHaveLength(1);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-3a09 open children refuse the close of an epic", async () => {
@@ -379,7 +379,7 @@ describe("flume task commands", SLOW_SUITE, () => {
     }
     expect(readFile(repo, epic.path, "task.yaml")).toBe(yaml);
     expect(existsSync(join(repo, epic.path, "comments.md"))).toBe(false);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-ca38 an epic with no open child closes", async () => {
@@ -391,7 +391,7 @@ describe("flume task commands", SLOW_SUITE, () => {
     expect(flume(repo, ["task", "close", empty.id]).status).toBe(0);
     expect(flume(repo, ["task", "close", epic.id]).status).toBe(0);
     expect(ls(repo, "open")).toEqual([]);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-b27b close twice, and reopen", async () => {
@@ -404,7 +404,7 @@ describe("flume task commands", SLOW_SUITE, () => {
     expect(flume(repo, ["task", "reopen", t.id]).status).toBe(0);
     expect(flume(repo, ["task", "reopen", t.id]).status).toBe(1);
     expect(ls(repo, "open")).toHaveLength(1);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("s-bdbc every command works from a folder inside the workspace", async () => {
@@ -424,7 +424,7 @@ describe("flume task commands", SLOW_SUITE, () => {
     expect(flume(wt, ["task", "close", t.id]).status).toBe(0);
     expect(flume(wt, ["task", "reopen", t.id]).status).toBe(0);
     expect(flume(wt, ["task", "list"]).stdout).toContain("Renamed");
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 
   it("FLUME_URL overrides the recorded address", async () => {
@@ -437,7 +437,7 @@ describe("flume task commands", SLOW_SUITE, () => {
       env: { ...env, FLUME_URL: url },
     });
     expect(r.status).toBe(0);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 });
 
@@ -494,6 +494,6 @@ describe("flume task history", SLOW_SUITE, () => {
     const url = JSON.parse(readFileSync(join(repo, ".flume/daemon.json"), "utf8")).url;
     const api = await (await fetch(`${url}/api/tasks/${id}/history`)).json();
     expect(api).toEqual(j);
-    flume(repo, ["stop"]);
+    flume(repo, ["serve", "stop"]);
   });
 });

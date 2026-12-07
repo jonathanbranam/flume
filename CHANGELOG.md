@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Changed: flume stop, flume bug and flume preview are now flume serve stop, flume help bug and --layers on prime, guide and task template; flume help changelog is new (fl-fbg6)
+
 ## 0.4.0 - 2026-12-07
 
 - Fixed: flume status shows the daemon's version and commit, and any command warns on stderr when the daemon is from another flume; flume bug adds a daemon field (fl-vdds)

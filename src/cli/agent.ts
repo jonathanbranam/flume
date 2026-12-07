@@ -29,6 +29,7 @@ import { remoteControlOn } from "../daemon/record.ts";
 import { handoverCommand } from "./handover.ts";
 import { act, outcome, Usage } from "./program.ts";
 import { sessionCommands } from "./session.ts";
+import { type Doc, showLayers } from "./show-layers.ts";
 
 const NOTE = `Launch Claude Code as a named agent. The name comes only from --name, else from the tmux
 pane option @flume_agent. One bare argument is the prompt sent to the agent (quote it); with
@@ -349,15 +350,18 @@ function show(name: string, json: boolean): number {
 /** `flume guide <name> [--name N] [--project P]`: print a guide's text, via the daemon like prime. */
 export async function guide(
   name: string | undefined,
-  o: { name?: string; project?: string; json?: boolean },
+  o: { name?: string; project?: string; json?: boolean; layers?: boolean },
 ): Promise<number> {
   const json = o.json === true;
   const bare = name === undefined ? [] : [name];
-  if (json && bare.length === 1)
+  if (o.layers && bare.length === 0) throw new Usage("--layers needs a guide name");
+  if (json && bare.length === 1 && !o.layers)
     throw new Usage("--json only with no guide name (a guide's text is not JSON)");
   const opts = o;
   const agentName = opts.name ?? paneName() ?? process.env.AGENT_NAME;
   const project = opts.project ?? (agentName ? readEntry(agentName)?.project : undefined) ?? "";
+  if (o.layers)
+    return showLayers([{ key: "guide", target: "guide", arg: name }], { project, json });
   const url = daemonUrl(process.cwd());
   if (!url) {
     process.stderr.write(
@@ -401,7 +405,28 @@ export async function prime(p: {
   name?: string;
   project?: string;
   role?: string;
+  layers?: boolean;
+  firstPrompt?: boolean;
+  json?: boolean;
 }): Promise<number> {
+  if (p.json && !p.layers) throw new Usage("--json only with --layers");
+  if (p.layers) {
+    // Local, like the launcher's fallback: the layers on disk, marked with their files.
+    const name = p.name ?? paneName();
+    const bad = name ? badName(name) : undefined;
+    if (bad) throw new Usage(bad);
+    const old = name ? readEntry(name) : undefined;
+    const project = p.project ?? old?.project ?? "";
+    const role = p.role ?? old?.role ?? "";
+    const docs: Doc[] = p.firstPrompt
+      ? [{ key: "first_prompt", target: "first-prompt" }]
+      : [
+          { key: "workflow", target: "workflow" },
+          ...(project ? [{ key: "project", target: "project", optional: true } as Doc] : []),
+          ...(role ? [{ key: "role", target: "role", arg: role } as Doc] : []),
+        ];
+    return showLayers(docs, { project, json: p.json, keyed: !p.firstPrompt });
+  }
   const name = p.name ?? paneName();
   if (!name) throw new Usage("no agent name given (use --name <name>) and none in the tmux pane");
   const bad = badName(name);
@@ -409,7 +434,7 @@ export async function prime(p: {
   const old = readEntry(name);
   try {
     const r = await primeText(name, p.project ?? old?.project ?? "", p.role ?? old?.role ?? "");
-    process.stdout.write(r.text);
+    process.stdout.write(p.firstPrompt ? `${r.firstPrompt}\n` : r.text);
     return 0;
   } catch (e) {
     process.stderr.write(`flume: ${(e as Error).message}\n`);
@@ -555,6 +580,9 @@ export function primeCommand(): Command {
     .option("--name <name>", "the agent name (else the tmux pane's)")
     .option("--project <p>", "project")
     .option("--role <r>", "role")
+    .option("--first-prompt", "print the first prompt the launcher sends instead")
+    .option("--layers", "print the text with the file each section came from (reads the files)")
+    .option("--json", "with --layers, print the merged document as JSON")
     .action(function (o) {
       return act(this, () => prime(o));
     });
@@ -567,7 +595,11 @@ export function guideCommand(): CommandUnknownOpts {
     .argument("[guide-name]")
     .option("--name <agent>", "the agent name")
     .option("--project <p>", "project")
-    .option("--json", "with no guide name, print the list as JSON")
+    .option("--layers", "print the guide's merged text with the file each section came from")
+    .option(
+      "--json",
+      "with no guide name, print the list as JSON; with --layers, the merged document",
+    )
     .action(function (name, o) {
       return act(this, () => guide(name, o));
     });

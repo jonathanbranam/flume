@@ -36,7 +36,7 @@ human-readable record.
   default and takes `--json` to print the same data as JSON, for `| jq` and for agents.
 - With `--json`, stdout holds exactly one JSON document and nothing else. Errors stay text on
   stderr, with the same exit codes, with or without `--json`.
-- Not data, so no `--json`: `flume --version`, `flume --help`, `flume bug`, `flume prime`.
+- Not data, so no `--json`: `flume --version`, `flume --help`, `flume help bug`, `flume prime`.
 - A YAML default is fine for a single record (`flume agent show`).
 - A new command that prints data ships with `--json`, its spec and its test.
 

@@ -88,7 +88,7 @@ export async function status(cwd: string, json: boolean): Promise<number> {
   return d ? 0 : 1;
 }
 
-/** `flume stop`: ask the daemon to exit and wait until it has. */
+/** `flume serve stop`: ask the daemon to exit and wait until it has. */
 export async function stop(cwd: string): Promise<number> {
   const url = daemonUrl(cwd);
   const r = url ? await request(url, "POST", "/api/stop") : undefined;
@@ -104,7 +104,7 @@ export async function stop(cwd: string): Promise<number> {
   return 1;
 }
 
-/** The `flume serve`, `flume status` and `flume stop` commands. */
+/** The `flume serve` (with its `stop` subcommand) and `flume status` commands. */
 export function daemonCommands(): Command[] {
   const serveCmd = new Command("serve")
     .description("run the daemon in the foreground (the human runs this; agents never do)")
@@ -123,8 +123,10 @@ export function daemonCommands(): Command[] {
     .action(function (o) {
       return act(this, () => status(process.cwd(), o.json === true));
     });
-  const stopCmd = new Command("stop").description("ask the daemon to exit").action(function () {
-    return act(this, () => stop(process.cwd()));
-  });
-  return [serveCmd, statusCmd, stopCmd];
+  serveCmd.addCommand(
+    new Command("stop").description("ask the daemon to exit").action(function () {
+      return act(this, () => stop(process.cwd()));
+    }),
+  );
+  return [serveCmd, statusCmd];
 }

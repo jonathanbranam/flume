@@ -9,7 +9,7 @@ prints human-readable text by default and takes `--json` to print the same data 
 - Default output is for a human. YAML is fine for a single record (e.g. `flume agent show`).
 - `--json` prints one JSON document on stdout and nothing else on stdout.
 - Errors stay text on stderr, with the same exit codes, with or without `--json`.
-- Not data, so no `--json`: `flume --version`, `flume --help`, `flume bug` (a template to paste),
+- Not data, so no `--json`: `flume --version`, `flume --help`, `flume help bug` (a template to paste),
   `flume prime` (agent text; fl-87h9).
 - A new command that prints data ships with `--json`, its spec and its test (rule
   specs-for-every-surface).

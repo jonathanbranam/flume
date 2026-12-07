@@ -13,7 +13,7 @@ afterAll(() => {
 
 /** A tasks repo with flume's folder (flume/) and the given files under it. */
 function repo(files: Record<string, string>): string {
-  const d = realpathSync(mkdtempSync(join(tmpdir(), "flume-preview-")));
+  const d = realpathSync(mkdtempSync(join(tmpdir(), "flume-layers-")));
   dirs.push(d);
   execFileSync("git", ["init", "-q", "-b", "main"], { cwd: d, env });
   for (const [rel, text] of Object.entries(files)) {
@@ -24,8 +24,8 @@ function repo(files: Record<string, string>): string {
   return d;
 }
 
-const preview = (d: string, ...args: string[]) =>
-  spawnSync("node", [bin, "preview", ...args], { cwd: d, encoding: "utf8", env });
+const flume = (d: string, ...args: string[]) =>
+  spawnSync("node", [bin, ...args], { cwd: d, encoding: "utf8", env });
 
 /** The workspace layer adds Extra; the acme project replaces it. */
 const OVERRIDE = {
@@ -33,10 +33,10 @@ const OVERRIDE = {
   "projects/acme/workflow.md": "# Flume workflow\n\n## Extra\n\nProject text.\n",
 };
 
-describe("preview prints a merged document", () => {
-  it("s-0117 a project's override in the preview", () => {
+describe("--layers prints a merged document", () => {
+  it("s-0117 a project's override in the layers", () => {
     const d = repo(OVERRIDE);
-    const r = preview(d, "workflow", "--project", "acme");
+    const r = flume(d, "prime", "--layers", "--project", "acme");
     expect(r.status).toBe(0);
     expect(r.stdout).toContain("## Extra\n\nProject text.");
     expect(r.stdout).not.toContain("Base text.");
@@ -48,34 +48,39 @@ describe("preview prints a merged document", () => {
       "workspace/roles/worker.md": "# Worker\n\nRole text.\n",
       "workspace/guides/g.md": "---\nname: g\ndescription: a guide\n---\n# G\n\nGuide text.\n",
       "workspace/templates/body.md": "# Body\n\nTemplate text.\n",
+      "workspace/first-prompt.md": "# First prompt\n\nFirst text.\n",
     });
-    const role = preview(d, "role", "worker");
-    const guide = preview(d, "guide", "g");
-    const template = preview(d, "template", "body");
+    const role = flume(d, "prime", "--layers", "--role", "worker");
+    const guide = flume(d, "guide", "g", "--layers");
+    const template = flume(d, "task", "template", "body", "--layers");
     expect(role.status).toBe(0);
     expect(role.stdout).toContain("Role text.");
     expect(guide.status).toBe(0);
     expect(guide.stdout).toContain("Guide text.");
     expect(template.status).toBe(0);
     expect(template.stdout).toContain("Template text.");
+    const first = flume(d, "prime", "--first-prompt", "--layers");
+    expect(first.status).toBe(0);
+    expect(first.stdout).toContain("First text.");
   }, 30_000);
 
   it("s-9c6a sources mark each section's file", () => {
     const d = repo(OVERRIDE);
-    const r = preview(d, "workflow", "--project", "acme", "--layers");
+    const r = flume(d, "prime", "--layers", "--project", "acme");
     expect(r.status).toBe(0);
     expect(r.stdout).toContain("<!-- from: flume/projects/acme/workflow.md -->\n## Extra");
     expect(r.stdout).toContain("<!-- from: flume's own base/workflow.md -->");
   }, 30_000);
 
-  it("s-abcd preview as JSON with each section's sources", () => {
+  it("s-abcd layers as JSON with each section's sources", () => {
     const d = repo(OVERRIDE);
-    const r = preview(d, "workflow", "--json");
+    const r = flume(d, "prime", "--layers", "--json");
     expect(r.status).toBe(0);
-    const root = JSON.parse(r.stdout) as {
-      name: string;
-      children: { name: string; sources: string[] }[];
-    };
+    const root = (
+      JSON.parse(r.stdout) as {
+        workflow: { name: string; children: { name: string; sources: string[] }[] };
+      }
+    ).workflow;
     expect(root.name).toBe("Flume workflow");
     const extra = root.children.find((c) => c.name === "Extra");
     expect(extra?.sources).toEqual(["flume/workspace/workflow.md"]);
@@ -86,7 +91,7 @@ describe("preview prints a merged document", () => {
       ...OVERRIDE,
       "projects/acme/workflow.md": "# Flume workflow\n\n## Missing\n\nNo such heading below.\n",
     });
-    const r = preview(d, "workflow", "--project", "acme");
+    const r = flume(d, "prime", "--layers", "--project", "acme");
     expect(r.status).toBe(1);
     expect(r.stdout).toBe("");
     expect(r.stderr).toContain("flume/projects/acme/workflow.md: line 3");
@@ -95,7 +100,7 @@ describe("preview prints a merged document", () => {
 
   it("s-f7b7 a document no layer has exits 1", () => {
     const d = repo({});
-    const r = preview(d, "guide", "nope");
+    const r = flume(d, "guide", "nope", "--layers");
     expect(r.status).toBe(1);
     expect(r.stdout).toBe("");
     expect(r.stderr).toContain("guides/nope.md");
@@ -103,7 +108,7 @@ describe("preview prints a merged document", () => {
 
   it("s-ce44 a template name that is not plain is refused", () => {
     const d = repo({});
-    const r = preview(d, "template", "../escape");
+    const r = flume(d, "task", "template", "../escape", "--layers");
     expect([r.status, r.stdout]).toEqual([1, ""]);
     expect(r.stderr).toContain("../escape");
   }, 30_000);

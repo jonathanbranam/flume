@@ -45,7 +45,7 @@ An alias also works: `alias flume='node /path/to/flume/bin/flume.js'`.
 flume --version
 ```
 
-prints `<version> (<commit>)`. Put that line in any bug report (`flume bug` prints a template to
+prints `<version> (<commit>)`. Put that line in any bug report (`flume help bug` prints a template to
 paste into an email).
 
 ## Updating
@@ -58,7 +58,7 @@ git pull                          # or: git fetch --tags && git checkout v<versi
 npm ci --omit=dev
 ```
 
-Then restart the daemon so it runs the new code: `flume stop`, then `flume serve` (the human runs
+Then restart the daemon so it runs the new code: `flume serve stop`, then `flume serve` (the human runs
 `serve`). Flume's own text ships inside flume, so an update needs no refresh in your workspace.
 
 ## Next

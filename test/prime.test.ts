@@ -94,7 +94,7 @@ describe("prime prints the workflow", () => {
     expect(r.stdout).not.toContain("read the .md files");
     expect(r.stdout).not.toContain("@add");
     expect(r.stdout.match(/^<workflow>$/gm)).toHaveLength(1);
-    flume(w, "stop");
+    flume(w, "serve", "stop");
   });
 
   it("s-1d7f identity lines cannot be replaced by a layer", async () => {
@@ -108,7 +108,7 @@ describe("prime prints the workflow", () => {
       "You are working on project web, stored in $AGENT_PROJECT.\n\n<workflow>\n",
     );
     expect(r.stdout).toMatch(/<workflow>\n[\s\S]*BASE ONLY[\s\S]*<\/workflow>/);
-    flume(w, "stop");
+    flume(w, "serve", "stop");
   });
 
   it("s-1d80 no project line without a project", async () => {
@@ -118,7 +118,7 @@ describe("prime prints the workflow", () => {
     expect(r.status).toBe(0);
     expect(r.stdout).toContain("You are agent a, stored in $AGENT_NAME.");
     expect(r.stdout).not.toContain("You are working on project");
-    flume(w, "stop");
+    flume(w, "serve", "stop");
   });
 
   it("s-141b no role gives no role part", async () => {
@@ -131,7 +131,7 @@ describe("prime prints the workflow", () => {
     expect(r.stdout).toContain("BASE");
     expect(r.stdout).not.toContain("ROLE");
     expect(r.stdout).not.toContain("# Worker");
-    flume(w, "stop");
+    flume(w, "serve", "stop");
   });
 
   it("s-3cd4 no daemon in a workspace points at flume serve", () => {
@@ -183,7 +183,7 @@ describe("prime prints the workflow", () => {
     expect(r.status).toBe(0);
     const log = readFileSync(join(w.d, "claude.log"), "utf8");
     expect(log).toContain("ROLE");
-    flume(w, "stop");
+    flume(w, "serve", "stop");
   });
 });
 
@@ -207,7 +207,7 @@ describe("prime layout", () => {
     ).toBe(true);
     expect(r.stdout.endsWith("\n</flume_prime>\n")).toBe(true);
     expect(r.stdout).toContain("</workflow>\n\n</flume_prime>\n");
-    flume(w, "stop");
+    flume(w, "serve", "stop");
   });
 
   it("s-87a3 unknown project and role are not attributes", async () => {
@@ -216,7 +216,7 @@ describe("prime layout", () => {
     const r = flume(w, "prime", "--name", "a");
     expect(r.stdout.split("\n")[0]).toBe('<flume_prime agent="a">');
     for (const t of ["# Project", "<guides"]) expect(r.stdout).not.toContain(t);
-    flume(w, "stop");
+    flume(w, "serve", "stop");
   });
 
   it("s-87a4 text cannot close its element", async () => {
@@ -228,7 +228,7 @@ describe("prime layout", () => {
     expect(lines.filter((l) => l === "</workflow>")).toHaveLength(1);
     expect(lines).toContain("&lt;/workflow>");
     expect(lines).toContain("<b>kept</b>");
-    flume(w, "stop");
+    flume(w, "serve", "stop");
   });
 });
 
@@ -240,7 +240,7 @@ describe("guides", () => {
     const r = flume(w, "guide", "deploy");
     expect(r.status).toBe(0);
     expect(r.stdout).toBe('<guide name="deploy">\n# deploy\n\nSTEPS\n</guide>\n');
-    flume(w, "stop");
+    flume(w, "serve", "stop");
   });
 
   it("s-a846 a project guide merges into the workspace guide", async () => {
@@ -251,7 +251,7 @@ describe("guides", () => {
     const r = flume(w, "guide", "deploy", "--project", "web");
     expect(r.status).toBe(0);
     expect(r.stdout).toBe('<guide name="deploy">\n# deploy\n\nBASE\n\n## Web\n\nWEB\n</guide>\n');
-    flume(w, "stop");
+    flume(w, "serve", "stop");
   });
 
   it("s-8ee7 no such guide", async () => {
@@ -260,7 +260,7 @@ describe("guides", () => {
     const r = flume(w, "guide", "nope");
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("nope");
-    flume(w, "stop");
+    flume(w, "serve", "stop");
   });
 
   it("s-c6b5 guide with no daemon", () => {
@@ -283,7 +283,7 @@ describe("guides", () => {
       /<guides>\n<!--[^\n]*flume guide[^\n]*-->\n<guide name="deploy">Ship it<\/guide>\n<\/guides>/,
     );
     expect(r.stdout).not.toContain("lint");
-    flume(w, "stop");
+    flume(w, "serve", "stop");
   });
 
   it("s-9a02 list the guides as text and JSON", async () => {
@@ -298,7 +298,7 @@ describe("guides", () => {
       { name: "lint", description: "Tidy" },
     ]);
     expect(flume(w, "guide", "deploy", "--json").status).toBe(2);
-    flume(w, "stop");
+    flume(w, "serve", "stop");
   }, 30_000);
 
   it("s-9251 a stage key is ignored", async () => {
@@ -319,7 +319,7 @@ describe("guides", () => {
     expect(one.status).toBe(0);
     expect(one.stdout).toContain('<guide name="deploy">\n');
     expect(one.stdout).not.toContain("stage");
-    flume(w, "stop");
+    flume(w, "serve", "stop");
   }, 30_000);
 
   it("s-0630 check reports a guide without front matter", () => {

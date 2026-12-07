@@ -23,7 +23,7 @@ Going to `1.0.0` is the human's call.
    `npm install --package-lock-only` so `package-lock.json` agrees.
 2. Its `CHANGELOG.md` lines go under `## Unreleased` (bridle's land check requires one). Each is one
    short user-facing line starting `Added:`, `Changed:` or `Fixed:` and ending with the ticket, e.g.
-   `- Fixed: flume bug prints the template with front matter (fl-ubb3)`. Specs, tests and internal detail
+   `- Fixed: flume help bug prints the template with front matter (fl-ubb3)`. Specs, tests and internal detail
    stay out; they live on the ticket and in the commit. At most two lines per change.
 
 `just check` runs `scripts/version-guard.js`. On `main` it fails when `src/`, `base/`, `workflows/` or
@@ -67,7 +67,7 @@ Spec: `design/specs/agent.md`.
 
 ## Bug reports
 
-`flume bug` prints a template that starts with front matter: `found_in` holds the release that
+`flume help bug` prints a template that starts with front matter: `found_in` holds the release that
 produced the bug, and `flume --version` gives the commit too. Fill it in and email it; the project
 that files the issue keeps the file and updates its front matter as flume answers. See
 `design/specs/releases.md`.

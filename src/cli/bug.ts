@@ -1,10 +1,9 @@
-import { Command } from "@commander-js/extra-typings";
 import { liveDaemon } from "../daemon/client.ts";
 import { packageVersion } from "./version.ts";
 
 /**
  * The note that tells the filing project what the front matter is for. It is printed under the
- * template and in `flume bug --help`; it is not part of the report.
+ * template by `flume help bug`; it is not part of the report.
  */
 export const BUG_NOTE = `About this file: the project that files the issue owns it.
 - Keep this file in your repo, for example docs/issues/<slug>.md, and send its text to flume.
@@ -42,13 +41,8 @@ Flume bug report
 `;
 }
 
-/** The `flume bug` command. */
-export function bugCommand(): Command {
-  return new Command("bug")
-    .description("print a bug-report template to paste into an email")
-    .addHelpText("after", `\n${BUG_NOTE}`)
-    .action(async () => {
-      const d = await liveDaemon(process.cwd());
-      process.stdout.write(`${bugTemplate(d && `${d.version} (${d.commit})`)}\n${BUG_NOTE}\n`);
-    });
+/** What `flume help bug` prints: the template, then the note. */
+export async function bugText(): Promise<string> {
+  const d = await liveDaemon(process.cwd());
+  return `${bugTemplate(d && `${d.version} (${d.commit})`)}\n${BUG_NOTE}\n`;
 }
