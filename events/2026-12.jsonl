@@ -207,3 +207,4 @@
 {"actor":"agent:manager-1","at":"2026-12-07T23:03:06.964709396Z","from":"built","task":"fl-gk9s","to":"integrated"}
 {"actor":"agent:task-scope","at":"2026-12-07T23:08:15.089584574Z","from":"claimed","task":"fl-zc33","to":"built"}
 {"actor":"agent:manager-1","at":"2026-12-07T23:08:26.164946354Z","from":"built","task":"fl-zc33","to":"integrated"}
+{"actor":"human","at":"2026-12-07T23:08:59.443Z","from":"","task":"fl-q2kr","to":"pending"}
