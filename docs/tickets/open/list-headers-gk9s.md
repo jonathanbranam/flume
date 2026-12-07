@@ -39,7 +39,7 @@ Parse `--json`, not the text." Add the human's words below to the rule's Why.
 
 ### Intent: docs/intent/cli.md (new) and docs/provenance/cli.md (new)
 
-Same format as docs/intent/workspaces.md. Agreed text of the first item (the human's word, P8):
+Same format as docs/intent/workspaces.md. Draft text of the first item; the human confirms the wording before this lands (P8):
 
 > **CLI output is for a human; --json is for machines.** A command's default output is meant to be
 > read: a list has a header row naming its columns and aligned columns, so a person or an agent
