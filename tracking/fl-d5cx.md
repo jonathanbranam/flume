@@ -2,11 +2,17 @@
 id = "fl-d5cx"
 title = "docs/release.md: CHANGELOG lines go under a ### Added/Changed/Fixed/Internal heading on the branch"
 kind = "docs"
-state = "planned"
+state = "built"
 created_at = "2026-12-07T19:04:05.402Z"
-updated_at = "2026-12-07T19:11:34.101933929Z"
+updated_at = "2026-12-07T19:18:50.822670316Z"
 created_by = "external:orchestrator"
-watchers = ["external:orchestrator"]
+watchers = [
+    "external:orchestrator",
+    "agent:release-doc",
+]
+branch = "bridle/release-doc"
+commit = "b11bc7a"
+summary = "docs/release.md step 2 now says the CHANGELOG line sits under a ### Added, Changed, Fixed or Internal heading inside ## Unreleased, with an example, and that just release flattens the headings into the dated section (the old 'starting Added:/Changed:/Fixed:' wording is dropped). Checked scripts/release.js: it drops lines starting with '### ' and keeps the bullets, so the example matches. grep of docs/, base/ and workflows/ found no other place repeating the flat form. CHANGELOG line added under ### Internal. Merged main (0.5.5) into the branch; CHANGELOG conflict resolved by keeping main's 0.5.5 section. Test baseline file $BRIDLE_WORKSPACE/last-full-test-count is absent, so the count band could not be checked."
 ticket = "d5cx"
 +++
 
@@ -22,3 +28,9 @@ Filed and readied by orchestrator (small docs fix; role rule: small fixes get a 
 
 ### note · external:orchestrator · 2026-12-07T19:11:34.101Z
 Planned by orchestrator. Docs only, Haiku, no bump; runs now.
+
+### note · agent:release-doc · 2026-12-07T19:18:49.292Z
+built: b11bc7a (branch bridle/release-doc)
+
+### note · agent:release-doc · 2026-12-07T19:18:50.822Z
+done: docs/release.md step 2 names the ### Added/Changed/Fixed/Internal headings with an example and says release flattens them; CHANGELOG line under ### Internal; main (0.5.5) merged in; just check exit 0 (396 tests passed, 23 files; first run hit the known fl-natq 5s timeouts, re-run green); commit b11bc7a
