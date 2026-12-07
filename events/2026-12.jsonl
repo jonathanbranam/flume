@@ -174,3 +174,4 @@
 {"actor":"agent:stdin-read","at":"2026-12-07T19:13:54.181546765Z","from":"claimed","task":"fl-ydw3","to":"built"}
 {"actor":"agent:manager-1","at":"2026-12-07T19:14:05.673171630Z","from":"built","task":"fl-ydw3","to":"integrated"}
 {"actor":"agent:release-doc","at":"2026-12-07T19:18:49.292945825Z","from":"claimed","task":"fl-d5cx","to":"built"}
+{"actor":"agent:manager-1","at":"2026-12-07T19:19:00.339322171Z","from":"built","task":"fl-d5cx","to":"integrated"}
