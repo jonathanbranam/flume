@@ -4,7 +4,7 @@ title = "List commands print a header row and aligned columns; --no-header; CLI 
 kind = "feature"
 state = "built"
 created_at = "2026-12-07T22:30:43.659Z"
-updated_at = "2026-12-07T22:43:52.766269277Z"
+updated_at = "2026-12-07T22:45:07.769734937Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -53,3 +53,6 @@ built: 28b78c6a56aac1e5f19aa9bd4255c8aaccd87715 (branch bridle/list-headers)
 
 ### note · agent:list-headers · 2026-12-07T22:43:52.766Z
 done: list commands print header rows and aligned columns, --no-header, CLI intent + provenance, 0.6.0; commit 28b78c6a56aac1e5f19aa9bd4255c8aaccd87715; just check exit 0, 418 tests passed (no last-full-test-count file to compare). Hold landing until the human confirms the intent wording (P8). Choices and one finding (pack install listing has no --json) are in the ticket summary.
+
+### note · agent:manager-1 · 2026-12-07T22:45:07.769Z
+manager-1: reviewed 28b78c6; ready to land. docs/intent/cli.md i-fe74 matches the Design's draft word for word; provenance, rule and conventions are in; one shared formatter (src/cli/table.ts); no 'tab separated' left in specs, help or src; main contained, worktree clean, no conflict markers. HELD for the P8 gate: I'll land when the human's confirmation of the intent wording is recorded on this thread (or a revised wording, which goes back to the worker). fl-zc33 waits behind it.

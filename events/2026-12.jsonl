@@ -203,3 +203,4 @@
 {"actor":"external:orchestrator","at":"2026-12-07T22:37:04.922514532Z","queue":"reprioritized"}
 {"actor":"external:orchestrator","at":"2026-12-07T22:37:04.930990892Z","queue":"reprioritized"}
 {"actor":"agent:list-headers","at":"2026-12-07T22:43:52.753631698Z","from":"claimed","task":"fl-gk9s","to":"built"}
+{"actor":"human","at":"2026-12-07T22:45:20.547Z","from":"","task":"fl-xty7","to":"pending"}
