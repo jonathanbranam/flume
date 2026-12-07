@@ -2,14 +2,17 @@
 id = "fl-twyb"
 title = "flume init and serve inside an existing workspace make a nested workspace"
 kind = "bug"
-state = "claimed"
+state = "built"
 created_at = "2026-12-07T18:46:42.067Z"
-updated_at = "2026-12-07T19:02:47.386311905Z"
+updated_at = "2026-12-07T19:07:33.969330675Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
     "agent:no-nesting",
 ]
+branch = "bridle/no-nesting"
+commit = "2adf1b4d3f64638e91c557602d23f26dc7c2204e"
+summary = """flume init now refuses in any folder with a workspace above it ("flume: already inside the workspace PATH, nothing set up", exit 1, nothing created or committed), and flume serve inside a workspace but not in its folder says "flume: run flume serve in the workspace folder: PATH". Both use findWorkspace (fl-m5j7). Changes: src/cli/init.ts, src/cli/daemon.ts, design/specs/cli.md (r-fb5a, s-7e3c, s-9b10, and r-1d10's wording), tests in test/root-from-any-folder.test.ts, version 0.5.4. Per the Design, init also refuses a re-run in a folder that already has its own .flume but sits inside another workspace. No flag to allow nesting. Caveat: under high load (average about 20) some existing tests hit the 5s timeout (daemon s-fe04, handover s-cd49 and s-e156, prime s-87a2); the final full check passed."""
 ticket = "twyb"
 +++
 
@@ -25,3 +28,9 @@ Readied by the aide (bug/fix, rule ready-without-asking); found by the advisor's
 
 ### note · external:orchestrator · 2026-12-07T18:54:53.751Z
 Planned by orchestrator, tier 2, blocked by fl-m5j7: the init refusal and serve message use its single workspace lookup. Start only after fl-m5j7 merges. Sonnet. PATCH bump.
+
+### note · agent:no-nesting · 2026-12-07T19:07:33.956Z
+built: 2adf1b4d3f64638e91c557602d23f26dc7c2204e (branch bridle/no-nesting)
+
+### note · agent:no-nesting · 2026-12-07T19:07:33.969Z
+done: init refuses inside a workspace, serve names the workspace folder, 0.5.4; commit 2adf1b4d3f64638e91c557602d23f26dc7c2204e; just check exit 0, 394/394 tests. Note: two earlier runs under load ~20 failed only on 5s test timeouts in untouched tests (daemon s-fe04, handover s-cd49/s-e156, prime s-87a2). The main merge had put my CHANGELOG line into the 0.5.3 section; fixed, it is under Unreleased.

@@ -164,3 +164,4 @@
 {"actor":"external:orchestrator","at":"2026-12-07T19:04:11.598315215Z","from":"pending","task":"fl-d5cx","to":"open"}
 {"actor":"human","at":"2026-12-07T19:05:54.980Z","from":"","task":"fl-natq","to":"pending"}
 {"actor":"external:orchestrator","at":"2026-12-07T19:06:00.730903750Z","from":"pending","task":"fl-natq","to":"open"}
+{"actor":"agent:no-nesting","at":"2026-12-07T19:07:33.956386958Z","from":"claimed","task":"fl-twyb","to":"built"}
