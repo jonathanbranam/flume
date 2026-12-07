@@ -4,7 +4,7 @@ title = "Move flume to its own tasks: a flume root in the flume repo, a stable d
 kind = "chore"
 state = "pending"
 created_at = "2026-12-06T05:07:16.141Z"
-updated_at = "2026-12-07T17:45:28.653854260Z"
+updated_at = "2026-12-07T17:46:01.460206534Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "g4yx"
@@ -25,3 +25,6 @@ From the human, 2026-12-07 (via aide): for their work project RAFT, choosing bet
 
 ### note · external:aide · 2026-12-07T17:45:28.653Z
 From the human, 2026-12-07 (via aide, verbatim), on flume's own root: "Yes flume-yard". Decided: flume's own flume root repo is flume-yard (the one exception to <project>-flume). The Design should be updated to this name when the ticket is next worked; the ticket stays parked until the human says go.
+
+### note · external:aide · 2026-12-07T17:46:01.460Z
+From the human, 2026-12-07 (via aide, verbatim), confirming the names: "To be clear: - raft-flume - datacontracts-flume - flume-yard". So <project>-flume for every project, and flume-yard for flume's own root.
