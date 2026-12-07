@@ -4,7 +4,7 @@ title = "Guides from an enabled pack are not listed, printed or primed; flume gu
 kind = "bug"
 state = "integrated"
 created_at = "2026-12-06T19:26:32.342Z"
-updated_at = "2026-12-07T02:04:06.438416609Z"
+updated_at = "2026-12-07T14:26:36.023159363Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -52,3 +52,6 @@ cleanup: removed agent pack-files, origin branch bridle/pack-files, branch bridl
 
 ### note · external:aide · 2026-12-07T02:04:06.438Z
 Resolved as not a bug in packs: the trial's report came from a stale flume serve, started 11:09 AM ET before packs (0.1.0). After a restart, guide listing, printing and prime all worked, as the trial's new issue confirms. Follow-up: fl-vdds (show the daemon's version, warn on a mismatch).
+
+### note · external:aide · 2026-12-07T14:26:36.023Z
+From the human, 2026-12-07 (via aide, verbatim): "Yeah, if somebody asks for a role that doesn't exist at all anywhere, like it can't be resolved at all, then yes, it should fail." That is today's behavior: `--role X` exits 1 only when no layer (base, packs, workspace, project) has roles/X.md. No change needed.
