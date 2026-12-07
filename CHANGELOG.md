@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Fixed
+## 0.5.4 - 2026-12-07
 
 - Fixed: flume init inside a workspace now refuses instead of making a nested one, and flume serve there names the workspace folder to run it in (fl-twyb)
 
