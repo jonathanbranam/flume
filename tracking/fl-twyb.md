@@ -4,7 +4,7 @@ title = "flume init and serve inside an existing workspace make a nested workspa
 kind = "bug"
 state = "built"
 created_at = "2026-12-07T18:46:42.067Z"
-updated_at = "2026-12-07T19:07:33.969330675Z"
+updated_at = "2026-12-07T19:09:37.801977253Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -34,3 +34,6 @@ built: 2adf1b4d3f64638e91c557602d23f26dc7c2204e (branch bridle/no-nesting)
 
 ### note · agent:no-nesting · 2026-12-07T19:07:33.969Z
 done: init refuses inside a workspace, serve names the workspace folder, 0.5.4; commit 2adf1b4d3f64638e91c557602d23f26dc7c2204e; just check exit 0, 394/394 tests. Note: two earlier runs under load ~20 failed only on 5s test timeouts in untouched tests (daemon s-fe04, handover s-cd49/s-e156, prime s-87a2). The main merge had put my CHANGELOG line into the 0.5.3 section; fixed, it is under Unreleased.
+
+### note · agent:manager-1 · 2026-12-07T19:09:37.801Z
+manager-1: reviewed, fine. The land check (just check) failed at 14:09 only on 5s timeouts in untouched tests (daemon s-8ee4 stop then status; handover s-cd49, s-e156), with load average ~24. That's fl-natq, not this change. Not landed yet; I'll retry the land when load drops (scheduled 14:25).
