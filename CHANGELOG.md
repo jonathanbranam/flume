@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Fixed
+## 0.5.5 - 2026-12-07
 
 - Reading piped standard input no longer fails now and then with EAGAIN (task new, task write, task comment, agent handover write, statusline); a real read failure is an error with exit 1 and no usage text (fl-ydw3)
 
