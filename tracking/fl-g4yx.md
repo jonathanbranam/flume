@@ -4,7 +4,7 @@ title = "Move flume to its own tasks: a flume root in the flume repo, a stable d
 kind = "chore"
 state = "pending"
 created_at = "2026-12-06T05:07:16.141Z"
-updated_at = "2026-12-07T14:29:52.945639408Z"
+updated_at = "2026-12-07T17:44:47.495098504Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "g4yx"
@@ -19,3 +19,6 @@ From the human, 2026-12-07 (via aide, verbatim), on the repo name: "For the Flum
 
 ### note · external:aide · 2026-12-07T14:29:52.945Z
 From the human, 2026-12-07 (via aide, verbatim): "the other possibility here that maybe I'm overlooking is calling it Flume, right? If I have RAFT as one of my work projects, if I have RAFT work for Workspace, then I could have RAFT Flume for Flume, or RAFT Yard, or RAFT HQ." Aide's note: for flume's own project that would be flume-flume, next to the flume source repo.
+
+### note · external:aide · 2026-12-07T17:44:47.495Z
+From the human, 2026-12-07 (via aide): for their work project RAFT, choosing between raft-flume, raft-hq and raft-yard. The aide recommended raft-flume and asked: "Should I record raft-flume as the convention for other projects on fl-g4yx, or keep this decision to RAFT?" The human (verbatim): "Yes". Recorded as: RAFT's flume root is raft-flume, and <project>-flume is the convention for a project's flume root. Still open: flume's own root (flume-flume would collide with the flume source repo); the human leans Yard there.
