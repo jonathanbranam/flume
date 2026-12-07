@@ -72,6 +72,13 @@ async function project(): Promise<string> {
   return repo;
 }
 
+/** The rows of a list's text, without the header row, split at the column gaps. */
+const rowsOf = (text: string) =>
+  text
+    .split("\n")
+    .slice(1)
+    .filter(Boolean)
+    .map((l) => l.split(/ {2,}/));
 const ls = (repo: string, state: string) => {
   const p = join(repo, state === "open" ? "flume/tasks" : "flume/archive/tasks");
   return existsSync(p) ? readdirSync(p).sort() : [];
@@ -234,9 +241,9 @@ describe("flume task commands", () => {
     mk(repo, "Two");
     const three = mk(repo, "Three");
     flume(repo, ["task", "close", three.id]);
-    const open = flume(repo, ["task", "list"]).stdout.trim().split("\n");
+    const open = rowsOf(flume(repo, ["task", "list"]).stdout);
     expect(open).toHaveLength(2);
-    for (const line of open) expect(line.split("\t")[2]).toBe("open");
+    for (const row of open) expect(row[2]).toBe("open");
     flume(repo, ["serve", "stop"]);
   });
 
@@ -246,10 +253,11 @@ describe("flume task commands", () => {
     mk(repo, "Two");
     const three = mk(repo, "Three");
     flume(repo, ["task", "close", three.id]);
-    const closed = flume(repo, ["task", "list", "--closed"]).stdout.trim().split("\n");
-    expect(closed).toHaveLength(1);
-    expect(closed[0]?.split("\t")).toEqual([three.id, "feature", "resolved", "", "Three"]);
-    expect(flume(repo, ["task", "list", "--all"]).stdout.trim().split("\n")).toHaveLength(3);
+    const closed = flume(repo, ["task", "list", "--closed"]).stdout;
+    expect(closed).toBe(
+      `ID    KIND     STATE     ASSIGNEE  TITLE\n${three.id}  feature  resolved            Three\n`,
+    );
+    expect(rowsOf(flume(repo, ["task", "list", "--all"]).stdout)).toHaveLength(3);
     flume(repo, ["serve", "stop"]);
   });
 
@@ -259,14 +267,43 @@ describe("flume task commands", () => {
     const c1 = mk(repo, "Child 1", "--parent", epic.id);
     const c2 = mk(repo, "Child 2", "--parent", epic.id);
     mk(repo, "Other", "-k", "bug");
-    const ids = flume(repo, ["task", "list", "--parent", epic.id])
-      .stdout.trim()
-      .split("\n")
-      .map((l) => l.split("\t")[0])
+    const ids = rowsOf(flume(repo, ["task", "list", "--parent", epic.id]).stdout)
+      .map((r) => r[0])
       .sort();
     expect(ids).toEqual([c1.id, c2.id].sort());
-    const bugs = flume(repo, ["task", "list", "--kind", "bug"]).stdout.trim().split("\n");
+    const bugs = rowsOf(flume(repo, ["task", "list", "--kind", "bug"]).stdout);
     expect(bugs).toHaveLength(1);
+    flume(repo, ["serve", "stop"]);
+  });
+
+  it("s-cde3 aligned columns", async () => {
+    const repo = await project();
+    const a = mk(repo, "A", "-k", "bug");
+    const b = mk(repo, "B");
+    flume(repo, ["task", "assign", a.id, "scout"]);
+    const lines = flume(repo, ["task", "list"]).stdout.split("\n").slice(0, -1);
+    expect(lines[0]).toBe("ID    KIND     STATE  ASSIGNEE  TITLE");
+    expect(lines.slice(1).sort()).toEqual(
+      [`${a.id}  bug      open   scout     A`, `${b.id}  feature  open             B`].sort(),
+    );
+    flume(repo, ["serve", "stop"]);
+  });
+
+  it("s-ec3c task list header, no header and empty", async () => {
+    const repo = await project();
+    const empty = flume(repo, ["task", "list"]);
+    expect([empty.status, empty.stdout]).toEqual([0, "ID  KIND  STATE  ASSIGNEE  TITLE\n"]);
+    const bare = flume(repo, ["task", "list", "--no-header"]);
+    expect([bare.status, bare.stdout]).toEqual([0, ""]);
+    expect(flume(repo, ["task", "list", "--json"]).stdout).toBe("[]\n");
+    mk(repo, "One");
+    const full = flume(repo, ["task", "list"]).stdout;
+    expect(flume(repo, ["task", "list", "--no-header"]).stdout).toBe(
+      full.slice(full.indexOf("\n") + 1),
+    );
+    expect(flume(repo, ["task", "list", "--no-header", "--json"]).stdout).toBe(
+      flume(repo, ["task", "list", "--json"]).stdout,
+    );
     flume(repo, ["serve", "stop"]);
   });
 
@@ -490,10 +527,8 @@ describe("flume task history", () => {
     flume(repo, ["task", "claim", id], undefined, scout);
     flume(repo, ["task", "write", id, "design"], "D\n", scout);
     const text = flume(repo, ["task", "history", id]);
-    const rows = text.stdout
-      .trim()
-      .split("\n")
-      .map((l) => l.split("\t"));
+    expect(text.stdout).toMatch(/^TIME +BY +ACTION +DETAILS\n/);
+    const rows = rowsOf(text.stdout);
     expect(rows).toHaveLength(3);
     expect(rows.map((c) => [c[1], c[2]])).toEqual([
       ["scout", "create"],
@@ -506,6 +541,26 @@ describe("flume task history", () => {
     const url = JSON.parse(readFileSync(join(repo, ".flume/daemon.json"), "utf8")).url;
     const api = await (await fetch(`${url}/api/tasks/${id}/history`)).json();
     expect(api).toEqual(j);
+    flume(repo, ["serve", "stop"]);
+  });
+});
+
+describe("flume task history as a list", () => {
+  it("s-c5dd history with no header and empty", async () => {
+    const repo = await project();
+    const one = mk(repo, "One");
+    const none = mk(repo, "None");
+    rmSync(join(repo, none.path, "history.jsonl"));
+    const full = flume(repo, ["task", "history", one.id]);
+    const lines = full.stdout.split("\n");
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toMatch(/^TIME +BY +ACTION +DETAILS$/);
+    const bare = flume(repo, ["task", "history", one.id, "--no-header"]);
+    expect([bare.status, bare.stdout]).toEqual([0, `${lines[1]}\n`]);
+    const empty = flume(repo, ["task", "history", none.id]);
+    expect([empty.status, empty.stdout]).toEqual([0, "TIME  BY  ACTION  DETAILS\n"]);
+    const nothing = flume(repo, ["task", "history", none.id, "--no-header"]);
+    expect([nothing.status, nothing.stdout]).toEqual([0, ""]);
     flume(repo, ["serve", "stop"]);
   });
 });

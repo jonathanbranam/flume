@@ -425,6 +425,18 @@ describe("flume agent specs", () => {
     expect(JSON.parse(j.out)[0].live).toBe("yes");
   });
 
+  it("s-ee9a agent list with no header and empty", () => {
+    const empty = flume(["agent", "list"]);
+    expect(empty.code).toBe(0);
+    expect(empty.out).toBe("NAME  PANE  PROJECT  LIVE  LAST-LAUNCH  LAST-SEEN  CONTEXT\n");
+    const nothing = flume(["agent", "list", "--no-header"]);
+    expect([nothing.code, nothing.out]).toEqual([0, ""]);
+    writeEntry("alpha", { name: "alpha", project: "", pane: "", created: "c", last_launch: "l" });
+    const one = flume(["agent", "list", "--no-header"]);
+    expect(one.code).toBe(0);
+    expect(one.out).toMatch(/^alpha +- +- +no +l +- +-\n$/);
+  });
+
   it("s-b2c1 show", () => {
     flume(["agent", "--name", "alpha", "--project", "web"]);
     const r = flume(["agent", "show", "alpha"]);

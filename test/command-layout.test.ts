@@ -59,7 +59,7 @@ describe("every command group from the sibling repo and the workspace folder (fl
     expect(install.status, install.stderr).toBe(0);
     const list = flume(ws, "pack", "list");
     expect(list.status, list.stderr).toBe(0);
-    expect(list.stdout).toMatch(/^workspace\tcloud\tenabled\t/m);
+    expect(list.stdout).toMatch(/^workspace +cloud +enabled /m);
     expect(
       existsSync(join(tasksRepo(ws), "flume", "workspace", "packs", "cloud", "guides", "kube.md")),
     ).toBe(true);

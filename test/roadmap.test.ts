@@ -123,9 +123,30 @@ describe("roadmap", () => {
     await serve(repo);
     const r = flume(repo, ["roadmap", "show"]);
     expect(r.status).toBe(0);
-    expect(r.stdout).toContain("Now\n");
-    expect(r.stdout).toContain("aaaa\topen\tFix redirect");
-    expect(r.stdout).toContain("bbbb\tresolved\tSetup");
+    expect(r.stdout).toBe(
+      "ID    STATE     TITLE         NOTE\nNow\naaaa  open      Fix redirect\nbbbb  resolved  Setup         done early\n",
+    );
+    flume(repo, ["serve", "stop"]);
+  });
+
+  it("s-a413 show with no header and empty", async () => {
+    const repo = project("");
+    await serve(repo);
+    const empty = flume(repo, ["roadmap", "show"]);
+    expect([empty.status, empty.stdout]).toEqual([0, "ID  STATE  TITLE  NOTE\n"]);
+    const nothing = flume(repo, ["roadmap", "show", "--no-header"]);
+    expect([nothing.status, nothing.stdout]).toEqual([0, ""]);
+    writeFileSync(
+      join(repo, "flume/roadmap.md"),
+      `## Now\n- [[${FIX}]]\n## Later\n- [[nope-zzzz]]\n`,
+    );
+    const full = flume(repo, ["roadmap", "show"]).stdout;
+    const bare = flume(repo, ["roadmap", "show", "--no-header"]);
+    expect(bare.status).toBe(0);
+    expect(bare.stdout).toBe(full.slice(full.indexOf("\n") + 1));
+    expect(bare.stdout).toBe(
+      "Now\naaaa  open     Fix redirect\nLater\n-     missing  [[nope-zzzz]]\n",
+    );
     flume(repo, ["serve", "stop"]);
   });
 

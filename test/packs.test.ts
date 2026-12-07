@@ -141,13 +141,14 @@ describe("pack list, enable and disable", () => {
     const d = workspace(LISTED);
     const t = flume(d, "pack", "list");
     expect(t.status).toBe(0);
-    const lines = t.stdout.trim().split("\n");
+    const [header, ...lines] = t.stdout.trim().split("\n");
+    expect(header).toMatch(/^LAYER +NAME +STATE +SOURCE +VERSION +NOTE$/);
     expect(lines).toHaveLength(4);
-    expect(lines[0]).toBe("workspace\tkubeflow\tenabled\thttps://example.com/k8s\t1.4.0");
-    expect(lines[1]).toContain("spare\tdisabled");
+    expect(lines[0]).toBe("workspace  kubeflow  enabled   https://example.com/k8s  1.4.0");
+    expect(lines[1]).toMatch(/ spare +disabled/);
     expect(lines[2]).toContain("gone");
     expect(lines[2]).toContain("folder is missing");
-    expect(lines[3]).toContain("loose\tdisabled");
+    expect(lines[3]).toMatch(/ loose +disabled/);
     expect(lines[3]).toContain("not listed");
     const j = JSON.parse(flume(d, "pack", "list", "--json").stdout);
     expect(
@@ -172,13 +173,23 @@ describe("pack list, enable and disable", () => {
       "projects/web/packs/packs.yaml": yamlOf("name: webonly"),
       "projects/web/packs/webonly/workflow.md": wf("B", "b"),
     });
-    const ws = flume(d, "pack", "list").stdout.trim().split("\n");
+    const ws = flume(d, "pack", "list", "--no-header").stdout.trim().split("\n");
     expect(ws).toHaveLength(1);
-    const both = flume(d, "pack", "list", "--project", "web").stdout.trim().split("\n");
+    const both = flume(d, "pack", "list", "--project", "web", "--no-header")
+      .stdout.trim()
+      .split("\n");
     expect(both).toHaveLength(2);
-    expect(both[0]).toMatch(/^workspace\tbase\tenabled/);
-    expect(both[1]).toMatch(/^project web\twebonly\tenabled/);
+    expect(both[0]).toMatch(/^workspace +base +enabled/);
+    expect(both[1]).toMatch(/^project web +webonly +enabled/);
     expect(flume(d, "pack", "list", "--project", "a/b").status).toBe(2);
+  });
+
+  it("s-58b8 list with no header and empty", () => {
+    const d = workspace({ "workspace/packs/packs.yaml": "packs: []\n" });
+    const t = flume(d, "pack", "list");
+    expect([t.status, t.stdout]).toEqual([0, "LAYER  NAME  STATE  SOURCE  VERSION  NOTE\n"]);
+    const bare = flume(d, "pack", "list", "--no-header");
+    expect([bare.status, bare.stdout]).toEqual([0, ""]);
   });
 
   it("s-d2f5 disable and enable", () => {

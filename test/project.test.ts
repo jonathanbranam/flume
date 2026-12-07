@@ -196,13 +196,27 @@ describe("flume init and projects", () => {
     flume(ws, "init", "--root", tasks);
     const t = flume(ws, "project", "list");
     expect(t.status).toBe(0);
-    expect(t.stdout).toContain(`backend\t${backend}\tdevelop\n`);
-    expect(t.stdout).toContain("frontend\t/nonexistent/frontend.git\t\n");
+    const pad = (v: string) => v.padEnd(Math.max(backend.length, 25));
+    expect(t.stdout).toBe(
+      `NAME      ${pad("URL")}  BRANCH\nbackend   ${pad(backend)}  develop\nfrontend  /nonexistent/frontend.git\n`,
+    );
     const j = JSON.parse(flume(ws, "project", "list", "--json").stdout);
     expect(j).toEqual([
       { name: "backend", url: backend, branch: "develop" },
       { name: "frontend", url: "/nonexistent/frontend.git", branch: "" },
     ]);
+  });
+
+  it("s-e833 project list with no header and empty", () => {
+    const { ws, tasks } = setup({});
+    flume(ws, "init", "--root", tasks);
+    const t = flume(ws, "project", "list");
+    expect([t.status, t.stdout]).toEqual([0, "NAME  URL  BRANCH\n"]);
+    const bare = flume(ws, "project", "list", "--no-header");
+    expect([bare.status, bare.stdout]).toEqual([0, ""]);
+    expect(flume(ws, "project", "add", "backend").status).toBe(0);
+    const one = flume(ws, "project", "list", "--no-header");
+    expect([one.status, one.stdout]).toEqual([0, "backend\n"]);
   });
 
   it("s-9440 project add", () => {

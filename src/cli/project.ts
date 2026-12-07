@@ -14,6 +14,7 @@ import {
 import { init } from "./init.ts";
 import { act, Usage } from "./program.ts";
 import { taskRootOf } from "./root.ts";
+import { NO_HEADER, printTable } from "./table.ts";
 
 const err = (s: string) => process.stderr.write(`${s}\n`);
 const out = (s: string) => process.stdout.write(`${s}\n`);
@@ -27,7 +28,7 @@ export function locate(cwd: string): { ws: string; taskRoot: string } | string {
   return { ws, taskRoot };
 }
 
-function list(cwd: string, json: boolean): number {
+function list(cwd: string, json: boolean, header: boolean): number {
   const loc = locate(cwd);
   if (typeof loc === "string") {
     err(`flume: ${loc}`);
@@ -45,7 +46,12 @@ function list(cwd: string, json: boolean): number {
     return 1;
   }
   if (json) out(JSON.stringify(rows));
-  else for (const r of rows) out(`${r.name}\t${r.url}\t${r.branch}`);
+  else
+    printTable(
+      ["NAME", "URL", "BRANCH"],
+      rows.map((r) => [r.name, r.url, r.branch]),
+      header,
+    );
   return 0;
 }
 
@@ -174,9 +180,10 @@ export function projectCommand(): Command {
   group
     .command("list")
     .description("projects in flume.yaml: name, url, branch")
+    .option(...NO_HEADER)
     .option("--json", "print JSON")
     .action(function (o) {
-      return act(this, () => list(process.cwd(), o.json === true));
+      return act(this, () => list(process.cwd(), o.json === true, o.header));
     });
   group
     .command("clone")

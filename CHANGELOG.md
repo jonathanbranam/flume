@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Changed: list commands print a header row and space-aligned columns instead of tab-separated rows, and take --no-header; parse --json, not the text (fl-gk9s)
+
 ## 0.5.6 - 2026-12-07
 
 - Fixed: a roadmap link written with a task's ID now says which link to write; flume help usage explains the link form, and task --json output (task new too) has name, the file name to link (fl-73y2)

@@ -20,6 +20,7 @@ import { type PackEntry, packsFile, packsFolder, readPacks } from "../core/packs
 import { SEGMENT_RE } from "../core/prime.ts";
 import { commitPaths, hasChanges } from "../daemon/index.ts";
 import { Usage } from "./program.ts";
+import { printTable } from "./table.ts";
 import { packageVersion } from "./version.ts";
 
 const out = (s: string) => process.stdout.write(`${s}\n`);
@@ -89,7 +90,7 @@ interface Fetched {
 }
 
 /** Make the source's files available in a folder: clone a git source, or use the local folder. */
-function fetchSource(source: string, ref: string | undefined): Fetched {
+function fetchSource(source: string, ref: string | undefined, say = log): Fetched {
   if (source === BUILTIN) {
     if (ref !== undefined) throw new Usage("--ref needs a git source, not a built-in pack");
     return { dir: builtinDir(), recorded: BUILTIN, done: () => {} };
@@ -97,17 +98,17 @@ function fetchSource(source: string, ref: string | undefined): Fetched {
   if (isFolder(source)) {
     if (ref !== undefined) throw new Usage("--ref needs a git source, not a local folder");
     const dir = resolve(source);
-    log(`using local folder ${dir}`);
+    say(`using local folder ${dir}`);
     return { dir, recorded: dir, done: () => {} };
   }
   const tmp = mkdtempSync(join(tmpdir(), "flume-pack-"));
   const done = () => rmSync(tmp, { recursive: true, force: true });
   const dir = join(tmp, "src");
-  log(`fetching ${source}${ref ? ` at ${ref}` : ""} with git`);
+  say(`fetching ${source}${ref ? ` at ${ref}` : ""} with git`);
   try {
     gitOut(undefined, ["clone", "-q", ...(ref ? ["--branch", ref] : []), "--", source, dir]);
     const commit = gitOut(dir, ["rev-parse", "HEAD"]);
-    log(`fetched commit ${commit}`);
+    say(`fetched commit ${commit}`);
     return { dir, commit, recorded: source, done };
   } catch (e) {
     done();
@@ -215,6 +216,7 @@ interface InstallOptions {
   ref?: string;
   force?: boolean;
   builtin?: boolean;
+  header?: boolean;
 }
 
 /** `flume pack install`; returns the exit code. */
@@ -228,26 +230,27 @@ export async function install(
   const force = o.force === true;
   let from: Fetched;
   let sub = path;
+  // A listing's standard output is the table alone, so its progress lines go to standard error.
+  const listing = (o.builtin ? source : path) === undefined;
+  const say = listing ? (s: string) => process.stderr.write(`flume: ${s}\n`) : log;
   if (o.builtin) {
     if (path !== undefined) throw new Usage("--builtin takes the pack's name only");
     sub = source;
-    from = fetchSource(BUILTIN, o.ref);
+    from = fetchSource(BUILTIN, o.ref, say);
   } else {
     if (source === undefined) throw new Usage("name a source: a git URL or a folder, or --builtin");
-    from = fetchSource(source, o.ref);
+    from = fetchSource(source, o.ref, say);
   }
   try {
     if (sub === undefined) {
       const found = findPacks(from.dir);
-      if (found.length === 0) log("no packs found in the source");
-      for (const p of found) {
+      const rows = found.map((p) => {
         const meta = readMeta(resolve(from.dir, p));
-        out(
-          typeof meta === "string"
-            ? `${p}\t(${meta})`
-            : `${p}\t${meta.name}\t${meta.version ?? ""}\t${meta.description}`,
-        );
-      }
+        return typeof meta === "string"
+          ? [p, "", "", `(${meta})`]
+          : [p, meta.name, meta.version ?? "", meta.description];
+      });
+      printTable(["PATH", "NAME", "VERSION", "DESCRIPTION"], rows, o.header);
       return 0;
     }
     const norm = sub.replace(/\/+$/, "") || ".";

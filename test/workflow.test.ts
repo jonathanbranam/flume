@@ -416,15 +416,17 @@ describe("list", () => {
     flume(repo, ["task", "assign", a, "scout"]);
     flume(repo, ["task", "assign", b, "human"]);
     const ids = (...f: string[]) =>
-      flume(repo, ["task", "list", ...f])
+      flume(repo, ["task", "list", "--no-header", ...f])
         .stdout.trim()
         .split("\n")
         .filter(Boolean)
-        .map((l) => l.split("\t")[0]);
+        .map((l) => l.split(" ")[0]);
     expect(ids("--assignee", "scout")).toEqual([a]);
     expect(ids("--assignee", "human")).toEqual([b]);
     expect(flume(repo, ["task", "list", "--phase", "design"]).status).toBe(2);
-    const row = flume(repo, ["task", "list", "--assignee", "scout"]).stdout.trim().split("\t");
+    const row = flume(repo, ["task", "list", "--assignee", "scout", "--no-header"])
+      .stdout.trim()
+      .split(/ +/);
     expect(row).toEqual([a, "feature", "open", "scout", "A"]);
     for (const t of JSON.parse(flume(repo, ["task", "list", "--json"]).stdout)) {
       expect(Object.keys(t)).toEqual(expect.arrayContaining(["assignee", "agent"]));

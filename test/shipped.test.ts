@@ -91,11 +91,20 @@ describe("shipped workflows", () => {
     expect(flume(repo, "check").status).toBe(0);
   });
 
+  it("s-be6a workflow list with no header", () => {
+    const d = folder();
+    const full = flume(d, "workflow", "install", "--list");
+    const bare = flume(d, "workflow", "install", "--list", "--no-header");
+    expect([full.status, bare.status]).toEqual([0, 0]);
+    expect(full.stdout).toMatch(/^NAME +DESCRIPTION\n/);
+    expect(bare.stdout).toBe(full.stdout.slice(full.stdout.indexOf("\n") + 1));
+  });
+
   it("s-b84a list as text and JSON", () => {
     const d = folder();
     const text = flume(d, "workflow", "install", "--list");
     expect(text.status).toBe(0);
-    expect(text.stdout).toMatch(/^none\t.+\nlight\t.+\n$/);
+    expect(text.stdout).toMatch(/^NAME +DESCRIPTION\nnone +.+\nlight +.+\n$/);
     const json = flume(d, "workflow", "install", "--list", "--json");
     expect(json.status).toBe(0);
     const rows = JSON.parse(json.stdout) as { name: string; description: string }[];

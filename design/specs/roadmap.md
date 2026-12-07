@@ -16,13 +16,19 @@ When the file roadmap.md in the flume root exists under the project root, flume 
 - **THEN** the sections are Now then Later, and the entries are A, B in Now and C in Later
 
 ### Requirement: Roadmap show prints the roadmap with task states  {#r-9a1e}
-When flume roadmap show is run, it SHALL print each section heading followed by one line per entry holding the task's ID, its state, its title and its note, separated by tabs, with state missing and the link in place of the title for a link that names no task, and exit 0; with --json it SHALL print the daemon's JSON; when no daemon answers it SHALL print to standard error the same two not-running lines as the cli spec (r-67a9) and exit 1; when the roadmap file does not exist it SHALL print an error and exit 1.
+When flume roadmap show is run, it SHALL print one header row naming the columns ID, STATE, TITLE and NOTE, then each section heading followed by one line per entry holding the task's ID, its state, its title and its note, with the columns aligned across all sections (cli spec, r-cafd), and with - as the ID, state missing and the link in place of the title for a link that names no task, and exit 0; with --no-header it SHALL leave out the header row and keep the section headings, so a roadmap with no sections prints the header row alone, or nothing; with --json it SHALL print the daemon's JSON; when no daemon answers it SHALL print to standard error the same two not-running lines as the cli spec (r-67a9) and exit 1; when the roadmap file does not exist it SHALL print an error and exit 1.
 
 #### Scenario: Show  {#s-7e41}
 *Verification*: **executable**
 - **GIVEN** a running daemon and a roadmap listing an open task Fix redirect and a resolved task Setup
 - **WHEN** flume roadmap show is run
-- **THEN** the output has the section heading, a line with the first task's ID, open and Fix redirect, and a line with the second task's ID, resolved and Setup, and the exit code is 0
+- **THEN** the output is the header line ID, STATE, TITLE, NOTE, the section heading, a line with the first task's ID, open and Fix redirect, and a line with the second task's ID, resolved and Setup, aligned under the header, and the exit code is 0
+
+#### Scenario: Show with no header and empty  {#s-a413}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a roadmap with no headings and no entries, then a roadmap with sections Now and Later of one entry each
+- **WHEN** flume roadmap show and flume roadmap show --no-header are run for each
+- **THEN** for the empty roadmap the first prints the header line alone and the second nothing, for the other the second prints the first's output without its header line, with both section headings, and every exit code is 0
 
 #### Scenario: Show as JSON  {#s-0f93}
 *Verification*: **executable**

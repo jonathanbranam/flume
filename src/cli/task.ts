@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { Command } from "@commander-js/extra-typings";
-import { formatHistory } from "../core/history.ts";
+import { historyColumns } from "../core/history.ts";
 import { guideBlocks } from "../core/plan-guides.ts";
 import { actorName, isAgent } from "../daemon/actor.ts";
 import { daemonUrl, noDaemon, request } from "../daemon/index.ts";
 import { act, Usage } from "./program.ts";
 import { showLayers } from "./show-layers.ts";
 import { readStdin } from "./stdin.ts";
+import { NO_HEADER, printTable } from "./table.ts";
 
 const err = (s: string) => process.stderr.write(`${s}\n`);
 const out = (s: string) => process.stdout.write(`${s}\n`);
@@ -38,10 +39,6 @@ const FIELDS: Record<string, string> = {
 // biome-ignore lint/suspicious/noExplicitAny: JSON from the daemon
 type Task = any;
 
-function human(r: Task): string {
-  return `${r.id}\t${r.kind}\t${r.state}\t${r.assignee}\t${r.title}`;
-}
-
 interface Opts {
   kind?: string;
   project?: string;
@@ -61,6 +58,7 @@ interface Opts {
   force?: boolean;
   layers?: boolean;
   json?: boolean;
+  header?: boolean;
 }
 
 /** One `flume task <sub>`: `pos` are the declared arguments, `o` the declared options. */
@@ -160,11 +158,16 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       if (o.assignee !== undefined) q.set("assignee", o.assignee);
       const list: Task[] = await call("GET", `/api/tasks?${q}`);
       if (json) out(JSON.stringify(list));
-      else for (const t of list) out(human(t));
+      else
+        printTable(
+          ["ID", "KIND", "STATE", "ASSIGNEE", "TITLE"],
+          list.map((t) => [t.id, t.kind, t.state, t.assignee, t.title]),
+          o.header,
+        );
     } else if (sub === "history") {
       const list: Task[] = await call("GET", `/api/tasks/${enc(pos[0] as string)}/history`);
       if (json) out(JSON.stringify(list));
-      else for (const h of list) out(formatHistory(h));
+      else printTable(["TIME", "BY", "ACTION", "DETAILS"], list.map(historyColumns), o.header);
     } else if (sub === "assign" || sub === "claim") {
       const who = pos[1] ?? process.env.AGENT_NAME;
       if (!who)
@@ -294,16 +297,18 @@ export function taskCommand(): Command {
     });
   sub("history", "print the task's change history, oldest first")
     .argument("<id>")
+    .option(...NO_HEADER)
     .option(J, JD)
     .action(function (id, o) {
       return run(this, "history", [id], o);
     });
-  sub("list", "one line per task (tab separated)")
+  sub("list", "list tasks: ID, kind, state, assignee, title")
     .option("--closed", "resolved tasks only")
     .option("--all", "open and resolved tasks")
     .option("--kind <k>", "only this kind")
     .option("--parent <id>", "only children of this task")
     .option("--assignee <name>", "only this assignee (a name, or human)")
+    .option(...NO_HEADER)
     .option(J, JD)
     .action(function (o) {
       return run(this, "list", [], o);

@@ -6,6 +6,7 @@ import { commitPaths } from "../daemon/index.ts";
 import { Fail, install, remove, update } from "./pack-install.ts";
 import { act, Usage } from "./program.ts";
 import { locate } from "./project.ts";
+import { NO_HEADER, printTable } from "./table.ts";
 
 const err = (s: string) => process.stderr.write(`${s}\n`);
 const out = (s: string) => process.stdout.write(`${s}\n`);
@@ -22,25 +23,28 @@ function root(cwd: string, project: string | undefined): string | undefined {
 }
 
 /** `flume pack list [--project P] [--json]`. */
-function list(cwd: string, o: { project?: string; json?: boolean }): number {
+function list(cwd: string, o: { project?: string; json?: boolean; header?: boolean }): number {
   const taskRoot = root(cwd, o.project);
   if (taskRoot === undefined) return 1;
   const rows = listPacks(taskRoot, o.project === undefined ? [] : [o.project]);
   if (o.json) out(JSON.stringify(rows));
   else
-    for (const r of rows) {
-      const note =
+    printTable(
+      ["LAYER", "NAME", "STATE", "SOURCE", "VERSION", "NOTE"],
+      rows.map((r) => [
+        r.layer,
+        r.name,
+        r.enabled ? "enabled" : "disabled",
+        r.source ?? "",
+        r.version ?? "",
         r.status === "unlisted"
           ? "folder not listed in packs.yaml (not merged)"
           : r.status === "missing"
             ? "listed, but its folder is missing"
-            : "";
-      out(
-        [r.layer, r.name, r.enabled ? "enabled" : "disabled", r.source ?? "", r.version ?? "", note]
-          .join("\t")
-          .replace(/\t+$/, ""),
-      );
-    }
+            : "",
+      ]),
+      o.header,
+    );
   return 0;
 }
 
@@ -103,6 +107,7 @@ export function packCommand(): CommandUnknownOpts {
     .command("list")
     .description("list the installed packs, layer by layer, in merge order, disabled ones too")
     .option("--project <project>", "also list this project's packs")
+    .option(...NO_HEADER)
     .option("--json", "print JSON")
     .action(function (o) {
       return act(this, () => list(process.cwd(), o));
@@ -121,6 +126,7 @@ export function packCommand(): CommandUnknownOpts {
     .argument("[path]", "the pack's path in the source")
     .option("--ref <ref>", "branch or tag (git sources)")
     .option("--builtin", "a pack shipped with flume")
+    .option("--no-header", "with no path, print the rows without the header row")
     .option(...project)
     .option(...force)
     .action(function (source, path, o) {

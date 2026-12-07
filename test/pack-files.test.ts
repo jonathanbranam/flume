@@ -62,7 +62,7 @@ describe("a pack's files are found by every command", () => {
   it("s-4d10 files only a workspace pack has", () => {
     const list = flume("guide");
     expect(list.status).toBe(0);
-    expect(list.stdout).toContain("kubectl\tabout kubectl");
+    expect(list.stdout).toMatch(/^kubectl +about kubectl$/m);
     expect(
       JSON.parse(flume("guide", "--json").stdout).map((g: { name: string }) => g.name),
     ).toEqual(["kubectl"]);

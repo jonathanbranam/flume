@@ -35,6 +35,7 @@ import { handoverCommand } from "./handover.ts";
 import { act, outcome, Usage } from "./program.ts";
 import { sessionCommands } from "./session.ts";
 import { type Doc, showLayers } from "./show-layers.ts";
+import { NO_HEADER, printTable } from "./table.ts";
 
 const NOTE = `Launch Claude Code as a named agent. The name comes only from --name, else from the tmux
 pane option @flume_agent. One bare argument is the prompt sent to the agent (quote it); with
@@ -300,8 +301,8 @@ function badName(name: string): string | undefined {
 type Live = "yes" | "no";
 const liveText = (e: Entry): Live => (isRunning(e) ? "yes" : "no");
 
-/** `flume agent list [--json]`: one line per entry, or with --json a JSON array of entries plus live. */
-function list(json: boolean): number {
+/** `flume agent list [--no-header] [--json]`: a table of the entries, or a JSON array plus live. */
+function list(json: boolean, header: boolean): number {
   const dir = agentsDir();
   let files: string[] = [];
   try {
@@ -317,9 +318,9 @@ function list(json: boolean): number {
     process.stdout.write(`${JSON.stringify(entries)}\n`);
     return 0;
   }
-  const rows = [["NAME", "PANE", "PROJECT", "LIVE", "LAST-LAUNCH", "LAST-SEEN", "CONTEXT"]];
-  for (const e of entries)
-    rows.push([
+  printTable(
+    ["NAME", "PANE", "PROJECT", "LIVE", "LAST-LAUNCH", "LAST-SEEN", "CONTEXT"],
+    entries.map((e) => [
       e.name,
       e.pane || "-",
       e.project || "-",
@@ -327,16 +328,9 @@ function list(json: boolean): number {
       e.last_launch,
       e.last_seen || "-",
       tokensText(e.context_tokens),
-    ]);
-  const widths =
-    rows[0]?.map((_, c) => Math.max(...rows.map((r) => (r[c] as string).length))) ?? [];
-  for (const r of rows)
-    process.stdout.write(
-      `${r
-        .map((v, c) => v.padEnd(widths[c] as number))
-        .join("  ")
-        .trimEnd()}\n`,
-    );
+    ]),
+    header,
+  );
   return 0;
 }
 
@@ -355,7 +349,7 @@ function show(name: string, json: boolean): number {
 /** `flume guide <name> [--name N] [--project P]`: print a guide's text, via the daemon like prime. */
 export async function guide(
   name: string | undefined,
-  o: { name?: string; project?: string; json?: boolean; layers?: boolean },
+  o: { name?: string; project?: string; json?: boolean; layers?: boolean; header?: boolean },
 ): Promise<number> {
   const json = o.json === true;
   const bare = name === undefined ? [] : [name];
@@ -390,8 +384,11 @@ export async function guide(
     const list = (l.body.guides ?? []) as { name: string; description: string }[];
     if (json) process.stdout.write(`${JSON.stringify(list)}\n`);
     else
-      for (const g of list)
-        process.stdout.write(`${g.name}\t${g.description.replace(/\s+/g, " ")}\n`);
+      printTable(
+        ["NAME", "DESCRIPTION"],
+        list.map((g) => [g.name, g.description.replace(/\s+/g, " ")]),
+        o.header,
+      );
     return 0;
   }
   const r = await request(url, "GET", `/api/guides/${encodeURIComponent(bare[0] as string)}?${q}`);
@@ -562,10 +559,11 @@ export function agentCommand(): CommandUnknownOpts {
   group
     .command("list")
     .helpOption("-h, --help")
-    .description("one line per agent entry; with --json an array of entries plus live")
+    .description("list the agent entries; with --json an array of entries plus live")
+    .option(...NO_HEADER)
     .option("--json", "print JSON")
     .action(function (o) {
-      return act(this, () => list(o.json === true));
+      return act(this, () => list(o.json === true, o.header));
     });
   group
     .command("show")
@@ -604,6 +602,7 @@ export function guideCommand(): CommandUnknownOpts {
     .option("--name <agent>", "the agent name")
     .option("--project <p>", "project")
     .option("--layers", "print the guide's merged text with the file each section came from")
+    .option(...NO_HEADER)
     .option(
       "--json",
       "with no guide name, print the list as JSON; with --layers, the merged document",

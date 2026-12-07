@@ -346,13 +346,19 @@ A guide is a Markdown file with flat YAML front matter holding name (the file na
 - **THEN** the exit code is 1, standard error says the server is not running and no daemon was started
 
 ### Requirement: Guide with no name lists the guides  {#r-9a01}
-When the user runs "flume guide" with no guide name (and optionally --project and --name as above), flume SHALL ask the daemon for the guides available to the project and print one line per guide, tab separated: name and description, ordered by name; with --json flume SHALL print one JSON list of objects holding name and description, and nothing else; a guide with missing or unparsable front matter SHALL NOT be listed; with no guides nothing is printed (an empty list for --json); when no daemon answers flume SHALL say so on standard error and exit with code 1. Giving --json together with a guide name SHALL be a usage error (exit code 2).
+When the user runs "flume guide" with no guide name (and optionally --project and --name as above), flume SHALL ask the daemon for the guides available to the project and print a list (cli spec, r-cafd) with the columns NAME and DESCRIPTION, one line per guide, ordered by name; with --json flume SHALL print one JSON list of objects holding name and description, and nothing else; a guide with missing or unparsable front matter SHALL NOT be listed; with no guides the header row is printed alone, or nothing with --no-header (an empty list for --json); when no daemon answers flume SHALL say so on standard error and exit with code 1. Giving --json together with a guide name SHALL be a usage error (exit code 2).
 
 #### Scenario: List the guides as text and JSON  {#s-9a02}
 *Verification*: **executable**
 - **GIVEN** a running daemon whose flume root has workspace/guides/deploy.md (description Ship it), workspace/guides/lint.md (description Tidy) and workspace/guides/bad.md with no front matter
 - **WHEN** the user runs flume guide, then flume guide --json, then flume guide deploy --json
-- **THEN** the first prints the two lines deploy, Ship it and lint, Tidy (tab separated) and nothing about bad; the second prints a JSON list of two objects holding name and description only; the third exits with code 2
+- **THEN** the first prints the header line NAME, DESCRIPTION and the lines deploy, Ship it and lint, Tidy, aligned, and nothing about bad; the second prints a JSON list of two objects holding name and description only; the third exits with code 2
+
+#### Scenario: Guide list with no header and empty  {#s-8745}
+*Verification*: **executable**
+- **GIVEN** a running daemon whose flume root has no guides
+- **WHEN** flume guide and flume guide --no-header are run, then a guide deploy is added and flume guide --no-header is run
+- **THEN** the first prints the header line NAME, DESCRIPTION alone, the second prints nothing, the last prints one line holding deploy and its description, and every exit code is 0
 
 ### Requirement: Prime lists the guides  {#r-5dfe}
 When flume prime or flume agent builds the prime text and the daemon returns guides, flume SHALL print after the workflow text a guides element whose first line is the XML comment "Print one with: flume guide <name>", then one guide element per guide on one line, with attribute name only and its description as the text; guides with missing or unparsable front matter SHALL NOT be listed; with no guides flume SHALL print no guides element.
@@ -361,7 +367,7 @@ When flume prime or flume agent builds the prime text and the daemon returns gui
 *Verification*: **executable**
 - **GIVEN** a running daemon whose flume root has workspace/guides/deploy.md with description Ship it and a stage key build in its front matter
 - **WHEN** the user runs flume guide, then flume guide --json, then flume guide deploy
-- **THEN** the first prints deploy, Ship it (tab separated) with no stage column, the JSON list holds the object with name and description only and no stage key, and the third prints a guide element with attribute name only, and every exit code is 0
+- **THEN** the first prints the header line NAME, DESCRIPTION and the line deploy, Ship it, with no stage column, the JSON list holds the object with name and description only and no stage key, and the third prints a guide element with attribute name only, and every exit code is 0
 
 #### Scenario: Prime lists guides  {#s-193a}
 *Verification*: **executable**
@@ -371,7 +377,7 @@ When flume prime or flume agent builds the prime text and the daemon returns gui
 
 ### Requirement: list  {#r-b1c0}
 
-When the user runs "flume agent list", flume SHALL print a header line NAME PANE PROJECT LIVE LAST-LAUNCH LAST-SEEN CONTEXT and one line per entry, where LIVE is yes when the agent is running (the requirement "Running means the launcher is alive": its recorded launcher is alive) and no otherwise, in or outside tmux. LAST-SEEN is the entry's last_seen, or - when it has none. CONTEXT is the context in use that the agent last reported (see the Context reporting requirement) in thousands of tokens, such as 123k, or - when it has reported none. With --json, flume SHALL print one JSON array with one object per entry instead, holding the entry's fields, context_tokens (a number, or null when none was reported) and live ("yes" or "no"). In every case flume SHALL exit with code 0.
+When the user runs "flume agent list", flume SHALL print a list (cli spec, r-cafd) with the columns NAME, PANE, PROJECT, LIVE, LAST-LAUNCH, LAST-SEEN and CONTEXT, one line per entry, where LIVE is yes when the agent is running (the requirement "Running means the launcher is alive": its recorded launcher is alive) and no otherwise, in or outside tmux. LAST-SEEN is the entry's last_seen, or - when it has none. CONTEXT is the context in use that the agent last reported (see the Context reporting requirement) in thousands of tokens, such as 123k, or - when it has reported none. With --json, flume SHALL print one JSON array with one object per entry instead, holding the entry's fields, context_tokens (a number, or null when none was reported) and live ("yes" or "no"). In every case flume SHALL exit with code 0.
 
 #### Scenario: Live column  {#s-b1c1}
 
@@ -396,6 +402,12 @@ When the user runs "flume agent list", flume SHALL print a header line NAME PANE
 - **GIVEN** an entry for a with a live launcher, and tmux not answering
 - **WHEN** the user runs flume agent list and flume agent list --json outside tmux, or inside tmux when the pane query fails
 - **THEN** the list prints yes in the LIVE column, the JSON holds live yes, and the exit code is 0
+
+#### Scenario: Agent list with no header and empty  {#s-ee9a}
+*Verification*: **executable**
+- **GIVEN** no agent entries
+- **WHEN** flume agent list and flume agent list --no-header are run, then an entry alpha is added and flume agent list --no-header is run
+- **THEN** the first prints the header line alone, the second prints nothing, the last prints one line starting with alpha, and every exit code is 0
 
 ### Requirement: show  {#r-b2c0}
 

@@ -4,12 +4,18 @@ import { daemonUrl, noDaemon, request } from "../daemon/index.ts";
 import { printProblems } from "./check.ts";
 import { act } from "./program.ts";
 import { findRoot } from "./root.ts";
+import { NO_HEADER, tableLines } from "./table.ts";
 
 const err = (s: string) => process.stderr.write(`${s}\n`);
 const out = (s: string) => process.stdout.write(`${s}\n`);
 
 /** `flume roadmap show|check [--json]`; returns the exit code. */
-async function roadmapRun(cwd: string, sub: "show" | "check", json: boolean): Promise<number> {
+async function roadmapRun(
+  cwd: string,
+  sub: "show" | "check",
+  json: boolean,
+  header = true,
+): Promise<number> {
   if (sub === "check") {
     try {
       const root = findRoot(cwd);
@@ -38,14 +44,22 @@ async function roadmapRun(cwd: string, sub: "show" | "check", json: boolean): Pr
     out(JSON.stringify(r.body));
     return 0;
   }
+  // One header and one set of column widths for the whole roadmap, with each section's heading
+  // above its own rows.
   // biome-ignore lint/suspicious/noExplicitAny: JSON from the daemon
-  for (const s of r.body.sections as any[]) {
+  const sections = r.body.sections as any[];
+  const rows = sections.flatMap((s) =>
+    // biome-ignore lint/suspicious/noExplicitAny: JSON from the daemon
+    s.entries.map((e: any) => [
+      ...(e.state === null ? ["-", "missing", `[[${e.link}]]`] : [e.id, e.state, e.title]),
+      e.note ?? "",
+    ]),
+  );
+  const [head, ...lines] = tableLines(["ID", "STATE", "TITLE", "NOTE"], rows);
+  if (header) out(head as string);
+  for (const s of sections) {
     out(s.heading);
-    for (const e of s.entries) {
-      const cols = e.state === null ? ["-", "missing", `[[${e.link}]]`] : [e.id, e.state, e.title];
-      if (e.note !== null) cols.push(e.note);
-      out(cols.join("\t"));
-    }
+    for (const line of lines.splice(0, s.entries.length)) out(line);
   }
   return 0;
 }
@@ -61,9 +75,10 @@ export function roadmapCommand(): Command {
   group
     .command("show")
     .description("print the roadmap with each task's state (needs the daemon)")
+    .option(...NO_HEADER)
     .option("--json", "print JSON")
     .action(function (o) {
-      return act(this, () => roadmapRun(process.cwd(), "show", o.json === true));
+      return act(this, () => roadmapRun(process.cwd(), "show", o.json === true, o.header));
     });
   group
     .command("check")

@@ -38,6 +38,8 @@ human-readable record.
   stderr, with the same exit codes, with or without `--json`.
 - Not data, so no `--json`: `flume --version`, `flume --help`, `flume help bug`, `flume prime`.
 - A YAML default is fine for a single record (`flume agent show`).
+- A list prints a header row and aligned columns by default; `--no-header` drops the header.
+  Parse `--json`, not the text. (fl-gk9s; intent: `docs/intent/cli.md`.)
 - A new command that prints data ships with `--json`, its spec and its test.
 
 ## Stack

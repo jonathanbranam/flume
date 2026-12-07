@@ -12,6 +12,7 @@ import {
 import { commitPaths, hasChanges } from "../daemon/index.ts";
 import { act, Usage } from "./program.ts";
 import { locate } from "./project.ts";
+import { printTable } from "./table.ts";
 
 const err = (s: string) => process.stderr.write(`${s}\n`);
 const out = (s: string) => process.stdout.write(`${s}\n`);
@@ -67,6 +68,7 @@ interface InstallOptions {
   force?: boolean;
   list?: boolean;
   json?: boolean;
+  header?: boolean;
 }
 
 /** `flume workflow install NAME [--project P] [--force]` and `--list`; returns the exit code. */
@@ -75,7 +77,12 @@ function install(cwd: string, name: string | undefined, o: InstallOptions): numb
     if (name !== undefined || o.project !== undefined || o.force)
       throw new Usage("--list takes no name, --project or --force");
     if (o.json) out(JSON.stringify(SHIPPED_WORKFLOWS));
-    else for (const w of SHIPPED_WORKFLOWS) out(`${w.name}\t${w.description}`);
+    else
+      printTable(
+        ["NAME", "DESCRIPTION"],
+        SHIPPED_WORKFLOWS.map((w) => [w.name, w.description]),
+        o.header,
+      );
     return 0;
   }
   if (name === undefined) throw new Usage("name a workflow, or use --list");
@@ -110,6 +117,7 @@ export function workflowCommand(): CommandUnknownOpts {
     .option("--project <project>", "install for one project (default: the whole workspace)")
     .option("--force", "overwrite existing files")
     .option("--list", "list the built-in workflows")
+    .option("--no-header", "with --list, print the rows without the header row")
     .option("--json", "print JSON")
     .action(function (name, o) {
       return act(this, () => install(process.cwd(), name, o));

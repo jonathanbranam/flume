@@ -421,13 +421,19 @@ When flume clone <git-url> [<workspace>] is run, flume SHALL use the current fol
 - **THEN** the exit code is 2
 
 ### Requirement: Project list shows the projects  {#r-de77}
-When flume project list is run in a workspace, flume SHALL print one line per project in flume.yaml with its name, URL and branch (blank when not set), separated by tabs, and SHALL NOT look at project folders; with --json it SHALL print one JSON array on standard output of objects with name, url and branch (empty string when not set). It SHALL work without a running daemon.
+When flume project list is run in a workspace, flume SHALL print a list with the columns NAME, URL and BRANCH, one line per project in flume.yaml (BRANCH blank when not set), and SHALL NOT look at project folders; with --json it SHALL print one JSON array on standard output of objects with name, url and branch (empty string when not set). It SHALL work without a running daemon.
 
 #### Scenario: List as text and JSON  {#s-52c6}
 *Verification*: **executable**
 - **GIVEN** a workspace whose flume.yaml lists backend with branch develop and frontend with no branch, and no project folders
 - **WHEN** flume project list and flume project list --json are run
 - **THEN** the text has the line backend, its URL and develop, and the line frontend, its URL and an empty branch, and the JSON is the same data without any present or missing field
+
+#### Scenario: Project list with no header and empty  {#s-e833}
+*Verification*: **executable**
+- **GIVEN** a workspace whose flume.yaml lists no projects
+- **WHEN** flume project list and flume project list --no-header are run, then a project is added and flume project list --no-header is run
+- **THEN** the first prints the header line NAME, URL, BRANCH alone, the second prints nothing, the last prints one line starting with the project's name, and every exit code is 0
 
 ### Requirement: Project add sets a project up  {#r-b6a8}
 When flume project add <git-url | name> [--name NAME] [--branch BRANCH] is run in a workspace, flume SHALL treat the argument as a git URL when it contains "://", or has the form user@host:path, or contains a path separator; otherwise it SHALL treat it as the project's name. For a URL, flume SHALL add the project to flume.yaml (the name defaults to the last part of the URL without .git; branch is written only when --branch is given), commit flume.yaml in the tasks repository as one commit, and clone the project into <workspace>/<name>/ as flume project clone does. For a name, flume SHALL add the project to flume.yaml with no url, commit it the same way, and clone nothing; it SHALL print a warning to standard error that the project has no URL and so cannot be set up on another machine until a url is added to flume.yaml, and exit with code 0. It SHALL refuse, changing nothing and exiting with code 1, when the name is already in flume.yaml, or, for a URL, when <workspace>/<name>/ exists and is not a clone of that URL. It SHALL refuse, changing nothing and exiting with code 2, a name given with --branch, or a name given with --name. It SHALL NOT start the daemon or push.
@@ -555,8 +561,17 @@ When flume task show is run with an ID, flume SHALL print the task's task.yaml e
 - **WHEN** flume task show k7tm is run
 - **THEN** the output is task.yaml as stored, a blank line and the line parts: body, and nothing more
 
+### Requirement: Lists print a header row and aligned columns  {#r-cafd}
+Flume SHALL print every list of records as text as a header row naming each column in capitals, then one line per record, with each column starting at the same position on every line (padded with spaces and separated by at least two), no spaces at the end of a line, and a line break or tab inside a value shown as a space; with --no-header it SHALL print the same lines without the header row; an empty list SHALL print the header row alone, and nothing with --no-header, and exit with code 0; --no-header SHALL change nothing in what --json prints. The lists are task list, task history, agent list, project list, pack list, pack install with no path, guide with no name, workflow install --list and roadmap show.
+
+#### Scenario: Aligned columns  {#s-cde3}
+*Verification*: **executable**
+- **GIVEN** a running daemon with an open task of kind bug assigned to scout and titled A, and an open task of kind feature with no assignee and titled B
+- **WHEN** flume task list is run
+- **THEN** the output is a header line ID, KIND, STATE, ASSIGNEE, TITLE and two task lines, with each column starting at the same position on all three lines and no line ending in a space
+
 ### Requirement: Task list prints one line per task  {#r-1a8b}
-When flume task list is run, it SHALL print one line per task, ordered by created date and then ID, each with the ID, kind, state (open or resolved), assignee (empty when none) and title separated by single tabs; it SHALL list open tasks unless --closed (resolved only) or --all (both) is given, and --kind K and --parent ID SHALL keep only matching tasks (more filters: the workflow spec).
+When flume task list is run, it SHALL print a list with the columns ID, KIND, STATE, ASSIGNEE and TITLE, one line per task, ordered by created date and then ID, holding the ID, kind, state (open or resolved), assignee (empty when none) and title; it SHALL list open tasks unless --closed (resolved only) or --all (both) is given, and --kind K and --parent ID SHALL keep only matching tasks (more filters: the workflow spec).
 
 #### Scenario: Default is open only  {#s-9e76}
 *Verification*: **executable**
@@ -581,6 +596,12 @@ When flume task list is run, it SHALL print one line per task, ordered by create
 - **GIVEN** an epic with one open child and one resolved child, and one unrelated open task
 - **WHEN** flume task list --parent with the epic's ID, --all and --json is run
 - **THEN** the output is JSON holding exactly the two children, one with state open and one with state resolved
+
+#### Scenario: Task list header, no header and empty  {#s-ec3c}
+*Verification*: **executable**
+- **GIVEN** a running daemon with no tasks
+- **WHEN** flume task list and flume task list --no-header are run, then a task is created and both are run again
+- **THEN** with no tasks the first prints the header line alone and the second nothing, with the task the second prints exactly the first's output without its header line, and every exit code is 0
 
 ### Requirement: Task update changes one field  {#r-6eca}
 When flume task update is run with an ID, a field and a value, flume SHALL set that field in the task's task.yaml and print nothing else; the fields are title, kind, parent, blocked-by and related; for blocked-by and related the value is a comma separated list of IDs, and an empty value clears a field; an unknown field or a value that would break a rule of the task-files spec SHALL be refused with exit code 1 and the file left unchanged.

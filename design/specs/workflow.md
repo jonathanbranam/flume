@@ -211,7 +211,7 @@ When flume task next ID prints a plan group that is not complete, flume SHALL pr
 - **THEN** the first prints group 1 followed by guide elements api-conventions and testing, neither with a stage attribute; the JSON guides list has both with their bodies; the third prints a guide_missing element naming testing and exits 0; and the last prints group 2 with no guide element
 
 ### Requirement: Task list shows assignee and filters on it  {#r-f6de}
-When flume task list is run, each line SHALL hold the ID, kind, state, assignee (empty when none) and title separated by single tabs; --assignee NAME (or human) SHALL keep only tasks with that assignee; and the JSON form of the list SHALL give each task the keys assignee and agent.
+When flume task list is run, each task's line SHALL hold the ID, kind, state, assignee (empty when none) and title, in the columns of the cli spec (r-1a8b); --assignee NAME (or human) SHALL keep only tasks with that assignee; and the JSON form of the list SHALL give each task the keys assignee and agent.
 
 #### Scenario: Filter by assignee  {#s-4a30}
 *Verification*: **executable**
@@ -244,10 +244,16 @@ When a command changes a task (create, update of a field, assign or claim, comme
 - **THEN** history.jsonl still has two lines
 
 ### Requirement: Task history prints the history  {#r-4d0a}
-When flume task history ID is run, flume SHALL print the task's history oldest first, one line per entry holding the time, by and action and then the other keys as key=value, tab separated, and with --json SHALL print one JSON list of the entries as stored and nothing else; a task with no history prints nothing (an empty list for --json); an ID that names no task prints a message to standard error and exits with code 1. The daemon answers GET /api/tasks/{id}/history with the same list, and 404 for an unknown ID.
+When flume task history ID is run, flume SHALL print the task's history oldest first as a list (cli spec, r-cafd) with the columns TIME, BY, ACTION and DETAILS, one line per entry holding the time, by, action and then the other keys as key=value separated by two spaces, and with --json SHALL print one JSON list of the entries as stored and nothing else; a task with no history prints the header row alone, or nothing with --no-header (an empty list for --json); an ID that names no task prints a message to standard error and exits with code 1. The daemon answers GET /api/tasks/{id}/history with the same list, and 404 for an unknown ID.
 
 #### Scenario: The history as text and as JSON  {#s-0014}
 *Verification*: **executable**
 - **GIVEN** a task created by the agent scout, who then claims it and writes its design
 - **WHEN** flume task history is run for it, then with --json, then for an unknown ID, and GET /api/tasks/{id}/history is requested
 - **THEN** the first prints three lines whose second and third columns are scout and create, scout and assign, then scout and write; the second is a JSON list of three objects with the same actions; the third exits with code 1; and the request answers 200 with the same list
+
+#### Scenario: History with no header and empty  {#s-c5dd}
+*Verification*: **executable**
+- **GIVEN** a running daemon, a task with one history entry and a task with no history
+- **WHEN** flume task history is run for each, with and without --no-header
+- **THEN** the first task prints the header line TIME, BY, ACTION, DETAILS and one line, or that line alone with --no-header, the second prints the header line alone, or nothing, and every exit code is 0

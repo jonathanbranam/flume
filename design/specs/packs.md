@@ -68,7 +68,7 @@ When flume check is run, flume SHALL treat as a problem, naming the file: a pack
 - **THEN** it prints nothing and exits with code 0
 
 ### Requirement: Listing packs  {#r-b6d4}
-When flume pack list [--project PROJECT] [--json] is run in a workspace, with no daemon, flume SHALL print one line per pack, layer by layer (the workspace, then the project's when --project is given) and in the order of packs.yaml, holding the layer, the name, the word enabled or disabled, the source and the version, separated by tabs, and for a pack folder that packs.yaml does not list a line saying so (shown as disabled) and for an entry whose folder is missing a line saying so; with --json it SHALL print one JSON array of objects with layer, name, enabled, status (ok, unlisted or missing) and the entry's source, path, ref, commit and version when it has them. It SHALL exit with code 0, and with code 1 and a message on standard error when there is no workspace; a project that is not a plain name is exit code 2.
+When flume pack list [--project PROJECT] [--json] is run in a workspace, with no daemon, flume SHALL print a list (cli spec, r-cafd) with the columns LAYER, NAME, STATE, SOURCE, VERSION and NOTE, one line per pack, layer by layer (the workspace, then the project's when --project is given) and in the order of packs.yaml, holding the layer, the name, the word enabled or disabled, the source and the version, and for a pack folder that packs.yaml does not list a line saying so (shown as disabled) and for an entry whose folder is missing a line saying so; with --json it SHALL print one JSON array of objects with layer, name, enabled, status (ok, unlisted or missing) and the entry's source, path, ref, commit and version when it has them. It SHALL exit with code 0, and with code 1 and a message on standard error when there is no workspace; a project that is not a plain name is exit code 2.
 
 #### Scenario: List with a disabled and an unlisted pack  {#s-4e77}
 *Verification*: **executable**
@@ -81,6 +81,12 @@ When flume pack list [--project PROJECT] [--json] is run in a workspace, with no
 - **GIVEN** a workspace pack and a pack of project web
 - **WHEN** flume pack list is run without and with --project web
 - **THEN** the first shows only the workspace pack and the second shows it and then the project's pack, with layer project web
+
+#### Scenario: Pack list with no header and empty  {#s-58b8}
+*Verification*: **executable**
+- **GIVEN** a workspace with no packs
+- **WHEN** flume pack list and flume pack list --no-header are run
+- **THEN** the first prints the header line LAYER, NAME, STATE, SOURCE, VERSION, NOTE alone, the second prints nothing, and both exit with code 0
 
 ### Requirement: Enabling and disabling a pack  {#r-0c8a}
 When flume pack enable NAME or flume pack disable NAME [--project PROJECT] is run in a workspace, flume SHALL set the entry NAME of packs.yaml of the workspace layer (or of the project's with --project) to enabled or disabled, commit packs.yaml in the tasks repository as one commit, print a line saying so and exit with code 0; it SHALL leave the other entries, their order and the comments of the file as they are, and SHALL NOT need or start the daemon or push. When the pack is already in that state it SHALL change and commit nothing and exit with code 0. For a name that packs.yaml does not list it SHALL change nothing, print a message to standard error and exit with code 1.
@@ -104,13 +110,19 @@ When flume pack enable NAME or flume pack disable NAME [--project PROJECT] is ru
 - **THEN** only the entry in projects/web of the flume root is disabled
 
 ### Requirement: Listing the packs of a source  {#r-1d01}
-When flume pack install SOURCE [--ref REF] is run with no path (or flume pack install --builtin with no pack), flume SHALL print one line per pack found in the source at any depth, without looking inside a pack, holding the pack's path in the source, its name, its version (empty when it has none) and its description, separated by tabs, change nothing and exit with code 0. A source that cannot be fetched SHALL give exit code 1 and a message on standard error. A --ref with a local folder or with --builtin SHALL be exit code 2.
+When flume pack install SOURCE [--ref REF] is run with no path (or flume pack install --builtin with no pack), flume SHALL print on standard output a list (cli spec, r-cafd) with the columns PATH, NAME, VERSION and DESCRIPTION, one line per pack found in the source at any depth, without looking inside a pack, holding the pack's path in the source, its name, its version (empty when it has none) and its description (for a pack.yaml that cannot be used, the path and the reason in parentheses), print its progress messages on standard error only, change nothing and exit with code 0. A source that cannot be fetched SHALL give exit code 1 and a message on standard error. A --ref with a local folder or with --builtin SHALL be exit code 2.
 
 #### Scenario: Packs at any depth  {#s-f31a}
 *Verification*: **executable**
 - **GIVEN** a local folder holding packs cloud/kubeflow and serving/kserve, a folder cloud/kubeflow/inner that holds a pack.yaml inside the pack kubeflow, and a folder with no pack.yaml
 - **WHEN** flume pack install with that folder and no path is run
 - **THEN** it prints one line each for cloud/kubeflow and serving/kserve with name, version and description, none for the inner folder, exits with code 0 and makes no commit
+
+#### Scenario: Source listing with no header and empty  {#s-9fe9}
+*Verification*: **executable**
+- **GIVEN** a local folder holding no packs and a local folder holding one pack
+- **WHEN** flume pack install with each folder and no path is run, with and without --no-header
+- **THEN** for the empty folder standard output is the header line PATH, NAME, VERSION, DESCRIPTION alone, or empty with --no-header, for the other it is the header and one line, or that line alone, and every exit code is 0
 
 ### Requirement: Installing a pack  {#r-2e11}
 When flume pack install SOURCE PATH [--ref REF] [--project PROJECT] [--force] is run in a workspace, with no daemon, flume SHALL fetch the source (a git URL or bare repository with git, at REF when given, else its default branch; a local folder as it is), print the pack's description and files and what it changes, copy the pack's folder to packs/NAME in the workspace layer (or the project's with --project), where NAME is the name in its pack.yaml, add an entry at the end of packs.yaml with name, source, path (the pack's path in the source), ref (when given), commit (the full commit, for a git source) and version (when its pack.yaml has one), commit the packs folder in the tasks repository as one commit, print a line for each step and exit with code 0. It SHALL NOT push, and SHALL NOT touch any file outside the packs folder. flume SHALL need confirmation, which --force gives, when the name is already installed from the same source (the folder is replaced; the entry keeps its place and its enabled value) and when the pack's workflow.md has a first heading tagged @replace; without it, flume SHALL ask on a terminal, and with no terminal on standard input SHALL change nothing, say on standard error to use --force, and exit with code 1. When the name is already installed from a different source, or packs/NAME exists and packs.yaml does not list it, flume SHALL change nothing, say so on standard error and exit with code 1. When PATH is not a folder of the source holding a valid pack.yaml, it SHALL change nothing and exit with code 1.

@@ -100,14 +100,32 @@ describe("pack install, update and remove", { timeout: 60_000 }, () => {
     const n = count(d);
     const r = flume(d, "pack", "install", source());
     expect(r.status).toBe(0);
-    const lines = r.stdout.split("\n").filter((l) => !l.startsWith("flume:") && l);
-    expect(lines).toContain("cloud/kubeflow\tkubeflow\t1.0.0\tthe kubeflow pack");
-    expect(lines).toContain("serving/kserve\tkserve\t\tthe kserve pack");
+    const lines = r.stdout.split("\n").filter(Boolean);
+    expect(lines[0]).toMatch(/^PATH +NAME +VERSION +DESCRIPTION$/);
+    expect(
+      lines.some((l) => /^cloud\/kubeflow +kubeflow +1\.0\.0 +the kubeflow pack$/.test(l)),
+    ).toBe(true);
+    expect(lines.some((l) => /^serving\/kserve +kserve +the kserve pack$/.test(l))).toBe(true);
     expect(lines.some((l) => l.startsWith("cloud/kubeflow/inner"))).toBe(false);
     expect(lines.some((l) => l.startsWith("docs"))).toBe(false);
     expect(count(d)).toBe(n);
     const refd = flume(d, "pack", "install", source(), "--ref", "x");
     expect(refd.status).toBe(2);
+  });
+
+  it("s-9fe9 source listing with no header and empty", () => {
+    const d = workspace();
+    const none = tmp("flume-nopacks-");
+    const empty = flume(d, "pack", "install", none);
+    expect([empty.status, empty.stdout]).toEqual([0, "PATH  NAME  VERSION  DESCRIPTION\n"]);
+    const nothing = flume(d, "pack", "install", none, "--no-header");
+    expect([nothing.status, nothing.stdout]).toEqual([0, ""]);
+    const one = tmp("flume-onepack-");
+    put(one, { "a/pack.yaml": pack("a") });
+    const full = flume(d, "pack", "install", one).stdout.split("\n");
+    expect(full).toHaveLength(3);
+    const bare = flume(d, "pack", "install", one, "--no-header");
+    expect([bare.status, bare.stdout]).toEqual([0, `${full[1]}\n`]);
   });
 
   it("s-2e12 installs from a local folder", () => {
@@ -129,7 +147,7 @@ describe("pack install, update and remove", { timeout: 60_000 }, () => {
     expect(git(d, "status", "--porcelain")).toBe("");
     for (const w of ["fetching", "using local folder", "copied", "committed"].slice(1))
       expect(r.stdout).toContain(w);
-    expect(flume(d, "pack", "list").stdout).toContain("kubeflow\tenabled");
+    expect(flume(d, "pack", "list").stdout).toMatch(/ kubeflow +enabled/);
   });
 
   it("s-2e13 installs from git at a tag", () => {
@@ -227,7 +245,7 @@ describe("pack install, update and remove", { timeout: 60_000 }, () => {
         env: e,
         stdio: ["ignore", "pipe", "pipe"],
       });
-    expect(run("pack", "install", "--builtin").stdout).toContain("vitest\tvitest");
+    expect(run("pack", "install", "--builtin").stdout).toMatch(/^vitest +vitest/m);
     const n = count(d);
     const r = run("pack", "install", "--builtin", "vitest");
     expect(r.status).toBe(0);

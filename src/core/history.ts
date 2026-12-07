@@ -48,11 +48,11 @@ export function readHistory(root: string, ref: string): HistoryEntry[] {
     .map((l) => JSON.parse(l) as HistoryEntry);
 }
 
-/** One human line: time, by, action and its data. */
-export function formatHistory(h: HistoryEntry): string {
+/** An entry as the columns of `flume task history`: time, by, action and the other keys. */
+export function historyColumns(h: HistoryEntry): string[] {
   const { time, by, action, ...rest } = h;
   const bits = Object.entries(rest).map(
     ([k, v]) => `${k}=${typeof v === "string" ? v : JSON.stringify(v)}`,
   );
-  return [time, by, action, ...bits].join("\t");
+  return [time, by, action, bits.join("  ")];
 }

@@ -292,12 +292,25 @@ describe("guides", () => {
     put(w, "workspace/guides/lint.md", GUIDE("lint", "Tidy", "T"));
     put(w, "workspace/guides/bad.md", "no front matter\n");
     await serve(w);
-    expect(flume(w, "guide").stdout).toBe("deploy\tShip it\nlint\tTidy\n");
+    expect(flume(w, "guide").stdout).toBe("NAME    DESCRIPTION\ndeploy  Ship it\nlint    Tidy\n");
     expect(JSON.parse(flume(w, "guide", "--json").stdout)).toEqual([
       { name: "deploy", description: "Ship it" },
       { name: "lint", description: "Tidy" },
     ]);
     expect(flume(w, "guide", "deploy", "--json").status).toBe(2);
+    flume(w, "serve", "stop");
+  });
+
+  it("s-8745 guide list with no header and empty", async () => {
+    const w = workspace();
+    await serve(w);
+    const empty = flume(w, "guide");
+    expect([empty.status, empty.stdout]).toEqual([0, "NAME  DESCRIPTION\n"]);
+    const nothing = flume(w, "guide", "--no-header");
+    expect([nothing.status, nothing.stdout]).toEqual([0, ""]);
+    put(w, "workspace/guides/deploy.md", GUIDE("deploy", "Ship it", "S"));
+    const one = flume(w, "guide", "--no-header");
+    expect([one.status, one.stdout]).toEqual([0, "deploy  Ship it\n"]);
     flume(w, "serve", "stop");
   });
 
@@ -311,7 +324,7 @@ describe("guides", () => {
     await serve(w);
     const list = flume(w, "guide");
     expect(list.status).toBe(0);
-    expect(list.stdout).toBe("deploy\tShip it\n");
+    expect(list.stdout).toBe("NAME    DESCRIPTION\ndeploy  Ship it\n");
     const json = flume(w, "guide", "--json");
     expect(json.status).toBe(0);
     expect(JSON.parse(json.stdout)).toEqual([{ name: "deploy", description: "Ship it" }]);
