@@ -30,8 +30,12 @@ Going to `1.0.0` is the human's call.
 
    ### Fixed
 
-   - flume help bug prints the template with front matter (fl-ubb3)
+   - Fixed: flume help bug prints the template with front matter (fl-ubb3)
    ```
+
+   Each bullet starts with its kind's prefix matching its heading (`Fixed: `, `Internal: `, and so on).
+   Keep it: `just release` (`scripts/release.js`) drops the `### ` lines and copies the bullets verbatim,
+   so the prefix is the only thing that keeps each change's kind in the released section.
 
    Specs, tests and internal detail stay out; they live on the ticket and in the commit. At most two
    lines per change. Release flattens the headings: `just release` drops the `### ` lines and moves

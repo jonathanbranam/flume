@@ -9,3 +9,5 @@
 .claude/.bridle-sync-hooks.json
 .agent-site/
 node_modules/
+.bridle/check.log
+.bridle/check.exit
