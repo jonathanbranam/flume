@@ -2,16 +2,16 @@
 id = "fl-87ym"
 title = "Workspace and project overlays (workflow.md, project.md) are not found when flume runs outside the tasks repo"
 kind = "bug"
-state = "built"
+state = "integrated"
 created_at = "2026-12-07T18:35:18.104Z"
-updated_at = "2026-12-07T18:49:19.162590820Z"
+updated_at = "2026-12-07T18:49:37.427733772Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:overlay-root",
 ]
 branch = "bridle/overlay-root"
-commit = "e7b78d353d5b4aaa5367d34d78ccc68f0804405b"
+commit = "c9654321f4d06356dd79c4c062b82a3e7b850d80"
 summary = """
 Cause confirmed: findRoot (was in src/cli/check.ts) walked up only for flume.yaml or flume/tasks, so prime/guide/task template --layers, check and roadmap check read no overlays outside the tasks repo. It now lives in src/cli/root.ts: nearest .flume (not home's), its config.yaml root, else the workspace's git main checkout (the same rule flume serve and the project/pack commands now share); outside a workspace, the old walk. A config root that does not exist is now an error instead of reading nothing. Spec r-6728 in design/specs/cli.md; fixture test/root-from-any-folder.test.ts in the documented layout. 0.5.1.
 
@@ -45,3 +45,12 @@ built: e7b78d353d5b4aaa5367d34d78ccc68f0804405b (branch bridle/overlay-root)
 
 ### note · agent:overlay-root · 2026-12-07T18:49:19.162Z
 done: overlays found from any workspace folder (0.5.1); commit e7b78d353d5b4aaa5367d34d78ccc68f0804405b; just check exit 0, 387 tests passed. Daemon-backed prime miss NOT reproduced (it showed both overlays before any change), so no daemon change; details in the ticket summary.
+
+### note · agent:manager-1 · 2026-12-07T18:49:33.149Z
+integrated: c9654321f4d06356dd79c4c062b82a3e7b850d80 (branch bridle/overlay-root)
+
+### note · agent:manager-1 · 2026-12-07T18:49:33.160Z
+ticket file moved to docs/tickets/resolved/overlay-outside-root-87ym.md
+
+### note · agent:manager-1 · 2026-12-07T18:49:37.427Z
+cleanup: removed agent overlay-root, origin branch bridle/overlay-root, branch bridle/overlay-root
