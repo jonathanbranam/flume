@@ -2,16 +2,16 @@
 id = "fl-m5j7"
 title = "Workspace and root lookups disagree, and check passes silently outside a workspace"
 kind = "bug"
-state = "built"
+state = "integrated"
 created_at = "2026-12-07T18:46:42.124Z"
-updated_at = "2026-12-07T19:01:20.090307525Z"
+updated_at = "2026-12-07T19:02:28.442684344Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
     "agent:one-lookup",
 ]
 branch = "bridle/one-lookup"
-commit = "34781eb1c349b869e8fe03fcee0b9c73a66e229b"
+commit = "6175a7f51c5035e66a0753fe514d461352bf80ff"
 summary = """
 One workspace lookup (findWorkspace, src/daemon/record.ts) now serves every command: the nearest .flume above the current folder, never the home folder's. It replaces findInitialized, findFlumeFolder and the old daemon.json walk; the task root (src/cli/root.ts) follows from it, then flume.yaml's dir:. Outside a workspace, commands that need one print "flume: no flume workspace here: run flume init first" and exit 1. Spec r-dd10 in design/specs/cli.md. Version 0.5.3.
 
@@ -51,3 +51,9 @@ Code reviewed and fine, but bridle ticket land refuses the CHANGELOG line: it mu
 
 ### note · agent:one-lookup · 2026-12-07T19:01:20.090Z
 CHANGELOG line is now under ### Fixed; new sha 4e3f9a7d14dd74a4b53164c1096ff78808f75e66 (CHANGELOG only on top of 34781eb, which passed just check; main has not moved; pushed)
+
+### note · agent:manager-1 · 2026-12-07T19:02:28.429Z
+integrated: 6175a7f51c5035e66a0753fe514d461352bf80ff (branch bridle/one-lookup)
+
+### note · agent:manager-1 · 2026-12-07T19:02:28.442Z
+ticket file moved to docs/tickets/resolved/root-lookups-m5j7.md
