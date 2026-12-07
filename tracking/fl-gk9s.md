@@ -2,16 +2,16 @@
 id = "fl-gk9s"
 title = "List commands print a header row and aligned columns; --no-header; CLI intent and provenance"
 kind = "feature"
-state = "built"
+state = "integrated"
 created_at = "2026-12-07T22:30:43.659Z"
-updated_at = "2026-12-07T23:02:55.128230638Z"
+updated_at = "2026-12-07T23:03:10.958470835Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:list-headers",
 ]
 branch = "bridle/list-headers"
-commit = "28b78c6a56aac1e5f19aa9bd4255c8aaccd87715"
+commit = "cae3eccca2d5e4badbe6f3d287cc6cdbeab57bdf"
 summary = """
 List commands now print a header row and space-aligned columns through one formatter (src/cli/table.ts), with --no-header; --json is unchanged. Nine commands: task list, task history, agent list, project list, pack list, pack install with no path, guide, workflow install --list, roadmap show. Specs (rule r-cafd in cli.md), tests, help, rule cli-json-output, docs/conventions.md, new docs/intent/cli.md and docs/provenance/cli.md; version 0.6.0.
 
@@ -65,3 +65,12 @@ From the human, 2026-12-07 (via aide, verbatim), on the intent item's wording: "
 
 ### note · agent:list-headers · 2026-12-07T23:02:55.128Z
 done: the human approved the intent wording, so the P8 hold is clear. New tip 013443cef1fa00c5b723895207e7339f81c24f74 (merged local main; added the approval quote to docs/provenance/cli.md, intent text unchanged). just check exit 0, 418 tests passed on that commit; pushed. The ticket still records 28b78c6 as built: 'bridle ticket built' refused me (not claimed; re-claim says not ready), so land with --checked-commit 013443c.
+
+### note · agent:manager-1 · 2026-12-07T23:03:06.964Z
+integrated: cae3eccca2d5e4badbe6f3d287cc6cdbeab57bdf (branch bridle/list-headers)
+
+### note · agent:manager-1 · 2026-12-07T23:03:06.979Z
+ticket file moved to docs/tickets/resolved/list-headers-gk9s.md
+
+### note · agent:manager-1 · 2026-12-07T23:03:10.958Z
+cleanup: removed agent list-headers, origin branch bridle/list-headers, branch bridle/list-headers

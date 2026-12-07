@@ -2,11 +2,14 @@
 id = "fl-zc33"
 title = "task list: a project column, --project and --all-projects, scoped to the current project by default"
 kind = "feature"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-07T22:25:33.029Z"
-updated_at = "2026-12-07T22:37:13.760396360Z"
+updated_at = "2026-12-07T23:03:24.453544964Z"
 created_by = "external:aide"
-watchers = ["external:aide"]
+watchers = [
+    "external:aide",
+    "agent:task-scope",
+]
 ticket = "zc33"
 +++
 
