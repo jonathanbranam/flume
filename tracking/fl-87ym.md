@@ -2,9 +2,9 @@
 id = "fl-87ym"
 title = "Workspace and project overlays (workflow.md, project.md) are not found when flume runs outside the tasks repo"
 kind = "bug"
-state = "open"
+state = "planned"
 created_at = "2026-12-07T18:35:18.104Z"
-updated_at = "2026-12-07T18:38:57.987021877Z"
+updated_at = "2026-12-07T18:45:25.323369217Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "87ym"
