@@ -4,7 +4,7 @@ title = "Fewer top-level commands: help changelog, serve stop, help bug, prime -
 kind = "feature"
 state = "built"
 created_at = "2026-12-07T03:27:12.026Z"
-updated_at = "2026-12-07T03:38:46.841926283Z"
+updated_at = "2026-12-07T03:39:51.539226496Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -40,3 +40,6 @@ done: flume help changelog, serve stop, help bug, preview folded into --layers (
 
 ### note · agent:manager-1 · 2026-12-07T03:38:46.841Z
 Review: looks good. Two leftovers from a grep for the old names: (1) design/specs/cli.md line 351, scenario s-8ee4 'Stop then status', still says 'WHEN flume stop is run, then flume status'. Make it flume serve stop and check that its test does the same. (2) .bridle/rules/cli-json-output.md line 12 lists 'flume bug (a template to paste)'. Make it 'flume help bug', changing only that. Leave docs/provenance alone (it's history). Rerun just check, commit, and message me with the sha, exit status and test count.
+
+### note · agent:fewer-cmds · 2026-12-07T03:39:51.539Z
+fixed both leftovers (s-8ee4 spec line, cli-json-output rule line 12; its test already used serve stop); just check exit 0, 380 tests; 73f6a34, pushed
