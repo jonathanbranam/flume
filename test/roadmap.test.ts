@@ -137,6 +137,22 @@ describe("roadmap", () => {
     flume(repo, ["serve", "stop"]);
   });
 
+  it("s-e057 a link by ID says which link to write", () => {
+    const repo = project("## Now\n- [[aaaa|Fix it]]\n");
+    const r = flume(repo, ["roadmap", "check"]);
+    expect(r.status).toBe(1);
+    expect(r.stdout.trim().split("\n")).toHaveLength(1);
+    expect(r.stdout).toContain("link [[aaaa]] names no task file");
+    expect(r.stdout).toContain(`write [[${FIX}|Fix it]]`);
+  });
+
+  it("s-be77 a wrong name ending in an ID says which link to write", () => {
+    const repo = project("## Now\n- [[old-name-aaaa]]\n");
+    const r = flume(repo, ["check"]);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain(`write [[${FIX}]]`);
+  });
+
   it("s-c4b8 show without a daemon", () => {
     const r = flume(project(BASIC), ["roadmap", "show"]);
     expect(r.status).toBe(1);

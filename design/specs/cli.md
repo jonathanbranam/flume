@@ -516,6 +516,15 @@ When flume task new is run with a title, flume SHALL create the task and print i
 - **WHEN** flume task new "Follow up" --blocked-by k7tm --related q3rp --body "Details here" is run
 - **THEN** the new task's task.yaml has blocked_by holding k7tm and related holding q3rp, and its body.md is Details here
 
+### Requirement: Task new gives scripts the name a link uses  {#r-899e}
+When flume task new is run with --json, flume SHALL print one JSON object on standard output holding at least id (the task's ID), name (the task's file name, which a wiki link uses) and path (the task folder).
+
+#### Scenario: New as JSON  {#s-4896}
+*Verification*: **executable**
+- **GIVEN** a daemon running for a project
+- **WHEN** flume task new "Add search" --json is run
+- **THEN** standard output is one JSON object whose name is add-search- followed by its id, and whose path is a folder of that name
+
 ### Requirement: Task commands take --json  {#r-3d7e}
 When any flume task command is given --json, flume SHALL print the daemon's JSON answer (a task object, or a list of task objects for list) to standard output instead of the human-readable form; errors stay on standard error with exit code 1.
 

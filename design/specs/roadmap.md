@@ -43,7 +43,7 @@ When flume roadmap show is run, it SHALL print each section heading followed by 
 - **THEN** an error is printed and the exit code is 1
 
 ### Requirement: Roadmap check validates the roadmap  {#r-62d7}
-When flume roadmap check is run, it SHALL print one line per problem, holding the file path, the line number and a message, and exit 0 when there are none and 1 otherwise; with --json it SHALL print one JSON array with one object per problem, holding path and message, instead of lines, with the same exit codes; it SHALL report a wiki link that names no task file, and a resolved task listed in a section other than Done with no note on its item; it SHALL work without a running daemon; when the roadmap file does not exist it SHALL print an error and exit 1.
+When flume roadmap check is run, it SHALL print one line per problem, holding the file path, the line number and a message, and exit 0 when there are none and 1 otherwise; with --json it SHALL print one JSON array with one object per problem, holding path and message, instead of lines, with the same exit codes; it SHALL report a wiki link that names no task file (when the link is a task's ID, or ends with a hyphen and a task's ID, the message SHALL also give the link to write: that task's file name, with the entry's label kept), and a resolved task listed in a section other than Done with no note on its item; it SHALL work without a running daemon; when the roadmap file does not exist it SHALL print an error and exit 1.
 
 #### Scenario: Clean roadmap  {#s-3d2c}
 *Verification*: **executable**
@@ -56,6 +56,18 @@ When flume roadmap check is run, it SHALL print one line per problem, holding th
 - **GIVEN** a roadmap with an entry linking to no-such-task-zzzz
 - **WHEN** flume roadmap check is run
 - **THEN** one problem line names roadmap.md in the flume root, the line number and no-such-task-zzzz, and the exit code is 1
+
+#### Scenario: Link by ID  {#s-e057}
+*Verification*: **executable**
+- **GIVEN** a task fix-redirect-aaaa and a roadmap with an entry [[aaaa|Fix it]]
+- **WHEN** flume roadmap check is run
+- **THEN** one problem line says [[aaaa]] names no task file and to write [[fix-redirect-aaaa|Fix it]], and the exit code is 1
+
+#### Scenario: Link by a wrong name ending in an ID  {#s-be77}
+*Verification*: **executable**
+- **GIVEN** a task fix-redirect-aaaa and a roadmap with an entry [[old-name-aaaa]]
+- **WHEN** flume check is run
+- **THEN** the problem line for that entry says to write [[fix-redirect-aaaa]], and the exit code is 1
 
 #### Scenario: Resolved task listed as upcoming  {#s-4b70}
 *Verification*: **executable**

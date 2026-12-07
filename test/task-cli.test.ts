@@ -164,6 +164,17 @@ describe("flume task commands", () => {
     flume(repo, ["serve", "stop"]);
   });
 
+  it("s-4896 new as JSON gives the name a link uses", async () => {
+    const repo = await project();
+    const r = flume(repo, ["task", "new", "Add search", "--json"]);
+    expect(r.status).toBe(0);
+    const t = JSON.parse(r.stdout);
+    expect(t.name).toBe(`add-search-${t.id}`);
+    expect(t.path.split("/").pop()).toBe(t.name);
+    expect(existsSync(join(repo, t.path, "task.yaml"))).toBe(true);
+    flume(repo, ["serve", "stop"]);
+  });
+
   it("s-a33e bad parent", async () => {
     const repo = await project();
     const r = flume(repo, ["task", "new", "Child", "--parent", "abcd"]);

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed: a roadmap link written with a task's ID now says which link to write; flume help usage explains the link form, and task --json output (task new too) has name, the file name to link (fl-73y2)
+
 ### Internal
 
 - Internal: docs/release.md shows the Fixed: prefix on the example bullet and says why it stays (release drops the headings); .gitignore ignores .bridle/check.log and .bridle/check.exit (fl-ewyn)

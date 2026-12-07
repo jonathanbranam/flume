@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Problem } from "./check.ts";
 import { rel } from "./layout.ts";
-import { listTaskFiles } from "./store.ts";
+import { listTaskFiles, type TaskEntry } from "./store.ts";
 import { taskObject } from "./update.ts";
 
 /** The roadmap file, relative to the tasks repo; it sits in the flume-root. */
@@ -87,18 +87,27 @@ export function roadmapView(root: string, text: string) {
   }));
 }
 
+/** What to write instead, when a link that names no task file is, or ends with, a task's ID. */
+function linkHint(tasks: TaskEntry[], e: { link: string; label: string | null }): string {
+  const task = tasks.find((t) => e.link === t.nameId || e.link.endsWith(`-${t.nameId}`));
+  if (!task) return "";
+  const label = e.label === null ? "" : `|${e.label}`;
+  return `; write [[${task.stem}${label}]] (a link is the task's file name, not its ID)`;
+}
+
 /** Problems in the roadmap file, empty when the file does not exist. */
 export function checkRoadmap(root: string): Problem[] {
   const text = readRoadmap(root);
   if (text === undefined) return [];
   const problems: Problem[] = [];
+  const tasks = listTaskFiles(root);
   for (const s of roadmapView(root, text)) {
     for (const e of s.entries) {
       const at = `line ${e.line}`;
       if (e.state === null) {
         problems.push({
           path: roadmapPath(root),
-          message: `${at}: link [[${e.link}]] names no task file`,
+          message: `${at}: link [[${e.link}]] names no task file${linkHint(tasks, e)}`,
         });
       } else if (e.state === "resolved" && !isDone(s.heading) && e.note === null) {
         problems.push({

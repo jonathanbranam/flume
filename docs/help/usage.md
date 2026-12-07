@@ -200,6 +200,20 @@ flume roadmap show      # the roadmap with each task's state (needs the daemon)
 flume roadmap check     # links to no task, resolved tasks listed as upcoming
 ```
 
+The roadmap is `roadmap.md` in the flume root, edited by hand. A list item with a wiki link is an
+entry. The link is the task's **file name** (the name of its folder), not its short ID, so that
+Obsidian and GitHub can follow it:
+
+```markdown
+## Now
+
+- [[add-search-k7tm|Search]]      <!-- right -->
+- [[k7tm|Search]]                 <!-- wrong: names no task file -->
+```
+
+`flume task show <id> --json` and `flume task new ... --json` give it in the `name` field, e.g.
+`flume task new "Add search" --json | jq -r .name`.
+
 ## Getting help
 
 `flume --help` lists every command; `flume help` lists these guides (`flume help changelog` prints what changed in each version); `flume help bug` prints a

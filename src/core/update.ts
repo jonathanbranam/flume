@@ -159,6 +159,7 @@ export function taskObject(e: TaskEntry) {
     parent: typeof f.parent === "string" ? f.parent : null,
     blocked_by: list("blocked_by"),
     related: list("related"),
+    name: e.stem,
     path: e.path,
     parts: e.parts,
     body: e.body ?? "",
