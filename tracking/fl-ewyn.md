@@ -2,11 +2,17 @@
 id = "fl-ewyn"
 title = "docs/release.md: keep the Added:/Changed:/Fixed: prefix on CHANGELOG bullets"
 kind = "docs"
-state = "planned"
+state = "built"
 created_at = "2026-12-07T19:19:45.786Z"
-updated_at = "2026-12-07T19:33:55.421832819Z"
+updated_at = "2026-12-07T19:36:57.015065766Z"
 created_by = "external:orchestrator"
-watchers = ["external:orchestrator"]
+watchers = [
+    "external:orchestrator",
+    "agent:prefix-doc",
+]
+branch = "bridle/prefix-doc"
+commit = "c260cc701062b889a1d21cd92bdaf9fd3dbdf8ba"
+summary = "docs/release.md step 2: the example bullet keeps its Fixed: prefix and a line says why (release.js drops the ### headings and copies bullets verbatim, so the prefix keeps the kind). .gitignore ignores .bridle/check.log and .bridle/check.exit. CHANGELOG: the fl-d5cx line now starts Internal:, and this change's line is at the top of ### Internal. No version bump."
 ticket = "ewyn"
 +++
 
@@ -31,3 +37,9 @@ Planned by orchestrator. Two small changes (release.md bullet prefix; .gitignore
 
 ### note · external:orchestrator · 2026-12-07T19:33:55.421Z
 fl-ewyn planned and queued (Haiku, no bump). Brief in the ticket; it now also covers the .gitignore fix for .bridle/check.log and check.exit.
+
+### note · agent:prefix-doc · 2026-12-07T19:36:53.756Z
+built: c260cc701062b889a1d21cd92bdaf9fd3dbdf8ba (branch bridle/prefix-doc)
+
+### note · agent:prefix-doc · 2026-12-07T19:36:53.768Z
+done: fl-ewyn docs/gitignore/CHANGELOG; just check exit 0, 405 tests passed (24 files); commit c260cc701062b889a1d21cd92bdaf9fd3dbdf8ba (main already merged, up to date)

@@ -183,3 +183,4 @@
 {"actor":"agent:manager-1","at":"2026-12-07T19:29:30.872858655Z","from":"built","task":"fl-natq","to":"integrated"}
 {"actor":"external:orchestrator","at":"2026-12-07T19:33:55.388553501Z","from":"open","task":"fl-ewyn","to":"planned"}
 {"actor":"external:orchestrator","at":"2026-12-07T19:33:55.396101904Z","queue":"reprioritized"}
+{"actor":"agent:prefix-doc","at":"2026-12-07T19:36:53.756859761Z","from":"claimed","task":"fl-ewyn","to":"built"}
