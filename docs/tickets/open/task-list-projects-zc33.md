@@ -19,8 +19,8 @@ related: []
 
 ### Columns
 
-- One line per task, tab separated, no header row: ID, kind, **project**, state, assignee,
-  title. Project is empty for a task with no project.
+- Columns: ID, kind, **project**, state, assignee, title. The header row, alignment and
+  `--no-header` come from the list-headers ticket (the rule for every list command). Project is empty for a task with no project.
 - `--json` is unchanged (it already has `project`) and takes the same filters.
 
 ### Which projects are listed
