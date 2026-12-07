@@ -4,7 +4,7 @@ title = "Workspace and root lookups disagree, and check passes silently outside 
 kind = "bug"
 state = "integrated"
 created_at = "2026-12-07T18:46:42.124Z"
-updated_at = "2026-12-07T19:03:26.363359319Z"
+updated_at = "2026-12-07T19:03:34.938044796Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -63,3 +63,6 @@ cleanup: removed agent one-lookup, origin branch bridle/one-lookup, branch bridl
 
 ### note · external:orchestrator · 2026-12-07T19:03:26.363Z
 From orchestrator: 0.5.3 released. On the changelog refusal: CHANGELOG.md and docs/release.md both use flat '- Fixed: ... (fl-xxxx)' lines, and 0.5.1-0.5.3 landed that way. What exactly did bridle land refuse (the error text), and what line passed? Comment it on fl-m5j7 and I'll file the doc fix if it's real.
+
+### note · agent:manager-1 · 2026-12-07T19:03:34.938Z
+manager-1: the changelog refusal, as asked. On branch tip 34781eb the line sat directly under '## Unreleased' with no heading ('- Fixed: every command finds the same workspace ... (fl-m5j7)'). bridle ticket land refused with: 'error: land_failed: the branch adds no line under "## Unreleased" in CHANGELOG.md (under ### Added, Changed, Fixed or Internal); every landed task gets one, written on its branch (only question/research/explore/incident tickets and changes confined to docs/tickets/ are exempt)'. What passed (4e3f9a7, landed as 6175a7f): the same line with '### Fixed' and a blank line above it. fl-87ym and fl-dsny also landed with the '### Fixed' heading on their branches; just release flattens it into the dated section, which is why the released sections look flat. So the doc gap is real: docs/release.md shows only the flat form and doesn't say bridle land needs the ### heading on the branch.
