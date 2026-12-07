@@ -23,8 +23,8 @@ resolved: 2026-12-07T20:04:12Z
   there (P6, plain files are the record).
 - **A helpful error**: when a link names no task file but its text is a task's short ID (or ends
   with one), `roadmap check` (and `check`) says so and prints the link to write, e.g.
-  `flume/roadmap.md: line 3: link [[g8fq]] names no task file; write [[runner-submit-...-g8fq]]
-  (the task's file name), keeping the label`.
+  `flume/roadmap.md: line 3: link [[g8fq]] names no task file; write [[runner-submit-...-g8fq]]`
+  (the task's file name), keeping the label.
 - **Help**: `flume help usage` says the roadmap link is the task's file name, not its short ID,
   with an example and how to get it.
 - **Scripts get the name**: `flume task new --json` prints `{id, name, path}` (`name` is the file
