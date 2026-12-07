@@ -21,10 +21,22 @@ Going to `1.0.0` is the human's call.
 
 1. Bump `version` in `package.json` by the chosen bump (e.g. `0.0.10` to `0.0.11` for a fix), and run
    `npm install --package-lock-only` so `package-lock.json` agrees.
-2. Its `CHANGELOG.md` lines go under `## Unreleased` (bridle's land check requires one). Each is one
-   short user-facing line starting `Added:`, `Changed:` or `Fixed:` and ending with the ticket, e.g.
-   `- Fixed: flume help bug prints the template with front matter (fl-ubb3)`. Specs, tests and internal detail
-   stay out; they live on the ticket and in the commit. At most two lines per change.
+2. Its `CHANGELOG.md` line goes under `## Unreleased`, under a heading for its kind: `### Added`,
+   `### Changed`, `### Fixed` or `### Internal` (bridle's land check requires one line under such a
+   heading). Each is one short user-facing line ending with the ticket, e.g.:
+
+   ```
+   ## Unreleased
+
+   ### Fixed
+
+   - flume help bug prints the template with front matter (fl-ubb3)
+   ```
+
+   Specs, tests and internal detail stay out; they live on the ticket and in the commit. At most two
+   lines per change. Release flattens the headings: `just release` drops the `### ` lines and moves
+   the bullets into the dated `## <version> - <date>` section, so released sections have no
+   subheadings.
 
 `just check` runs `scripts/version-guard.js`. On `main` it fails when `src/`, `base/`, `workflows/` or
 `bin/` changed since the last commit that changed the version in `package.json`. Other branches are
