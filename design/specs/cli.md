@@ -178,7 +178,7 @@ When flume serve is run in a folder (the workspace) that holds a .flume folder (
 - **THEN** the folder .flume holds daemon.json and a .gitignore whose content is *, and git status in the repository lists nothing untracked
 
 ### Requirement: Serve needs init  {#r-1d10}
-When flume serve is run in a folder that has no .flume folder, or in the home folder, flume SHALL print "flume: no flume workspace here: run flume init first" to standard error, exit with code 1, and create nothing. flume serve SHALL NOT accept --root (exit code 2).
+When flume serve is run outside a workspace, flume SHALL print "flume: no flume workspace here: run flume init first" to standard error, exit with code 1, and create nothing. When flume serve is run in a folder inside a workspace that is not the workspace folder, flume SHALL print "flume: run flume serve in the workspace folder: PATH" (PATH is the workspace folder) to standard error, exit with code 1, and create nothing. flume serve SHALL NOT accept --root (exit code 2).
 
 #### Scenario: Serve without init  {#s-1d01}
 *Verification*: **executable**
@@ -191,6 +191,12 @@ When flume serve is run in a folder that has no .flume folder, or in the home fo
 - **GIVEN** a folder
 - **WHEN** flume serve --root x is run
 - **THEN** the exit code is 2
+
+#### Scenario: Serve inside a workspace  {#s-9b10}
+*Verification*: **executable**
+- **GIVEN** a workspace folder holding a tasks repository and a sibling project repository
+- **WHEN** flume serve is run in the tasks repository, in the project repository or in a subfolder of it
+- **THEN** standard error is exactly the line "flume: run flume serve in the workspace folder: PATH" naming the workspace folder, the exit code is 1, and no .flume folder is made
 
 ### Requirement: Help says agents never start serve  {#r-49f3}
 flume SHALL say, in its top-level help, that the serve command is for the human and that agents never run it; flume serve --help SHALL print the serve usage and the line "Only the human runs flume serve, in its own pane. Agents never start it." and exit with code 0; and a serve usage error SHALL print that same line after its usage message.
@@ -260,6 +266,15 @@ When flume init [--root PATH] [--dir NAME] [--workflow NAME] is run in a folder 
 - **GIVEN** a git repository
 - **WHEN** flume init --force is run in it
 - **THEN** the exit code is 2 and no .flume folder exists
+
+### Requirement: Init does not nest workspaces  {#r-fb5a}
+When flume init is run in a folder that has a workspace in a folder above it, flume SHALL print "flume: already inside the workspace PATH, nothing set up" (PATH is that workspace folder) to standard error, exit with code 1, and create, change and commit nothing, with any options.
+
+#### Scenario: Init inside a workspace  {#s-7e3c}
+*Verification*: **executable**
+- **GIVEN** a workspace folder holding a tasks repository and a sibling project repository
+- **WHEN** flume init, or flume init --root PATH, is run in the tasks repository, in the project repository or in a subfolder of it
+- **THEN** standard error is exactly the line "flume: already inside the workspace PATH, nothing set up" naming the workspace folder, the exit code is 1, no .flume folder is made, and neither repository gains a file or a commit
 
 ### Requirement: Init does not look at projects  {#r-e839}
 When flume init is run, flume SHALL NOT read or check the projects in flume.yaml or look for their folders, and it SHALL NOT accept --clone (an unknown option, exit code 2). It SHALL end by telling the human that flume project clone clones the projects and that flume serve is run in the workspace.

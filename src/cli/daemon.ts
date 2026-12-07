@@ -3,6 +3,7 @@ import { Command } from "@commander-js/extra-typings";
 import { readDir } from "../core/index.ts";
 import {
   daemonUrl,
+  findWorkspace,
   inRepo,
   isWorkspace,
   liveDaemon,
@@ -26,7 +27,8 @@ export async function serve(cwd: string, port: number): Promise<number> {
   // The workspace is the folder serve runs in; its .flume/ holds daemon.json and config.yaml.
   const ws = resolve(cwd);
   if (!isWorkspace(ws)) {
-    err(`flume: ${NO_WORKSPACE}`);
+    const above = findWorkspace(ws);
+    err(`flume: ${above ? `run flume serve in the workspace folder: ${above}` : NO_WORKSPACE}`);
     return 1;
   }
   const running = await liveDaemon(ws);

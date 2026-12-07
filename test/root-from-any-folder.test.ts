@@ -221,3 +221,36 @@ describe("one workspace lookup (fl-m5j7)", () => {
     expect(existsSync(join(env.HOME, ".flume", "config.yaml"))).toBe(false);
   });
 });
+
+describe("no nested workspaces (fl-twyb)", () => {
+  const folders = ["raft-flume", "raft-flume/flume/workspace", "proj", "proj/src"];
+  const state = (ws: string) =>
+    ["raft-flume", "proj"].map((r) => {
+      const d = join(ws, r);
+      return `${git(d, "rev-parse", "HEAD")}${git(d, "status", "--porcelain", "-uall")}`;
+    });
+
+  /** Run `args` in each folder of a workspace: all refuse with `line`, and nothing changes. */
+  function refuses(ws: string, line: string, ...args: string[]): void {
+    const before = state(ws);
+    for (const folder of folders) {
+      const cwd = join(ws, folder);
+      const r = flume(cwd, ...args);
+      expect([r.status, r.stdout, r.stderr], folder).toEqual([1, "", line]);
+      expect(existsSync(join(cwd, ".flume")), folder).toBe(false);
+    }
+    expect(state(ws)).toEqual(before);
+  }
+
+  it("s-7e3c init inside a workspace", () => {
+    const ws = workspace("nest-init");
+    const line = `flume: already inside the workspace ${ws}, nothing set up\n`;
+    refuses(ws, line, "init");
+    refuses(ws, line, "init", "--root", join(ws, "raft-flume"));
+  }, 60_000);
+
+  it("s-9b10 serve inside a workspace", () => {
+    const ws = workspace("nest-serve");
+    refuses(ws, `flume: run flume serve in the workspace folder: ${ws}\n`, "serve");
+  }, 30_000);
+});

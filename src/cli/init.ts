@@ -7,6 +7,7 @@ import {
   commitPaths,
   ensureFlumeDir,
   findProject,
+  findWorkspace,
   hasChanges,
   inRepo,
   readConfigRoot,
@@ -29,6 +30,12 @@ export function init(cwd: string, o: { root?: string; dir?: string; workflow?: s
   // The home folder's .flume is the agent registry, so no lookup would ever find this workspace.
   if (ws === dirname(flumeHome())) {
     err("flume: the home folder cannot be a workspace; run flume init in another folder");
+    return 1;
+  }
+  // A second .flume here would hide the workspace above from everything in this folder (fl-twyb).
+  const above = findWorkspace(dirname(ws));
+  if (above) {
+    err(`flume: already inside the workspace ${above}, nothing set up`);
     return 1;
   }
   const taskRoot = root ?? readConfigRoot(ws) ?? findProject(ws)?.mainCheckout;
