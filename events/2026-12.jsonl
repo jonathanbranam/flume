@@ -189,3 +189,4 @@
 {"actor":"external:aide","at":"2026-12-07T19:56:01.113017572Z","from":"pending","task":"fl-73y2","to":"open"}
 {"actor":"external:orchestrator","at":"2026-12-07T20:01:56.740619788Z","from":"open","task":"fl-73y2","to":"planned"}
 {"actor":"external:orchestrator","at":"2026-12-07T20:01:56.750507559Z","queue":"reprioritized"}
+{"actor":"agent:roadmap-links","at":"2026-12-07T20:03:58.832557320Z","from":"claimed","task":"fl-73y2","to":"built"}
