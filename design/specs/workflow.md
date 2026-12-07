@@ -211,13 +211,13 @@ When flume task next ID prints a plan group that is not complete, flume SHALL pr
 - **THEN** the first prints group 1 followed by guide elements api-conventions and testing, neither with a stage attribute; the JSON guides list has both with their bodies; the third prints a guide_missing element naming testing and exits 0; and the last prints group 2 with no guide element
 
 ### Requirement: Task list shows assignee and filters on it  {#r-f6de}
-When flume task list is run, each task's line SHALL hold the ID, kind, state, assignee (empty when none) and title, in the columns of the cli spec (r-1a8b); --assignee NAME (or human) SHALL keep only tasks with that assignee; and the JSON form of the list SHALL give each task the keys assignee and agent.
+When flume task list is run, each task's line SHALL hold the ID, kind, project (empty when none), state, assignee (empty when none) and title, in the columns of the cli spec (r-1a8b); --assignee NAME (or human) SHALL keep only tasks with that assignee; and the JSON form of the list SHALL give each task the keys assignee and agent.
 
 #### Scenario: Filter by assignee  {#s-4a30}
 *Verification*: **executable**
 - **GIVEN** three tasks, the first assigned to scout, the second assigned to human, the third unassigned
 - **WHEN** flume task list is run with --assignee scout and with --assignee human, then with --phase design
-- **THEN** they list the first task and then the second, each line has five columns, the JSON list has the keys assignee and agent and no key phase, and the last exits with code 2
+- **THEN** they list the first task and then the second, each line of a task with no project holds the ID, kind, state, assignee and title, the JSON list has the keys assignee and agent and no key phase, and the last exits with code 2
 
 ### Requirement: The prime text teaches the workflow  {#r-745b}
 The built-in workflow document SHALL tell the agent to use only flume commands for tasks, say that the human is in control and that flume does not enforce the workflow, describe in order the phases proposal, design, specs, plan and implement, and name the commands flume task claim, flume task show, flume task template, flume task write, flume task next, flume task done, flume task skip, flume task close, flume task assign ID human, flume task comment and flume guide; and it SHALL NOT name any path in the tasks repository.

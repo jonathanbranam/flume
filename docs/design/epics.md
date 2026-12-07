@@ -7,8 +7,9 @@ with the human.
 
 - A task of kind `epic`. Any other task may name one epic as its `parent`; an epic has no parent,
   so there is one level only (task-files spec, r-d671).
-- `flume task list --parent ID` lists an epic's children; `--all` adds the resolved ones and
-  `--json` prints them as JSON, for an agent or a script to loop over.
+- `flume task list --parent ID --all-projects` lists an epic's children (without
+  `--all-projects`, a project's folder shows only that project's); `--all` adds the resolved ones
+  and `--json` prints them as JSON, for an agent or a script to loop over.
 - Closing an epic is refused while any child is open. Nothing else is special: there are no
   phases for any task, and no progress or rollup.
 - The roadmap (`roadmap.md`, roadmap spec) may list any task, epics or not; nothing ties it to
@@ -23,7 +24,8 @@ epic unless all the tickets are resolved. That's basically it for now."
    workflow on any task.
 2. **An epic closes only when all its children are resolved.** Closing an epic with an open child
    is refused and names the open children. There is no automatic way to close them all: close
-   each child separately (an agent or a script loops over `flume task list --parent ID --json`),
+   each child separately (an agent or a script loops over `flume task list --parent ID
+   --all-projects --json`),
    then close the epic.
 3. **An epic's children can be listed, with `--json`.** This exists today (above).
 

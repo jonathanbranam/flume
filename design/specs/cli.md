@@ -568,10 +568,10 @@ Flume SHALL print every list of records as text as a header row naming each colu
 *Verification*: **executable**
 - **GIVEN** a running daemon with an open task of kind bug assigned to scout and titled A, and an open task of kind feature with no assignee and titled B
 - **WHEN** flume task list is run
-- **THEN** the output is a header line ID, KIND, STATE, ASSIGNEE, TITLE and two task lines, with each column starting at the same position on all three lines and no line ending in a space
+- **THEN** the output is a header line ID, KIND, PROJECT, STATE, ASSIGNEE, TITLE and two task lines, with each column starting at the same position on all three lines and no line ending in a space
 
 ### Requirement: Task list prints one line per task  {#r-1a8b}
-When flume task list is run, it SHALL print a list with the columns ID, KIND, STATE, ASSIGNEE and TITLE, one line per task, ordered by created date and then ID, holding the ID, kind, state (open or resolved), assignee (empty when none) and title; it SHALL list open tasks unless --closed (resolved only) or --all (both) is given, and --kind K and --parent ID SHALL keep only matching tasks (more filters: the workflow spec).
+When flume task list is run, it SHALL print a list with the columns ID, KIND, PROJECT, STATE, ASSIGNEE and TITLE, one line per task, ordered by created date and then ID, holding the ID, kind, project (empty when none), state (open or resolved), assignee (empty when none) and title; it SHALL list open tasks unless --closed (resolved only) or --all (both) is given, and --kind K and --parent ID SHALL keep only matching tasks (more filters: the workflow spec; which projects are listed: r-741f).
 
 #### Scenario: Default is open only  {#s-9e76}
 *Verification*: **executable**
@@ -602,6 +602,63 @@ When flume task list is run, it SHALL print a list with the columns ID, KIND, ST
 - **GIVEN** a running daemon with no tasks
 - **WHEN** flume task list and flume task list --no-header are run, then a task is created and both are run again
 - **THEN** with no tasks the first prints the header line alone and the second nothing, with the task the second prints exactly the first's output without its header line, and every exit code is 0
+
+### Requirement: Task list is scoped to the project of the folder  {#r-741f}
+When flume task list is run in the folder of a project named in flume.yaml (the repository of that name in the workspace folder, a folder inside it, or a git worktree of that repository), it SHALL list only that project's tasks, leaving out those of other projects and of no project, and when run elsewhere in the workspace it SHALL list every task; with --project P it SHALL list only project P's tasks from any folder, or, when flume.yaml names no project P, print "flume: no project P in flume.yaml" to standard error, nothing to standard output, and exit with code 1; with --all-projects it SHALL list every task from any folder; --project with --all-projects SHALL exit with code 2; these SHALL combine with the other filters and apply to --json alike; and flume task list --help SHALL state the default.
+
+#### Scenario: In a project's repository  {#s-2cdb}
+*Verification*: **executable**
+- **GIVEN** a running daemon, projects proj and other in flume.yaml, a repository for each in the workspace folder, and an open task of proj, one of other and one of no project
+- **WHEN** flume task list is run in the repository of proj
+- **THEN** exactly the task of proj is listed, with proj in the PROJECT column
+
+#### Scenario: In a folder inside a project's repository  {#s-b94a}
+*Verification*: **executable**
+- **GIVEN** the same workspace and tasks
+- **WHEN** flume task list is run in the folder src of the repository of proj
+- **THEN** exactly the task of proj is listed
+
+#### Scenario: In a git worktree of a project's repository  {#s-243b}
+*Verification*: **executable**
+- **GIVEN** the same workspace and tasks, and a git worktree of the repository of proj elsewhere in the workspace folder, and one inside the repository of other
+- **WHEN** flume task list is run in each worktree
+- **THEN** each lists exactly the task of proj
+
+#### Scenario: Elsewhere in the workspace  {#s-ac4c}
+*Verification*: **executable**
+- **GIVEN** the same workspace and tasks
+- **WHEN** flume task list is run in the workspace folder, in a folder of it that is no project's, and in the tasks repository
+- **THEN** each lists all three tasks, with an empty PROJECT column for the task of no project
+
+#### Scenario: One project from any folder  {#s-1b383}
+*Verification*: **executable**
+- **GIVEN** the same workspace and tasks
+- **WHEN** flume task list --project other is run in the repository of proj and in the workspace folder
+- **THEN** each lists exactly the task of other
+
+#### Scenario: Unknown project  {#s-357e}
+*Verification*: **executable**
+- **GIVEN** the same workspace and tasks
+- **WHEN** flume task list --project nope is run
+- **THEN** it prints "flume: no project nope in flume.yaml" to standard error, nothing to standard output, and exits with code 1
+
+#### Scenario: All projects  {#s-25fa}
+*Verification*: **executable**
+- **GIVEN** the same workspace and tasks
+- **WHEN** flume task list --all-projects is run in the repository of proj, and then with --project proj as well
+- **THEN** the first lists all three tasks and the second exits with code 2 and prints nothing to standard output
+
+#### Scenario: Project scope with the other filters and JSON  {#s-4caa}
+*Verification*: **executable**
+- **GIVEN** the same workspace and tasks, and a resolved task of proj of kind bug
+- **WHEN** flume task list --all --kind bug --json is run in the repository of proj, and flume task list --closed --project other in the workspace folder
+- **THEN** the first is JSON holding exactly the resolved task of proj and the second lists no task
+
+#### Scenario: Help states the default  {#s-9bb9}
+*Verification*: **executable**
+- **GIVEN** any folder
+- **WHEN** flume task list --help is run
+- **THEN** the output names --project and --all-projects and says that in a project's folder only that project's tasks are listed
 
 ### Requirement: Task update changes one field  {#r-6eca}
 When flume task update is run with an ID, a field and a value, flume SHALL set that field in the task's task.yaml and print nothing else; the fields are title, kind, parent, blocked-by and related; for blocked-by and related the value is a comma separated list of IDs, and an empty value clears a field; an unknown field or a value that would break a rule of the task-files spec SHALL be refused with exit code 1 and the file left unchanged.

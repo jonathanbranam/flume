@@ -2,9 +2,12 @@ import { readFileSync } from "node:fs";
 import { Command } from "@commander-js/extra-typings";
 import { historyColumns } from "../core/history.ts";
 import { guideBlocks } from "../core/plan-guides.ts";
+import { type ProjectEntry, readProjects } from "../core/projects.ts";
 import { actorName, isAgent } from "../daemon/actor.ts";
-import { daemonUrl, noDaemon, request } from "../daemon/index.ts";
+import { daemonUrl, findWorkspace, noDaemon, request } from "../daemon/index.ts";
 import { act, Usage } from "./program.ts";
+import { projectOfFolder } from "./project-scope.ts";
+import { taskRootOf } from "./root.ts";
 import { showLayers } from "./show-layers.ts";
 import { readStdin } from "./stdin.ts";
 import { NO_HEADER, printTable } from "./table.ts";
@@ -53,6 +56,7 @@ interface Opts {
   dropped?: string;
   closed?: boolean;
   all?: boolean;
+  allProjects?: boolean;
   assignee?: string;
   text?: string;
   force?: boolean;
@@ -70,6 +74,8 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
     if (o.text !== undefined && o.bodyFile !== undefined)
       throw new Usage("use --text or --body-file, not both");
     if (o.closed && o.all) throw new Usage("use --closed or --all, not both");
+    if (o.allProjects && o.project !== undefined)
+      throw new Usage("use --project or --all-projects, not both");
     if (sub === "skip" && (o.reason ?? "").trim() === "")
       throw new Usage("skip needs --reason TEXT");
     if (sub === "close" && o.dropped !== undefined && o.dropped.trim() === "")
@@ -156,12 +162,27 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       if (o.kind !== undefined) q.set("kind", o.kind);
       if (o.parent !== undefined) q.set("parent", o.parent);
       if (o.assignee !== undefined) q.set("assignee", o.assignee);
-      const list: Task[] = await call("GET", `/api/tasks?${q}`);
+      let list: Task[] = await call("GET", `/api/tasks?${q}`);
+      if (!o.allProjects) {
+        // With FLUME_URL set and no workspace here, the daemon says where its flume.yaml is.
+        const ws = findWorkspace(cwd);
+        const root = ws ? taskRootOf(ws) : (await call("GET", "/api/status")).root;
+        let projects: ProjectEntry[];
+        try {
+          projects = root === undefined ? [] : readProjects(root);
+        } catch (e) {
+          throw new Failure(`flume: ${(e as Error).message}`);
+        }
+        if (o.project !== undefined && !projects.some((p) => p.name === o.project))
+          throw new Failure(`flume: no project ${o.project} in flume.yaml`);
+        const only = o.project ?? (ws ? projectOfFolder(ws, projects, cwd) : undefined);
+        if (only !== undefined) list = list.filter((t) => t.project === only);
+      }
       if (json) out(JSON.stringify(list));
       else
         printTable(
-          ["ID", "KIND", "STATE", "ASSIGNEE", "TITLE"],
-          list.map((t) => [t.id, t.kind, t.state, t.assignee, t.title]),
+          ["ID", "KIND", "PROJECT", "STATE", "ASSIGNEE", "TITLE"],
+          list.map((t) => [t.id, t.kind, t.project ?? "", t.state, t.assignee, t.title]),
           o.header,
         );
     } else if (sub === "history") {
@@ -302,7 +323,13 @@ export function taskCommand(): Command {
     .action(function (id, o) {
       return run(this, "history", [id], o);
     });
-  sub("list", "list tasks: ID, kind, state, assignee, title")
+  sub("list", "list tasks: ID, kind, project, state, assignee, title")
+    .addHelpText(
+      "after",
+      "\nIn a project's folder (its repository, a folder in it, or a git worktree of it) only that\nproject's tasks are listed, not those of other projects or of no project. Elsewhere in the\nworkspace every task is listed.",
+    )
+    .option("--project <p>", "only this project's tasks, from any folder")
+    .option("--all-projects", "every project's tasks, and those of no project, from any folder")
     .option("--closed", "resolved tasks only")
     .option("--all", "open and resolved tasks")
     .option("--kind <k>", "only this kind")

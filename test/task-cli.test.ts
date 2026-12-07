@@ -255,7 +255,7 @@ describe("flume task commands", () => {
     flume(repo, ["task", "close", three.id]);
     const closed = flume(repo, ["task", "list", "--closed"]).stdout;
     expect(closed).toBe(
-      `ID    KIND     STATE     ASSIGNEE  TITLE\n${three.id}  feature  resolved            Three\n`,
+      `ID    KIND     PROJECT  STATE     ASSIGNEE  TITLE\n${three.id}  feature           resolved            Three\n`,
     );
     expect(rowsOf(flume(repo, ["task", "list", "--all"]).stdout)).toHaveLength(3);
     flume(repo, ["serve", "stop"]);
@@ -282,9 +282,12 @@ describe("flume task commands", () => {
     const b = mk(repo, "B");
     flume(repo, ["task", "assign", a.id, "scout"]);
     const lines = flume(repo, ["task", "list"]).stdout.split("\n").slice(0, -1);
-    expect(lines[0]).toBe("ID    KIND     STATE  ASSIGNEE  TITLE");
+    expect(lines[0]).toBe("ID    KIND     PROJECT  STATE  ASSIGNEE  TITLE");
     expect(lines.slice(1).sort()).toEqual(
-      [`${a.id}  bug      open   scout     A`, `${b.id}  feature  open             B`].sort(),
+      [
+        `${a.id}  bug               open   scout     A`,
+        `${b.id}  feature           open             B`,
+      ].sort(),
     );
     flume(repo, ["serve", "stop"]);
   });
@@ -292,7 +295,10 @@ describe("flume task commands", () => {
   it("s-ec3c task list header, no header and empty", async () => {
     const repo = await project();
     const empty = flume(repo, ["task", "list"]);
-    expect([empty.status, empty.stdout]).toEqual([0, "ID  KIND  STATE  ASSIGNEE  TITLE\n"]);
+    expect([empty.status, empty.stdout]).toEqual([
+      0,
+      "ID  KIND  PROJECT  STATE  ASSIGNEE  TITLE\n",
+    ]);
     const bare = flume(repo, ["task", "list", "--no-header"]);
     expect([bare.status, bare.stdout]).toEqual([0, ""]);
     expect(flume(repo, ["task", "list", "--json"]).stdout).toBe("[]\n");

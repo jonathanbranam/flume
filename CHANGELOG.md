@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Changed: task list has a PROJECT column and, in a project's folder, lists only that project's tasks; --project and --all-projects choose from any folder (fl-zc33)
+
 ## 0.6.0 - 2026-12-07
 
 - Changed: list commands print a header row and space-aligned columns instead of tab-separated rows, and take --no-header; parse --json, not the text (fl-gk9s)

@@ -26,7 +26,7 @@ The usual order:
 
 ```sh
 flume task new "Add search" -k feature [--body-file -]   # prints the task ID
-flume task list [--assignee NAME|human]                  # a table: ID, KIND, STATE, ASSIGNEE, TITLE
+flume task list [--assignee NAME|human]                  # a table: ID, KIND, PROJECT, STATE, ASSIGNEE, TITLE
 flume task claim <id>          # take it yourself
 flume task template <part>     # the template to start a part from (nothing when there is none)
 flume task write <id> <part>   # replace a part from stdin, or --file PATH; --remove deletes it
@@ -37,13 +37,18 @@ flume task assign <id> human   # hand the task back to the human
 flume task close <id>          # resolve it as done; close <id> --dropped "why" for not done; reopen reverses it
 ```
 
+In a project's folder (its repo in the workspace, a folder in it, or a git worktree of it) `task
+list` shows only that project's tasks, leaving out other projects' tasks and those with no project;
+elsewhere in the workspace it shows all. `--project <p>` and `--all-projects` choose from any folder.
+
 Other task commands: `task show <id> [part]` (fields and parts, or one part's text), `task update
 <id> <field> <value>` (title, kind, parent, blocked-by, related), `task history <id>` (every change, oldest first). Most take `--json`.
 Every list command (`task list`, `task history`, `agent list`, `project list`, `pack list`, `pack
 install` with no path, `guide`, `workflow install --list`, `roadmap show`) prints a header row and
 aligned columns; `--no-header` drops the header. To parse, use `--json` (with `jq`), not the text
 (`pack install` has none). An epic closes
-only when no child is open (`task list --parent <id>` lists the open ones).
+only when no child is open (`task list --parent <id>
+--all-projects` lists the open ones).
 
 An agent that finds a task held by someone else needs `--force` to take it. Every change is
 committed in the tasks repo and logged in the task's `history.jsonl`.
