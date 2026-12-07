@@ -37,6 +37,8 @@ function put(stem: string, title: string, resolved = ""): string {
 function project(roadmap?: string): string {
   const d = realpathSync(mkdtempSync(join(tmpdir(), "flume-roadmap-")));
   dirs.push(d);
+  mkdirSync(join(d, ".flume"));
+  writeFileSync(join(d, ".flume", "config.yaml"), "root: .\n");
   execFileSync("git", ["init", "-q", "-b", "main"], { cwd: d, env });
   for (const [state, stem, title, extra] of [
     ["open", FIX, "Fix redirect", ""],

@@ -241,6 +241,8 @@ describe("handover notes", () => {
 
   it("s-61f0 check reports bad front matter", () => {
     const repo = temp("flume-ho-check-");
+    mkdirSync(join(repo, ".flume"));
+    writeFileSync(join(repo, ".flume", "config.yaml"), "root: .\n");
     mkdirSync(join(repo, "flume", "tasks"), { recursive: true });
     const put = (name: string, text: string) => {
       mkdirSync(join(repo, "flume", "agents", name), { recursive: true });

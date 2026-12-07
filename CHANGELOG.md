@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed: every command finds the same workspace (the nearest .flume, never the home folder's); outside one, check, roadmap check, --layers and the daemon commands now stop with "no flume workspace here" instead of reading the current folder or another workspace (fl-m5j7)
+
 ## 0.5.2 - 2026-12-07
 
 - Fixed: agent start and restart --new-window open the window in the folder the agent was launched from, not the workspace folder (fl-dsny)

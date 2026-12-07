@@ -33,6 +33,8 @@ const bin = new URL("../bin/flume.js", import.meta.url).pathname;
 let root: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "flume-tasks-"));
+  mkdirSync(join(root, ".flume"));
+  writeFileSync(join(root, ".flume", "config.yaml"), "root: .\n");
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 

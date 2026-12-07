@@ -1,6 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { parseDocument, stringify } from "yaml";
+import { flumeHome } from "../core/agents.ts";
 
 export interface DaemonRecord {
   url: string;
@@ -10,23 +11,31 @@ export interface DaemonRecord {
 
 const DIR = ".flume";
 
-/** The workspace folder that holds a `.flume/daemon.json`, found by walking up from `cwd`; undefined when none. */
+/** The message of every command that needs a workspace and is run outside one (fl-m5j7). */
+export const NO_WORKSPACE = "no flume workspace here: run flume init first";
+
+const real = (p: string) => {
+  try {
+    return realpathSync(p);
+  } catch {
+    return resolve(p);
+  }
+};
+
+/** Whether `ws` can be a workspace: it holds a `.flume/` that is not the home folder's agent registry. */
+export function isWorkspace(ws: string): boolean {
+  const f = join(ws, DIR);
+  return existsSync(f) && real(f) !== real(flumeHome());
+}
+
+/**
+ * The one workspace lookup (fl-m5j7), for every command: the nearest folder at or above `cwd` that
+ * is a workspace; undefined when none.
+ */
 export function findWorkspace(cwd: string): string | undefined {
   let dir = resolve(cwd);
   for (;;) {
-    if (existsSync(join(dir, DIR, "daemon.json"))) return dir;
-    const up = dirname(dir);
-    if (up === dir) return undefined;
-    dir = up;
-  }
-}
-
-/** The nearest folder at or above `cwd` that holds a `.flume/` folder, skipping `skip` (the home registry); undefined when none. */
-export function findFlumeFolder(cwd: string, skip?: string): string | undefined {
-  let dir = resolve(cwd);
-  for (;;) {
-    const f = join(dir, DIR);
-    if (existsSync(f) && f !== skip) return dir;
+    if (isWorkspace(dir)) return dir;
     const up = dirname(dir);
     if (up === dir) return undefined;
     dir = up;
@@ -126,15 +135,4 @@ export function writeRecord(ws: string, rec: DaemonRecord): void {
 /** Remove the record, only when it is still ours. */
 export function removeRecord(ws: string, pid: number): void {
   if (readRecord(ws)?.pid === pid) rmSync(join(ws, DIR, "daemon.json"), { force: true });
-}
-
-/** The workspace folder holding a `.flume/` (made by `flume init`), found by walking up from `cwd`. */
-export function findInitialized(cwd: string): string | undefined {
-  let dir = resolve(cwd);
-  for (;;) {
-    if (existsSync(join(dir, DIR))) return dir;
-    const up = dirname(dir);
-    if (up === dir) return undefined;
-    dir = up;
-  }
 }

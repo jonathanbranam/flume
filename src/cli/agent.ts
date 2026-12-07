@@ -6,7 +6,6 @@ import {
   agentsDir,
   clearLauncher,
   type Entry,
-  flumeHome,
   isRunning,
   readEntry,
   setLauncher,
@@ -24,7 +23,13 @@ import { AGENT_NAME_RE } from "../core/handover.ts";
 import { xmlBlock, xmlOpen, xmlText } from "../core/prime.ts";
 import { paneName, shq, tmux } from "../core/tmux.ts";
 import { daemonMismatch } from "../daemon/client.ts";
-import { daemonUrl, findFlumeFolder, request } from "../daemon/index.ts";
+import {
+  daemonUrl,
+  findWorkspace,
+  NO_WORKSPACE,
+  outsideWorkspace,
+  request,
+} from "../daemon/index.ts";
 import { remoteControlOn } from "../daemon/record.ts";
 import { handoverCommand } from "./handover.ts";
 import { act, outcome, Usage } from "./program.ts";
@@ -241,7 +246,7 @@ async function primeText(name: string, project: string, role: string): Promise<P
       const why = r.body?.error ?? `request failed (${r.status})`;
       after.push(xmlBlock("workflow_missing", {}, `The workflow text is missing: ${why}`));
     } else {
-      const ws = findFlumeFolder(process.cwd(), flumeHome());
+      const ws = findWorkspace(process.cwd());
       if (ws) after.push(xmlBlock("server_not_running", {}, serverNotRunning(ws)));
       else after.push(xmlBlock("flume_not_set_up", {}, NOT_SET_UP));
     }
@@ -276,7 +281,7 @@ async function pickUpHandover(name: string): Promise<string | undefined> {
     : undefined;
   if (r?.status === 200) return r.body.previous_read ? undefined : r.body.note.body.trimEnd();
   if (!r) {
-    if (findFlumeFolder(process.cwd(), flumeHome()))
+    if (findWorkspace(process.cwd()))
       process.stderr.write(
         "flume: the flume server is not running; a handover note may be waiting (flume agent handover show)\n",
       );
@@ -365,7 +370,9 @@ export async function guide(
   const url = daemonUrl(process.cwd());
   if (!url) {
     process.stderr.write(
-      "flume: the flume server is not running. Ask the human to start it: flume serve (in its own pane).\n",
+      outsideWorkspace(process.cwd())
+        ? `flume: ${NO_WORKSPACE}\n`
+        : "flume: the flume server is not running. Ask the human to start it: flume serve (in its own pane).\n",
     );
     return 1;
   }
@@ -506,7 +513,7 @@ export async function agent(args: string[]): Promise<number> {
     (a) => a === "--remote-control" || a.startsWith("--remote-control="),
   );
   const rc =
-    !humanRc && remoteControlOn(findFlumeFolder(process.cwd(), flumeHome()))
+    !humanRc && remoteControlOn(findWorkspace(process.cwd()))
       ? ["--remote-control", project ? `${name}-${project}` : name]
       : [];
   const claudeArgs = [

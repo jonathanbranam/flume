@@ -15,6 +15,8 @@ afterAll(() => {
 function repo(files: Record<string, string>): string {
   const d = realpathSync(mkdtempSync(join(tmpdir(), "flume-layers-")));
   dirs.push(d);
+  mkdirSync(join(d, ".flume"));
+  writeFileSync(join(d, ".flume", "config.yaml"), "root: .\n");
   execFileSync("git", ["init", "-q", "-b", "main"], { cwd: d, env });
   for (const [rel, text] of Object.entries(files)) {
     const f = join(d, "flume", rel);

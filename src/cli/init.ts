@@ -1,6 +1,7 @@
 import { existsSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { Command } from "@commander-js/extra-typings";
+import { flumeHome } from "../core/agents.ts";
 import { DEFAULT_DIR, FLUME_YAML, readDir, validDir } from "../core/index.ts";
 import {
   commitPaths,
@@ -25,6 +26,11 @@ export function init(cwd: string, o: { root?: string; dir?: string; workflow?: s
   const { workflow } = o;
   if (workflow !== undefined) checkWorkflowName(workflow);
   const ws = resolve(cwd);
+  // The home folder's .flume is the agent registry, so no lookup would ever find this workspace.
+  if (ws === dirname(flumeHome())) {
+    err("flume: the home folder cannot be a workspace; run flume init in another folder");
+    return 1;
+  }
   const taskRoot = root ?? readConfigRoot(ws) ?? findProject(ws)?.mainCheckout;
   if (!taskRoot) {
     err("flume: no task root: run flume init --root PATH, or run it inside a git repository");

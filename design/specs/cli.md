@@ -58,7 +58,7 @@ When flume help is run with no argument, flume SHALL print the list of help topi
 - **THEN** standard output lists the help command, mentions flume help setup before the command list, and the exit code is 0
 
 ### Requirement: The CLI finds the daemon by walking up  {#r-656f}
-When a command needs the daemon, flume SHALL use the address in the FLUME_URL environment variable if set, and otherwise the address in the nearest file .flume/daemon.json found in the current folder or any folder above it (the workspace of that daemon).
+When a command needs the daemon, flume SHALL use the address in the FLUME_URL environment variable if set, and otherwise the address in the file .flume/daemon.json of the workspace (the requirement "Every command finds the same workspace"); it SHALL NOT use the daemon of a workspace further up.
 
 #### Scenario: From a folder inside the workspace  {#s-bdbc}
 *Verification*: **executable**
@@ -72,8 +72,29 @@ When a command needs the daemon, flume SHALL use the address in the FLUME_URL en
 - **WHEN** flume status is run in a folder outside the workspace
 - **THEN** it prints the daemon's address and exits with code 0
 
+### Requirement: Every command finds the same workspace  {#r-dd10}
+The workspace of a folder is the nearest folder at or above it that holds a .flume folder, where the home folder's own .flume (the agent registry) never counts. Every command and the daemon SHALL use that workspace; its task root is the root in its .flume/config.yaml, else the main checkout of the git repository it is in, and the flume root is the folder that the dir of the task root's flume.yaml names. When a command that needs a workspace (flume check, roadmap check and show, prime, guide and task template with --layers, guide, task, project, pack, workflow install, status, serve, serve stop, agent start, stop, restart and handover) is run outside one, with FLUME_URL unset for a command that asks the daemon, flume SHALL print "flume: no flume workspace here: run flume init first" to standard error, nothing to standard output, exit with code 1, and read no files of the current folder in its place. When flume init is run in the home folder, flume SHALL change nothing, say so on standard error and exit with code 1.
+
+#### Scenario: Outside a workspace  {#s-8c42}
+*Verification*: **executable**
+- **GIVEN** a folder under the home folder holding flume.yaml and flume/tasks, with no .flume folder above it but the home folder's own, and FLUME_URL unset
+- **WHEN** a command that needs a workspace is run in it, in a subfolder of it or in the home folder
+- **THEN** standard error is exactly the line "flume: no flume workspace here: run flume init first", standard output is empty and the exit code is 1
+
+#### Scenario: A workspace inside a workspace  {#s-9348}
+*Verification*: **executable**
+- **GIVEN** a workspace with a running daemon, holding a second workspace whose flume.yaml says dir: work, with no daemon
+- **WHEN** flume project list, flume check, flume task list and flume status are run in the second workspace
+- **THEN** the first two read the second workspace's task root and its work folder, and the last two report that no daemon is running
+
+#### Scenario: Init in the home folder  {#s-6607}
+*Verification*: **executable**
+- **GIVEN** the home folder
+- **WHEN** flume init --root PATH is run in it
+- **THEN** the exit code is 1, standard error names the home folder and no config.yaml is written in the home folder's .flume
+
 ### Requirement: The flume root is found the same way from any folder  {#r-6728}
-When a command reads the flume root's files itself (flume prime --layers, flume prime --first-prompt --layers, flume guide NAME --layers, flume task template PART --layers, flume check and flume roadmap check), flume SHALL use the task root of the workspace, the same one flume serve uses there: the workspace is the nearest folder at or above the current one that holds a .flume folder (other than the home folder's own), and its task root is the root in its .flume/config.yaml, else the main checkout of the git repository it is in. With no workspace, or none of these in it, flume SHALL use the nearest folder at or above the current one that holds flume.yaml or flume/tasks, else the current folder. When the root named in config.yaml does not exist, flume SHALL print a message naming it to standard error and exit with code 1. Commands that ask the daemon get the daemon's task root wherever in the workspace they are run.
+When a command reads the flume root's files itself (flume prime --layers, flume prime --first-prompt --layers, flume guide NAME --layers, flume task template PART --layers, flume check and flume roadmap check), flume SHALL use the task root of the workspace, the same one flume serve uses there. When the workspace has no task root, flume SHALL say so on standard error and exit with code 1. When the root named in config.yaml does not exist, flume SHALL print a message naming it to standard error and exit with code 1. Commands that ask the daemon get the daemon's task root wherever in the workspace they are run.
 
 #### Scenario: The tasks repo  {#s-6132}
 *Verification*: **executable**
@@ -118,11 +139,11 @@ When a command reads the flume root's files itself (flume prime --layers, flume 
 - **THEN** each prints a message naming that folder to standard error, nothing to standard output, and exits with code 1
 
 ### Requirement: Without a daemon, commands say so  {#r-67a9}
-When a command needs the daemon and none answers, flume SHALL print to standard error exactly these two lines: "flume: the flume daemon is not running for this workspace." and "Ask the human to start it: flume serve (in its own pane)." and exit with code 1. flume SHALL NOT start a daemon itself.
+When a command needs the daemon and none answers, in a workspace or with FLUME_URL set, flume SHALL print to standard error exactly these two lines: "flume: the flume daemon is not running for this workspace." and "Ask the human to start it: flume serve (in its own pane)." and exit with code 1. flume SHALL NOT start a daemon itself.
 
 #### Scenario: Daemon not running  {#s-41e6}
 *Verification*: **executable**
-- **GIVEN** a project with no daemon running and FLUME_URL unset
+- **GIVEN** a workspace with no daemon running and FLUME_URL unset
 - **WHEN** flume task list is run
 - **THEN** standard error is exactly the two lines "flume: the flume daemon is not running for this workspace." and "Ask the human to start it: flume serve (in its own pane).", and the exit code is 1
 
@@ -157,7 +178,7 @@ When flume serve is run in a folder (the workspace) that holds a .flume folder (
 - **THEN** the folder .flume holds daemon.json and a .gitignore whose content is *, and git status in the repository lists nothing untracked
 
 ### Requirement: Serve needs init  {#r-1d10}
-When flume serve is run in a folder that has no .flume folder, flume SHALL print a message to standard error saying no flume workspace is here and to run flume init first, exit with code 1, and create nothing. flume serve SHALL NOT accept --root (exit code 2).
+When flume serve is run in a folder that has no .flume folder, or in the home folder, flume SHALL print "flume: no flume workspace here: run flume init first" to standard error, exit with code 1, and create nothing. flume serve SHALL NOT accept --root (exit code 2).
 
 #### Scenario: Serve without init  {#s-1d01}
 *Verification*: **executable**
@@ -383,7 +404,7 @@ When flume status is run, it SHALL print the daemon's address, the task root and
 
 #### Scenario: Status when stopped  {#s-62cc}
 *Verification*: **executable**
-- **GIVEN** no daemon running
+- **GIVEN** a workspace with no daemon running
 - **WHEN** flume status is run
 - **THEN** it prints not running and exits with code 1
 
@@ -591,7 +612,7 @@ When flume status is run with --json, flume SHALL print one JSON object on stand
 #### Scenario: Status as JSON when stopped  {#s-7007}
 
 *Verification*: **executable**
-- **GIVEN** no daemon running
+- **GIVEN** a workspace with no daemon running
 - **WHEN** flume status --json is run
 - **THEN** standard output is one JSON object with running false and null address and root, and the exit code is 1
 

@@ -32,7 +32,7 @@ When flume roadmap show is run, it SHALL print each section heading followed by 
 
 #### Scenario: Show without a daemon  {#s-c4b8}
 *Verification*: **executable**
-- **GIVEN** no daemon running and a roadmap file
+- **GIVEN** a workspace with no daemon running and a roadmap file
 - **WHEN** flume roadmap show is run
 - **THEN** standard error is the two not-running lines ("flume: the flume daemon is not running for this workspace." and "Ask the human to start it: flume serve (in its own pane).") and the exit code is 1
 

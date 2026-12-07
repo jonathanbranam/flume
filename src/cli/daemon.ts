@@ -1,12 +1,13 @@
-import { existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { Command } from "@commander-js/extra-typings";
 import { readDir } from "../core/index.ts";
 import {
   daemonUrl,
-  findWorkspace,
   inRepo,
+  isWorkspace,
   liveDaemon,
+  NO_WORKSPACE,
+  outsideWorkspace,
   removeRecord,
   request,
   startDaemon,
@@ -24,11 +25,11 @@ const HUMAN_ONLY = "Only the human runs flume serve, in its own pane. Agents nev
 export async function serve(cwd: string, port: number): Promise<number> {
   // The workspace is the folder serve runs in; its .flume/ holds daemon.json and config.yaml.
   const ws = resolve(cwd);
-  if (!existsSync(join(ws, ".flume"))) {
-    err("flume: no flume workspace here; run flume init first");
+  if (!isWorkspace(ws)) {
+    err(`flume: ${NO_WORKSPACE}`);
     return 1;
   }
-  const running = findWorkspace(ws) === ws ? await liveDaemon(ws) : undefined;
+  const running = await liveDaemon(ws);
   if (running) {
     err(`flume: a daemon is already running at ${running.url}`);
     return 1;
@@ -73,6 +74,10 @@ export async function serve(cwd: string, port: number): Promise<number> {
 
 /** `flume status [--json]`: running or not, the address and the root; exit 1 when not running. */
 export async function status(cwd: string, json: boolean): Promise<number> {
+  if (outsideWorkspace(cwd)) {
+    err(`flume: ${NO_WORKSPACE}`);
+    return 1;
+  }
   const d = await liveDaemon(cwd);
   if (json) {
     const j = d
@@ -89,6 +94,10 @@ export async function status(cwd: string, json: boolean): Promise<number> {
 
 /** `flume serve stop`: ask the daemon to exit and wait until it has. */
 export async function stop(cwd: string): Promise<number> {
+  if (outsideWorkspace(cwd)) {
+    err(`flume: ${NO_WORKSPACE}`);
+    return 1;
+  }
   const url = daemonUrl(cwd);
   const r = url ? await request(url, "POST", "/api/stop") : undefined;
   if (!url || !r) {

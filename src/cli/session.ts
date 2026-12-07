@@ -1,14 +1,14 @@
 // `flume agent start | stop | restart` (fl-kwv4): the daemon types into the agent's tmux pane.
 // Off unless the workspace's .flume/config.yaml says `agents: managed`.
 import { Command } from "@commander-js/extra-typings";
-import { flumeHome } from "../core/agents.ts";
 import { AGENT_NAME_RE } from "../core/handover.ts";
 import { paneName } from "../core/tmux.ts";
 import {
   agentsManaged,
   daemonUrl,
-  findFlumeFolder,
-  NOT_RUNNING,
+  findWorkspace,
+  NO_WORKSPACE,
+  noDaemon,
   request,
 } from "../daemon/index.ts";
 import { act, Usage } from "./program.ts";
@@ -34,8 +34,12 @@ async function run(
   if (!name) throw new Usage("no agent name given (use --name <name>) and none in the tmux pane");
   if (!AGENT_NAME_RE.test(name))
     throw new Usage(`agent name '${name}' is not allowed (pattern ${AGENT_NAME_RE.source})`);
-  const ws = findFlumeFolder(process.cwd(), flumeHome());
-  if (!ws || !agentsManaged(ws)) {
+  const ws = findWorkspace(process.cwd());
+  if (!ws) {
+    process.stderr.write(`flume: ${NO_WORKSPACE}\n`);
+    return 1;
+  }
+  if (!agentsManaged(ws)) {
     process.stderr.write(notEnabled(what, name));
     return 1;
   }
@@ -47,7 +51,7 @@ async function run(
       })
     : undefined;
   if (!r) {
-    process.stderr.write(NOT_RUNNING);
+    process.stderr.write(noDaemon(process.cwd()));
     return 1;
   }
   if (r.status !== 200) {

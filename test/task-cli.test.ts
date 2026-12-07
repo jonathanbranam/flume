@@ -99,6 +99,7 @@ const SLOW_SUITE = { timeout: 30_000 };
 describe("flume task commands", SLOW_SUITE, () => {
   it("s-41e6 daemon not running", () => {
     const repo = tempRepo();
+    spawnSync("node", [bin, "init"], { cwd: repo, env });
     const r = flume(repo, ["task", "list"]);
     expect(r.status).toBe(1);
     expect(r.stderr).toBe(
@@ -444,6 +445,7 @@ describe("flume task commands", SLOW_SUITE, () => {
 describe("flume check as JSON", SLOW_SUITE, () => {
   it("s-938a check as JSON with no problems", () => {
     const repo = tempRepo();
+    mkdirSync(join(repo, ".flume"));
     mkdirSync(join(repo, "flume/tasks"), { recursive: true });
     const r = flume(repo, ["check", "--json"]);
     expect(r.status).toBe(0);
@@ -453,6 +455,7 @@ describe("flume check as JSON", SLOW_SUITE, () => {
 
   it("s-2e9d check as JSON with a problem", () => {
     const repo = tempRepo();
+    mkdirSync(join(repo, ".flume"));
     mkdirSync(join(repo, "flume/tasks/hello-aaaa"), { recursive: true });
     // The folder name ends in aaaa but the id in its task.yaml is bbbb.
     writeFileSync(

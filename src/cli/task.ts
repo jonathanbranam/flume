@@ -3,7 +3,7 @@ import { Command } from "@commander-js/extra-typings";
 import { formatHistory } from "../core/history.ts";
 import { guideBlocks } from "../core/plan-guides.ts";
 import { actorName, isAgent } from "../daemon/actor.ts";
-import { daemonUrl, NOT_RUNNING, request } from "../daemon/index.ts";
+import { daemonUrl, noDaemon, request } from "../daemon/index.ts";
 import { act, Usage } from "./program.ts";
 import { showLayers } from "./show-layers.ts";
 
@@ -94,7 +94,7 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
     const url = daemonUrl(cwd);
     const call = async (method: string, path: string, payload?: unknown) => {
       const r = url ? await request(url, method, path, payload) : undefined;
-      if (!r) throw new Failure(NOT_RUNNING.trimEnd());
+      if (!r) throw new Failure(noDaemon(cwd).trimEnd());
       if (r.status >= 400)
         throw new Failure(`flume: ${r.body?.error ?? `request failed (${r.status})`}`);
       return r.body;

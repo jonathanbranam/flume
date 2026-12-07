@@ -1,6 +1,6 @@
 // fl-87ym: the documented layout, where the current folder is not the flume root.
 import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -155,4 +155,69 @@ describe("the flume root from any folder of the workspace", () => {
       expect(r.stderr).toContain(join(ws, "moved-away"));
     }
   }, 30_000);
+});
+
+const NONE = "flume: no flume workspace here: run flume init first\n";
+
+describe("one workspace lookup (fl-m5j7)", () => {
+  /** A tasks repo that no workspace is around, under a home folder with the agent registry. */
+  function outside(): string {
+    write(env.HOME, { ".flume/agents/.keep": "", "stray/notes/.keep": "" });
+    const d = join(env.HOME, "stray");
+    write(d, { "flume.yaml": "dir: flume\n", "flume/tasks/.keep": "" });
+    return d;
+  }
+
+  it("s-8c42 a command that needs a workspace, run outside one", () => {
+    const d = outside();
+    for (const cwd of [d, join(d, "notes"), env.HOME]) {
+      for (const args of [
+        ["check"],
+        ["check", "--json"],
+        ["roadmap", "check"],
+        ["roadmap", "show"],
+        ["prime", "--layers"],
+        ["guide", "g", "--layers"],
+        ["guide"],
+        ["task", "template", "body", "--layers"],
+        ["task", "list"],
+        ["project", "list"],
+        ["pack", "list"],
+        ["status"],
+        ["serve", "stop"],
+        ["serve"],
+        ["agent", "stop", "--name", "a"],
+        ["agent", "handover", "show", "--name", "a"],
+      ]) {
+        const r = flume(cwd, ...args);
+        const label = `${cwd}: ${args.join(" ")}`;
+        expect([r.status, r.stdout, r.stderr], label).toEqual([1, "", NONE]);
+      }
+    }
+  }, 60_000);
+
+  it("s-9348 the nearest workspace wins, for every command", () => {
+    const outer = join(top, "served");
+    const inner = join(outer, "notes", "inner");
+    write(inner, { ".flume/config.yaml": "root: tasks\n" });
+    repo(join(inner, "tasks"), {
+      "flume.yaml": "dir: work\nprojects:\n  innerproj: {}\n",
+      "work/roadmap.md": "# Now\n\n- [[inner-only-zzzz]]\n",
+    });
+    expect(flume(inner, "project", "list").stdout).toContain("innerproj");
+    expect(flume(inner, "check").stdout).toContain("work/roadmap.md");
+    // The outer workspace's daemon is not the inner one's.
+    const list = flume(inner, "task", "list");
+    expect(list.status).toBe(1);
+    expect(list.stderr).toContain("daemon is not running");
+    expect(flume(inner, "status").stdout).toBe("not running\n");
+  }, 30_000);
+
+  it("s-6607 the home folder is not made a workspace", () => {
+    outside();
+    const r = flume(env.HOME, "init", "--root", join(env.HOME, "stray"));
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("home folder");
+    expect(existsSync(join(env.HOME, ".flume", "config.yaml"))).toBe(false);
+  });
 });

@@ -1,6 +1,6 @@
 import { Command } from "@commander-js/extra-typings";
 import { checkRoadmap, readRoadmap, roadmapPath } from "../core/index.ts";
-import { daemonUrl, NOT_RUNNING, request } from "../daemon/index.ts";
+import { daemonUrl, noDaemon, request } from "../daemon/index.ts";
 import { printProblems } from "./check.ts";
 import { act } from "./program.ts";
 import { findRoot } from "./root.ts";
@@ -27,7 +27,7 @@ async function roadmapRun(cwd: string, sub: "show" | "check", json: boolean): Pr
   const url = daemonUrl(cwd);
   const r = url ? await request(url, "GET", "/api/roadmap") : undefined;
   if (!r) {
-    err(NOT_RUNNING.trimEnd());
+    err(noDaemon(cwd).trimEnd());
     return 1;
   }
   if (r.status >= 400) {

@@ -1,11 +1,21 @@
 import { version } from "../cli/version.ts";
 import { actorName } from "./actor.ts";
-import { readRecord } from "./record.ts";
+import { findWorkspace, NO_WORKSPACE, readRecord } from "./record.ts";
 
 export const NOT_RUNNING =
   "flume: the flume daemon is not running for this workspace.\nAsk the human to start it: flume serve (in its own pane).\n";
 
-/** The daemon address: FLUME_URL if set, else the one in the nearest .flume/daemon.json above `cwd`. */
+/** Whether `cwd` is outside every workspace and no FLUME_URL says where the daemon is. */
+export function outsideWorkspace(cwd: string): boolean {
+  return !process.env.FLUME_URL && findWorkspace(cwd) === undefined;
+}
+
+/** What a command that needs the daemon prints when none answers from `cwd`. */
+export function noDaemon(cwd: string): string {
+  return outsideWorkspace(cwd) ? `flume: ${NO_WORKSPACE}\n` : NOT_RUNNING;
+}
+
+/** The daemon address: FLUME_URL if set, else the one in the daemon.json of the workspace of `cwd`. */
 export function daemonUrl(cwd: string): string | undefined {
   const env = process.env.FLUME_URL;
   if (env) return env.replace(/\/+$/, "");

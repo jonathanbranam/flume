@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { Command, type CommandUnknownOpts } from "@commander-js/extra-typings";
 import { AGENT_NAME_RE, formatHandover, type Handover } from "../core/handover.ts";
-import { daemonUrl, NOT_RUNNING, type Reply, request } from "../daemon/index.ts";
+import { daemonUrl, noDaemon, type Reply, request } from "../daemon/index.ts";
 import { act, Usage } from "./program.ts";
 
 const NOTE = `A handover note carries your work across a restart: the next launch of this agent with no
@@ -35,7 +35,7 @@ async function call(
     ? await request(url, method, `/api/agents/${name}/handover${tail}`, body)
     : undefined;
   if (!r) {
-    process.stderr.write(NOT_RUNNING);
+    process.stderr.write(noDaemon(process.cwd()));
     return undefined;
   }
   if (r.status !== 200) {

@@ -3,7 +3,14 @@ import { join, resolve } from "node:path";
 import { Command, type CommandUnknownOpts } from "@commander-js/extra-typings";
 import { isMap, parseDocument } from "yaml";
 import { FLUME_YAML, isGitUrl, readProjects, repoName, validProjectName } from "../core/index.ts";
-import { cloneRepo, commitPaths, findInitialized, inRepo, originUrl } from "../daemon/index.ts";
+import {
+  cloneRepo,
+  commitPaths,
+  findWorkspace,
+  inRepo,
+  NO_WORKSPACE,
+  originUrl,
+} from "../daemon/index.ts";
 import { init } from "./init.ts";
 import { act, Usage } from "./program.ts";
 import { taskRootOf } from "./root.ts";
@@ -13,8 +20,8 @@ const out = (s: string) => process.stdout.write(`${s}\n`);
 
 /** The workspace folder and the task root for the folder `cwd`, or an error message. */
 export function locate(cwd: string): { ws: string; taskRoot: string } | string {
-  const ws = findInitialized(cwd);
-  if (!ws) return "no flume workspace here: run flume init first";
+  const ws = findWorkspace(cwd);
+  if (!ws) return NO_WORKSPACE;
   const taskRoot = taskRootOf(ws);
   if (!taskRoot || !inRepo(taskRoot)) return "no task root: run flume init --root PATH";
   return { ws, taskRoot };

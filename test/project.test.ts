@@ -272,15 +272,17 @@ describe("flume init and projects", () => {
   });
 
   it("s-a386 check does not report a project without a url", () => {
-    const { tasks } = setup({ backend: { branch: "main" } });
-    const r = flume(tasks, "check");
+    const { ws, tasks } = setup({ backend: { branch: "main" } });
+    flume(ws, "init", "--root", tasks);
+    const r = flume(ws, "check");
     expect(r.status).toBe(0);
     expect(r.stdout).not.toMatch(/backend/);
   });
 
   it("s-7873 check reports a bad project name", () => {
-    const { tasks } = setup({ "a/b": { url: "x" } });
-    const r = flume(tasks, "check");
+    const { ws, tasks } = setup({ "a/b": { url: "x" } });
+    flume(ws, "init", "--root", tasks);
+    const r = flume(ws, "check");
     expect(r.status).toBe(1);
     expect(r.stdout).toMatch(/flume\.yaml.*a\/b/);
   });

@@ -609,6 +609,7 @@ describe("flume serve, status and stop", () => {
 
   it("s-62cc status when stopped", () => {
     const repo = tempRepo();
+    flume(repo, "init");
     const r = flume(repo, "status");
     expect(r.stdout).toContain("not running");
     expect(r.status).toBe(1);
@@ -632,6 +633,7 @@ describe("flume serve, status and stop", () => {
 
   it("s-7007 status as JSON when stopped", () => {
     const repo = tempRepo();
+    flume(repo, "init");
     const r = flume(repo, "status", "--json");
     expect(r.status).toBe(1);
     expect(JSON.parse(r.stdout)).toEqual({ running: false, address: null, root: null });
