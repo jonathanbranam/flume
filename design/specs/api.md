@@ -37,13 +37,13 @@ When a request's Host header is not 127.0.0.1 or localhost with the daemon's por
 - **THEN** the status is 201
 
 ### Requirement: Status reports project and version  {#r-95db}
-When GET /api/status is requested, the daemon SHALL answer 200 with the fields version (the Flume version string) and root (the absolute path of the project root).
+When GET /api/status is requested, the daemon SHALL answer 200 with the fields version (the Flume release number), commit (the git commit, recorded when the daemon started) and root (the absolute path of the project root).
 
 #### Scenario: Status  {#s-b4ce}
 *Verification*: **executable**
 - **GIVEN** a running daemon
 - **WHEN** GET /api/status is requested
-- **THEN** the status is 200 and the body has a non-empty version and the project root as root
+- **THEN** the status is 200 and the body has a non-empty version and commit and the project root as root
 
 ### Requirement: Create a task  {#r-4b3f}
 When POST /api/tasks is requested with title (required), kind (default feature), project (optional name), parent (optional), blocked_by (optional list of task IDs), related (optional list of task IDs) and body (optional), the daemon SHALL create the task per the task-files spec, with the links in the same task.yaml, and answer 201 with the task object; for an invalid request, including a blocked_by or related entry that names no task, it SHALL answer 400 and write and commit nothing.
@@ -338,3 +338,14 @@ The daemon SHALL answer POST /api/agents/{name}/context with a JSON body holding
 - **WHEN** POST /api/agents/alpha/context is requested with tokens 5, with tokens -1, and for nope with tokens 5, POST /api/agents/Bad/context with tokens 5 and GET /api/agents/alpha/context
 - **THEN** the answers are 200, 400, 404, 400 and 405
 
+
+### Requirement: Every reply names the daemon's version  {#r-23e4}
+
+The daemon SHALL send the header x-flume-version on every reply, holding "<version> (<commit>)" as flume --version prints it, as recorded when the daemon started.
+
+#### Scenario: Version header  {#s-d8b7}
+
+*Verification*: **executable**
+- **GIVEN** a running daemon
+- **WHEN** GET /api/status is requested
+- **THEN** the reply has an x-flume-version header equal to the body's version followed by the commit in parentheses

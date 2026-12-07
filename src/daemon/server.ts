@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { hostname, userInfo } from "node:os";
-import { version } from "../cli/version.ts";
+import { gitCommit, packageVersion, version } from "../cli/version.ts";
 import { touchSeen } from "../core/agents.ts";
 import {
   AGENT_NAME_RE,
@@ -88,6 +88,9 @@ export function startDaemon(opts: {
   onStop?: () => void;
 }): Promise<Daemon> {
   const { root } = opts;
+  // Recorded at start: the code this daemon runs, even if the checkout is updated afterwards.
+  const startCommit = gitCommit();
+  const startVersion = `${packageVersion()} (${startCommit})`;
   const commits = inRepo(root);
   const commit = (id: string, change: string, paths: string[]) =>
     commitAs(`task ${id}: ${change}`, paths);
@@ -234,7 +237,7 @@ export function startDaemon(opts: {
     };
     if (a === "status" && parts.length === 2) {
       allow("GET");
-      return [200, { version: version(), root }];
+      return [200, { version: packageVersion(), commit: startCommit, root }];
     }
     if (a === "check" && parts.length === 2) {
       allow("GET");
@@ -518,6 +521,7 @@ export function startDaemon(opts: {
     const text = JSON.stringify(payload);
     res.writeHead(status, {
       ...(notice ? { "x-flume-notice": notice } : {}),
+      "x-flume-version": startVersion,
       "content-type": "application/json; charset=utf-8",
       "content-length": Buffer.byteLength(text),
     });

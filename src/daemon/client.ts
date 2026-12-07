@@ -1,3 +1,4 @@
+import { version } from "../cli/version.ts";
 import { actorName } from "./actor.ts";
 import { readRecord } from "./record.ts";
 
@@ -9,6 +10,25 @@ export function daemonUrl(cwd: string): string | undefined {
   const env = process.env.FLUME_URL;
   if (env) return env.replace(/\/+$/, "");
   return readRecord(cwd)?.url;
+}
+
+let mismatch: string | undefined;
+let checked = false;
+
+/** The one-line warning when the daemon runs another flume than this CLI; undefined when none seen. */
+export function daemonMismatch(): string | undefined {
+  return mismatch;
+}
+
+/** Compare the daemon's version header with this flume's, once per command (fl-vdds). */
+function checkDaemonVersion(theirs: string | null): void {
+  if (checked || !theirs) return;
+  checked = true;
+  // FLUME_TEST_CLI_VERSION is a test seam: it stands in for this flume's own version.
+  const ours = process.env.FLUME_TEST_CLI_VERSION || version();
+  if (theirs === ours) return;
+  mismatch = `flume: the daemon runs ${theirs} but this flume is ${ours}; restart flume serve (flume stop, then flume serve)`;
+  process.stderr.write(`${mismatch}\n`);
 }
 
 export interface Reply {
@@ -37,6 +57,7 @@ export async function request(
     // A notice owed to this agent (fl-22rj, e.g. its context is high) arrives as a header.
     const notice = res.headers.get("x-flume-notice");
     if (notice) process.stderr.write(`flume: ${notice}\n`);
+    checkDaemonVersion(res.headers.get("x-flume-version"));
     return { status: res.status, body: await res.json().catch(() => null) };
   } catch {
     return undefined;
@@ -46,10 +67,10 @@ export async function request(
 /** The running daemon's address for `cwd`, verified by asking it; undefined when none answers. */
 export async function liveDaemon(
   cwd: string,
-): Promise<{ url: string; root: string; version: string } | undefined> {
+): Promise<{ url: string; root: string; version: string; commit: string } | undefined> {
   const url = daemonUrl(cwd);
   if (!url) return undefined;
   const r = await request(url, "GET", "/api/status");
   if (r?.status !== 200) return undefined;
-  return { url, root: r.body.root, version: r.body.version };
+  return { url, root: r.body.root, version: r.body.version, commit: r.body.commit };
 }

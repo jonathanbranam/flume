@@ -11,7 +11,7 @@ export function packageVersion(): string {
 }
 
 /** The git commit of the checkout flume runs from, or "unknown" outside a git checkout. */
-function gitCommit(): string {
+export function gitCommit(): string {
   try {
     return execFileSync("git", ["rev-parse", "--short=12", "HEAD"], {
       cwd: root,

@@ -32,7 +32,7 @@ The release is the version number of the checkout. The commit is the short git c
 
 ### Requirement: bug report template  {#r-4221}
 
-When the user runs "flume bug", flume SHALL print a bug-report template to standard output and exit with code 0. The template SHALL begin with a front matter block between two lines of three dashes, with the fields title, kind, status, filed_with, task, found_in and fixed_in, in that order; found_in SHALL hold the release number that "flume --version" prints. The template SHALL have empty sections for the command run, the expected behaviour and the actual behaviour, and SHALL NOT contain a version line. After the template, flume SHALL print a note that the project filing the issue owns its copy of the template and how to keep it up to date; "flume bug --help" SHALL print the same note.
+When the user runs "flume bug", flume SHALL print a bug-report template to standard output and exit with code 0. The template SHALL begin with a front matter block between two lines of three dashes, with the fields title, kind, status, filed_with, task, found_in and fixed_in, in that order; found_in SHALL hold the release number that "flume --version" prints. When a daemon answers, a field daemon, holding the daemon's "<version> (<commit>)", SHALL come right after found_in. The template SHALL have empty sections for the command run, the expected behaviour and the actual behaviour, and SHALL NOT contain a version line. After the template, flume SHALL print a note that the project filing the issue owns its copy of the template and how to keep it up to date; "flume bug --help" SHALL print the same note.
 
 #### Scenario: template has the front matter  {#s-4e20}
 
@@ -45,6 +45,14 @@ When the user runs "flume bug", flume SHALL print a bug-report template to stand
 - **AND** the field filed_with is flume
 - **AND** the field found_in is the release number that flume --version prints
 - **AND** the exit code is 0
+
+#### Scenario: template names the daemon  {#s-9773}
+
+*Verification*: **executable**
+
+- **GIVEN** a daemon running
+- **WHEN** the user runs flume with the argument bug
+- **THEN** the field daemon comes right after found_in and holds the daemon's version and commit
 
 #### Scenario: template has no version line  {#s-d061}
 

@@ -334,7 +334,7 @@ When flume serve is run in a workspace folder whose .flume/daemon.json names a r
 - **THEN** the exit code is 1 and standard error names the first daemon's address
 
 ### Requirement: Status reports whether the daemon runs  {#r-4ebf}
-When flume status is run, it SHALL print the daemon's address and the task root and exit with code 0 if the daemon answers, and otherwise print "not running" and exit with code 1.
+When flume status is run, it SHALL print the daemon's address, the task root and the daemon's version and commit (as a line version <version> (<commit>)) and exit with code 0 if the daemon answers, and otherwise print "not running" and exit with code 1.
 
 #### Scenario: Status when stopped  {#s-62cc}
 *Verification*: **executable**
@@ -527,14 +527,21 @@ When flume check is run, it SHALL also report each guide file (workspace/guides/
 
 ### Requirement: Status takes --json  {#r-9bef}
 
-When flume status is run with --json, flume SHALL print one JSON object on standard output with the keys running (true or false), address and root, and exit with the same code as without --json.
+When flume status is run with --json, flume SHALL print one JSON object on standard output with the keys running (true or false), address, root, version and commit, and exit with the same code as without --json.
 
 #### Scenario: Status as JSON when running  {#s-458a}
 
 *Verification*: **executable**
 - **GIVEN** a daemon running in a workspace
 - **WHEN** flume status --json is run
-- **THEN** standard output is one JSON object with running true, the daemon's address and the task root, and the exit code is 0
+- **THEN** standard output is one JSON object with running true, the daemon's address, the task root, and the daemon's version and commit, and the exit code is 0
+
+#### Scenario: Status shows the daemon version  {#s-7f95}
+
+*Verification*: **executable**
+- **GIVEN** a daemon running
+- **WHEN** flume status is run
+- **THEN** standard output has a line starting with version that holds the daemon's version and commit, and the exit code is 0
 
 #### Scenario: Status as JSON when stopped  {#s-7007}
 
@@ -635,3 +642,28 @@ When flume guide NAME or flume prime --role ROLE is run and no layer (base, pack
 - **GIVEN** a running daemon and no guide nope and no role nope in any layer
 - **WHEN** flume guide nope and flume prime --name a --role nope are run
 - **THEN** standard error holds flume: no guide nope and flume: no role nope, standard output is empty and both exit with code 1
+
+### Requirement: A daemon from another flume is warned about  {#r-ae9b}
+
+When a flume command talks to the daemon and the daemon's version or commit differs from the running flume's own, flume SHALL print one line on standard error, "flume: the daemon runs <daemon version> (<commit>) but this flume is <version> (<commit>); restart flume serve (flume stop, then flume serve)", at most once per command, and carry on: standard output and the exit code SHALL be the same as without the warning. The text printed by flume prime and flume agent SHALL also hold the line, in a daemon_version_mismatch element. When the versions match, flume SHALL print no such line.
+
+#### Scenario: Mismatch warns on standard error  {#s-49e9}
+
+*Verification*: **executable**
+- **GIVEN** a daemon running, and a flume whose version differs from the daemon's
+- **WHEN** flume status --json is run
+- **THEN** standard error holds exactly one line starting with "flume: the daemon runs" and ending with "restart flume serve (flume stop, then flume serve)", standard output is one JSON object, and the exit code is 0
+
+#### Scenario: Match prints no warning  {#s-46c5}
+
+*Verification*: **executable**
+- **GIVEN** a daemon started by the same flume that runs the command
+- **WHEN** flume status is run
+- **THEN** standard error is empty
+
+#### Scenario: Prime holds the warning  {#s-4887}
+
+*Verification*: **executable**
+- **GIVEN** a daemon running, and a flume whose version differs from the daemon's
+- **WHEN** flume prime --name alpha is run
+- **THEN** standard output holds a daemon_version_mismatch element with the warning line

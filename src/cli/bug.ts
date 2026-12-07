@@ -1,4 +1,5 @@
 import { Command } from "@commander-js/extra-typings";
+import { liveDaemon } from "../daemon/client.ts";
 import { packageVersion } from "./version.ts";
 
 /**
@@ -14,7 +15,7 @@ export const BUG_NOTE = `About this file: the project that files the issue owns 
 Flume never edits your copy.`;
 
 /** A bug-report template, ready to paste into an email, with its front matter filled in. */
-export function bugTemplate(): string {
+export function bugTemplate(daemon?: string): string {
   return `---
 title: "Bug: <one line>"
 kind: bug                # bug or feature
@@ -22,7 +23,7 @@ status: submitted        # submitted -> fixed -> verified (then delete this file
 filed_with: flume
 task:                    # flume's ticket ID, once flume answers with it
 found_in: ${packageVersion()}
-fixed_in:                # the flume version that fixes it, from flume's CHANGELOG
+${daemon ? `daemon: ${daemon}\n` : ""}fixed_in:                # the flume version that fixes it, from flume's CHANGELOG
 ---
 
 Flume bug report
@@ -46,7 +47,8 @@ export function bugCommand(): Command {
   return new Command("bug")
     .description("print a bug-report template to paste into an email")
     .addHelpText("after", `\n${BUG_NOTE}`)
-    .action(() => {
-      process.stdout.write(`${bugTemplate()}\n${BUG_NOTE}\n`);
+    .action(async () => {
+      const d = await liveDaemon(process.cwd());
+      process.stdout.write(`${bugTemplate(d && `${d.version} (${d.commit})`)}\n${BUG_NOTE}\n`);
     });
 }

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed: flume status shows the daemon's version and commit, and any command warns on stderr when the daemon is from another flume; flume bug adds a daemon field (fl-vdds)
+
 ### Internal
 
 - Internal: fresh IDs for two duplicated packs spec scenarios (fl-pyjm)

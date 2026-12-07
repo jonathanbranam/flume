@@ -23,6 +23,7 @@ import {
 import { AGENT_NAME_RE } from "../core/handover.ts";
 import { xmlBlock, xmlOpen, xmlText } from "../core/prime.ts";
 import { paneName, shq, tmux } from "../core/tmux.ts";
+import { daemonMismatch } from "../daemon/client.ts";
 import { daemonUrl, findFlumeFolder, request } from "../daemon/index.ts";
 import { remoteControlOn } from "../daemon/record.ts";
 import { handoverCommand } from "./handover.ts";
@@ -249,7 +250,12 @@ async function primeText(name: string, project: string, role: string): Promise<P
     workflow: fill(docs.workflow, vars),
     project: fill(docs.project, vars),
   });
-  const parts = [...(body ? [xmlBlock("workflow", {}, body)] : []), ...after];
+  const warn = daemonMismatch();
+  const parts = [
+    ...(body ? [xmlBlock("workflow", {}, body)] : []),
+    ...after,
+    ...(warn ? [xmlBlock("daemon_version_mismatch", {}, warn)] : []),
+  ];
   const root = xmlOpen("flume_prime", { agent: name, project, role });
   return {
     text: `${root}\n\n${identityLines(name, project)}\n\n${parts.join("\n")}\n</flume_prime>\n`,

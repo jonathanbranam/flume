@@ -620,7 +620,13 @@ describe("flume serve, status and stop", () => {
     const r = flume(repo, "status", "--json");
     expect(r.status).toBe(0);
     const j = JSON.parse(r.stdout);
-    expect(j).toEqual({ running: true, address: url, root: expect.any(String) });
+    expect(j).toEqual({
+      running: true,
+      address: url,
+      root: expect.any(String),
+      version: expect.any(String),
+      commit: expect.any(String),
+    });
     expect(flume(repo, "stop").status).toBe(0);
   });
 
@@ -829,5 +835,63 @@ describe("task history", () => {
     await call("POST", `/api/tasks/${t.id}/assign`, { assignee: "scout" });
     expect((await call("PATCH", `/api/tasks/${t.id}`, { kind: "nonsense" })).status).toBe(400);
     expect(lines(t.path)).toHaveLength(2);
+  });
+});
+
+describe("daemon version (fl-vdds)", () => {
+  const cli = (args: string[], extra: Record<string, string> = {}) =>
+    new Promise<{ code: number; out: string; err: string }>((done) =>
+      execFile(
+        "node",
+        [bin, ...args],
+        { cwd: root, env: { ...gitEnv, FLUME_URL: d?.url, ...extra } },
+        (e, out, err) => done({ code: e ? ((e as { code?: number }).code ?? 1) : 0, out, err }),
+      ),
+    );
+  const own = `${JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version}`;
+
+  it("s-7f95 status shows version and commit; --json adds them", async () => {
+    const r = await cli(["status"]);
+    expect(r.code).toBe(0);
+    expect(r.out).toMatch(new RegExp(`^version ${own.replaceAll(".", "\\.")} \\(\\S+\\)$`, "m"));
+    const j = JSON.parse((await cli(["status", "--json"])).out);
+    expect(j.version).toBe(own);
+    expect(j.commit).toBeTruthy();
+  });
+
+  it("s-d8b7 every reply carries x-flume-version", async () => {
+    const res = await fetch(`${d?.url}/api/status`);
+    const b = (await res.json()) as { version: string; commit: string };
+    expect(res.headers.get("x-flume-version")).toBe(`${b.version} (${b.commit})`);
+  });
+
+  it("s-46c5 a matching daemon prints no warning", async () => {
+    expect((await cli(["status"])).err).toBe("");
+  });
+
+  it("s-49e9 a mismatch warns once on stderr; stdout and exit code are unchanged", async () => {
+    const env = { FLUME_TEST_CLI_VERSION: "9.9.9 (abc)" };
+    const r = await cli(["status", "--json"], env);
+    expect(r.code).toBe(0);
+    expect(JSON.parse(r.out).running).toBe(true);
+    const lines = r.err.trimEnd().split("\n");
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(
+      /^flume: the daemon runs .* but this flume is 9\.9\.9 \(abc\); restart flume serve \(flume stop, then flume serve\)$/,
+    );
+  });
+
+  it("s-4887 prime holds the mismatch warning", async () => {
+    const r = await cli(["prime", "--name", "alpha"], { FLUME_TEST_CLI_VERSION: "9.9.9 (abc)" });
+    expect(r.out).toContain("<daemon_version_mismatch>");
+    expect(r.out).toContain("flume: the daemon runs");
+    expect((await cli(["prime", "--name", "alpha"])).out).not.toContain("daemon_version_mismatch");
+  });
+
+  it("s-9773 bug names the daemon right after found_in", async () => {
+    const r = await cli(["bug"]);
+    const lines = r.out.split("\n");
+    const i = lines.findIndex((l) => l.startsWith("found_in:"));
+    expect(lines[i + 1]).toMatch(new RegExp(`^daemon: ${own.replaceAll(".", "\\.")} \\(\\S+\\)$`));
   });
 });

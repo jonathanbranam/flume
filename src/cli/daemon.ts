@@ -77,11 +77,14 @@ export async function status(cwd: string, json: boolean): Promise<number> {
   const d = await liveDaemon(cwd);
   if (json) {
     const j = d
-      ? { running: true, address: d.url, root: d.root }
+      ? { running: true, address: d.url, root: d.root, version: d.version, commit: d.commit }
       : { running: false, address: null, root: null };
     process.stdout.write(`${JSON.stringify(j)}\n`);
   } else if (!d) process.stdout.write("not running\n");
-  else process.stdout.write(`running at ${d.url}\nroot ${d.root}\n`);
+  else
+    process.stdout.write(
+      `running at ${d.url}\nroot ${d.root}\nversion ${d.version} (${d.commit})\n`,
+    );
   return d ? 0 : 1;
 }
 
