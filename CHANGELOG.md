@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Changed
+## 0.5.0 - 2026-12-07
 
 - Changed: flume stop, flume bug and flume preview are now flume serve stop, flume help bug and --layers on prime, guide and task template; flume help changelog is new (fl-fbg6)
 
