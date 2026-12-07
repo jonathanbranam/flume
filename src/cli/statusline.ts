@@ -7,6 +7,7 @@ import { AGENT_NAME_RE } from "../core/handover.ts";
 import { paneName } from "../core/tmux.ts";
 import { daemonUrl, request } from "../daemon/index.ts";
 import { act } from "./program.ts";
+import { readStdin } from "./stdin.ts";
 
 type J = Record<string, unknown>;
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -45,7 +46,7 @@ export function contextTokens(input: J): number | undefined {
 async function run(): Promise<number> {
   let input: J = {};
   try {
-    input = obj(JSON.parse(readFileSync(0, "utf8")));
+    input = obj(JSON.parse(readStdin()));
   } catch {}
   const name = process.env.AGENT_NAME ?? paneName();
   const tokens = contextTokens(input);

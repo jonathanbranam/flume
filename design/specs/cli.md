@@ -537,6 +537,21 @@ When flume task update is run with an ID, a field and a value, flume SHALL set t
 - **WHEN** flume task update with that task's ID, the field parent and an empty value is run
 - **THEN** task.yaml has no parent field
 
+### Requirement: Standard input is read to its end  {#r-1a30}
+When flume task new, task write, task comment or agent handover write takes its text from standard input, flume SHALL read all of it to the end, waiting for text that has not arrived yet even when standard input does not block, and when standard input cannot be read it SHALL change nothing, print on standard error a message saying it cannot read standard input, with no usage text, and exit with code 1.
+
+#### Scenario: Slow text on a non-blocking pipe  {#s-c4f9}
+*Verification*: **executable**
+- **GIVEN** a daemon running for a project, and standard input that is a non-blocking pipe whose text arrives in two pieces after flume has started
+- **WHEN** flume task new with --body-file - and flume task write are each run many times
+- **THEN** every run exits with code 0 and the stored text is the whole text sent
+
+#### Scenario: Standard input that cannot be read  {#s-c19d}
+*Verification*: **executable**
+- **GIVEN** a daemon running, an open task, and a folder as standard input
+- **WHEN** flume task new with --body-file -, task write, task comment with --body-file - and agent handover write are run
+- **THEN** each exits with code 1, standard error says cannot read standard input and holds no usage text, and the tasks repository has no new commit
+
 ### Requirement: Task comment adds a comment  {#r-52c7}
 When flume task comment is run with an ID and text (as an argument after --text, or from a file with --body-file PATH, where a dash means standard input), flume SHALL add the text as a comment per the task-files spec (appended to comments.md, each comment under a heading ### header), using the actor (AGENT_NAME when set; agent-<first 8 characters of CLAUDE_CODE_SESSION_ID> or agent-unknown when CLAUDECODE is set; see the workflow spec) as the author, and the operating system user name otherwise, and leave task.yaml and body.md unchanged; with neither --text nor --body-file it SHALL exit 2.
 

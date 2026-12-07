@@ -1,4 +1,5 @@
 import type { Command } from "@commander-js/extra-typings";
+import { StdinError } from "./stdin.ts";
 
 /** The exit code of the command that ran; main() reads it after the parse. */
 export const outcome = { code: 0, argv: [] as string[] };
@@ -20,6 +21,11 @@ export async function act(
     outcome.code = await fn();
   } catch (e) {
     if (e instanceof Usage) usageError(cmd, e.message);
+    if (e instanceof StdinError) {
+      process.stderr.write(`flume: ${e.message}\n`);
+      outcome.code = 1;
+      return;
+    }
     throw e;
   }
 }

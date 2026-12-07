@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Reading piped standard input no longer fails now and then with EAGAIN (task new, task write, task comment, agent handover write, statusline); a real read failure is an error with exit 1 and no usage text (fl-ydw3)
+
 ## 0.5.4 - 2026-12-07
 
 - Fixed: flume init inside a workspace now refuses instead of making a nested one, and flume serve there names the workspace folder to run it in (fl-twyb)

@@ -1,8 +1,10 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import {
+  closeSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -499,4 +501,74 @@ describe("flume task history", SLOW_SUITE, () => {
     expect(api).toEqual(j);
     flume(repo, ["serve", "stop"]);
   });
+});
+
+describe("standard input", () => {
+  // Opening process.stdin before flume runs makes the pipe on standard input non-blocking.
+  const nonBlocking = "data:text/javascript,process.stdin;process.stderr.write('ready\\n')";
+
+  /** Runs flume on a non-blocking pipe, sending the text in two late pieces. */
+  const slow = (cwd: string, args: string[], first: string, second: string): Promise<Run> =>
+    new Promise((res) => {
+      const child = spawn("node", ["--import", nonBlocking, bin, ...args], { cwd, env });
+      let stdout = "";
+      let stderr = "";
+      child.stdout.on("data", (d) => {
+        stdout += d;
+      });
+      child.stdin.on("error", () => {});
+      child.stderr.on("data", (d) => {
+        stderr += d;
+      });
+      child.stderr.once("data", () => {
+        setTimeout(() => child.stdin.write(first), 300);
+        setTimeout(() => child.stdin.end(second), 350);
+      });
+      child.on("close", (status) => res({ status, stdout, stderr }));
+    });
+
+  it("s-c4f9 reads slow text from a non-blocking pipe, many times", async () => {
+    const repo = await project();
+    const target = flume(repo, ["task", "new", "Target"]).stdout.trim();
+    const runs = Array.from({ length: 8 }, (_, i) => i);
+    const made = await Promise.all(
+      runs.map((i) =>
+        slow(repo, ["task", "new", `T${i}`, "--body-file", "-"], "first ", `second ${i}\n`),
+      ),
+    );
+    const wrote = await Promise.all(
+      runs.map((i) => slow(repo, ["task", "write", target, `part${i}`], "first ", `second ${i}\n`)),
+    );
+    for (const r of [...made, ...wrote]) expect(r.status, r.stderr).toBe(0);
+    for (const i of runs) {
+      const id = (made[i] as Run).stdout.trim();
+      expect(flume(repo, ["task", "show", id, "body"]).stdout).toBe(`first second ${i}\n`);
+      expect(flume(repo, ["task", "show", target, `part${i}`]).stdout).toBe(`first second ${i}\n`);
+    }
+  }, 60_000);
+
+  it("s-c19d reports unreadable standard input as an error, not a usage error", async () => {
+    const repo = await project();
+    const id = flume(repo, ["task", "new", "Target"]).stdout.trim();
+    const head = git(repo, "rev-parse", "HEAD");
+    const folder = openSync(repo, "r");
+    for (const args of [
+      ["task", "new", "T", "--body-file", "-"],
+      ["task", "write", id, "log"],
+      ["task", "comment", id, "--body-file", "-"],
+      ["agent", "handover", "write", "--name", "alpha"],
+    ]) {
+      const r = spawnSync("node", [bin, ...args], {
+        cwd: repo,
+        env,
+        encoding: "utf8",
+        stdio: [folder, "pipe", "pipe"],
+      });
+      expect(r.status, r.stderr).toBe(1);
+      expect(r.stderr).toContain("cannot read standard input");
+      expect(r.stderr).not.toContain("Usage:");
+    }
+    closeSync(folder);
+    expect(git(repo, "rev-parse", "HEAD")).toBe(head);
+  }, 30_000);
 });

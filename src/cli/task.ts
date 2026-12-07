@@ -6,17 +6,17 @@ import { actorName, isAgent } from "../daemon/actor.ts";
 import { daemonUrl, noDaemon, request } from "../daemon/index.ts";
 import { act, Usage } from "./program.ts";
 import { showLayers } from "./show-layers.ts";
+import { readStdin } from "./stdin.ts";
 
 const err = (s: string) => process.stderr.write(`${s}\n`);
 const out = (s: string) => process.stdout.write(`${s}\n`);
 
 function readText(path: string): string {
+  if (path === "-") return readStdin();
   try {
-    return readFileSync(path === "-" ? 0 : path, "utf8");
+    return readFileSync(path, "utf8");
   } catch (e) {
-    throw new Usage(
-      `cannot read ${path === "-" ? "standard input" : path}: ${(e as Error).message}`,
-    );
+    throw new Usage(`cannot read ${path}: ${(e as Error).message}`);
   }
 }
 

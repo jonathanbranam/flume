@@ -4,6 +4,7 @@ import { Command, type CommandUnknownOpts } from "@commander-js/extra-typings";
 import { AGENT_NAME_RE, formatHandover, type Handover } from "../core/handover.ts";
 import { daemonUrl, noDaemon, type Reply, request } from "../daemon/index.ts";
 import { act, Usage } from "./program.ts";
+import { readStdin, StdinError } from "./stdin.ts";
 
 const NOTE = `A handover note carries your work across a restart: the next launch of this agent with no
 prompt starts with the note. Write it for a reader who remembers nothing. A good note says:
@@ -52,8 +53,9 @@ async function write(o: { name?: string; file?: string; force?: boolean }): Prom
   const from = o.file ?? "-";
   let text: string;
   try {
-    text = readFileSync(from === "-" ? 0 : from, "utf8");
+    text = from === "-" ? readStdin() : readFileSync(from, "utf8");
   } catch (e) {
+    if (e instanceof StdinError) throw e;
     throw new Usage(`cannot read ${from}: ${(e as Error).message}`);
   }
   if (text.trim() === "") throw new Usage("the handover note is empty");
