@@ -1,0 +1,16 @@
+---
+id: fl-fhay
+title: "Intent: workspaces (docs/intent/workspaces.md and its provenance)"
+kind: docs
+created: 2026-12-07
+created_by: external:aide
+repos: [flume]
+changes: []
+specs: []
+blocked_by: []
+related: [fl-87ym, fl-84w9, fl-tf7c, fl-e9dc]
+---
+
+## The ask
+
+Write the workspaces intent, docs/intent/workspaces.md (with docs/provenance/workspaces.md): how a flume workspace is laid out (the workspace folder and its .flume, the flume root repo, project repos beside it, the <project>-flume names), and that every command finds the flume root the same way from any folder in the workspace. Bug fl-87ym got through because nothing stated this. Drafted for the human's review (P8).
