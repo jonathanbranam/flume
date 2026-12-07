@@ -1,5 +1,6 @@
 // Agent session management (fl-kwv4): start, stop and restart agents in tmux panes by typing into
 // them. Only when the workspace's .flume/config.yaml says `agents: managed`.
+import { existsSync } from "node:fs";
 import { type Entry, isRunning, readEntry } from "../core/agents.ts";
 import { readHandover } from "../core/handover.ts";
 import { hasChildren, shq, tmux, tmuxPanes } from "../core/tmux.ts";
@@ -78,10 +79,11 @@ function panesNow() {
 /**
  * The pane to launch in (fl-jhcr): the agent's registered pane, when it is there and at its
  * shell (its own process has no children, so nothing is typed into vim or a dev server). A new
- * window opens only with `newWindow`; otherwise a pane that is gone or busy is explained.
+ * window opens only with `newWindow`; otherwise a pane that is gone or busy is explained. The
+ * window opens in the folder the agent was launched in, else the workspace folder (fl-dsny).
  */
-function launch(name: string, cwd: string, newWindow: boolean): string {
-  const { pane: saved } = known(name);
+function launch(name: string, workspace: string, newWindow: boolean): string {
+  const { pane: saved, folder } = known(name);
   const p = saved ? panesNow().get(saved) : undefined;
   let pane = saved;
   let problem: string | undefined;
@@ -98,6 +100,7 @@ function launch(name: string, cwd: string, newWindow: boolean): string {
     if (why) throw new SessionError(409, `not typing into pane ${pane}: ${why}`);
   } else if (newWindow) {
     // A new window is ours alone, so there is no line to clobber; its shell buffers what we type.
+    const cwd = folder && existsSync(folder) ? folder : workspace;
     const id = tmux(["new-window", "-d", "-P", "-F", "#{pane_id}", "-n", name, "-c", cwd])?.trim();
     if (!id) throw new SessionError(500, "tmux could not open a window");
     pane = id;

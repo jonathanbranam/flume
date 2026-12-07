@@ -107,7 +107,7 @@ flume SHALL parse the arguments for claude by claude's own option rules: an opti
 
 ### Requirement: Registry entry  {#r-a3c0}
 
-flume SHALL store one YAML file per agent name at .flume/agents/<name>.yaml in the home folder, a flat mapping of string values holding name, project (empty when none), role (empty when none), pane, created and last_launch (and last_seen once the daemon has set it), and when "--project" is not given SHALL use the project saved on the entry, and likewise when "--role" is not given SHALL use the role saved on the entry. flume SHALL accept only a name of lowercase letters, digits and dashes that starts with a letter or digit, and SHALL refuse any other name with exit code 2, naming the name and the allowed pattern on standard error, before it reads or writes the registry or runs claude.
+flume SHALL store one YAML file per agent name at .flume/agents/<name>.yaml in the home folder, a flat mapping of string values holding name, project (empty when none), role (empty when none), pane, folder (the folder flume agent was last launched in, as a full path), created and last_launch (and last_seen once the daemon has set it), and when "--project" is not given SHALL use the project saved on the entry, and likewise when "--role" is not given SHALL use the role saved on the entry. flume SHALL accept only a name of lowercase letters, digits and dashes that starts with a letter or digit, and SHALL refuse any other name with exit code 2, naming the name and the allowed pattern on standard error, before it reads or writes the registry or runs claude.
 
 #### Scenario: Project is saved and reused  {#s-a3c1}
 
@@ -124,6 +124,14 @@ flume SHALL store one YAML file per agent name at .flume/agents/<name>.yaml in t
 - **GIVEN** an agent alpha launched once with --role worker
 - **WHEN** the user runs flume agent alpha again without --role
 - **THEN** the entry still holds the role worker, and flume agent show alpha prints role: worker
+
+#### Scenario: The launch folder is saved  {#s-3e24}
+
+*Verification*: **executable**
+
+- **GIVEN** a home folder, claude on the path and a folder repo
+- **WHEN** the user runs flume agent --name alpha in repo
+- **THEN** the entry for alpha holds the folder repo
 
 #### Scenario: Name outside the pattern is refused  {#s-a3c2}
 
@@ -676,7 +684,7 @@ When the user runs flume agent start, stop or restart in a workspace whose .flum
 
 ### Requirement: Start, stop and restart  {#r-5e10}
 
-When management is on, flume agent start --name N SHALL launch the agent by typing "flume agent --name N" (with its saved --project and --role) into the agent's registered pane when that pane is at its shell (its own process has no child processes, so nothing is typed into an editor or a server), and exit 1 when the agent is already running (saying where); flume agent stop --name N SHALL reply at once and exit 1 when the agent is not running, and then, once the agent's current turn has ended (claude no longer shows its esc to interrupt line), type "/exit" into the agent's pane; flume agent restart --name N SHALL likewise reply at once, type "/exit" after the turn ends and, once the pane is back at its shell, type the launch command in that same pane. flume SHALL NOT open a tmux window unless --new-window is given to start or restart: when the registered pane is gone, busy (something runs in it) or has another agent's tag, or the agent has no pane, start (and the launch of a restart) SHALL type nothing, say what it found and what the human can do, and exit 1. Stop and restart of a running agent whose pane is gone or unknown (launched outside tmux) SHALL exit 1 and say so. When the turn has not ended within ten minutes, flume SHALL type nothing. Each prints one line naming the pane and, for stop and restart, saying the action happens after the agent's current turn ends so that an agent acting on itself ends its turn now; with --json one JSON object with the fields name and pane (stop and restart also scheduled, true unless the agent was not running and restart only started it; restart also started and asked, true when it asked the agent for a handover note).
+When management is on, flume agent start --name N SHALL launch the agent by typing "flume agent --name N" (with its saved --project and --role) into the agent's registered pane when that pane is at its shell (its own process has no child processes, so nothing is typed into an editor or a server), and exit 1 when the agent is already running (saying where); flume agent stop --name N SHALL reply at once and exit 1 when the agent is not running, and then, once the agent's current turn has ended (claude no longer shows its esc to interrupt line), type "/exit" into the agent's pane; flume agent restart --name N SHALL likewise reply at once, type "/exit" after the turn ends and, once the pane is back at its shell, type the launch command in that same pane. flume SHALL NOT open a tmux window unless --new-window is given to start or restart: when the registered pane is gone, busy (something runs in it) or has another agent's tag, or the agent has no pane, start (and the launch of a restart) SHALL type nothing, say what it found and what the human can do, and exit 1. A window opened by --new-window SHALL open in the folder saved on the agent's entry, and in the workspace folder when the entry has none or that folder no longer exists. Stop and restart of a running agent whose pane is gone or unknown (launched outside tmux) SHALL exit 1 and say so. When the turn has not ended within ten minutes, flume SHALL type nothing. Each prints one line naming the pane and, for stop and restart, saying the action happens after the agent's current turn ends so that an agent acting on itself ends its turn now; with --json one JSON object with the fields name and pane (stop and restart also scheduled, true unless the agent was not running and restart only started it; restart also started and asked, true when it asked the agent for a handover note).
 
 #### Scenario: Start, stop and restart  {#s-5e11}
 
@@ -721,6 +729,15 @@ When management is on, flume agent start --name N SHALL launch the agent by typi
 - **WHEN** the user runs flume agent start --name beta, and flume agent start --name gamma
 - **THEN** both exit with code 1, standard error says what was found, and nothing is typed and no window is opened
 - **AND** flume agent start --name gamma --new-window exits 0, opens one window and types the launch command into it
+
+#### Scenario: A new window opens in the launch folder  {#s-fea7}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agents alpha, beta and gamma not running, each with a saved pane that is gone: the saved folder of alpha is repo inside the workspace, beta has no saved folder and the saved folder of gamma no longer exists
+- **WHEN** the user runs flume agent start with --new-window for alpha, flume agent restart with --new-window for beta and flume agent start with --new-window for gamma
+- **THEN** the window of alpha opens in repo
+- **AND** the windows of beta and gamma open in the workspace folder
 
 #### Scenario: A pane running an editor after the agent exited  {#s-7920}
 

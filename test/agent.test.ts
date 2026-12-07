@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -291,6 +292,11 @@ describe("flume agent specs", () => {
   it("s-a1c2 name with an equals sign", () => {
     flume(["agent", "--name=alpha"]);
     expect(claudeRuns()[0]).toContain("AGENT_NAME=alpha");
+  });
+
+  it("s-3e24 the launch folder is saved", () => {
+    flume(["agent", "--name", "alpha"]);
+    expect(entry("alpha").folder).toBe(realpathSync(dir));
   });
 
   it("s-a3c2 name outside the pattern is refused", () => {

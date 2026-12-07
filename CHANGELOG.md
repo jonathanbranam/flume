@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed: agent start and restart --new-window open the window in the folder the agent was launched from, not the workspace folder (fl-dsny)
+
 ## 0.5.1 - 2026-12-07
 
 - Fixed: prime --layers, guide --layers, task template --layers, check and roadmap check find the workspace and project overlays from any folder in the workspace, not only inside the tasks repo (fl-87ym)

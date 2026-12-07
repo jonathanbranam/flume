@@ -480,6 +480,7 @@ export async function agent(args: string[]): Promise<number> {
     project,
     role,
     pane,
+    folder: process.cwd(),
     created: old?.created ?? now,
     last_launch: now,
   };

@@ -10,6 +10,8 @@ export interface Entry {
   project: string;
   role: string;
   pane: string;
+  /** The folder `flume agent` was last launched in (fl-dsny); absent on older entries. */
+  folder?: string;
   created: string;
   last_launch: string;
   last_seen?: string;

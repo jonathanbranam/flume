@@ -31,7 +31,7 @@ case "$1" in
   list-panes) cat "${st}/panes" ;;
   capture-pane) cat "${st}/screen" 2>/dev/null ;;
   send-keys) echo "$*" >> "${st}/keys" ;;
-  new-window) echo new-window >> "${st}/keys"; echo %9 ;;
+  new-window) echo new-window >> "${st}/keys"; echo "$*" >> "${st}/windows"; echo %9 ;;
   set-option) echo "$*" >> "${st}/opts" ;;
 esac
 exit 0
@@ -81,7 +81,7 @@ const until = async (f: () => boolean, ms = 2000) => {
 };
 const nap = (ms: number) => new Promise((x) => setTimeout(x, ms));
 /** An agent entry; with `launcher` a pid, it is recorded as the live launcher (pid and start time). */
-const agentEntry = (name: string, pane: string, launcher?: number) => {
+const agentEntry = (name: string, pane: string, launcher?: number, folder?: string) => {
   mkdirSync(join(dir, "home", ".flume", "agents"), { recursive: true });
   writeFileSync(
     join(dir, "home", ".flume", "agents", `${name}.yaml`),
@@ -90,6 +90,7 @@ const agentEntry = (name: string, pane: string, launcher?: number) => {
       project: "",
       role: "",
       pane,
+      ...(folder ? { folder } : {}),
       created: "x",
       last_launch: "x",
       ...(launcher
@@ -193,6 +194,28 @@ describe("agent session management specs", () => {
       "send-keys -t %1 -l flume agent --name alpha",
     ]);
     expect(opened()).toEqual([]);
+  });
+
+  it("s-fea7 a new window opens in the launch folder", async () => {
+    managed(true);
+    await start();
+    panes();
+    const repo = join(ws, "repo");
+    mkdirSync(repo);
+    agentEntry("alpha", "%1", undefined, repo);
+    agentEntry("beta", "%2");
+    agentEntry("gamma", "%3", undefined, join(ws, "removed"));
+    for (const [what, name] of [
+      ["start", "alpha"],
+      ["restart", "beta"],
+      ["start", "gamma"],
+    ] as const)
+      expect((await flume(["agent", what, "--name", name, "--new-window"])).code).toBe(0);
+    const folders = readFileSync(join(dir, "st", "windows"), "utf8")
+      .trim()
+      .split("\n")
+      .map((l) => l.split(" -c ")[1]);
+    expect(folders).toEqual([repo, ws, ws]);
   });
 
   it("s-5e12 start when running, stop when not", async () => {
