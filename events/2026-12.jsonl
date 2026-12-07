@@ -154,3 +154,5 @@
 {"actor":"external:orchestrator","at":"2026-12-07T18:54:31.344087874Z","queue":"reprioritized"}
 {"actor":"external:orchestrator","at":"2026-12-07T18:54:31.353533991Z","queue":"reprioritized"}
 {"actor":"external:orchestrator","at":"2026-12-07T18:54:31.363075266Z","queue":"reprioritized"}
+{"actor":"agent:window-folder","at":"2026-12-07T18:57:03.210282893Z","from":"claimed","task":"fl-dsny","to":"built"}
+{"actor":"agent:manager-1","at":"2026-12-07T18:57:14.423059408Z","from":"built","task":"fl-dsny","to":"integrated"}
