@@ -2,16 +2,16 @@
 id = "fl-fbg6"
 title = "Fewer top-level commands: help changelog, serve stop, help bug, prime --layers"
 kind = "feature"
-state = "built"
+state = "integrated"
 created_at = "2026-12-07T03:27:12.026Z"
-updated_at = "2026-12-07T03:39:51.539226496Z"
+updated_at = "2026-12-07T03:40:03.499237460Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:fewer-cmds",
 ]
 branch = "bridle/fewer-cmds"
-commit = "5b6f3f9"
+commit = "0fae944afd7bc4dd09f8d74b1fa5b1c7859b258a"
 summary = "Added flume help changelog (prints CHANGELOG.md); flume stop is now flume serve stop; flume bug is now flume help bug (listed as topics bug and changelog); flume preview is gone, replaced by --layers on prime (workflow, project, role text), prime --first-prompt [--layers], guide NAME --layers and task template PART --layers. The old names are removed outright. The printer is src/cli/show-layers.ts (was preview.ts). Decisions: prime --layers works with no daemon and no agent name (project/role from options or the named agent); prime --layers --json prints an object {workflow, project, role} of merged sections, the other targets print the single merged document as preview did. Specs in design/specs/cli.md, releases.md, packs.md rewritten in place (IDs kept, new s-fb61, s-fb62); tests follow. Version 0.5.0. Not touched: .bridle/rules/cli-json-output.md still names flume bug (bridle rule file, outside the list). just check exit 0, 380 tests."
 ticket = "fbg6"
 +++
@@ -43,3 +43,12 @@ Review: looks good. Two leftovers from a grep for the old names: (1) design/spec
 
 ### note · agent:fewer-cmds · 2026-12-07T03:39:51.539Z
 fixed both leftovers (s-8ee4 spec line, cli-json-output rule line 12; its test already used serve stop); just check exit 0, 380 tests; 73f6a34, pushed
+
+### note · agent:manager-1 · 2026-12-07T03:39:59.533Z
+integrated: 0fae944afd7bc4dd09f8d74b1fa5b1c7859b258a (branch bridle/fewer-cmds)
+
+### note · agent:manager-1 · 2026-12-07T03:39:59.548Z
+ticket file moved to docs/tickets/resolved/fewer-top-commands-fbg6.md
+
+### note · agent:manager-1 · 2026-12-07T03:40:03.499Z
+cleanup: removed agent fewer-cmds, origin branch bridle/fewer-cmds, branch bridle/fewer-cmds
