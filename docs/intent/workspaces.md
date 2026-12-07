@@ -4,11 +4,17 @@ A workspace is the set of repositories one person works on together with flume, 
 
 This is the layout of a workspace of several repositories, flume's main use. A single repository that holds its own flume files is also used; how it fits is ticket fl-tf7c.
 
-## i-65b3 A workspace is one folder
+## i-65b3 A workspace is one folder, so it is the agents' scope
 
-The workspace is one folder on disk. It holds `.flume/`, flume's local settings (the daemon's address and which repository is the flume root, kept out of git), and the repositories of the workspace beside each other.
+The workspace is one folder on disk. It holds `.flume/`, flume's local settings (the daemon's address and which repository is the flume root, kept out of git), and the repositories of the workspace beside each other. Agents are best launched from the workspace folder and told which project they work on.
 
-Why: one person on one computer (flume.md) needs one place to start from, and machine-local settings must not travel with a clone.
+Why: a Claude Code agent works within the folder it is launched in, and a sandbox may hold it strictly to that folder. With every repository of the workspace inside that one folder, everything the agent may read and edit is in its scope: it finds the repositories by looking around the folder, not by searching the disk, and meets far fewer permission prompts and odd behaviours. This, not the human's convenience, is why flume is strict about the layout. Machine-local settings must not travel with a clone.
+
+## i-b03a The workspace folder is never tracked in git
+
+The workspace folder is not a git repository, and its repositories are not submodules of one. Only the flume root and the projects inside it are git repositories.
+
+Why: tracking the workspace breaks things either way it is done. Submodules check out a bare commit, not a branch, and don't expect their branch to change, while work on a project changes branches all the time (pull requests, worktrees); the parent recording which commit each project is on means nothing for this work. A workspace repository that git-ignores its project folders nests repositories: tools that search up for the enclosing repository get confused, and tools that honour .gitignore (ripgrep, fd, fzf, likely Claude Code) then ignore every file in the projects. (A read-only reference repository is a different case: fl-7gay.)
 
 ## i-7685 The flume root is a repository the workspace names
 
