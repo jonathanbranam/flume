@@ -2,12 +2,9 @@
 
 ## Unreleased
 
-### Fixed
+## 0.5.6 - 2026-12-07
 
 - Fixed: a roadmap link written with a task's ID now says which link to write; flume help usage explains the link form, and task --json output (task new too) has name, the file name to link (fl-73y2)
-
-### Internal
-
 - Internal: docs/release.md shows the Fixed: prefix on the example bullet and says why it stays (release drops the headings); .gitignore ignores .bridle/check.log and .bridle/check.exit (fl-ewyn)
 - Internal: every test suite gets a 30 s timeout from one place (vitest.config.ts) instead of only the task-cli suites, so the CLI and daemon suites no longer time out at 5 s under load (fl-natq)
 - Internal: tests and specs now run every command group from the sibling project repo and the workspace folder in the documented layout, on a shared fixture, and the layout specs point at the root requirement (fl-cdea)
