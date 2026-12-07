@@ -138,6 +138,63 @@ When a command reads the flume root's files itself (flume prime --layers, flume 
 - **WHEN** flume check, flume roadmap check and flume prime --layers are run in the workspace folder
 - **THEN** each prints a message naming that folder to standard error, nothing to standard output, and exits with code 1
 
+### Requirement: Every command group finds the workspace from a sibling repo and the workspace folder  {#r-4222}
+When a command of any group (task, pack, workflow install, project, status, agent handover, agent start and restart, init and serve) is run in a sibling project repository or in the workspace folder, flume SHALL find the same workspace and flume root as it does from the tasks repository, and give the same result for the same change.
+
+#### Scenario: Task commands from the sibling repo and the workspace folder  {#s-caf1}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo inside it, a sibling project repo proj, and a running daemon
+- **WHEN** flume task new "Probe" is run in the sibling project repo, and then flume task list in the workspace folder
+- **THEN** both exit with code 0, the new task's folder is in the flume root of the tasks repo, and the list holds the task's ID
+
+#### Scenario: Pack commands from the sibling repo and the workspace folder  {#s-fa86}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo inside it, a sibling project repo proj, and a local folder holding a pack named cloud with a guide
+- **WHEN** flume pack install with that folder, the path . and --force is run in the sibling project repo, and then flume pack list in the workspace folder
+- **THEN** both exit with code 0, the pack's files are in workspace/packs/cloud of the flume root, and the list holds one line with the layer workspace, the name cloud and the word enabled
+
+#### Scenario: Workflow install from the sibling repo and the workspace folder  {#s-3aa9}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo inside it and a sibling project repo proj
+- **WHEN** flume workflow install light --project proj is run in the sibling project repo, and then flume workflow install light in the workspace folder
+- **THEN** both exit with code 0, projects/proj and workspace of the flume root each hold workflow.md, and the tasks repo has two new commits
+
+#### Scenario: Project commands from the sibling repo and the workspace folder  {#s-9f54}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo inside it and a sibling project repo proj
+- **WHEN** flume project list is run in the sibling project repo, and then flume project add other in the workspace folder
+- **THEN** the list names proj, the add exits with code 0, and the flume.yaml of the tasks repo names other
+
+#### Scenario: Status from the sibling repo and the workspace folder  {#s-689e}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo inside it, a sibling project repo proj, and a running daemon
+- **WHEN** flume status is run in the sibling project repo and in the workspace folder
+- **THEN** both exit with code 0 and print the daemon's address and the tasks repo as the root
+
+#### Scenario: Agent handover from the sibling repo and the workspace folder  {#s-ad79}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo inside it, a sibling project repo proj, and a running daemon
+- **WHEN** a handover note with the text NEXT STEPS is written on standard input for agent a in the sibling project repo, and then flume agent handover show --name a is run in the workspace folder
+- **THEN** both exit with code 0, the note is in agents/a/handover.md of the flume root, and the show prints NEXT STEPS
+
+#### Scenario: Agent start and restart from the sibling repo and the workspace folder  {#s-4d58}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo inside it, with no agents line, and a sibling project repo proj
+- **WHEN** flume agent start --name a and flume agent restart --name a are run in the sibling project repo and in the workspace folder
+- **THEN** each exits with code 1, types nothing into any pane, and its first standard error line is "Sorry, agent session management is not enabled in this workspace."
+
+#### Scenario: Init from the sibling repo and the workspace folder  {#s-6ee0}
+*Verification*: **executable**
+- **GIVEN** a workspace folder holding a tasks repository and a sibling project repository
+- **WHEN** flume init is run in the sibling project repository, and then in the workspace folder
+- **THEN** the first exits with code 1 and says "flume: already inside the workspace PATH, nothing set up" naming the workspace folder, the second exits with code 0, and the tasks repository has no new commit
+
+#### Scenario: Serve from the sibling repo and the workspace folder  {#s-d8ef}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo inside it, a sibling project repo proj, and no daemon running
+- **WHEN** flume serve is run in the sibling project repo, and then in the workspace folder
+- **THEN** the first exits with code 1, standard error is exactly "flume: run flume serve in the workspace folder: PATH" naming the workspace folder, and creates nothing; the second prints an address on its first line and keeps running
+
 ### Requirement: Without a daemon, commands say so  {#r-67a9}
 When a command needs the daemon and none answers, in a workspace or with FLUME_URL set, flume SHALL print to standard error exactly these two lines: "flume: the flume daemon is not running for this workspace." and "Ask the human to start it: flume serve (in its own pane)." and exit with code 1. flume SHALL NOT start a daemon itself.
 

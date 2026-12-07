@@ -2,6 +2,8 @@
 
 flume launches Claude Code as a named agent, keeps a machine-wide registry of agents, and prints the prime text it sends. flume agent and flume prime ask the daemon for the workflow text (with a fallback when none answers), flume guide needs it, and the daemon sets last_seen. flume never starts it. Tickets: fl-macf, fl-xv3z.
 
+Terms: the flume root and the workspace are found from any folder as the cli spec says: see the requirement "The flume root is found the same way from any folder" (r-6728) and "Every command finds the same workspace" (r-dd10) in the cli spec, which cover the sibling project repo, the workspace folder and their subfolders.
+
 Assumptions (recorded on fl-macf and fl-xv3z): the name is given only by --name; the one bare argument is the prompt; exit code 2 is wrong usage, 1 a refusal or failure.
 
 ## Requirements

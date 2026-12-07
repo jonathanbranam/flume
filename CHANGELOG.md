@@ -4,6 +4,7 @@
 
 ### Internal
 
+- Internal: tests and specs now run every command group from the sibling project repo and the workspace folder in the documented layout, on a shared fixture, and the layout specs point at the root requirement (fl-cdea)
 - docs/release.md: CHANGELOG lines go under a ### Added, Changed, Fixed or Internal heading inside Unreleased, with an example; release flattens them (fl-d5cx)
 
 ## 0.5.5 - 2026-12-07

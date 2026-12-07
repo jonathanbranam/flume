@@ -1,6 +1,6 @@
 # Roadmap
 
-The roadmap is one hand-edited Markdown file, roadmap.md in the flume root, that orders the project's work. Flume reads it and checks it; it never writes it. Ticket: fl-s52x.
+The roadmap is one hand-edited Markdown file, roadmap.md in the flume root, that orders the project's work. Where a command finds the flume root from any folder (the sibling project repo, the workspace folder or a subfolder of either) is the requirement "The flume root is found the same way from any folder" (r-6728) and "Every command finds the same workspace" (r-dd10) in the cli spec. Flume reads it and checks it; it never writes it. Ticket: fl-s52x.
 
 Assumptions (recorded on fl-s52x): the brief leaves the file format open, so take the simplest reading. Each heading starts a section (Now, Next, Later and Done are the usual ones, but any heading works). A list item (bulleted or numbered) that holds a wiki link is an entry; the link names a task file by its file name without .md, as in [[slug-id]] or [[slug-id|label]]. The order of sections and items is the plan, and flume does not reorder. Any text on the item after the link is its note. A section headed Done (any letter case) holds finished work; every other section is upcoming. Only epics go on the roadmap in the brief, but this version does not require it (YAGNI). Editing the roadmap through the CLI is not covered.
 

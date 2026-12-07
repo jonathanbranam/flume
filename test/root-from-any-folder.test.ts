@@ -1,39 +1,11 @@
 // fl-87ym: the documented layout, where the current folder is not the flume root.
-import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { type ChildProcess, spawn } from "node:child_process";
+import { existsSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { bin, documentedWorkspace, git, repo, run, sandbox, write } from "./layout-fixture.ts";
 
-const bin = new URL("../bin/flume.js", import.meta.url).pathname;
-const top = realpathSync(mkdtempSync(join(tmpdir(), "flume-anyfolder-")));
-const env = {
-  ...process.env,
-  HOME: join(top, "home"),
-  FLUME_URL: "",
-  AGENT_NAME: "",
-  TMUX: "",
-  TMUX_PANE: "",
-};
-
-function write(root: string, files: Record<string, string>): void {
-  for (const [rel, text] of Object.entries(files)) {
-    const f = join(root, rel);
-    mkdirSync(dirname(f), { recursive: true });
-    writeFileSync(f, text);
-  }
-}
-
-const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, env });
-
-function repo(d: string, files: Record<string, string>): void {
-  write(d, { ".keep": "", ...files });
-  git(d, "init", "-q", "-b", "main");
-  git(d, "config", "user.email", "t@example.com");
-  git(d, "config", "user.name", "t");
-  git(d, "add", "-A");
-  git(d, "commit", "-q", "-m", "fixture");
-}
+const { top, home, env } = sandbox("flume-anyfolder-");
 
 /** A file of one layer for each document: the text it adds says which layer and which document. */
 function overlays(layer: string, mark: string): Record<string, string> {
@@ -49,32 +21,22 @@ function overlays(layer: string, mark: string): Record<string, string> {
   };
 }
 
-/** A workspace in the documented layout: .flume, the tasks repo it names, and a project repo. */
+/** A workspace in the documented layout, with this file's overlays and roadmap in its flume folder. */
 function workspace(name: string): string {
-  const ws = join(top, name);
-  write(ws, { ".flume/config.yaml": "root: raft-flume\n", "notes/.keep": "" });
-  const flume = {
+  return documentedWorkspace(top, name, {
     ...overlays("workspace", "WS"),
     ...overlays("projects/proj", "PROJ"),
     "roadmap.md": "# Now\n\n- [[no-such-task]]\n",
-  };
-  repo(join(ws, "raft-flume"), {
-    "flume.yaml": "dir: flume\nprojects:\n  - name: proj\n",
-    ...Object.fromEntries(Object.entries(flume).map(([k, v]) => [`flume/${k}`, v])),
   });
-  repo(join(ws, "proj"), { "src/.keep": "" });
-  return ws;
 }
 
-const flume = (cwd: string, ...args: string[]) =>
-  spawnSync("node", [bin, ...args], { cwd, encoding: "utf8", env });
+const flume = (cwd: string, ...args: string[]) => run(env, cwd, args);
 
 let served: string;
 let unserved: string;
 let daemon: ChildProcess;
 
 beforeAll(async () => {
-  mkdirSync(env.HOME, { recursive: true });
   served = workspace("served");
   unserved = workspace("unserved");
   daemon = spawn("node", [bin, "serve"], { cwd: served, env, stdio: ["ignore", "pipe", "pipe"] });
@@ -162,15 +124,15 @@ const NONE = "flume: no flume workspace here: run flume init first\n";
 describe("one workspace lookup (fl-m5j7)", () => {
   /** A tasks repo that no workspace is around, under a home folder with the agent registry. */
   function outside(): string {
-    write(env.HOME, { ".flume/agents/.keep": "", "stray/notes/.keep": "" });
-    const d = join(env.HOME, "stray");
+    write(home, { ".flume/agents/.keep": "", "stray/notes/.keep": "" });
+    const d = join(home, "stray");
     write(d, { "flume.yaml": "dir: flume\n", "flume/tasks/.keep": "" });
     return d;
   }
 
   it("s-8c42 a command that needs a workspace, run outside one", () => {
     const d = outside();
-    for (const cwd of [d, join(d, "notes"), env.HOME]) {
+    for (const cwd of [d, join(d, "notes"), home]) {
       for (const args of [
         ["check"],
         ["check", "--json"],
@@ -215,10 +177,10 @@ describe("one workspace lookup (fl-m5j7)", () => {
 
   it("s-6607 the home folder is not made a workspace", () => {
     outside();
-    const r = flume(env.HOME, "init", "--root", join(env.HOME, "stray"));
+    const r = flume(home, "init", "--root", join(home, "stray"));
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("home folder");
-    expect(existsSync(join(env.HOME, ".flume", "config.yaml"))).toBe(false);
+    expect(existsSync(join(home, ".flume", "config.yaml"))).toBe(false);
   });
 });
 

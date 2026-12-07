@@ -2,7 +2,7 @@
 
 A task is a folder holding task.yaml (its fields), body.md (the ask), comments.md (the comments) and, once written, design.md, spec.md and plan.md (see the workflow spec). The folder it sits in is its state. This spec covers the folder layout, the files, the IDs and the check that verifies them. Tickets: fl-47b8, fl-3pfa.
 
-In this spec the flume root is the folder named by the dir key of flume.yaml at the top of the tasks repository (flume, or . for the repository top itself); flume uses flume when there is no flume.yaml. The tasks repository root is called the project root below.
+In this spec the flume root is the folder named by the dir key of flume.yaml at the top of the tasks repository (flume, or . for the repository top itself); flume uses flume when there is no flume.yaml. Where a command finds the flume root and the workspace from any folder (the sibling project repo, the workspace folder or a subfolder of either) is the requirement "The flume root is found the same way from any folder" (r-6728) and "Every command finds the same workspace" (r-dd10) in the cli spec. The tasks repository root is called the project root below.
 
 Assumptions (recorded on fl-47b8 and fl-3pfa): the unit is a task; task folders are tasks (open) and archive/tasks (resolved) in the flume root; tasks of all projects share them; every file with fields is flat YAML; there is no migration, and the old layout (one Markdown file per task with front matter) is not read; slugs are cut to 50 characters; IDs have no project prefix (YAGNI); kinds are feature, bug, chore, docs, research and epic; the task format has no steps or workflow fields yet.
 
