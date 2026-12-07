@@ -196,3 +196,5 @@
 {"actor":"human","at":"2026-12-07T22:25:33.029Z","from":"","task":"fl-zc33","to":"pending"}
 {"actor":"external:aide","at":"2026-12-07T22:25:33.077724237Z","from":"pending","task":"fl-zc33","to":"open"}
 {"actor":"agent:manager-1","at":"2026-12-07T22:25:43.887804967Z","from":"open","task":"fl-sxe7","to":"dropped"}
+{"actor":"human","at":"2026-12-07T22:30:43.659Z","from":"","task":"fl-gk9s","to":"pending"}
+{"actor":"external:aide","at":"2026-12-07T22:30:43.711843305Z","from":"pending","task":"fl-gk9s","to":"open"}

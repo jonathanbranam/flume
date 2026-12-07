@@ -4,7 +4,7 @@ title = "task list: a project column, --project and --all-projects, scoped to th
 kind = "feature"
 state = "open"
 created_at = "2026-12-07T22:25:33.029Z"
-updated_at = "2026-12-07T22:25:33.101778772Z"
+updated_at = "2026-12-07T22:30:43.753777752Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "zc33"
@@ -19,3 +19,6 @@ readied by external:aide
 
 ### note · external:aide · 2026-12-07T22:25:33.101Z
 Readied by the aide on the human's approval, 2026-12-07 (verbatim): "yes, add a --project filter and column; I also think the default should be to list only the tasks from the current project, if it is invoked from within a project folder." Assumptions recorded in Design.
+
+### note · external:aide · 2026-12-07T22:30:43.753Z
+Design edited by the aide: the header row and --no-header now come from fl-gk9s (the human, 2026-12-07: "I think of docker ps ... they all have header rows"). Build fl-zc33's columns after or with fl-gk9s.
