@@ -2,14 +2,22 @@
 id = "fl-87ym"
 title = "Workspace and project overlays (workflow.md, project.md) are not found when flume runs outside the tasks repo"
 kind = "bug"
-state = "claimed"
+state = "built"
 created_at = "2026-12-07T18:35:18.104Z"
-updated_at = "2026-12-07T18:45:48.252397386Z"
+updated_at = "2026-12-07T18:49:19.162590820Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:overlay-root",
 ]
+branch = "bridle/overlay-root"
+commit = "e7b78d353d5b4aaa5367d34d78ccc68f0804405b"
+summary = """
+Cause confirmed: findRoot (was in src/cli/check.ts) walked up only for flume.yaml or flume/tasks, so prime/guide/task template --layers, check and roadmap check read no overlays outside the tasks repo. It now lives in src/cli/root.ts: nearest .flume (not home's), its config.yaml root, else the workspace's git main checkout (the same rule flume serve and the project/pack commands now share); outside a workspace, the old walk. A config root that does not exist is now an error instead of reading nothing. Spec r-6728 in design/specs/cli.md; fixture test/root-from-any-folder.test.ts in the documented layout. 0.5.1.
+
+Daemon path: NOT reproduced. Before any change, plain flume prime through a daemon served in the workspace folder showed both overlays from the tasks repo, the workspace root, the project repo and a subfolder of it; serve takes config.yaml's root correctly. No daemon change; the fixture now covers it. Why the report saw it miss is unknown (the report's guide listing, also daemon-backed, worked); if it recurs, ask for flume status --json and the full prime output.
+
+Caveats: plain prime with no daemon still prints base text only (r-1d13, unchanged); "no daemon" overlays means --layers. Assumption: inside a workspace the config root wins even in a folder with its own flume.yaml (for example a second worktree of the tasks repo), so check there reads the configured repo; alternative was nearest flume.yaml first, rejected because commands and daemon would disagree. fl-m5j7 still covers the remaining lookup differences (its src/cli/check.ts reference is now src/cli/root.ts)."""
 ticket = "87ym"
 +++
 
@@ -31,3 +39,9 @@ Planned by orchestrator, tier 1 (goes next: blocks the human's RAFT project). Bu
 
 ### note · external:orchestrator · 2026-12-07T18:45:31.963Z
 fl-87ym planned and queued tier 1, goes next. Brief in the ticket comment: Sonnet, alone, PATCH 0.5.1.
+
+### note · agent:overlay-root · 2026-12-07T18:49:19.148Z
+built: e7b78d353d5b4aaa5367d34d78ccc68f0804405b (branch bridle/overlay-root)
+
+### note · agent:overlay-root · 2026-12-07T18:49:19.162Z
+done: overlays found from any workspace folder (0.5.1); commit e7b78d353d5b4aaa5367d34d78ccc68f0804405b; just check exit 0, 387 tests passed. Daemon-backed prime miss NOT reproduced (it showed both overlays before any change), so no daemon change; details in the ticket summary.
