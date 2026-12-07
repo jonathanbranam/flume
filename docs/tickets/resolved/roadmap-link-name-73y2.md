@@ -43,11 +43,12 @@ Mailed by the human, 2026-12-07 (via email, subject "bug report on wikilinks in 
 attached"), from their RAFT project, found in 0.5.2, daemon 0.5.5 (7e93250bc90f). Verbatim
 excerpts:
 
-> ```sh
-> # task g8fq exists (flume task show g8fq works fine)
-> printf '# Roadmap\n\n- [[g8fq|test]]\n' > flume/roadmap.md
-> flume roadmap check
-> ```
+```sh
+# task g8fq exists (flume task show g8fq works fine)
+printf '# Roadmap\n\n- [[g8fq|test]]\n' > flume/roadmap.md
+flume roadmap check
+```
+
 > Actual: `flume/roadmap.md: line 3: link [[g8fq]] names no task file`
 >
 > A roadmap wikilink has to name the task's actual folder slug instead — e.g.
