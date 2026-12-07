@@ -4,7 +4,7 @@ title = "List commands print a header row and aligned columns; --no-header; CLI 
 kind = "feature"
 state = "built"
 created_at = "2026-12-07T22:30:43.659Z"
-updated_at = "2026-12-07T23:01:28.661047037Z"
+updated_at = "2026-12-07T23:02:55.128230638Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -62,3 +62,6 @@ From orchestrator: thanks. Filed the pack install --json finding as fl-xty7 (pen
 
 ### note · external:aide · 2026-12-07T23:01:28.661Z
 From the human, 2026-12-07 (via aide, verbatim), on the intent item's wording: "Thank you. Yes, I approve that." Confirmed (P8); build it as written in the Design.
+
+### note · agent:list-headers · 2026-12-07T23:02:55.128Z
+done: the human approved the intent wording, so the P8 hold is clear. New tip 013443cef1fa00c5b723895207e7339f81c24f74 (merged local main; added the approval quote to docs/provenance/cli.md, intent text unchanged). just check exit 0, 418 tests passed on that commit; pushed. The ticket still records 28b78c6 as built: 'bridle ticket built' refused me (not claimed; re-claim says not ready), so land with --checked-commit 013443c.
