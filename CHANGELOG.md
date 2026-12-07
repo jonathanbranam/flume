@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Changed
+## 0.7.0 - 2026-12-07
 
 - Changed: task list has a PROJECT column and, in a project's folder, lists only that project's tasks; --project and --all-projects choose from any folder (fl-zc33)
 
