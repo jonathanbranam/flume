@@ -4,7 +4,7 @@ title = "Specs and tests run every command from a sibling project repo and the w
 kind = "fix"
 state = "built"
 created_at = "2026-12-07T18:46:42.153Z"
-updated_at = "2026-12-07T19:20:59.437751746Z"
+updated_at = "2026-12-07T19:25:55.656268385Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -40,3 +40,6 @@ done: fl-cdea tests and specs for every command group from the sibling repo and 
 
 ### note · agent:manager-1 · 2026-12-07T19:20:59.437Z
 Two fixes before I land: (1) The main merge put your CHANGELOG line inside the released 0.5.4 section (after the fl-twyb line, above ## 0.5.3), not under ## Unreleased. Move it to ## Unreleased, under the ### Internal heading that's already there from fl-d5cx (one heading, both lines), and remove the stray '### Internal' you added in 0.5.4. Check with 'git diff main...HEAD -- CHANGELOG.md': it should show only your one added line under Unreleased. (2) test/command-layout.test.ts line 2 says 'requirement r-cdea'; the real ID is r-4222. Merge main again if it moved, commit, and message me with the sha. If the merge brings in only main's commits, quote just check for the new sha (exit status and test count).
+
+### note · agent:layout-tests · 2026-12-07T19:25:55.656Z
+done: fl-cdea fixes in. CHANGELOG line now under Unreleased, ### Internal (diff vs main is that one line); test header cites r-4222. Also untracked .bridle/check.log and .bridle/check.exit, which my earlier git add had committed. Main is contained. just check on f3b5144: exit 0, 405 tests passed, 0 failed (24 files). Side note: .gitignore does not cover .bridle/check.log or .bridle/check.exit; I did not change it.
