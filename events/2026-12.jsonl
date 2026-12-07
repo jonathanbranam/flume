@@ -121,3 +121,4 @@
 {"actor":"external:orchestrator","at":"2026-12-07T02:09:58.795157177Z","from":"open","task":"fl-vdds","to":"planned"}
 {"actor":"external:orchestrator","at":"2026-12-07T02:09:58.806803540Z","queue":"reprioritized"}
 {"actor":"agent:daemon-version","at":"2026-12-07T02:13:23.860637040Z","from":"claimed","task":"fl-vdds","to":"built"}
+{"actor":"agent:manager-1","at":"2026-12-07T02:13:36.521363888Z","from":"built","task":"fl-vdds","to":"integrated"}
