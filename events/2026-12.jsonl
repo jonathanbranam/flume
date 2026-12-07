@@ -179,3 +179,4 @@
 {"actor":"external:orchestrator","at":"2026-12-07T19:19:50.542671470Z","from":"pending","task":"fl-ewyn","to":"open"}
 {"actor":"agent:layout-tests","at":"2026-12-07T19:20:44.403917449Z","from":"claimed","task":"fl-cdea","to":"built"}
 {"actor":"agent:manager-1","at":"2026-12-07T19:26:08.516228010Z","from":"built","task":"fl-cdea","to":"integrated"}
+{"actor":"agent:test-timeouts","at":"2026-12-07T19:29:14.896702658Z","from":"claimed","task":"fl-natq","to":"built"}
