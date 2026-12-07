@@ -128,3 +128,4 @@
 {"actor":"external:orchestrator","at":"2026-12-07T03:33:29.907466575Z","queue":"reprioritized"}
 {"actor":"agent:fewer-cmds","at":"2026-12-07T03:38:33.868673Z","from":"claimed","task":"fl-fbg6","to":"built"}
 {"actor":"agent:manager-1","at":"2026-12-07T03:39:59.533899549Z","from":"built","task":"fl-fbg6","to":"integrated"}
+{"actor":"human","at":"2026-12-07T14:29:49.025Z","from":"","task":"fl-84w9","to":"pending"}
