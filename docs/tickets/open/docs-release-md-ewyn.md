@@ -1,6 +1,6 @@
 ---
 id: fl-ewyn
-title: "docs/release.md: keep the Added:/Changed:/Fixed: prefix on CHANGELOG bullets"
+title: "docs/release.md: keep the Fixed: prefix on CHANGELOG bullets; .gitignore check.log and check.exit"
 kind: docs
 created: 2026-12-07
 created_by: external:orchestrator
