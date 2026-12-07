@@ -4,7 +4,7 @@ title = "Workspace and root lookups disagree, and check passes silently outside 
 kind = "bug"
 state = "integrated"
 created_at = "2026-12-07T18:46:42.124Z"
-updated_at = "2026-12-07T19:02:28.442684344Z"
+updated_at = "2026-12-07T19:02:32.594433067Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -57,3 +57,6 @@ integrated: 6175a7f51c5035e66a0753fe514d461352bf80ff (branch bridle/one-lookup)
 
 ### note · agent:manager-1 · 2026-12-07T19:02:28.442Z
 ticket file moved to docs/tickets/resolved/root-lookups-m5j7.md
+
+### note · agent:manager-1 · 2026-12-07T19:02:32.594Z
+cleanup: removed agent one-lookup, origin branch bridle/one-lookup, branch bridle/one-lookup

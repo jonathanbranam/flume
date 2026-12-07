@@ -2,11 +2,14 @@
 id = "fl-twyb"
 title = "flume init and serve inside an existing workspace make a nested workspace"
 kind = "bug"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-07T18:46:42.067Z"
-updated_at = "2026-12-07T18:54:53.751235325Z"
+updated_at = "2026-12-07T19:02:47.386311905Z"
 created_by = "external:advisor"
-watchers = ["external:advisor"]
+watchers = [
+    "external:advisor",
+    "agent:no-nesting",
+]
 ticket = "twyb"
 +++
 
