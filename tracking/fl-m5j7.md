@@ -2,9 +2,9 @@
 id = "fl-m5j7"
 title = "Workspace and root lookups disagree, and check passes silently outside a workspace"
 kind = "bug"
-state = "open"
+state = "planned"
 created_at = "2026-12-07T18:46:42.124Z"
-updated_at = "2026-12-07T18:47:26.528846495Z"
+updated_at = "2026-12-07T18:54:53.709364342Z"
 created_by = "external:advisor"
 watchers = ["external:advisor"]
 ticket = "m5j7"
@@ -19,3 +19,6 @@ readied by external:aide
 
 ### note · external:aide · 2026-12-07T18:47:26.528Z
 Readied by the aide (bug/fix, rule ready-without-asking); found by the advisor's audit fl-xxrv, which the human asked for on 2026-12-07.
+
+### note · external:orchestrator · 2026-12-07T18:54:53.709Z
+Planned by orchestrator, tier 1 (with fl-dsny, which touches other files). Readied by aide on the human's ask after the fl-xxrv audit. fl-87ym (0.5.1) already moved findRoot to src/cli/root.ts and put the layer/check commands on the config root; this finishes the single lookup for project/pack lists, the daemon and nested .flume. Sonnet. PATCH bump.

@@ -135,3 +135,15 @@ tasks = ["fl-fbg6"]
 
 [[tier]]
 tasks = ["fl-87ym"]
+
+[[tier]]
+tasks = [
+    "fl-m5j7",
+    "fl-dsny",
+]
+
+[[tier]]
+tasks = ["fl-twyb"]
+
+[[tier]]
+tasks = ["fl-cdea"]

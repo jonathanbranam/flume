@@ -147,3 +147,10 @@
 {"actor":"external:aide","at":"2026-12-07T18:47:26.552435355Z","from":"pending","task":"fl-cdea","to":"open"}
 {"actor":"agent:overlay-root","at":"2026-12-07T18:49:19.148955150Z","from":"claimed","task":"fl-87ym","to":"built"}
 {"actor":"agent:manager-1","at":"2026-12-07T18:49:33.149595440Z","from":"built","task":"fl-87ym","to":"integrated"}
+{"actor":"external:orchestrator","at":"2026-12-07T18:54:31.245003396Z","from":"open","task":"fl-m5j7","to":"planned"}
+{"actor":"external:orchestrator","at":"2026-12-07T18:54:31.259080484Z","from":"open","task":"fl-dsny","to":"planned"}
+{"actor":"external:orchestrator","at":"2026-12-07T18:54:31.270163314Z","from":"open","task":"fl-twyb","to":"planned"}
+{"actor":"external:orchestrator","at":"2026-12-07T18:54:31.280806674Z","from":"open","task":"fl-cdea","to":"planned"}
+{"actor":"external:orchestrator","at":"2026-12-07T18:54:31.344087874Z","queue":"reprioritized"}
+{"actor":"external:orchestrator","at":"2026-12-07T18:54:31.353533991Z","queue":"reprioritized"}
+{"actor":"external:orchestrator","at":"2026-12-07T18:54:31.363075266Z","queue":"reprioritized"}
