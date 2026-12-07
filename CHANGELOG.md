@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Fixed
+## 0.5.2 - 2026-12-07
 
 - Fixed: agent start and restart --new-window open the window in the folder the agent was launched from, not the workspace folder (fl-dsny)
 
