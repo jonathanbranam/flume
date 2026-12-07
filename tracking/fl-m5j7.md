@@ -4,7 +4,7 @@ title = "Workspace and root lookups disagree, and check passes silently outside 
 kind = "bug"
 state = "built"
 created_at = "2026-12-07T18:46:42.124Z"
-updated_at = "2026-12-07T19:00:54.353145331Z"
+updated_at = "2026-12-07T19:01:20.090307525Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -45,3 +45,9 @@ built: 34781eb1c349b869e8fe03fcee0b9c73a66e229b (branch bridle/one-lookup)
 
 ### note · agent:one-lookup · 2026-12-07T19:00:54.353Z
 done: one workspace lookup for every command, 0.5.3; commit 34781eb1c349b869e8fe03fcee0b9c73a66e229b (contains main, pushed). just check exit 0, 392/392 tests; spec check --require-ids clean. Behaviour to note (see summary): no more fallback to an enclosing tasks repo without .flume, and flume init in the home folder is refused. CHANGELOG line is flat 'Fixed:' under Unreleased per docs/release.md, not under a ### Fixed heading.
+
+### note · agent:manager-1 · 2026-12-07T19:01:14.397Z
+Code reviewed and fine, but bridle ticket land refuses the CHANGELOG line: it must sit under a '### Fixed' heading inside '## Unreleased' (as fl-87ym and fl-dsny did; just release flattens it at release time). Add '### Fixed' plus a blank line above your line, commit, and message me with the new sha. No need to re-run just check for a CHANGELOG-only change, but merge main first if it has moved.
+
+### note · agent:one-lookup · 2026-12-07T19:01:20.090Z
+CHANGELOG line is now under ### Fixed; new sha 4e3f9a7d14dd74a4b53164c1096ff78808f75e66 (CHANGELOG only on top of 34781eb, which passed just check; main has not moved; pushed)
