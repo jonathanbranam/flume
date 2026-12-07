@@ -1,0 +1,158 @@
+// fl-87ym: the documented layout, where the current folder is not the flume root.
+import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const bin = new URL("../bin/flume.js", import.meta.url).pathname;
+const top = realpathSync(mkdtempSync(join(tmpdir(), "flume-anyfolder-")));
+const env = {
+  ...process.env,
+  HOME: join(top, "home"),
+  FLUME_URL: "",
+  AGENT_NAME: "",
+  TMUX: "",
+  TMUX_PANE: "",
+};
+
+function write(root: string, files: Record<string, string>): void {
+  for (const [rel, text] of Object.entries(files)) {
+    const f = join(root, rel);
+    mkdirSync(dirname(f), { recursive: true });
+    writeFileSync(f, text);
+  }
+}
+
+const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, env });
+
+function repo(d: string, files: Record<string, string>): void {
+  write(d, { ".keep": "", ...files });
+  git(d, "init", "-q", "-b", "main");
+  git(d, "config", "user.email", "t@example.com");
+  git(d, "config", "user.name", "t");
+  git(d, "add", "-A");
+  git(d, "commit", "-q", "-m", "fixture");
+}
+
+/** A file of one layer for each document: the text it adds says which layer and which document. */
+function overlays(layer: string, mark: string): Record<string, string> {
+  const doc = (h1: string, what: string) =>
+    `# ${h1}\n\n## ${mark} ${what} @add\n\n${mark}-${what}\n`;
+  return {
+    [`${layer}/workflow.md`]: doc("Flume workflow", "workflow"),
+    [`${layer}/project.md`]: doc("Project", "project"),
+    [`${layer}/first-prompt.md`]: doc("First prompt", "first"),
+    [`${layer}/templates/body.md`]: doc("Body", "template"),
+    [`${layer}/guides/g.md`]: `---\nname: g\ndescription: a guide\n---\n${mark === "WS" ? doc("G", "guide").replace(" @add", "") : doc("G", "guide")}`,
+    [`${layer}/roles/bad.md`]: "# Bad\n\n## Bogus @frobnicate\n",
+  };
+}
+
+/** A workspace in the documented layout: .flume, the tasks repo it names, and a project repo. */
+function workspace(name: string): string {
+  const ws = join(top, name);
+  write(ws, { ".flume/config.yaml": "root: raft-flume\n", "notes/.keep": "" });
+  const flume = {
+    ...overlays("workspace", "WS"),
+    ...overlays("projects/proj", "PROJ"),
+    "roadmap.md": "# Now\n\n- [[no-such-task]]\n",
+  };
+  repo(join(ws, "raft-flume"), {
+    "flume.yaml": "dir: flume\nprojects:\n  - name: proj\n",
+    ...Object.fromEntries(Object.entries(flume).map(([k, v]) => [`flume/${k}`, v])),
+  });
+  repo(join(ws, "proj"), { "src/.keep": "" });
+  return ws;
+}
+
+const flume = (cwd: string, ...args: string[]) =>
+  spawnSync("node", [bin, ...args], { cwd, encoding: "utf8", env });
+
+let served: string;
+let unserved: string;
+let daemon: ChildProcess;
+
+beforeAll(async () => {
+  mkdirSync(env.HOME, { recursive: true });
+  served = workspace("served");
+  unserved = workspace("unserved");
+  daemon = spawn("node", [bin, "serve"], { cwd: served, env, stdio: ["ignore", "pipe", "pipe"] });
+  await new Promise<void>((ok, fail) => {
+    daemon.stdout?.once("data", () => ok());
+    daemon.once("exit", (c) => fail(new Error(`serve exited ${c}`)));
+  });
+}, 30_000);
+
+afterAll(async () => {
+  if (daemon.exitCode === null) {
+    const gone = new Promise((r) => daemon.once("exit", r));
+    daemon.kill("SIGTERM");
+    await gone;
+  }
+  rmSync(top, { recursive: true, force: true });
+});
+
+/** Both overlays' text for `what` is in the output of a command that exits 0. */
+function seesBoth(cwd: string, what: string, ...args: string[]): void {
+  const r = flume(cwd, ...args);
+  const label = `${args.join(" ")}: ${r.stderr}`;
+  expect(r.status, label).toBe(0);
+  expect(r.stdout, label).toContain(`WS-${what}`);
+  expect(r.stdout, label).toContain(`PROJ-${what}`);
+}
+
+describe("the flume root from any folder of the workspace", () => {
+  it.each([
+    ["s-6132 the tasks repo", "raft-flume"],
+    ["s-51b0 a subfolder of the tasks repo", "raft-flume/flume/workspace"],
+    ["s-a315 a sibling project repo", "proj"],
+    ["s-05fe a subfolder of a project repo", "proj/src"],
+    ["s-1a6e the workspace root", "."],
+    ["s-576e a subfolder of the workspace", "notes"],
+  ])(
+    "%s",
+    (_, folder) => {
+      const on = join(served, folder);
+      const off = join(unserved, folder);
+      const p = ["--project", "proj"];
+
+      // Through the daemon.
+      for (const what of ["workflow", "project"]) seesBoth(on, what, "prime", "--name", "a", ...p);
+      seesBoth(on, "first", "prime", "--name", "a", "--first-prompt", ...p);
+      seesBoth(on, "guide", "guide", "g", ...p);
+      seesBoth(on, "template", "task", "template", "body", ...p);
+      expect(flume(on, "roadmap", "show").stdout).toContain("[[no-such-task]]");
+
+      // Reading the files, with no daemon.
+      for (const what of ["workflow", "project"]) seesBoth(off, what, "prime", "--layers", ...p);
+      seesBoth(off, "first", "prime", "--first-prompt", "--layers", ...p);
+      seesBoth(off, "guide", "guide", "g", "--layers", ...p);
+      seesBoth(off, "template", "task", "template", "body", "--layers", ...p);
+      const check = flume(off, "check");
+      expect(check.status).toBe(1);
+      expect(check.stdout).toContain("flume/workspace/roles/bad.md");
+      expect(check.stdout).toContain("flume/projects/proj/roles/bad.md");
+      const roadmap = flume(off, "roadmap", "check");
+      expect(roadmap.status).toBe(1);
+      expect(roadmap.stdout).toContain("no-such-task");
+
+      // Plain prime with no daemon stays base text only, and names the workspace.
+      const plain = flume(off, "prime", "--name", "a", ...p);
+      expect(plain.stdout).toContain("<server_not_running>");
+      expect(plain.stdout).toContain(unserved);
+    },
+    60_000,
+  );
+
+  it("s-6062 a root that is not there", () => {
+    const ws = join(top, "gone");
+    write(ws, { ".flume/config.yaml": "root: moved-away\n" });
+    for (const args of [["check"], ["roadmap", "check"], ["prime", "--layers"]]) {
+      const r = flume(ws, ...args);
+      expect(r.status).toBe(1);
+      expect(r.stdout).toBe("");
+      expect(r.stderr).toContain(join(ws, "moved-away"));
+    }
+  }, 30_000);
+});

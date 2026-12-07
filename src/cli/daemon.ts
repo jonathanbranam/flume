@@ -4,17 +4,16 @@ import { Command } from "@commander-js/extra-typings";
 import { readDir } from "../core/index.ts";
 import {
   daemonUrl,
-  findProject,
   findWorkspace,
   inRepo,
   liveDaemon,
-  readConfigRoot,
   removeRecord,
   request,
   startDaemon,
   writeRecord,
 } from "../daemon/index.ts";
 import { act, Usage } from "./program.ts";
+import { taskRootOf } from "./root.ts";
 
 const err = (s: string) => process.stderr.write(`${s}\n`);
 
@@ -34,7 +33,7 @@ export async function serve(cwd: string, port: number): Promise<number> {
     err(`flume: a daemon is already running at ${running.url}`);
     return 1;
   }
-  const taskRoot = readConfigRoot(ws) ?? findProject(ws)?.mainCheckout;
+  const taskRoot = taskRootOf(ws);
   if (!taskRoot) {
     err(
       "flume: no task root: run flume init --root PATH, or run flume init inside a git repository",

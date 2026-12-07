@@ -1,8 +1,9 @@
 import { Command } from "@commander-js/extra-typings";
 import { checkRoadmap, readRoadmap, roadmapPath } from "../core/index.ts";
 import { daemonUrl, NOT_RUNNING, request } from "../daemon/index.ts";
-import { findRoot, printProblems } from "./check.ts";
+import { printProblems } from "./check.ts";
 import { act } from "./program.ts";
+import { findRoot } from "./root.ts";
 
 const err = (s: string) => process.stderr.write(`${s}\n`);
 const out = (s: string) => process.stdout.write(`${s}\n`);
@@ -10,12 +11,17 @@ const out = (s: string) => process.stdout.write(`${s}\n`);
 /** `flume roadmap show|check [--json]`; returns the exit code. */
 async function roadmapRun(cwd: string, sub: "show" | "check", json: boolean): Promise<number> {
   if (sub === "check") {
-    const root = findRoot(cwd);
-    if (readRoadmap(root) === undefined) {
-      err(`flume: there is no ${roadmapPath(root)}`);
+    try {
+      const root = findRoot(cwd);
+      if (readRoadmap(root) === undefined) {
+        err(`flume: there is no ${roadmapPath(root)}`);
+        return 1;
+      }
+      return printProblems(checkRoadmap(root), json);
+    } catch (e) {
+      err(`flume: ${(e as Error).message}`);
       return 1;
     }
-    return printProblems(checkRoadmap(root), json);
   }
 
   const url = daemonUrl(cwd);

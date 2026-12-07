@@ -3,7 +3,7 @@ import { guideLayers } from "../core/guides.ts";
 import { BrokenLayers, type Layer, mergeLayers, type Section } from "../core/layers.ts";
 import { mustPartName } from "../core/parts.ts";
 import { SEGMENT_RE } from "../core/prime.ts";
-import { findRoot } from "./check.ts";
+import { findRoot } from "./root.ts";
 
 /** The documents --layers can print: the name the command takes, and what it reads. */
 export type Target = "workflow" | "project" | "first-prompt" | "role" | "guide" | "template";

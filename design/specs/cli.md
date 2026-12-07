@@ -72,6 +72,51 @@ When a command needs the daemon, flume SHALL use the address in the FLUME_URL en
 - **WHEN** flume status is run in a folder outside the workspace
 - **THEN** it prints the daemon's address and exits with code 0
 
+### Requirement: The flume root is found the same way from any folder  {#r-6728}
+When a command reads the flume root's files itself (flume prime --layers, flume prime --first-prompt --layers, flume guide NAME --layers, flume task template PART --layers, flume check and flume roadmap check), flume SHALL use the task root of the workspace, the same one flume serve uses there: the workspace is the nearest folder at or above the current one that holds a .flume folder (other than the home folder's own), and its task root is the root in its .flume/config.yaml, else the main checkout of the git repository it is in. With no workspace, or none of these in it, flume SHALL use the nearest folder at or above the current one that holds flume.yaml or flume/tasks, else the current folder. When the root named in config.yaml does not exist, flume SHALL print a message naming it to standard error and exit with code 1. Commands that ask the daemon get the daemon's task root wherever in the workspace they are run.
+
+#### Scenario: The tasks repo  {#s-6132}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo inside it, a sibling project repo proj, and workspace and proj overlays in the tasks repo, one of each with a bad tag, and a roadmap linking to no task
+- **WHEN** in the tasks repo, for project proj, the prime, guide and template commands (with a daemon, and with --layers with none running), flume check and flume roadmap check are run
+- **THEN** each prime, guide and template output holds the workspace and proj overlay text, flume check reports both bad files and flume roadmap check reports the link
+
+#### Scenario: A subfolder of the tasks repo  {#s-51b0}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo inside it, a sibling project repo proj, and workspace and proj overlays in the tasks repo, one of each with a bad tag, and a roadmap linking to no task
+- **WHEN** in a subfolder of the tasks repo, for project proj, the prime, guide and template commands (with a daemon, and with --layers with none running), flume check and flume roadmap check are run
+- **THEN** each prime, guide and template output holds the workspace and proj overlay text, flume check reports both bad files and flume roadmap check reports the link
+
+#### Scenario: A sibling project repo  {#s-a315}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo inside it, a sibling project repo proj, and workspace and proj overlays in the tasks repo, one of each with a bad tag, and a roadmap linking to no task
+- **WHEN** in the sibling project repo, for project proj, the prime, guide and template commands (with a daemon, and with --layers with none running), flume check and flume roadmap check are run
+- **THEN** each prime, guide and template output holds the workspace and proj overlay text, flume check reports both bad files and flume roadmap check reports the link
+
+#### Scenario: A subfolder of a project repo  {#s-05fe}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo inside it, a sibling project repo proj, and workspace and proj overlays in the tasks repo, one of each with a bad tag, and a roadmap linking to no task
+- **WHEN** in a subfolder of the sibling project repo, for project proj, the prime, guide and template commands (with a daemon, and with --layers with none running), flume check and flume roadmap check are run
+- **THEN** each prime, guide and template output holds the workspace and proj overlay text, flume check reports both bad files and flume roadmap check reports the link
+
+#### Scenario: The workspace root  {#s-1a6e}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo inside it, a sibling project repo proj, and workspace and proj overlays in the tasks repo, one of each with a bad tag, and a roadmap linking to no task
+- **WHEN** in the workspace folder, for project proj, the prime, guide and template commands (with a daemon, and with --layers with none running), flume check and flume roadmap check are run
+- **THEN** each prime, guide and template output holds the workspace and proj overlay text, flume check reports both bad files and flume roadmap check reports the link
+
+#### Scenario: A subfolder of the workspace  {#s-576e}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo inside it, a sibling project repo proj, and workspace and proj overlays in the tasks repo, one of each with a bad tag, and a roadmap linking to no task
+- **WHEN** in a subfolder of the workspace folder that is in no repository, for project proj, the prime, guide and template commands (with a daemon, and with --layers with none running), flume check and flume roadmap check are run
+- **THEN** each prime, guide and template output holds the workspace and proj overlay text, flume check reports both bad files and flume roadmap check reports the link
+
+#### Scenario: A root that is not there  {#s-6062}
+*Verification*: **executable**
+- **GIVEN** a workspace whose config.yaml names a folder that does not exist
+- **WHEN** flume check, flume roadmap check and flume prime --layers are run in the workspace folder
+- **THEN** each prints a message naming that folder to standard error, nothing to standard output, and exits with code 1
+
 ### Requirement: Without a daemon, commands say so  {#r-67a9}
 When a command needs the daemon and none answers, flume SHALL print to standard error exactly these two lines: "flume: the flume daemon is not running for this workspace." and "Ask the human to start it: flume serve (in its own pane)." and exit with code 1. flume SHALL NOT start a daemon itself.
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed: prime --layers, guide --layers, task template --layers, check and roadmap check find the workspace and project overlays from any folder in the workspace, not only inside the tasks repo (fl-87ym)
+
 ## 0.5.0 - 2026-12-07
 
 - Changed: flume stop, flume bug and flume preview are now flume serve stop, flume help bug and --layers on prime, guide and task template; flume help changelog is new (fl-fbg6)

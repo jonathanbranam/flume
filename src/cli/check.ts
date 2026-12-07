@@ -1,20 +1,7 @@
-import { existsSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
 import { Command } from "@commander-js/extra-typings";
 import { checkProject, formatProblem, type Problem } from "../core/check.ts";
-import { FLUME_YAML } from "../core/layout.ts";
 import { act } from "./program.ts";
-
-/** The nearest folder at or above `from` that holds flume.yaml or flume/tasks, else `from`. */
-export function findRoot(from: string): string {
-  let dir = resolve(from);
-  for (;;) {
-    if (existsSync(join(dir, FLUME_YAML)) || existsSync(join(dir, "flume", "tasks"))) return dir;
-    const up = dirname(dir);
-    if (up === dir) return resolve(from);
-    dir = up;
-  }
-}
+import { findRoot } from "./root.ts";
 
 /** Print the problems: one line each, or with --json one JSON array of {path, message}. */
 export function printProblems(problems: Problem[], json: boolean): number {
