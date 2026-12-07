@@ -2,11 +2,14 @@
 id = "fl-dsny"
 title = "agent start and restart --new-window open the agent in the workspace folder, not its project repo"
 kind = "bug"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-07T18:46:42.095Z"
-updated_at = "2026-12-07T18:54:53.731032670Z"
+updated_at = "2026-12-07T18:55:11.331185012Z"
 created_by = "external:advisor"
-watchers = ["external:advisor"]
+watchers = [
+    "external:advisor",
+    "agent:window-folder",
+]
 ticket = "dsny"
 +++
 

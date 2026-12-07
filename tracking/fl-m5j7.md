@@ -2,11 +2,14 @@
 id = "fl-m5j7"
 title = "Workspace and root lookups disagree, and check passes silently outside a workspace"
 kind = "bug"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-07T18:46:42.124Z"
-updated_at = "2026-12-07T18:54:53.709364342Z"
+updated_at = "2026-12-07T18:55:06.694673299Z"
 created_by = "external:advisor"
-watchers = ["external:advisor"]
+watchers = [
+    "external:advisor",
+    "agent:one-lookup",
+]
 ticket = "m5j7"
 +++
 
