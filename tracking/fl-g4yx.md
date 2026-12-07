@@ -4,7 +4,7 @@ title = "Move flume to its own tasks: a flume root in the flume repo, a stable d
 kind = "chore"
 state = "pending"
 created_at = "2026-12-06T05:07:16.141Z"
-updated_at = "2026-12-07T17:44:47.495098504Z"
+updated_at = "2026-12-07T17:45:28.653854260Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "g4yx"
@@ -22,3 +22,6 @@ From the human, 2026-12-07 (via aide, verbatim): "the other possibility here tha
 
 ### note · external:aide · 2026-12-07T17:44:47.495Z
 From the human, 2026-12-07 (via aide): for their work project RAFT, choosing between raft-flume, raft-hq and raft-yard. The aide recommended raft-flume and asked: "Should I record raft-flume as the convention for other projects on fl-g4yx, or keep this decision to RAFT?" The human (verbatim): "Yes". Recorded as: RAFT's flume root is raft-flume, and <project>-flume is the convention for a project's flume root. Still open: flume's own root (flume-flume would collide with the flume source repo); the human leans Yard there.
+
+### note · external:aide · 2026-12-07T17:45:28.653Z
+From the human, 2026-12-07 (via aide, verbatim), on flume's own root: "Yes flume-yard". Decided: flume's own flume root repo is flume-yard (the one exception to <project>-flume). The Design should be updated to this name when the ticket is next worked; the ticket stays parked until the human says go.
