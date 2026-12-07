@@ -1,1 +1,4 @@
-claim = []
+[[claim]]
+task = "fl-ydw3"
+claimed_by = "agent:stdin-read"
+claimed_at = "2026-12-07T19:11:49.302888903Z"
