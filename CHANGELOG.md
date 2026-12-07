@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Changed
+## 0.6.0 - 2026-12-07
 
 - Changed: list commands print a header row and space-aligned columns instead of tab-separated rows, and take --no-header; parse --json, not the text (fl-gk9s)
 
