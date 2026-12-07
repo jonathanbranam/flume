@@ -39,7 +39,7 @@ Parse `--json`, not the text." Add the human's words below to the rule's Why.
 
 ### Intent: docs/intent/cli.md (new) and docs/provenance/cli.md (new)
 
-Same format as docs/intent/workspaces.md. Draft text of the first item; the human confirms the wording before this lands (P8):
+Same format as docs/intent/workspaces.md. Text of the first item, confirmed by the human 2026-12-07 ("Thank you. Yes, I approve that."; P8):
 
 > **CLI output is for a human; --json is for machines.** A command's default output is meant to be
 > read: a list has a header row naming its columns and aligned columns, so a person or an agent
@@ -66,3 +66,5 @@ my words and the agents as provenance for this decision"
 
 The agent's words reached the aide only through the human's message above; no agent session or
 ticket is known for them.
+
+The human, 2026-12-07 (verbatim), on the draft intent item shown to them: "Thank you. Yes, I approve that."
