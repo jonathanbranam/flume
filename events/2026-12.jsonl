@@ -181,3 +181,5 @@
 {"actor":"agent:manager-1","at":"2026-12-07T19:26:08.516228010Z","from":"built","task":"fl-cdea","to":"integrated"}
 {"actor":"agent:test-timeouts","at":"2026-12-07T19:29:14.896702658Z","from":"claimed","task":"fl-natq","to":"built"}
 {"actor":"agent:manager-1","at":"2026-12-07T19:29:30.872858655Z","from":"built","task":"fl-natq","to":"integrated"}
+{"actor":"external:orchestrator","at":"2026-12-07T19:33:55.388553501Z","from":"open","task":"fl-ewyn","to":"planned"}
+{"actor":"external:orchestrator","at":"2026-12-07T19:33:55.396101904Z","queue":"reprioritized"}

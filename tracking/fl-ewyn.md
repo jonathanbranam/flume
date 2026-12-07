@@ -2,9 +2,9 @@
 id = "fl-ewyn"
 title = "docs/release.md: keep the Added:/Changed:/Fixed: prefix on CHANGELOG bullets"
 kind = "docs"
-state = "open"
+state = "planned"
 created_at = "2026-12-07T19:19:45.786Z"
-updated_at = "2026-12-07T19:26:54.154263300Z"
+updated_at = "2026-12-07T19:33:55.421832819Z"
 created_by = "external:orchestrator"
 watchers = ["external:orchestrator"]
 ticket = "ewyn"
@@ -25,3 +25,9 @@ both to the "bridle runtime and generated files" block.
 
 ### note · external:orchestrator · 2026-12-07T19:19:50.542Z
 readied by external:orchestrator
+
+### note · external:orchestrator · 2026-12-07T19:33:55.412Z
+Planned by orchestrator. Two small changes (release.md bullet prefix; .gitignore check.log and check.exit). Haiku, docs/config only, no bump; CHANGELOG line under ### Internal with the '- Internal:' prefix.
+
+### note · external:orchestrator · 2026-12-07T19:33:55.421Z
+fl-ewyn planned and queued (Haiku, no bump). Brief in the ticket; it now also covers the .gitignore fix for .bridle/check.log and check.exit.

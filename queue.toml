@@ -156,3 +156,6 @@ tasks = [
 
 [[tier]]
 tasks = ["fl-natq"]
+
+[[tier]]
+tasks = ["fl-ewyn"]
