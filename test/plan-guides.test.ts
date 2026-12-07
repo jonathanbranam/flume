@@ -94,7 +94,7 @@ describe("plan groups name guides", () => {
     expect(late.status).toBe(1);
     expect(plan(repo, id)).toBe(before);
     flume(repo, ["serve", "stop"]);
-  }, 30_000);
+  });
 
   it("s-0b7c the group's guides follow it", async () => {
     const repo = await project();
@@ -127,5 +127,5 @@ describe("plan groups name guides", () => {
     expect(n2).toMatch(/^## 2\. Second\n/);
     expect(n2).not.toContain("<guide");
     flume(repo, ["serve", "stop"]);
-  }, 30_000);
+  });
 });

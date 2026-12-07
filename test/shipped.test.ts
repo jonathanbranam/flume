@@ -74,7 +74,7 @@ async function serve(d: string): Promise<void> {
   });
 }
 
-describe("shipped workflows", { timeout: 30_000 }, () => {
+describe("shipped workflows", () => {
   it("s-322f each installed workflow is what prime shows", async () => {
     const repo = project();
     await serve(repo);

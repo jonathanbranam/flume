@@ -58,7 +58,7 @@ afterAll(() => {
   rmSync(d, { recursive: true, force: true });
 });
 
-describe("a pack's files are found by every command", { timeout: 30_000 }, () => {
+describe("a pack's files are found by every command", () => {
   it("s-4d10 files only a workspace pack has", () => {
     const list = flume("guide");
     expect(list.status).toBe(0);

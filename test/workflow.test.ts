@@ -68,7 +68,7 @@ const yaml = (repo: string, id: string): string => {
 };
 const as = (name: string): NodeJS.ProcessEnv => ({ AGENT_NAME: name });
 
-describe("workflow fields and assignment", { timeout: 30_000 }, () => {
+describe("workflow fields and assignment", () => {
   it("s-c12c a new task has no holder", async () => {
     const repo = await project();
     const y = yaml(repo, mk(repo));
@@ -179,7 +179,7 @@ describe("workflow fields and assignment", { timeout: 30_000 }, () => {
   });
 });
 
-describe("claim", { timeout: 30_000 }, () => {
+describe("claim", () => {
   it("s-f13a claim only claims", async () => {
     const repo = await project();
     const id = mk(repo);
@@ -191,7 +191,7 @@ describe("claim", { timeout: 30_000 }, () => {
   });
 });
 
-describe("old task fields", { timeout: 30_000 }, () => {
+describe("old task fields", () => {
   it("s-2087 an old phase and guides are ignored", async () => {
     const repo = await project();
     const id = mk(repo);
@@ -207,7 +207,7 @@ describe("old task fields", { timeout: 30_000 }, () => {
   });
 });
 
-describe("task parts and templates", { timeout: 30_000 }, () => {
+describe("task parts and templates", () => {
   it("s-47ca show lists the parts", async () => {
     const repo = await project();
     const id = mk(repo);
@@ -319,7 +319,7 @@ const plan = (repo: string, id: string) => flume(repo, ["task", "show", id, "pla
 const writePlan = (repo: string, id: string, text: string) =>
   flume(repo, ["task", "write", id, "plan"], text);
 
-describe("the plan", { timeout: 30_000 }, () => {
+describe("the plan", () => {
   it("s-847c a good plan is accepted", async () => {
     const repo = await project();
     const id = mk(repo);
@@ -407,7 +407,7 @@ describe("the plan", { timeout: 30_000 }, () => {
   });
 });
 
-describe("list", { timeout: 30_000 }, () => {
+describe("list", () => {
   it("s-4a30 filter by assignee", async () => {
     const repo = await project();
     const a = mk(repo, "A");
@@ -434,7 +434,7 @@ describe("list", { timeout: 30_000 }, () => {
   });
 });
 
-describe("prime text", { timeout: 30_000 }, () => {
+describe("prime text", () => {
   it("s-0865 prime names the workflow commands and phases", () => {
     const d = realpathSync(mkdtempSync(join(tmpdir(), "flume-wfprime-")));
     dirs.push(d);

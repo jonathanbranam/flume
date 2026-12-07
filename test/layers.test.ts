@@ -260,7 +260,7 @@ describe("layers through the commands", () => {
     const first = shipped("first-prompt.md").split("\n").slice(2).join("\n");
     expect(readFileSync(join(w.d, "claude.log"), "utf8").endsWith(`\n--\n${first}`)).toBe(true);
     w.flume("serve", "stop");
-  }, 30_000);
+  });
 
   it("s-47cb a project can replace or extend the workflow and set the first prompt", async () => {
     const w = await workspace({
@@ -281,7 +281,7 @@ describe("layers through the commands", () => {
     expect(readFileSync(join(w.d, "claude.log"), "utf8")).toContain("\n--\nHello a of web.\n");
     expect(w.flume("check").status).toBe(0);
     w.flume("serve", "stop");
-  }, 30_000);
+  });
 
   it("s-2b4e a broken file stops prime, agent, template and guide", async () => {
     const GUIDE = "---\nname: g\ndescription: d\n---\n# G\n\nx\n";
@@ -304,7 +304,7 @@ describe("layers through the commands", () => {
     }
     expect(() => readFileSync(join(w.d, "claude.log"))).toThrow();
     w.flume("serve", "stop");
-  }, 30_000);
+  });
 
   it("s-4703 check reports every layered file's errors with file, line and heading", async () => {
     const x = "# X\n\n## Nope @append\n\ny\n";
@@ -335,7 +335,7 @@ describe("layers through the commands", () => {
       'flume/projects/web/project.md: line 3: heading "## Nope": ',
     );
     w.flume("serve", "stop");
-  }, 30_000);
+  });
 
   it("s-cac1 guides merge by heading and keep the project's front matter", async () => {
     const w = await workspace({

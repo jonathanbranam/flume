@@ -94,11 +94,7 @@ function mk(repo: string, ...args: string[]): { id: string; path: string } {
   return { id, path };
 }
 
-// Each test here starts its own daemon and makes 6-20 separate CLI runs (about 150 ms each on an
-// idle machine), so under load a test can pass 5 s. The timeout is for this file only (fl-wh4c).
-const SLOW_SUITE = { timeout: 30_000 };
-
-describe("flume task commands", SLOW_SUITE, () => {
+describe("flume task commands", () => {
   it("s-41e6 daemon not running", () => {
     const repo = tempRepo();
     spawnSync("node", [bin, "init"], { cwd: repo, env });
@@ -444,7 +440,7 @@ describe("flume task commands", SLOW_SUITE, () => {
   });
 });
 
-describe("flume check as JSON", SLOW_SUITE, () => {
+describe("flume check as JSON", () => {
   it("s-938a check as JSON with no problems", () => {
     const repo = tempRepo();
     mkdirSync(join(repo, ".flume"));
@@ -474,7 +470,7 @@ describe("flume check as JSON", SLOW_SUITE, () => {
   });
 });
 
-describe("flume task history", SLOW_SUITE, () => {
+describe("flume task history", () => {
   it("s-0014 the history as text and as JSON", async () => {
     const repo = await project();
     const scout = { AGENT_NAME: "scout" };
@@ -570,5 +566,5 @@ describe("standard input", () => {
     }
     closeSync(folder);
     expect(git(repo, "rev-parse", "HEAD")).toBe(head);
-  }, 30_000);
+  });
 });

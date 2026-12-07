@@ -25,7 +25,7 @@ beforeAll(async () => {
     daemon.stdout?.once("data", () => ok());
     daemon.once("exit", (c) => fail(new Error(`serve exited ${c}`)));
   });
-}, 30_000);
+});
 
 afterAll(async () => {
   if (daemon.exitCode === null) {
@@ -46,7 +46,7 @@ describe("every command group from the sibling repo and the workspace folder (fl
     expect(list.stdout).toContain(id);
     const tasks = readdirSync(join(tasksRepo(served), "flume", "tasks"));
     expect(tasks.some((t) => t.endsWith(`-${id}`))).toBe(true);
-  }, 30_000);
+  });
 
   it("s-fa86 pack commands", () => {
     const ws = documentedWorkspace(top, "packs");
@@ -63,7 +63,7 @@ describe("every command group from the sibling repo and the workspace folder (fl
     expect(
       existsSync(join(tasksRepo(ws), "flume", "workspace", "packs", "cloud", "guides", "kube.md")),
     ).toBe(true);
-  }, 30_000);
+  });
 
   it("s-3aa9 workflow install", () => {
     const ws = documentedWorkspace(top, "workflows");
@@ -76,7 +76,7 @@ describe("every command group from the sibling repo and the workspace folder (fl
     expect(existsSync(join(flumeDir, "projects", "proj", "workflow.md"))).toBe(true);
     expect(existsSync(join(flumeDir, "workspace", "workflow.md"))).toBe(true);
     expect(commits(ws)).toBe(before + 2);
-  }, 30_000);
+  });
 
   it("s-9f54 project commands", () => {
     const ws = documentedWorkspace(top, "projects");
@@ -86,7 +86,7 @@ describe("every command group from the sibling repo and the workspace folder (fl
     const add = flume(ws, "project", "add", "other");
     expect(add.status, add.stderr).toBe(0);
     expect(readFileSync(join(tasksRepo(ws), "flume.yaml"), "utf8")).toContain("other");
-  }, 30_000);
+  });
 
   it("s-689e status", () => {
     for (const cwd of [sibling(served), served]) {
@@ -95,7 +95,7 @@ describe("every command group from the sibling repo and the workspace folder (fl
       expect(r.stdout).toContain("running at");
       expect(r.stdout).toContain(`root ${tasksRepo(served)}`);
     }
-  }, 30_000);
+  });
 
   it("s-ad79 agent handover", () => {
     const note = run(
@@ -111,7 +111,7 @@ describe("every command group from the sibling repo and the workspace folder (fl
     expect(
       readFileSync(join(tasksRepo(served), "flume", "agents", "a", "handover.md"), "utf8"),
     ).toContain("NEXT STEPS");
-  }, 30_000);
+  });
 
   it("s-4d58 agent start and restart", () => {
     const ws = documentedWorkspace(top, "agents");
@@ -123,7 +123,7 @@ describe("every command group from the sibling repo and the workspace folder (fl
         expect(r.stderr.split("\n")[0], `${cwd} ${verb}`).toBe(NOT_MANAGED);
       }
     }
-  }, 30_000);
+  });
 
   it("s-6ee0 init", () => {
     const ws = documentedWorkspace(top, "init");
@@ -135,7 +135,7 @@ describe("every command group from the sibling repo and the workspace folder (fl
     const again = flume(ws, "init");
     expect(again.status, again.stderr).toBe(0);
     expect(commits(ws)).toBe(before);
-  }, 30_000);
+  });
 
   it("s-d8ef serve", async () => {
     const ws = documentedWorkspace(top, "serve");
@@ -161,5 +161,5 @@ describe("every command group from the sibling repo and the workspace folder (fl
       child.kill("SIGTERM");
       await gone;
     }
-  }, 30_000);
+  });
 });

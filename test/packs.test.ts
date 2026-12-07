@@ -45,7 +45,7 @@ const wf = (section: string, text: string) => `# Flume workflow\n\n## ${section}
 const over = (section: string, text: string) => `# Flume workflow\n\n## ${section}\n\n${text}\n`;
 const yamlOf = (...entries: string[]) => `packs:\n${entries.map((e) => `  - ${e}`).join("\n")}\n`;
 
-describe("packs as layers", { timeout: 30_000 }, () => {
+describe("packs as layers", () => {
   it("s-7d12 packs merge in order", () => {
     const d = workspace({
       "workspace/packs/packs.yaml": yamlOf("name: one", "name: two"),
@@ -91,7 +91,7 @@ describe("packs as layers", { timeout: 30_000 }, () => {
   });
 });
 
-describe("checking packs", { timeout: 30_000 }, () => {
+describe("checking packs", () => {
   it("s-e425 each pack problem", () => {
     const d = workspace({
       "workspace/packs/packs.yaml": yamlOf("name: gone", "name: bad"),
@@ -136,7 +136,7 @@ packs:
   "workspace/packs/loose/workflow.md": wf("L", "l"),
 };
 
-describe("pack list, enable and disable", { timeout: 30_000 }, () => {
+describe("pack list, enable and disable", () => {
   it("s-4e77 list with a disabled and an unlisted pack", () => {
     const d = workspace(LISTED);
     const t = flume(d, "pack", "list");

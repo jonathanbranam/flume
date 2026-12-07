@@ -44,7 +44,7 @@ beforeAll(async () => {
     daemon.stdout?.once("data", () => ok());
     daemon.once("exit", (c) => fail(new Error(`serve exited ${c}`)));
   });
-}, 30_000);
+});
 
 afterAll(async () => {
   if (daemon.exitCode === null) {
@@ -116,7 +116,7 @@ describe("the flume root from any folder of the workspace", () => {
       expect(r.stdout).toBe("");
       expect(r.stderr).toContain(join(ws, "moved-away"));
     }
-  }, 30_000);
+  });
 });
 
 const NONE = "flume: no flume workspace here: run flume init first\n";
@@ -173,7 +173,7 @@ describe("one workspace lookup (fl-m5j7)", () => {
     expect(list.status).toBe(1);
     expect(list.stderr).toContain("daemon is not running");
     expect(flume(inner, "status").stdout).toBe("not running\n");
-  }, 30_000);
+  });
 
   it("s-6607 the home folder is not made a workspace", () => {
     outside();
@@ -214,5 +214,5 @@ describe("no nested workspaces (fl-twyb)", () => {
   it("s-9b10 serve inside a workspace", () => {
     const ws = workspace("nest-serve");
     refuses(ws, `flume: run flume serve in the workspace folder: ${ws}\n`, "serve");
-  }, 30_000);
+  });
 });

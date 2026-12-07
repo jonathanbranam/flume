@@ -4,6 +4,7 @@
 
 ### Internal
 
+- Internal: every test suite gets a 30 s timeout from one place (vitest.config.ts) instead of only the task-cli suites, so the CLI and daemon suites no longer time out at 5 s under load (fl-natq)
 - Internal: tests and specs now run every command group from the sibling project repo and the workspace folder in the documented layout, on a shared fixture, and the layout specs point at the root requirement (fl-cdea)
 - docs/release.md: CHANGELOG lines go under a ### Added, Changed, Fixed or Internal heading inside Unreleased, with an example; release flattens them (fl-d5cx)
 

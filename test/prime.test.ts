@@ -299,7 +299,7 @@ describe("guides", () => {
     ]);
     expect(flume(w, "guide", "deploy", "--json").status).toBe(2);
     flume(w, "serve", "stop");
-  }, 30_000);
+  });
 
   it("s-9251 a stage key is ignored", async () => {
     const w = workspace();
@@ -320,7 +320,7 @@ describe("guides", () => {
     expect(one.stdout).toContain('<guide name="deploy">\n');
     expect(one.stdout).not.toContain("stage");
     flume(w, "serve", "stop");
-  }, 30_000);
+  });
 
   it("s-0630 check reports a guide without front matter", () => {
     const w = workspace();

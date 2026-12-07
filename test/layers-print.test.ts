@@ -43,7 +43,7 @@ describe("--layers prints a merged document", () => {
     expect(r.stdout).toContain("## Extra\n\nProject text.");
     expect(r.stdout).not.toContain("Base text.");
     expect(r.stdout).not.toContain("You are agent");
-  }, 30_000);
+  });
 
   it("s-d4a8 each other target prints its document", () => {
     const d = repo({
@@ -64,7 +64,7 @@ describe("--layers prints a merged document", () => {
     const first = flume(d, "prime", "--first-prompt", "--layers");
     expect(first.status).toBe(0);
     expect(first.stdout).toContain("First text.");
-  }, 30_000);
+  });
 
   it("s-9c6a sources mark each section's file", () => {
     const d = repo(OVERRIDE);
@@ -72,7 +72,7 @@ describe("--layers prints a merged document", () => {
     expect(r.status).toBe(0);
     expect(r.stdout).toContain("<!-- from: flume/projects/acme/workflow.md -->\n## Extra");
     expect(r.stdout).toContain("<!-- from: flume's own base/workflow.md -->");
-  }, 30_000);
+  });
 
   it("s-abcd layers as JSON with each section's sources", () => {
     const d = repo(OVERRIDE);
@@ -86,7 +86,7 @@ describe("--layers prints a merged document", () => {
     expect(root.name).toBe("Flume workflow");
     const extra = root.children.find((c) => c.name === "Extra");
     expect(extra?.sources).toEqual(["flume/workspace/workflow.md"]);
-  }, 30_000);
+  });
 
   it("s-830d a broken project layer prints file, line and heading and exits 1", () => {
     const d = repo({
@@ -98,7 +98,7 @@ describe("--layers prints a merged document", () => {
     expect(r.stdout).toBe("");
     expect(r.stderr).toContain("flume/projects/acme/workflow.md: line 3");
     expect(r.stderr).toContain('heading "## Missing"');
-  }, 30_000);
+  });
 
   it("s-f7b7 a document no layer has exits 1", () => {
     const d = repo({});
@@ -106,12 +106,12 @@ describe("--layers prints a merged document", () => {
     expect(r.status).toBe(1);
     expect(r.stdout).toBe("");
     expect(r.stderr).toContain("guides/nope.md");
-  }, 30_000);
+  });
 
   it("s-ce44 a template name that is not plain is refused", () => {
     const d = repo({});
     const r = flume(d, "task", "template", "../escape", "--layers");
     expect([r.status, r.stdout]).toEqual([1, ""]);
     expect(r.stderr).toContain("../escape");
-  }, 30_000);
+  });
 });
