@@ -1,1 +1,4 @@
-claim = []
+[[claim]]
+task = "fl-vdds"
+claimed_by = "agent:daemon-version"
+claimed_at = "2026-12-07T02:10:13.802566791Z"
