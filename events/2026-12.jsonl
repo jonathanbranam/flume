@@ -238,3 +238,6 @@
 {"actor":"external:orchestrator","at":"2026-12-08T14:50:04.551611932Z","queue":"reprioritized"}
 {"actor":"agent:own-handback","at":"2026-12-08T14:53:02.331952811Z","from":"claimed","task":"fl-7jzk","to":"built"}
 {"actor":"agent:guide-list","at":"2026-12-08T14:53:20.813516942Z","from":"claimed","task":"fl-cgzk","to":"built"}
+{"actor":"agent:manager-1","at":"2026-12-08T14:54:35.705124176Z","from":"built","task":"fl-7jzk","to":"integrated"}
+{"actor":"human","at":"2026-12-08T14:54:40.301Z","from":"","task":"fl-y725","to":"pending"}
+{"actor":"external:aide","at":"2026-12-08T14:54:40.342308786Z","from":"pending","task":"fl-y725","to":"open"}

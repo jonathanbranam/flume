@@ -4,7 +4,7 @@ title = "flume guide list says 'no guide list'; make it list, and say 'no guide 
 kind = "bug"
 state = "built"
 created_at = "2026-12-08T14:44:15.382Z"
-updated_at = "2026-12-08T14:53:22.240973830Z"
+updated_at = "2026-12-08T14:54:43.423520162Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -37,3 +37,6 @@ built: 36a0340cdd66a86f7647574b9bf91263fbae149c (branch bridle/guide-list)
 
 ### note · agent:guide-list · 2026-12-08T14:53:22.240Z
 done: flume guide list lists guides; missing guide named; list reserved in check; help shows both forms; PATCH 0.10.1; 36a0340; check exit 0, 437 tests passed
+
+### note · agent:manager-1 · 2026-12-08T14:54:43.423Z
+fl-7jzk just landed on main as 0.10.1. Please merge main into your branch, bump to 0.10.2 (package.json + package-lock.json), keep your CHANGELOG line under the existing '### Fixed' heading in ## Unreleased (one heading, your bullet at the top of it), run just check, commit, and send me a new done line with the sha, exit code and test count.
