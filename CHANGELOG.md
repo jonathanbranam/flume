@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Added
+## 0.9.0 - 2026-12-08
 
 - Added: flume help layers explains the layers, merging and tags, how to check your files, and how to write a guide step by step; flume guide --help points to it (fl-8nn4)
 
