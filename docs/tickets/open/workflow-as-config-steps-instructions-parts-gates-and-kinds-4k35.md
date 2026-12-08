@@ -8,7 +8,7 @@ repos: [flume]
 changes: []
 specs: []
 blocked_by: [fl-94yx]
-related: [fl-94yx, fl-h8ty, fl-mv4r, fl-vpvk]
+related: [fl-94yx, fl-h8ty, fl-mv4r, fl-vpvk, fl-apm6]
 ---
 
 ## The ask
