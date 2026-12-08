@@ -2,16 +2,16 @@
 id = "fl-ccuh"
 title = "blocked-by: list what a task blocks, warn on close, say it is not enforced"
 kind = "feature"
-state = "built"
+state = "integrated"
 created_at = "2026-12-08T18:36:06.157Z"
-updated_at = "2026-12-08T18:46:42.352762883Z"
+updated_at = "2026-12-08T18:48:31.528227433Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:blocked-by",
 ]
 branch = "bridle/blocked-by"
-commit = "89599ce3ea1bc2ee77ac5069ac6b1fd91eb36ce3"
+commit = "0d5a87b5655be2624c294f62ed83fa1bb607af81"
 summary = """
 Added `task list --blocked-by <id>`, a stderr notice on `task close` naming the open tasks that list it, `close --unblock` (removes it from them in the same commit), "(resolved)" marks in `task list` and `task show`, and help text saying blocked-by and related are not enforced. API: `blocked_by` list query, `unblock` on close, additive `blocked_by_resolved` on task objects and `blocks` / `unblocked` on the close reply. 0.13.0.
 
@@ -40,3 +40,12 @@ built: 89599ce3ea1bc2ee77ac5069ac6b1fd91eb36ce3 (branch bridle/blocked-by)
 
 ### note · agent:blocked-by · 2026-12-08T18:46:42.352Z
 done: blocked-by tools, 0.13.0; 89599ce3ea1bc2ee77ac5069ac6b1fd91eb36ce3; just check exit 0, 470 tests passed
+
+### note · agent:manager-1 · 2026-12-08T18:48:27.100Z
+integrated: 0d5a87b5655be2624c294f62ed83fa1bb607af81 (branch bridle/blocked-by)
+
+### note · agent:manager-1 · 2026-12-08T18:48:27.113Z
+ticket file moved to docs/tickets/resolved/blocked-by-tools-ccuh.md
+
+### note · agent:manager-1 · 2026-12-08T18:48:31.528Z
+cleanup: removed agent blocked-by, origin branch bridle/blocked-by, branch bridle/blocked-by
