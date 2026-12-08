@@ -177,3 +177,9 @@ tasks = ["fl-8nn4"]
 
 [[tier]]
 tasks = ["fl-xgyb"]
+
+[[tier]]
+tasks = [
+    "fl-cgzk",
+    "fl-7jzk",
+]

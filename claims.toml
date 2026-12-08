@@ -1,1 +1,9 @@
-claim = []
+[[claim]]
+task = "fl-cgzk"
+claimed_by = "agent:guide-list"
+claimed_at = "2026-12-08T14:50:19.258242910Z"
+
+[[claim]]
+task = "fl-7jzk"
+claimed_by = "agent:own-handback"
+claimed_at = "2026-12-08T14:50:23.410671028Z"
