@@ -257,6 +257,20 @@ describe("daemon api", () => {
     expect(r.body.resolution).toBe("done");
   });
 
+  it("s-07f6 close with unblock", async () => {
+    const a = await create("Blocker");
+    const b = await create("Blocked", { blocked_by: [a.id] });
+    const list = await call("GET", `/api/tasks?blocked_by=${a.id}`);
+    expect(list.body.map((t: any) => t.id)).toEqual([b.id]);
+    expect((await call("POST", `/api/tasks/${a.id}/close`, { unblock: "yes" })).status).toBe(400);
+    expect(files("open")).toHaveLength(2);
+    const r = await call("POST", `/api/tasks/${a.id}/close`, { unblock: true });
+    expect(r.status).toBe(200);
+    expect(r.body.unblocked).toEqual([b.id]);
+    expect(r.body.blocks).toEqual([]);
+    expect((await call("GET", `/api/tasks/${b.id}`)).body.blocked_by).toEqual([]);
+  });
+
   it("s-510a close as dropped", async () => {
     const t = await create("Dropped thing");
     const bad = await call("POST", `/api/tasks/${t.id}/close`, { dropped: "  " });

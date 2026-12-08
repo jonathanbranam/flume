@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Added: flume task list --blocked-by lists what a task blocks, task close names the open tasks it blocks and --unblock removes it from them, task list and show mark resolved blockers, and the help says blocked-by and related are not enforced (fl-ccuh)
+
 ## 0.12.1 - 2026-12-08
 
 - Fixed: wiki links in task bodies, comments and other task files are no longer checked as task links, so flume check and flume task new with --related or --blocked-by accept links to any page; roadmap.md links are still checked (fl-a8cq)

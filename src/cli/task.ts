@@ -59,6 +59,7 @@ interface Opts {
   assignee?: string;
   text?: string;
   force?: boolean;
+  unblock?: boolean;
   layers?: boolean;
   json?: boolean;
   header?: boolean;
@@ -129,7 +130,10 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
     } else if (sub === "show") {
       const t = await call("GET", `/api/tasks/${enc(pos[0] as string)}`);
       if (json) out(JSON.stringify(t));
-      else process.stdout.write(`${t.fields}\nparts: ${t.parts.join(", ")}\n`);
+      else {
+        process.stdout.write(`${t.fields}\nparts: ${t.parts.join(", ")}\n`);
+        if (t.blocked_by_resolved?.length > 0) out(`blocked-by: ${blockedByText(t)}`);
+      }
     } else if (sub === "write") {
       const base = `/api/tasks/${enc(pos[0] as string)}/parts/${enc(pos[1] as string)}`;
       const t = o.remove ? await call("DELETE", base) : await call("PUT", base, { text });
@@ -167,18 +171,38 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       if (o.kind !== undefined) q.set("kind", o.kind);
       if (o.parent !== undefined) q.set("parent", o.parent);
       if (o.assignee !== undefined) q.set("assignee", o.assignee);
+      if (o.blockedBy !== undefined) q.set("blocked_by", o.blockedBy);
       let list: Task[] = await call("GET", `/api/tasks?${q}`);
       if (!o.allProjects) {
         const only = await scope();
         if (only) list = list.filter((t) => t.project === only);
       }
       if (json) out(JSON.stringify(list));
-      else
+      else {
+        // The column is there only when a listed task has a blocker.
+        const blocked = list.some((t) => t.blocked_by.length > 0);
         printTable(
-          ["ID", "KIND", "PROJECT", "STATE", "ASSIGNEE", "TITLE"],
-          list.map((t) => [t.id, t.kind, t.project ?? "", t.state, t.assignee, t.title]),
+          [
+            "ID",
+            "KIND",
+            "PROJECT",
+            "STATE",
+            "ASSIGNEE",
+            "TITLE",
+            ...(blocked ? ["BLOCKED-BY"] : []),
+          ],
+          list.map((t) => [
+            t.id,
+            t.kind,
+            t.project ?? "",
+            t.state,
+            t.assignee,
+            t.title,
+            ...(blocked ? [blockedByText(t)] : []),
+          ]),
           o.header,
         );
+      }
     } else if (sub === "history") {
       const list: Task[] = await call("GET", `/api/tasks/${enc(pos[0] as string)}/history`);
       if (json) out(JSON.stringify(list));
@@ -211,13 +235,22 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       });
       if (json) out(JSON.stringify(t));
     } else {
-      const t = await call(
-        "POST",
-        `/api/tasks/${enc(pos[0] as string)}/${sub}`,
-        sub === "close" && o.dropped !== undefined
-          ? { dropped: o.dropped, ...(isAgent() ? { author: actorName() } : {}) }
-          : undefined,
-      );
+      const payload =
+        sub === "close"
+          ? {
+              ...(o.dropped !== undefined
+                ? { dropped: o.dropped, ...(isAgent() ? { author: actorName() } : {}) }
+                : {}),
+              ...(o.unblock ? { unblock: true } : {}),
+            }
+          : undefined;
+      const t = await call("POST", `/api/tasks/${enc(pos[0] as string)}/${sub}`, payload);
+      if (t.blocks?.length > 0)
+        err(
+          `${t.blocks.length} open ${t.blocks.length === 1 ? "task lists" : "tasks list"} ${t.id} as blocked-by: ${t.blocks.join(", ")}`,
+        );
+      if (t.unblocked?.length > 0)
+        err(`removed ${t.id} from blocked-by of: ${t.unblocked.join(", ")}`);
       if (json) out(JSON.stringify(t));
     }
     return 0;
@@ -234,6 +267,15 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
 }
 
 class Failure extends Error {}
+
+/** A task's blockers for people: each ID, marked when that task is resolved. */
+const blockedByText = (t: Task): string =>
+  (t.blocked_by as string[])
+    .map((id) => (t.blocked_by_resolved?.includes(id) ? `${id} (resolved)` : id))
+    .join(", ");
+
+const RELATIONS =
+  "\nblocked-by and related are plain records. flume does not stop anyone claiming or closing a\nblocked task, and does not clear blocked-by when the blocker resolves (unless it is closed\nwith: task close <id> --unblock).";
 
 /** The `flume task` group: every subcommand declares its arguments and options here. */
 export function taskCommand(): Command {
@@ -264,6 +306,10 @@ export function taskCommand(): Command {
     .option("--body <text>", "the body text")
     .option("--body-file <path>", "the body from a file; a dash means standard input")
     .option(J, JD)
+    .addHelpText(
+      "after",
+      `\nExample: flume task new "Ship search" --blocked-by k7tm --related q3rp,m2xd${RELATIONS}`,
+    )
     .action(function (title, o) {
       return run(this, "new", [title], o);
     });
@@ -332,6 +378,7 @@ export function taskCommand(): Command {
     .option("--kind <k>", "only this kind")
     .option("--parent <id>", "only children of this task")
     .option("--assignee <name>", "only this assignee (a name, or human)")
+    .option("--blocked-by <id>", "only tasks that list this ID in blocked-by")
     .option(...NO_HEADER)
     .option(J, JD)
     .action(function (o) {
@@ -340,8 +387,9 @@ export function taskCommand(): Command {
   sub("update", "set a field: title, kind, parent, blocked-by or related")
     .argument("<id>")
     .argument("<field>")
-    .argument("<value>")
+    .argument("<value>", "for blocked-by and related: comma separated IDs; empty clears")
     .option(J, JD)
+    .addHelpText("after", RELATIONS)
     .action(function (id, field, value, o) {
       return run(this, "update", [id, field, value], o);
     });
@@ -371,6 +419,7 @@ export function taskCommand(): Command {
   sub("close", "resolve the task as done, or as dropped with --dropped REASON")
     .argument("<id>")
     .option("--dropped <reason>", "resolve as dropped (not done); REASON is added as a comment")
+    .option("--unblock", "remove this task from the blocked-by of the open tasks that list it")
     .option(J, JD)
     .action(function (id, o) {
       return run(this, "close", [id], o);

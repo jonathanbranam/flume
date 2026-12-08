@@ -214,6 +214,23 @@ export function openChildren(root: string, id: string): string[] {
     .map((e) => e.nameId);
 }
 
+/** The `blocked_by` entries of a task, each as a bare ID where it names a task. */
+function blockers(entries: TaskEntry[], e: TaskEntry): string[] {
+  const r = e.yaml === undefined ? undefined : parseTaskYaml(e.yaml);
+  const v = r?.ok ? fields(r.file).blocked_by : undefined;
+  return Array.isArray(v) ? v.map((x) => resolveRef(entries, String(x))?.nameId ?? String(x)) : [];
+}
+
+/** The open tasks that list `id` in blocked_by. */
+export function openDependents(entries: TaskEntry[], id: string): TaskEntry[] {
+  return entries.filter((e) => e.state === "open" && blockers(entries, e).includes(id));
+}
+
+/** Those of `refs` (blocked_by entries) that name a resolved task, as written. */
+export function resolvedAmong(entries: TaskEntry[], refs: string[]): string[] {
+  return refs.filter((r) => resolveRef(entries, r)?.state === "resolved");
+}
+
 /** Move to resolved, set `resolution` and stamp `resolved` (task.yaml only; other files are untouched). */
 export function resolveTask(
   root: string,

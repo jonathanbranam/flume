@@ -2,7 +2,7 @@
 
 The daemon is the only writer of task files. It serves JSON over HTTP on the local machine. Ticket: fl-47b8.
 
-Assumptions (recorded on fl-47b8): paths start with /api; requests with a body and all responses are JSON (UTF-8); an error response has the status code and a body {"error": "<message>"}; there is no login because the daemon listens on 127.0.0.1 only (a work-sandbox rule: localhost works); one daemon serves one task root, the tasks repository whose flume.yaml names the flume root (a git repository in the workspace or a separate task repository); the daemon commits each change there (advisor note on fl-47b8) and never pushes. A task object has the fields id, title, kind, state (open or resolved), project (null when none), created, resolved (null when open), resolution (done or dropped; null when open), parent (null when none), blocked_by, related, assignee (empty when none), agent (empty when none), parts (the names of the parts the task has), name (the task folder's name, which a wiki link uses), path (the task folder, relative to the project root), body (body.md as stored), comments (comments.md as stored, empty when none) and fields (task.yaml as stored). A list omits body, comments and fields.
+Assumptions (recorded on fl-47b8): paths start with /api; requests with a body and all responses are JSON (UTF-8); an error response has the status code and a body {"error": "<message>"}; there is no login because the daemon listens on 127.0.0.1 only (a work-sandbox rule: localhost works); one daemon serves one task root, the tasks repository whose flume.yaml names the flume root (a git repository in the workspace or a separate task repository); the daemon commits each change there (advisor note on fl-47b8) and never pushes. A task object has the fields id, title, kind, state (open or resolved), project (null when none), created, resolved (null when open), resolution (done or dropped; null when open), parent (null when none), blocked_by, related, blocked_by_resolved (the blocked_by entries that name a resolved task), assignee (empty when none), agent (empty when none), parts (the names of the parts the task has), name (the task folder's name, which a wiki link uses), path (the task folder, relative to the project root), body (body.md as stored), comments (comments.md as stored, empty when none) and fields (task.yaml as stored). A list omits body, comments and fields.
 
 ## Requirements
 
@@ -82,7 +82,7 @@ When GET /api/tasks/{id} is requested, the daemon SHALL answer 200 with the task
 - **THEN** the status is 404 and the body has an error message
 
 ### Requirement: List tasks  {#r-b71d}
-When GET /api/tasks is requested, the daemon SHALL answer 200 with a list of task objects without the body field, ordered by created date and then ID, keeping only tasks that match the optional query parameters state (open, resolved or all; default open), kind and parent.
+When GET /api/tasks is requested, the daemon SHALL answer 200 with a list of task objects without the body field, ordered by created date and then ID, keeping only tasks that match the optional query parameters state (open, resolved or all; default open), kind, parent and blocked_by (an ID: the tasks that list it in blocked_by).
 
 #### Scenario: List with filters  {#s-a3ca}
 *Verification*: **executable**
@@ -121,7 +121,7 @@ When POST /api/tasks/{id}/comments is requested with text and an optional author
 - **THEN** the status is 200 and comments holds a header line ending in ", scout", a blank line and Found the cause
 
 ### Requirement: Close and reopen  {#r-17ac}
-When POST /api/tasks/{id}/close or POST /api/tasks/{id}/reopen is requested, the daemon SHALL change the state per the task-files spec and answer 200 with the task object; close with a body holding dropped (a non-empty reason, and optionally author) SHALL resolve the task as dropped and add the reason as a comment, and an empty reason SHALL answer 400 with nothing changed; closing a resolved task or reopening an open one SHALL answer 409 with nothing changed, and an unknown task 404.
+When POST /api/tasks/{id}/close or POST /api/tasks/{id}/reopen is requested, the daemon SHALL change the state per the task-files spec and answer 200 with the task object; close with a body holding dropped (a non-empty reason, and optionally author) SHALL resolve the task as dropped and add the reason as a comment, and an empty reason SHALL answer 400 with nothing changed; closing a resolved task or reopening an open one SHALL answer 409 with nothing changed, and an unknown task 404. The reply to a close SHALL also hold blocks (the IDs of the open tasks that still list the closed task in blocked_by) and unblocked; a close with unblock true SHALL remove the closed task from the blocked_by of each such task in the same commit and name them in unblocked, with blocks empty; an unblock that is not true or false SHALL answer 400 with nothing changed.
 
 #### Scenario: Close twice  {#s-3131}
 *Verification*: **executable**
@@ -134,6 +134,12 @@ When POST /api/tasks/{id}/close or POST /api/tasks/{id}/reopen is requested, the
 - **GIVEN** an open task
 - **WHEN** POST /api/tasks/{id}/close is requested with dropped Duplicate of abcd
 - **THEN** the status is 200, state is resolved, resolution is dropped and comments holds Duplicate of abcd; and a close with an empty dropped answers 400 and leaves the task open
+
+#### Scenario: Close with unblock  {#s-07f6}
+*Verification*: **executable**
+- **GIVEN** an open task A and an open task B with blocked_by A
+- **WHEN** GET /api/tasks?blocked_by= with A's ID is requested, then POST /api/tasks/{id}/close for A with unblock true
+- **THEN** the list holds exactly B, the close answers 200 with unblocked holding B and blocks empty, and B has an empty blocked_by
 
 ### Requirement: An epic with an open child does not close  {#r-d1da}
 If POST /api/tasks/{id}/close is requested for an epic that has an open child, then the daemon SHALL answer 409 with nothing changed and an error that names the ID of each open child and says to close each one first.

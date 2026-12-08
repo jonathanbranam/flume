@@ -41,6 +41,21 @@ flume task assign <id> human   # hand the task back to the human
 flume task close <id>          # resolve it as done; close <id> --dropped "why" for not done; reopen reverses it
 ```
 
+## Relations: blocked-by and related
+
+```sh
+flume task new "Ship search" --blocked-by k7tm --related q3rp,m2xd   # comma separated IDs
+flume task update <id> blocked-by k7tm,q3rp    # replaces the list; "" clears it
+flume task list --blocked-by k7tm              # the open tasks k7tm blocks
+flume task close k7tm --unblock                # close it and remove it from their blocked-by
+```
+
+Use these fields rather than writing a dependency in the body. They are plain records: flume does
+not stop anyone claiming a blocked task, and does not clear blocked-by when the blocker resolves
+(unless `close --unblock`). Closing a task that open tasks list names them on standard error.
+`task list` (a BLOCKED-BY column) and `task show` mark a blocker that is already `(resolved)`.
+Whether a blocked task may be started is the workflow's choice.
+
 ## The current project
 
 In a project's folder (its repo in the workspace, a folder in it, or a git worktree of it) every

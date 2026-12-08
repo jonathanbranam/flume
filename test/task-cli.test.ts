@@ -102,6 +102,83 @@ function mk(repo: string, ...args: string[]): { id: string; path: string } {
 }
 
 describe("flume task commands", () => {
+  it("s-0ab5 what a task blocks, and a resolved blocker is marked", async () => {
+    const repo = await project();
+    const a = mk(repo, "A").id;
+    const b = mk(repo, "B").id;
+    const bug = mk(repo, "Bug", "-k", "bug", "--blocked-by", a).id;
+    const both = mk(repo, "Both", "--blocked-by", `${a},${b}`).id;
+    const done = mk(repo, "Done", "--blocked-by", a).id;
+    expect(flume(repo, ["task", "close", done]).status).toBe(0);
+    const list = (...args: string[]) => flume(repo, ["task", "list", ...args]).stdout;
+
+    const blocked = list("--blocked-by", a);
+    expect(blocked.split("\n")[0]).toMatch(/TITLE +BLOCKED-BY$/);
+    expect(
+      rowsOf(blocked)
+        .map((r) => r[0])
+        .sort(),
+    ).toEqual([bug, both].sort());
+    expect(rowsOf(list("--blocked-by", a, "--kind", "bug")).map((r) => r[0])).toEqual([bug]);
+    const json = JSON.parse(list("--blocked-by", a, "--json"));
+    expect(json.map((t: any) => t.id).sort()).toEqual([bug, both].sort());
+
+    // s-7a64: a resolved blocker is marked.
+    expect(flume(repo, ["task", "close", a]).status).toBe(0);
+    expect(list()).toContain(`${a} (resolved), ${b}\n`);
+    const shown = flume(repo, ["task", "show", both]).stdout;
+    expect(shown).toMatch(new RegExp(`parts: body\nblocked-by: ${a} \\(resolved\\), ${b}\n$`));
+    for (const t of [
+      JSON.parse(flume(repo, ["task", "show", both, "--json"]).stdout),
+      JSON.parse(list("--json")).find((x: any) => x.id === both),
+    ]) {
+      expect(t.blocked_by).toEqual([a, b]);
+      expect(t.blocked_by_resolved).toEqual([a]);
+    }
+    flume(repo, ["serve", "stop"]);
+  });
+
+  it("s-b7e3 close warns of dependents", async () => {
+    const repo = await project();
+    const a = mk(repo, "A").id;
+    const deps = [mk(repo, "B", "--blocked-by", a), mk(repo, "C", "--blocked-by", a)];
+    const r = flume(repo, ["task", "close", a]);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe("");
+    expect(r.stderr).toContain(`2 open tasks list ${a} as blocked-by: `);
+    for (const d of deps) {
+      expect(r.stderr).toContain(d.id);
+      expect(readFile(repo, d.path, "task.yaml")).toContain(a);
+    }
+    flume(repo, ["serve", "stop"]);
+  });
+
+  it("s-6628 close and unblock", async () => {
+    const repo = await project();
+    const a = mk(repo, "A").id;
+    const b = mk(repo, "B").id;
+    const one = mk(repo, "One", "--blocked-by", a);
+    const two = mk(repo, "Two", "--blocked-by", `${a},${b}`);
+    const before = Number(git(repo, "rev-list", "--count", "HEAD"));
+    const r = flume(repo, ["task", "close", a, "--unblock"]);
+    expect(r.status).toBe(0);
+    expect(r.stderr).toContain(`removed ${a} from blocked-by of: `);
+    expect(r.stderr).toContain(one.id);
+    expect(r.stderr).toContain(two.id);
+    expect(readFile(repo, one.path, "task.yaml")).not.toContain("blocked_by");
+    const shown = JSON.parse(flume(repo, ["task", "show", two.id, "--json"]).stdout);
+    expect(shown.blocked_by).toEqual([b]);
+    expect(Number(git(repo, "rev-list", "--count", "HEAD"))).toBe(before + 1);
+    expect(git(repo, "status", "--porcelain", "flume")).toBe("");
+    flume(repo, ["serve", "stop"]);
+  });
+
+  it("s-f5ff help says relations are not enforced", () => {
+    const help = flume(tempRepo(), ["task", "update", "--help"]).stdout;
+    expect(help).toContain("blocked-by and related are plain records");
+    expect(help).toContain("--unblock");
+  });
+
   it("s-41e6 daemon not running", () => {
     const repo = tempRepo();
     spawnSync("node", [bin, "init"], { cwd: repo, env });

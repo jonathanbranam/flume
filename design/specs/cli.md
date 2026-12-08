@@ -547,7 +547,7 @@ When any flume task command is given --json, flume SHALL print the daemon's JSON
 - **THEN** both print a usage message to standard error and exit with code 2
 
 ### Requirement: Task show prints the task  {#r-c36b}
-When flume task show is run with an ID, flume SHALL print the task's task.yaml exactly as stored, then a blank line, then the line "parts: " and the names of the parts the task has, separated by a comma and a space, to standard output and exit with code 0; for an ID that names no task it SHALL print a message to standard error and exit with code 1. (The text of one part: see the workflow spec.)
+When flume task show is run with an ID, flume SHALL print the task's task.yaml exactly as stored, then a blank line, then the line "parts: " and the names of the parts the task has, separated by a comma and a space, to standard output, followed, when a blocked_by entry names a resolved task, by a line "blocked-by: " and the entries as in task list's BLOCKED-BY column, and exit with code 0; for an ID that names no task it SHALL print a message to standard error and exit with code 1. (The text of one part: see the workflow spec.)
 
 #### Scenario: Show a task by bare ID  {#s-8c13}
 *Verification*: **executable**
@@ -571,7 +571,7 @@ Flume SHALL print every list of records as text as a header row naming each colu
 - **THEN** the output is a header line ID, KIND, PROJECT, STATE, ASSIGNEE, TITLE and two task lines, with each column starting at the same position on all three lines and no line ending in a space
 
 ### Requirement: Task list prints one line per task  {#r-1a8b}
-When flume task list is run, it SHALL print a list with the columns ID, KIND, PROJECT, STATE, ASSIGNEE and TITLE, one line per task, ordered by created date and then ID, holding the ID, kind, project (empty when none), state (open or resolved), assignee (empty when none) and title; it SHALL list open tasks unless --closed (resolved only) or --all (both) is given, and --kind K and --parent ID SHALL keep only matching tasks (more filters: the workflow spec; which projects are listed: r-741f).
+When flume task list is run, it SHALL print a list with the columns ID, KIND, PROJECT, STATE, ASSIGNEE and TITLE, one line per task, ordered by created date and then ID, holding the ID, kind, project (empty when none), state (open or resolved), assignee (empty when none) and title, followed, only when a listed task has a blocked_by entry, by a column BLOCKED-BY holding the task's blocked_by IDs separated by a comma and a space, each naming a resolved task followed by " (resolved)"; it SHALL list open tasks unless --closed (resolved only) or --all (both) is given, and --kind K, --parent ID and --blocked-by ID (the tasks that list ID in blocked_by) SHALL keep only matching tasks, together with each other (more filters: the workflow spec; which projects are listed: r-741f).
 
 #### Scenario: Default is open only  {#s-9e76}
 *Verification*: **executable**
@@ -602,6 +602,18 @@ When flume task list is run, it SHALL print a list with the columns ID, KIND, PR
 - **GIVEN** a running daemon with no tasks
 - **WHEN** flume task list and flume task list --no-header are run, then a task is created and both are run again
 - **THEN** with no tasks the first prints the header line alone and the second nothing, with the task the second prints exactly the first's output without its header line, and every exit code is 0
+
+#### Scenario: What a task blocks  {#s-0ab5}
+*Verification*: **executable**
+- **GIVEN** an open task A, two open tasks that list A in blocked_by (one of kind bug), a resolved task that lists A, and an unrelated open task
+- **WHEN** flume task list --blocked-by with A's ID is run, then with --kind bug added, then with --json
+- **THEN** the first prints exactly the two open dependents with A's ID in the BLOCKED-BY column, the second only the bug, and the third is JSON holding the two open dependents
+
+#### Scenario: A resolved blocker is marked  {#s-7a64}
+*Verification*: **executable**
+- **GIVEN** a resolved task A, an open task B, and an open task C with blocked_by A and B
+- **WHEN** flume task list and flume task show with C's ID are run, each also with --json
+- **THEN** both texts show A followed by (resolved) and then B unmarked, task show printing it as a blocked-by line after the parts line, and both JSON outputs give blocked_by as A and B and blocked_by_resolved as A
 
 ### Requirement: Task list is scoped to the project of the folder  {#r-741f}
 When flume task list is run in the folder of a project named in flume.yaml (the repository of that name in the workspace folder, a folder inside it, or a git worktree of that repository), it SHALL list only that project's tasks, leaving out those of other projects and of no project, and when run elsewhere in the workspace it SHALL list every task, except that a flume agent with a saved project sees that project's (the requirement on the current project); with --project P it SHALL list only project P's tasks from any folder, or, when flume.yaml names no project P, print "flume: no project P in flume.yaml" to standard error, nothing to standard output, and exit with code 1; with --all-projects it SHALL list every task from any folder; --project with --all-projects SHALL exit with code 2; these SHALL combine with the other filters and apply to --json alike; and flume task list --help SHALL state the default.
@@ -818,6 +830,27 @@ When flume task close is run with an ID, flume SHALL resolve the task as done; w
 - **GIVEN** an open task
 - **WHEN** flume task close is run with its ID and --dropped Duplicate of abcd, and a second task is closed with --dropped and an empty reason
 - **THEN** the first exits with code 0, its folder is in archive/tasks with resolution dropped and its comments hold Duplicate of abcd, and the second exits with code 2 and stays open
+
+### Requirement: Closing a blocker names or unblocks its dependents  {#r-7bf2}
+When flume task close is run on a task that open tasks list in blocked_by, flume SHALL close it and print to standard error "N open tasks list ID as blocked-by: IDS" ("1 open task lists" for one), IDS separated by a comma and a space, leaving those tasks unchanged; with --unblock it SHALL instead remove the ID from the blocked_by of each of them as part of the same change (the field removed when nothing is left) and print "removed ID from blocked-by of: IDS" to standard error; tasks of every project count. flume SHALL NOT refuse to claim, assign or close a task because of its blocked_by. flume task update --help SHALL say that blocked-by and related are plain records that flume neither enforces nor clears, except by close --unblock.
+
+#### Scenario: Close warns of dependents  {#s-b7e3}
+*Verification*: **executable**
+- **GIVEN** an open task A and two open tasks that list A in blocked_by
+- **WHEN** flume task close is run with A's ID
+- **THEN** it exits with code 0, standard error holds 2 open tasks list A as blocked-by followed by both IDs, standard output is empty, and both tasks still list A
+
+#### Scenario: Close and unblock  {#s-6628}
+*Verification*: **executable**
+- **GIVEN** an open task A, an open task with blocked_by A, and an open task with blocked_by A and B
+- **WHEN** flume task close is run with A's ID and --unblock
+- **THEN** the first has no blocked_by, the second lists only B, standard error names both as removed, and one new commit holds the close and both changes
+
+#### Scenario: Help says relations are not enforced  {#s-f5ff}
+*Verification*: **executable**
+- **GIVEN** any folder
+- **WHEN** flume task update --help is run
+- **THEN** the output says that blocked-by and related are plain records and names --unblock
 
 ### Requirement: Closing an epic needs every child resolved  {#r-e453}
 If flume task close is run, with or without --dropped, on an epic that has an open child (an open task whose parent is the epic), then flume SHALL exit with code 1, change nothing and print an error that names the ID of each open child and says to close each one first.

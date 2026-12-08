@@ -92,6 +92,18 @@ function editYaml(
   return load(root, e.stem);
 }
 
+/** Remove the blocker `id` from the task's blocked_by; the field goes when nothing is left. */
+export function unblockTask(root: string, ref: string, id: string): TaskEntry {
+  const entries = listTaskFiles(root);
+  return editYaml(root, ref, (file) => {
+    const left = (fields(file).blocked_by as unknown[])
+      .map(String)
+      .filter((r) => (resolveRef(entries, r)?.nameId ?? r) !== id);
+    if (left.length > 0) setField(file, "blocked_by", left);
+    else deleteField(file, "blocked_by");
+  });
+}
+
 /** Who holds the task now: an agent name, "human", or "" when nobody. */
 export function assigneeOf(e: TaskEntry): string {
   const a = fields(parseOrThrow(e)).assignee;

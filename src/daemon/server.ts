@@ -23,6 +23,7 @@ import {
   markPlan,
   nextGroup,
   openChildren,
+  openDependents,
   PATCH_FIELDS,
   primeDocuments,
   readGuide,
@@ -32,6 +33,7 @@ import {
   readRoadmap,
   removePart,
   reopenTask,
+  resolvedAmong,
   resolveRef,
   resolveTask,
   roadmapPath,
@@ -40,6 +42,7 @@ import {
   type TaskEntry,
   taskObject,
   templateFor,
+  unblockTask,
   updateTask,
   withTitle,
   writeHandover,
@@ -148,6 +151,11 @@ export function startDaemon(opts: {
     const e = resolveRef(listTaskFiles(root), ref);
     if (!e) throw new HttpError(404, `no task ${ref}`);
     return e;
+  };
+  /** The task object as replies carry it: also which of its blockers are resolved. */
+  const view = (e: TaskEntry, entries = listTaskFiles(root)) => {
+    const t = taskObject(e);
+    return { ...t, blocked_by_resolved: resolvedAmong(entries, t.blocked_by) };
   };
   const bad = <T>(f: () => T): T => {
     try {
@@ -340,7 +348,7 @@ export function startDaemon(opts: {
         );
         log(e, "create", { title, kind: taskObject(e).kind });
         commit(e.nameId, `create ${title}`, [e.path]);
-        return [201, taskObject(e)];
+        return [201, view(e)];
       }
       const state = url.searchParams.get("state") ?? "open";
       if (!["open", "resolved", "all"].includes(state))
@@ -348,13 +356,16 @@ export function startDaemon(opts: {
       const kind = url.searchParams.get("kind");
       const parent = url.searchParams.get("parent");
       const assignee = url.searchParams.get("assignee");
+      const blockedBy = url.searchParams.get("blocked_by");
       const entries = listTaskFiles(root);
+      const blocked =
+        blockedBy === null ? null : (resolveRef(entries, blockedBy)?.nameId ?? blockedBy);
       const parentId = parent === null ? null : (resolveRef(entries, parent)?.nameId ?? parent);
       const tasks = entries
         .filter((e) => state === "all" || e.state === state)
         .flatMap((e) => {
           try {
-            const { body: _body, comments: _comments, fields: _fields, ...t } = taskObject(e);
+            const { body: _body, comments: _comments, fields: _fields, ...t } = view(e, entries);
             return [t];
           } catch {
             return [];
@@ -364,7 +375,9 @@ export function startDaemon(opts: {
           (t) =>
             (kind === null || t.kind === kind) &&
             (parentId === null || t.parent === parentId) &&
-            (assignee === null || t.assignee === assignee),
+            (assignee === null || t.assignee === assignee) &&
+            (blocked === null ||
+              t.blocked_by.some((r) => (resolveRef(entries, r)?.nameId ?? r) === blocked)),
         )
         .sort((x, y) => x.created.localeCompare(y.created) || x.id.localeCompare(y.id));
       return [200, tasks];
@@ -399,7 +412,7 @@ export function startDaemon(opts: {
         const u = bad(() => markPlan(root, e.nameId, items as string[], to, reason));
         log(u, `plan_${what}`, { items: items as string[], ...(reason ? { reason } : {}) });
         commit(e.nameId, `plan ${what} ${items.join(" ")}`, [u.path]);
-        return [200, taskObject(u)];
+        return [200, view(u)];
       }
       throw new HttpError(404, `no such path ${url.pathname}`);
     }
@@ -421,19 +434,19 @@ export function startDaemon(opts: {
         const u = bad(() => writePart(root, e.nameId, part, body.text as string));
         log(u, "write", { part });
         commit(e.nameId, `write ${part}`, [u.path]);
-        return [200, taskObject(u)];
+        return [200, view(u)];
       }
       const u = bad(() => removePart(root, e.nameId, part));
       log(u, "remove", { part });
       commit(e.nameId, `remove ${part}`, [u.path]);
-      return [200, taskObject(u)];
+      return [200, view(u)];
     }
     if (parts.length === 3 || (parts.length === 4 && c !== undefined)) {
       const ref = id as string;
       if (parts.length === 3) {
         allow("GET", "PATCH");
         const e = find(ref);
-        if (method === "GET") return [200, taskObject(e)];
+        if (method === "GET") return [200, view(e)];
         const unknown = Object.keys(body).filter(
           (k) => !(PATCH_FIELDS as readonly string[]).includes(k),
         );
@@ -445,7 +458,7 @@ export function startDaemon(opts: {
           if (JSON.stringify(was[k]) !== JSON.stringify(now[k]))
             log(u, "update", { field: k, from: was[k], to: now[k] });
         commit(u.nameId, `update ${Object.keys(body).join(", ")}`, [u.path]);
-        return [200, taskObject(u)];
+        return [200, view(u)];
       }
       if (c === "comments") {
         allow("POST");
@@ -457,7 +470,7 @@ export function startDaemon(opts: {
         const u = bad(() => addComment(root, ref, body.text as string, author));
         log(u, "comment");
         commit(e.nameId, "add a comment", [u.path]);
-        return [200, taskObject(u)];
+        return [200, view(u)];
       }
       if (c === "assign") {
         allow("POST");
@@ -475,7 +488,7 @@ export function startDaemon(opts: {
           });
           commit(e.nameId, `assign to ${assignee}`, [e.path]);
         }
-        return [200, taskObject(r.entry)];
+        return [200, view(r.entry)];
       }
       if (c === "close" || c === "reopen") {
         allow("POST");
@@ -498,6 +511,8 @@ export function startDaemon(opts: {
             throw new HttpError(400, "dropped needs a reason");
           dropped = body.dropped.trim();
         }
+        if (c === "close" && body.unblock !== undefined && typeof body.unblock !== "boolean")
+          throw new HttpError(400, "unblock must be true or false");
         if (dropped !== undefined) {
           const author =
             typeof body.author === "string" && body.author.trim() !== ""
@@ -512,8 +527,29 @@ export function startDaemon(opts: {
               )
             : reopenTask(root, ref);
         log(u, c, c === "close" ? { resolution: dropped === undefined ? "done" : "dropped" } : {});
-        commit(e.nameId, c === "close" ? "close" : "reopen", [e.path, u.path]);
-        return [200, taskObject(u)];
+        if (c === "reopen") {
+          commit(e.nameId, "reopen", [e.path, u.path]);
+          return [200, view(u)];
+        }
+        // blocked_by is a record, not a gate: closing only reports the dependents, or clears them.
+        const dependents = openDependents(listTaskFiles(root), e.nameId);
+        const unblock = body.unblock === true;
+        if (unblock)
+          for (const d of dependents) {
+            const next = bad(() => unblockTask(root, d.stem, e.nameId));
+            log(next, "update", {
+              field: "blocked_by",
+              from: taskObject(d).blocked_by,
+              to: taskObject(next).blocked_by,
+            });
+          }
+        commit(e.nameId, "close", [
+          e.path,
+          u.path,
+          ...(unblock ? dependents.map((d) => d.path) : []),
+        ]);
+        const ids = dependents.map((d) => d.nameId);
+        return [200, { ...view(u), blocks: unblock ? [] : ids, unblocked: unblock ? ids : [] }];
       }
     }
     throw new HttpError(404, `no such path ${url.pathname}`);
