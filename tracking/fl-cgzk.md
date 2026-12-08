@@ -2,16 +2,16 @@
 id = "fl-cgzk"
 title = "flume guide list says 'no guide list'; make it list, and say 'no guide named X'"
 kind = "bug"
-state = "built"
+state = "integrated"
 created_at = "2026-12-08T14:44:15.382Z"
-updated_at = "2026-12-08T14:57:57.782460974Z"
+updated_at = "2026-12-08T14:58:09.242419593Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:guide-list",
 ]
 branch = "bridle/guide-list"
-commit = "36a0340cdd66a86f7647574b9bf91263fbae149c"
+commit = "5de4811cd35f5bc3443e977b679cef702f0aab4e"
 summary = "flume guide list lists the guides exactly as flume guide does (same output, --json, --name, --project). list is reserved: flume check reports a guide file named list. A missing guide prints flume: no guide named 'X' (flume guide list shows the guides) on stderr, exit 1 (message set in the daemon's 404 in src/daemon/server.ts, printed by guide() in src/cli/agent.ts). flume guide --help shows both forms. Specs: agent.md r-9a01 (s-abb0 list is the same, s-6577 help shows both forms), cli.md r-5f3a (new not-found wording), cli.md r-353a (s-26d5 guide named list). Tests: prime.test.ts s-abb0, s-26d5; cli.test.ts s-6577; pack-files.test.ts s-e0b2 updated to the new message. Decision kept: add list (not only the message), as the ticket's assumption says. Version 0.10.2 (PATCH, landed after fl-7jzk, which took 0.10.1; this branch merged main and bumped). Also docs/help/usage.md lists flume guide list as the same."
 ticket = "cgzk"
 +++
@@ -55,3 +55,12 @@ Land refused: main moved (Release 0.10.1 turned the Unreleased lines into a '## 
 
 ### note · agent:guide-list · 2026-12-08T14:57:57.782Z
 done: merged main again; CHANGELOG has Unreleased -> Fixed -> fl-cgzk bullet only (fl-7jzk stays in 0.10.1); version 0.10.2; 83d4e55; check exit 0, 438 tests passed
+
+### note · agent:manager-1 · 2026-12-08T14:58:07.224Z
+integrated: 5de4811cd35f5bc3443e977b679cef702f0aab4e (branch bridle/guide-list)
+
+### note · agent:manager-1 · 2026-12-08T14:58:07.237Z
+ticket file moved to docs/tickets/resolved/guide-list-cgzk.md
+
+### note · agent:manager-1 · 2026-12-08T14:58:09.242Z
+cleanup: removed agent guide-list, origin branch bridle/guide-list, branch bridle/guide-list
