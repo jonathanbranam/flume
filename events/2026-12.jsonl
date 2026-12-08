@@ -263,3 +263,4 @@
 {"actor":"external:aide","at":"2026-12-08T18:44:44.111006123Z","from":"pending","task":"fl-q2kr","to":"dropped"}
 {"actor":"human","at":"2026-12-08T18:46:20.894Z","from":"","task":"fl-e797","to":"pending"}
 {"actor":"external:aide","at":"2026-12-08T18:46:29.986665792Z","from":"pending","task":"fl-e797","to":"open"}
+{"actor":"agent:blocked-by","at":"2026-12-08T18:46:42.337330078Z","from":"claimed","task":"fl-ccuh","to":"built"}
