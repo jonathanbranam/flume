@@ -222,3 +222,4 @@
 {"actor":"external:orchestrator","at":"2026-12-08T14:40:02.661005755Z","from":"open","task":"fl-xgyb","to":"planned"}
 {"actor":"external:orchestrator","at":"2026-12-08T14:40:02.689500853Z","queue":"reprioritized"}
 {"actor":"external:orchestrator","at":"2026-12-08T14:40:02.698346125Z","queue":"reprioritized"}
+{"actor":"human","at":"2026-12-08T14:40:34.469Z","from":"","task":"fl-c7qa","to":"pending"}
