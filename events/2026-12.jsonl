@@ -237,3 +237,4 @@
 {"actor":"external:orchestrator","at":"2026-12-08T14:50:04.540877233Z","from":"open","task":"fl-cgzk","to":"planned"}
 {"actor":"external:orchestrator","at":"2026-12-08T14:50:04.551611932Z","queue":"reprioritized"}
 {"actor":"agent:own-handback","at":"2026-12-08T14:53:02.331952811Z","from":"claimed","task":"fl-7jzk","to":"built"}
+{"actor":"agent:guide-list","at":"2026-12-08T14:53:20.813516942Z","from":"claimed","task":"fl-cgzk","to":"built"}
