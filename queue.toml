@@ -183,3 +183,6 @@ tasks = [
     "fl-cgzk",
     "fl-7jzk",
 ]
+
+[[tier]]
+tasks = ["fl-r868"]

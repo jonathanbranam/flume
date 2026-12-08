@@ -242,3 +242,5 @@
 {"actor":"human","at":"2026-12-08T14:54:40.301Z","from":"","task":"fl-y725","to":"pending"}
 {"actor":"external:aide","at":"2026-12-08T14:54:40.342308786Z","from":"pending","task":"fl-y725","to":"open"}
 {"actor":"agent:manager-1","at":"2026-12-08T14:58:07.224896901Z","from":"built","task":"fl-cgzk","to":"integrated"}
+{"actor":"external:orchestrator","at":"2026-12-08T15:00:25.006622723Z","from":"open","task":"fl-r868","to":"planned"}
+{"actor":"external:orchestrator","at":"2026-12-08T15:00:29.634279068Z","queue":"reprioritized"}
