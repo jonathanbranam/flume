@@ -36,7 +36,7 @@ Why: this is why related projects are gathered in a workspace instead of forced 
 
 ## i-d9d9 Agents' tools and permissions fit their project and role
 
-The agents of one workspace can work under different constraints, set by their project and role. A capability most agents are kept from can be given to the agents of the one project that needs it.
+The agents of one workspace can work under different constraints, set by their project and role. A capability most agents are kept from can be given to the agents of the one project that needs it, and the instructions for using it are given only to those agents. A constraint can be stated in an agent's instructions (Claude Code's auto mode honours a stated "not allowed"); enforcing tool access is a possibility for later.
 
 Why: a secure setup gives each agent only what its work needs. For example, browser use can be off for most agents, while a frontend project has an agent that drives a browser (with Playwright or similar) to verify its work and take screenshots.
 

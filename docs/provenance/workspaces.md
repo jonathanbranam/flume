@@ -48,6 +48,9 @@ Where each intent item in [workspaces](../intent/workspaces.md) came from. For r
 
 - 2026-12-07 (fl-fhay, to the advisor, dictated): "And then the projects may have different agents, and the agents may have different constraints on them. For example, we might restrict browser usage for most agents because they don't need it and we want to keep a secure system. But for a frontend project, we want to have an agent that knows how to work a browser, uses Playwright or whatever to use the browser, verify, and take screenshots. We want specific agents to be responsible for that."
 - Related future plan: role-specific agent settings overridable per project, fl-2fde.
+- 2026-12-07 (fl-fhay, to the advisor, dictated), after the advisor noted that flume does not restrict tool access: "you're right: it doesn't. But if I write into an agent's instructions, like "you are not allowed to use the browser," then that can be something that Auto Mode will react to and refuse browser access controls."
+- Same message: "Yes, on the one hand, we don't have tool use restriction. I guess Bridle does. I'm not totally sure, but I've been down this with Bridle already, where specifically browser access was not allowed. I'm not sure the exact state of that within Bridle, exactly how it's implemented, but it would be at least a possibility for the future of Flume."
+- Same message: "In any case, whether or not we're restricting tool use, the instructions for that, or at least the instructions for how to do those things, would only be given to a frontend agent."
 
 ## i-b231 An agent and a task usually belong to one project
 
