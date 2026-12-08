@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Added: flume help packs explains what a pack is, how to list, install, update, remove, enable and disable packs, and how to write and publish one; flume pack --help points to it (fl-xgyb)
+
 ## 0.9.0 - 2026-12-08
 
 - Added: flume help layers explains the layers, merging and tags, how to check your files, and how to write a guide step by step; flume guide --help points to it (fl-8nn4)

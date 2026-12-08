@@ -161,5 +161,6 @@ export function packCommand(): CommandUnknownOpts {
         return act(this, () => toggle(process.cwd(), name, o.project, on));
       });
   }
+  group.addHelpText("after", "\nFor what a pack is and how to write one, see flume help packs.\n");
   return group;
 }

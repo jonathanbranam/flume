@@ -25,7 +25,7 @@ When --help (or -h) is given to flume, to any command or to any subcommand, flum
 - **THEN** each prints a usage line to standard output, nothing to standard error, exits with code 0, and flume help prints the same text as --help for the same command
 
 ### Requirement: Help prints guides  {#r-99ef}
-When flume help is run with no argument, flume SHALL print the list of help topics (install, setup, usage, layers, bug and changelog), one line each with a one-line summary, and say how to print one, and exit with code 0; when flume help TOPIC is run, flume SHALL print that topic's guide to standard output and exit with code 0; when the argument is neither a topic nor a command, flume SHALL print the topic list to standard error and exit with code 1; and no topic name SHALL be the name of a command. The top-level help SHALL list the help command and say, before the command list, what flume is and that flume help setup is the place to start.
+When flume help is run with no argument, flume SHALL print the list of help topics (install, setup, usage, layers, packs, bug and changelog), one line each with a one-line summary, and say how to print one, and exit with code 0; when flume help TOPIC is run, flume SHALL print that topic's guide to standard output and exit with code 0; when the argument is neither a topic nor a command, flume SHALL print the topic list to standard error and exit with code 1; and no topic name SHALL be the name of a command. The top-level help SHALL list the help command and say, before the command list, what flume is and that flume help setup is the place to start.
 
 #### Scenario: The topic list  {#s-b8ca}
 *Verification*: **executable**
@@ -36,7 +36,7 @@ When flume help is run with no argument, flume SHALL print the list of help topi
 #### Scenario: Each topic prints  {#s-71b0}
 *Verification*: **executable**
 - **GIVEN** any folder
-- **WHEN** flume help install, flume help setup, flume help usage, flume help layers, flume help bug and flume help changelog are run
+- **WHEN** flume help install, flume help setup, flume help usage, flume help layers, flume help packs, flume help bug and flume help changelog are run
 - **THEN** each prints a non-empty guide to standard output, nothing to standard error, and exits with code 0
 
 #### Scenario: An unknown topic  {#s-56a4}
@@ -885,6 +885,33 @@ When flume help layers is run, flume SHALL print a guide to standard output and 
 - **GIVEN** any folder
 - **WHEN** flume guide --help is run
 - **THEN** standard output holds flume help layers and the exit code is 0
+
+### Requirement: help packs  {#r-aad9}
+When flume help packs is run, flume SHALL print a guide to standard output and exit with code 0, and the guide SHALL say that a pack is a folder of layer files with a pack.yaml, that it is merged as a layer between the base and the layers the user writes, and point to flume help layers; SHALL name the pack commands list, install (with a path, with no path to list a source's packs, with --ref, and with --builtin), update, remove, enable and disable, and the --project option; SHALL say that install asks before it replaces a pack and that --force answers yes; and SHALL give the steps to write a pack: the folder layout, the name and description fields of pack.yaml, flume check, viewing the layers with --layers, and publishing the pack in a git repository. When flume pack --help is run, its output SHALL name flume help packs.
+
+#### Scenario: The packs guide says what a pack is  {#s-d0bf}
+*Verification*: **executable**
+- **GIVEN** any folder
+- **WHEN** flume help packs is run
+- **THEN** standard output holds pack.yaml, the words base and flume help layers, and the exit code is 0
+
+#### Scenario: The packs guide names the pack commands  {#s-807f}
+*Verification*: **executable**
+- **GIVEN** any folder
+- **WHEN** flume help packs is run
+- **THEN** standard output holds pack list, pack install, --builtin, pack update, pack remove, pack enable, pack disable and --project, and the exit code is 0
+
+#### Scenario: The packs guide gives the steps to write a pack  {#s-30a9}
+*Verification*: **executable**
+- **GIVEN** any folder
+- **WHEN** flume help packs is run
+- **THEN** standard output holds the words name and description, flume check, --layers, and git, and the exit code is 0
+
+#### Scenario: Pack help names the packs guide  {#s-7dd0}
+*Verification*: **executable**
+- **GIVEN** any folder
+- **WHEN** flume pack --help is run
+- **THEN** standard output holds flume help packs and the exit code is 0
 
 ### Requirement: help changelog  {#r-fb6c}
 When flume help changelog is run, flume SHALL print flume's own CHANGELOG.md to standard output as written and exit with code 0.

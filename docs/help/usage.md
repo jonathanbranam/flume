@@ -94,43 +94,9 @@ how to check and view your files, and how to write a guide. Run `flume check` af
 
 ## Packs
 
-A pack is a folder of layer files (workflow.md, roles/, guides/, templates/ ...) that is a layer of
-its own. Installed packs sit in `packs/` inside the workspace folder (`flume/workspace/packs/`) or a
-project's (`flume/projects/P/packs/`), listed in `packs/packs.yaml`, whose order is the merge order:
-base, workspace packs, workspace, project packs, project. Later wins.
-
-```yaml
-packs:
-  - name: kubeflow
-    source: https://example.com/flume-packs-k8s   # where it came from (optional)
-    version: 1.4.0
-  - name: experiment
-    enabled: false          # on unless false
-```
-
-```sh
-flume pack list [--project P] [--json]      # every pack, in order, disabled ones too
-flume pack disable NAME [--project P]       # turn a pack off (its folder stays) and commit
-flume pack enable NAME [--project P]
-flume pack install SOURCE [PATH] [--ref R] [--project P] [--force]   # git URL, bare repo or folder
-flume pack install --builtin [PACK] [--project P] [--force]          # packs shipped with flume
-flume pack update NAME [--ref R] [--project P] [--force]
-flume pack remove NAME [--project P] [--force]
-```
-
-`install` with no PATH lists the packs in the source (any folder holding a `pack.yaml`, at any
-depth; not inside a pack). With a PATH it fetches the source with your shell's git (or copies the
-folder), shows what the pack holds, copies it to `packs/NAME`, adds a `packs.yaml` entry (name,
-source, path, ref, commit, version) and commits; nothing is pushed. `--ref` is a branch or tag
-(git sources). It asks first when it replaces an installed pack of the same source or the pack's
-`workflow.md` is `@replace`; `update` and `remove` always ask. `--force` answers yes, and with no
-terminal on stdin you must give it. A name already installed from another source is refused.
-`update` overwrites the whole pack folder (edits inside it are lost; git history is the backup);
-keep your own changes in the workspace or project files above the packs. Built-in packs are the
-folders of `packs/` in flume's own checkout.
-
-`flume check` reports a pack folder that packs.yaml does not list (it is not merged), an entry whose
-folder is missing, and layer errors in a pack's files.
+Packs are shared folders of layer files, installed with `flume pack` (`flume pack list`, `install`,
+`update`, `remove`, `enable`, `disable`). `flume help packs` says what a pack is, how to use packs
+and how to write one.
 
 ## Checks and the roadmap
 

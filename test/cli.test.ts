@@ -182,6 +182,7 @@ describe("flume help guides", () => {
       "setup",
       "usage",
       "layers",
+      "packs",
       "bug",
       "changelog",
     ]);
@@ -239,6 +240,37 @@ describe("flume help guides", () => {
     const r = go("guide", "--help");
     expect(r.status).toBe(0);
     expect(r.stdout).toContain("flume help layers");
+  });
+  it("s-d0bf help packs says what a pack is and points to the layers guide", () => {
+    const r = go("help", "packs");
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("pack.yaml");
+    expect(r.stdout).toContain("base");
+    expect(r.stdout).toContain("flume help layers");
+  });
+  it("s-807f help packs names the pack commands", () => {
+    const out = go("help", "packs").stdout;
+    for (const text of [
+      "flume pack list",
+      "flume pack install",
+      "--builtin",
+      "flume pack update",
+      "flume pack remove",
+      "flume pack enable",
+      "flume pack disable",
+      "--project",
+    ])
+      expect(out, text).toContain(text);
+  });
+  it("s-30a9 help packs gives the steps to write a pack", () => {
+    const out = go("help", "packs").stdout;
+    for (const text of ["name", "description", "flume check", "--layers", "git"])
+      expect(out, text).toContain(text);
+  });
+  it("s-7dd0 pack --help names the packs guide", () => {
+    const r = go("pack", "--help");
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("flume help packs");
   });
   it("s-6710 top-level help lists help and points at setup", () => {
     const r = go("--help");

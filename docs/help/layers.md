@@ -16,8 +16,8 @@ order, and the later layer wins where they overlap:
 4. **project packs**: the enabled packs in `projects/<project>/packs/`.
 5. **project**: `projects/<project>/` in the flume root.
 
-Packs are folders of layer files, installed with `flume pack`. The Packs section of `flume help
-usage` says how to install and manage them.
+Packs are folders of layer files, installed with `flume pack`. `flume help packs` says what a pack
+is, how to install and manage packs, and how to write one.
 
 A file of the same name in a higher layer is an **overlay**: it changes the document below it,
 and the result is the **layered document**. Roles (`roles/<role>.md`) and guides
