@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Fixed
+## 0.10.1 - 2026-12-08
 
 - Fixed: an agent holding a task can hand it on to the human or another agent with flume task assign, without --force; --force is needed only when someone else holds it (fl-7jzk)
 
