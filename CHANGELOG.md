@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Fixed
+## 0.10.2 - 2026-12-08
 
 - Fixed: flume guide list lists the guides, as flume guide does; a guide that is not found says so by name and points to flume guide list; flume check reports a guide named list (fl-cgzk)
 
