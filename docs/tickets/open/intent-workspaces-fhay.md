@@ -18,7 +18,7 @@ Write the workspaces intent, docs/intent/workspaces.md (with docs/provenance/wor
 ## Design
 
 Drafted with the human 2026-12-07, for their review and approval (P8): docs/intent/workspaces.md
-(i-65b3, i-b03a, i-7685, i-0b9b, i-c1be, i-d9d9, i-c81d, i-6f6c, i-91f1) and docs/provenance/workspaces.md.
+(i-65b3, i-b03a, i-7685, i-0b9b, i-c1be, i-d9d9, i-b231, i-bc68, i-c81d, i-6f6c, i-91f1) and docs/provenance/workspaces.md.
 
 - Covers the multi-repo workspace layout only. A single repository holding its own flume files is
   still supported and used; how it fits is fl-tf7c.
@@ -35,3 +35,5 @@ The human, 2026-12-07 (to the advisor, verbatim), on whether naming the root aft
 The human, 2026-12-07 (to the advisor, dictated), added the agents' scope as the overriding reason for the layout, and that the workspace root is never tracked in git (submodules, or a repo ignoring its project folders, both break things); quoted in full in docs/provenance/workspaces.md under i-65b3 and i-b03a.
 
 The human, 2026-12-07 (to the advisor, dictated), added that projects in one workspace may differ in workflow, agents, roles, guides, responsibility, architecture, language and security needs, with agents under different constraints (browser use); quoted in docs/provenance/workspaces.md under i-c1be and i-d9d9.
+
+The human, 2026-12-07 (to the advisor, dictated), added that agents and tasks usually belong to one project, and that work can span projects (tasks with no project, paired tasks, dependencies across projects); quoted in docs/provenance/workspaces.md under i-b231 and i-bc68.

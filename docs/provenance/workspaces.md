@@ -49,6 +49,17 @@ Where each intent item in [workspaces](../intent/workspaces.md) came from. For r
 - 2026-12-07 (fl-fhay, to the advisor, dictated): "And then the projects may have different agents, and the agents may have different constraints on them. For example, we might restrict browser usage for most agents because they don't need it and we want to keep a secure system. But for a frontend project, we want to have an agent that knows how to work a browser, uses Playwright or whatever to use the browser, verify, and take screenshots. We want specific agents to be responsible for that."
 - Related future plan: role-specific agent settings overridable per project, fl-2fde.
 
+## i-b231 An agent and a task usually belong to one project
+
+- 2026-12-07 (fl-fhay, to the advisor, dictated): "What I was going to say also was that, generally, we expect agents to work on a single project. Tasks can be assigned to a project and then would follow that project's workflow and rules."
+- Today (checked by the advisor, 2026-12-07): a task has an optional project field (design/specs/task-files.md); an agent's workflow and project text come from its own project at prime; a plan's Guide lines are checked against the task's project.
+
+## i-bc68 Work can span the projects of a workspace
+
+- 2026-12-07 (fl-fhay, to the advisor, dictated): "We can also have pairs of tasks that would do a frontend and a backend implementation. I believe we should also be able to have tasks that span work projects within a workspace. I believe that's supported with a task that has no project specified."
+- Same message: "Anyway, I'm not sure if that's fully implemented, but it is possible for agents to make coordinated changes between multiple projects, or to at least create tasks and task dependencies between multiple projects. That's also important. We need to make a change to a library before a Fargate deployment can make use of it, or we may want to make a change to the API before the frontend is updated."
+- Today (checked by the advisor, 2026-12-07): tasks of all projects share one folder, so blocked_by and related can name a task of any project; a task with no project is allowed and is listed outside any project's folder (cli spec, flume task list).
+
 ## i-c81d The root rebuilds the workspace
 
 - Already the documented behaviour (flume help setup): `flume clone <git-url>` "clones the tasks repo, runs init, and clones each project listed in its flume.yaml." No separate decision by the human; recorded here as part of the layout for review.

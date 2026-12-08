@@ -40,6 +40,18 @@ The agents of one workspace can work under different constraints, set by their p
 
 Why: a secure setup gives each agent only what its work needs. For example, browser use can be off for most agents, while a frontend project has an agent that drives a browser (with Playwright or similar) to verify its work and take screenshots.
 
+## i-b231 An agent and a task usually belong to one project
+
+An agent generally works on a single project. A task can be assigned to a project, and then follows that project's workflow and rules.
+
+Why: each project works its own way (i-c1be), so the work in it, and the agent doing it, follow that project's way.
+
+## i-bc68 Work can span the projects of a workspace
+
+Work that touches several projects can be planned and done in one workspace: a task with no project can cover work across projects, tasks can come in pairs (a frontend and a backend implementation), and a task in one project can depend on a task in another. Agents can make coordinated changes across projects, or at least create the tasks and the dependencies between them.
+
+Why: changes often cross project lines in a set order: a library must change before a deployment can use it, and an API before the frontend that calls it.
+
 ## i-c81d The root rebuilds the workspace
 
 Cloning the flume root from its URL is enough to rebuild the whole workspace on a new computer: the root lists every project and where to clone it from.
