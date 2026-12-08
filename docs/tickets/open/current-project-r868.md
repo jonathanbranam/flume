@@ -43,7 +43,7 @@ Run in a registered project's folder, every flume command that has a project sco
   project scope uses the current folder's project by default, takes --project from anywhere, and
   --all-projects where it can show every project."
 - Add an item to docs/intent/cli.md (fl-gk9s creates the file) with provenance in
-  docs/provenance/cli.md. Draft wording, for the human to confirm before landing (P8):
+  docs/provenance/cli.md. Wording confirmed by the human 2026-12-08 ("yes, I approve that"; P8):
 
 > **Flume knows the project you are in.** Run inside a project's folder, every command works on
 > that project: its overlays, guides, templates and tasks. `--project` names another project from
