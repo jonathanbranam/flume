@@ -258,3 +258,5 @@
 {"actor":"external:orchestrator","at":"2026-12-08T18:37:00.124455883Z","queue":"reprioritized"}
 {"actor":"agent:wikilinks","at":"2026-12-08T18:40:43.344596433Z","from":"claimed","task":"fl-a8cq","to":"built"}
 {"actor":"agent:manager-1","at":"2026-12-08T18:40:56.009353466Z","from":"built","task":"fl-a8cq","to":"integrated"}
+{"actor":"external:orchestrator","at":"2026-12-08T18:42:00.933072246Z","from":"open","task":"fl-ccuh","to":"planned"}
+{"actor":"external:orchestrator","at":"2026-12-08T18:42:00.944608748Z","queue":"reprioritized"}
