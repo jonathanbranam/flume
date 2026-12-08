@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Fixed
+## 0.12.1 - 2026-12-08
 
 - Fixed: wiki links in task bodies, comments and other task files are no longer checked as task links, so flume check and flume task new with --related or --blocked-by accept links to any page; roadmap.md links are still checked (fl-a8cq)
 
