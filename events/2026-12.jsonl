@@ -260,3 +260,4 @@
 {"actor":"agent:manager-1","at":"2026-12-08T18:40:56.009353466Z","from":"built","task":"fl-a8cq","to":"integrated"}
 {"actor":"external:orchestrator","at":"2026-12-08T18:42:00.933072246Z","from":"open","task":"fl-ccuh","to":"planned"}
 {"actor":"external:orchestrator","at":"2026-12-08T18:42:00.944608748Z","queue":"reprioritized"}
+{"actor":"external:aide","at":"2026-12-08T18:44:44.111006123Z","from":"pending","task":"fl-q2kr","to":"dropped"}
