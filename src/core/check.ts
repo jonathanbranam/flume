@@ -12,7 +12,7 @@ import { checkProjects } from "./projects.ts";
 import { checkRoadmap } from "./roadmap.ts";
 import { SLUG_MAX, SLUG_PATTERN } from "./slug.ts";
 import { listTaskFiles, OLD_LAYOUT, RESOLUTIONS, type TaskEntry } from "./store.ts";
-import { fields, KINDS, parseTaskYaml, wikiLinks } from "./taskfile.ts";
+import { fields, KINDS, parseTaskYaml } from "./taskfile.ts";
 
 export interface Problem {
   path: string;
@@ -30,7 +30,6 @@ function realDate(s: string): boolean {
 interface Parsed {
   entry: TaskEntry;
   f: Record<string, unknown>;
-  body: string;
 }
 
 /**
@@ -46,7 +45,6 @@ export function checkProject(root: string, { headings = true } = {}): Problem[] 
   // IDs by file name, for uniqueness and reference lookups.
   const byId = new Map<string, TaskEntry[]>();
   for (const e of entries) byId.set(e.nameId, [...(byId.get(e.nameId) ?? []), e]);
-  const stems = new Set(entries.map((e) => e.stem));
 
   const parsed: Parsed[] = [];
   for (const e of entries) {
@@ -82,10 +80,10 @@ export function checkProject(root: string, { headings = true } = {}): Problem[] 
       add(e, r.error);
       continue;
     }
-    parsed.push({ entry: e, f: fields(r.file), body: `${e.body ?? ""}\n${e.comments}` });
+    parsed.push({ entry: e, f: fields(r.file) });
   }
 
-  for (const { entry: e, f, body } of parsed) {
+  for (const { entry: e, f } of parsed) {
     for (const k of ["id", "title", "kind", "created"]) {
       if (typeof f[k] !== "string" || f[k] === "") add(e, `required field ${k} missing`);
     }
@@ -141,9 +139,6 @@ export function checkProject(root: string, { headings = true } = {}): Problem[] 
       }
     }
     if (f.kind === "epic" && f.parent !== undefined) add(e, "an epic has no parent");
-    for (const link of wikiLinks(body)) {
-      if (!stems.has(link)) add(e, `link [[${link}]] names no task file`);
-    }
   }
 
   // blocked_by cycles: report each file that can reach itself.

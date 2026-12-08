@@ -181,8 +181,29 @@ When a task body links to another task, the link SHALL be a wiki link by the tas
 - **WHEN** task B is resolved
 - **THEN** flume check still passes
 
+### Requirement: Wiki links in task files are not checked  {#r-a3f0}
+flume SHALL NOT check what a wiki link in any file of a task folder names, so such a link is never a problem and never makes flume refuse a change. Links in roadmap.md are checked as the roadmap spec says.
+
+#### Scenario: A new task with a related task and a link to no task  {#s-182b}
+*Verification*: **executable**
+- **GIVEN** an open task and a body file linking to [[some-other-page]]
+- **WHEN** flume task new is run with that body file and --related naming the task
+- **THEN** it exits with code 0 and the new task holds the link as written
+
+#### Scenario: A new blocked task with a link to no task  {#s-b875}
+*Verification*: **executable**
+- **GIVEN** an open task and a body file linking to [[some-other-page]]
+- **WHEN** flume task new is run with that body file and --blocked-by naming the task
+- **THEN** it exits with code 0 and the new task holds the link as written
+
+#### Scenario: Check with links to no task  {#s-3fc3}
+*Verification*: **executable**
+- **GIVEN** an open task whose body.md, comments.md and another Markdown file link to [[some-other-page]], in plain text and in a code span
+- **WHEN** flume check runs
+- **THEN** it prints no problems and exits with code 0
+
 ### Requirement: Check reports every problem in the task files  {#r-9fcb}
-When flume check runs, it SHALL examine every task folder in tasks and archive/tasks and report each problem as a line holding the folder path and a message, covering: task.yaml or body.md missing or task.yaml not parsable; a required field (id, title, kind, created) missing; an ID not well formed; an ID in task.yaml that differs from the ID in the folder name; two folders with the same ID; a kind not in the list; a resolved or resolution field on an open task; a resolved task with no resolved field or no resolution field; a resolution other than done or dropped; any folder in the old locations tasks/open or tasks/resolved (the message says to move it to tasks or archive/tasks; flume never reads or moves it); a parent, blocked_by or related ID that names no task; a parent that is not an epic; and a wiki link, in body.md or comments.md, that names no task file.
+When flume check runs, it SHALL examine every task folder in tasks and archive/tasks and report each problem as a line holding the folder path and a message, covering: task.yaml or body.md missing or task.yaml not parsable; a required field (id, title, kind, created) missing; an ID not well formed; an ID in task.yaml that differs from the ID in the folder name; two folders with the same ID; a kind not in the list; a resolved or resolution field on an open task; a resolved task with no resolved field or no resolution field; a resolution other than done or dropped; any folder in the old locations tasks/open or tasks/resolved (the message says to move it to tasks or archive/tasks; flume never reads or moves it); a parent, blocked_by or related ID that names no task; and a parent that is not an epic.
 
 #### Scenario: A clean project  {#s-5496}
 *Verification*: **executable**
@@ -202,11 +223,11 @@ When flume check runs, it SHALL examine every task folder in tasks and archive/t
 - **WHEN** flume check runs
 - **THEN** it exits with code 1 and prints a problem for both folders
 
-#### Scenario: A broken reference and a broken link  {#s-b427}
+#### Scenario: A broken reference  {#s-b427}
 *Verification*: **executable**
 - **GIVEN** an open task with blocked_by naming an ID that no task has and a body linking to [[no-such-task-abcd]]
 - **WHEN** flume check runs
-- **THEN** it exits with code 1 and prints one problem for the blocked_by ID and one for the link
+- **THEN** it exits with code 1 and prints one problem, for the blocked_by ID, and none for the link
 
 #### Scenario: Wrong folder  {#s-a4c6}
 *Verification*: **executable**

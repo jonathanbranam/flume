@@ -212,6 +212,17 @@ describe("task files", () => {
   });
 });
 
+describe("wiki links in task files are not checked", () => {
+  it("s-3fc3 check with links to no task", () => {
+    const text = "# T\n\n[[some-other-page]] and `[[some-other-page]]`\n";
+    put("open", "aa-k7tm", fm("k7tm"), text);
+    const d = join(root, "flume/tasks/aa-k7tm");
+    writeFileSync(join(d, "comments.md"), text);
+    writeFileSync(join(d, "plan.md"), text);
+    expect(runCheck()).toEqual({ code: 0, out: [] });
+  });
+});
+
 describe("flume check", () => {
   it("s-5496 a clean project", () => {
     createTask(root, { title: "one", kind: "epic" });
@@ -244,13 +255,12 @@ describe("flume check", () => {
     expect(r.out.some((l) => l.startsWith("flume/archive/tasks/bb-k7tm:"))).toBe(true);
   });
 
-  it("s-b427 a broken reference and a broken link", () => {
+  it("s-b427 a broken reference", () => {
     put("open", "aa-k7tm", fm("k7tm", "blocked_by: [mmmm]\n"), "# T\n\n[[no-such-task-abcd]]\n");
     const r = runCheck();
     expect(r.code).toBe(1);
-    expect(r.out).toHaveLength(2);
-    expect(r.out.some((l) => l.includes("blocked_by mmmm names no task"))).toBe(true);
-    expect(r.out.some((l) => l.includes("[[no-such-task-abcd]]"))).toBe(true);
+    expect(r.out).toHaveLength(1);
+    expect(r.out[0]).toContain("blocked_by mmmm names no task");
   });
 
   it("s-a4c6 wrong folder", () => {

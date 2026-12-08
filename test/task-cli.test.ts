@@ -496,6 +496,30 @@ describe("flume task commands", () => {
   });
 });
 
+describe("flume task new with a link to no task", () => {
+  const newWithLink = async (flag: string) => {
+    const repo = await project();
+    const other = flume(repo, ["task", "new", "Other", "--json"]);
+    const r = flume(
+      repo,
+      ["task", "new", "Linky", flag, JSON.parse(other.stdout).id, "--body-file", "-", "--json"],
+      "See [[some-other-page]].\n",
+    );
+    expect(r.stderr).toBe("");
+    expect(r.status).toBe(0);
+    const body = readFileSync(join(repo, JSON.parse(r.stdout).path, "body.md"), "utf8");
+    expect(body).toContain("See [[some-other-page]].");
+  };
+
+  it("s-182b a new task with a related task and a link to no task", async () => {
+    await newWithLink("--related");
+  });
+
+  it("s-b875 a new blocked task with a link to no task", async () => {
+    await newWithLink("--blocked-by");
+  });
+});
+
 describe("flume check as JSON", () => {
   it("s-938a check as JSON with no problems", () => {
     const repo = tempRepo();

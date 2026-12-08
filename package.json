@@ -1,6 +1,6 @@
 {
   "name": "flume",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "description": "A workflow tool for agents",
   "private": true,
   "type": "module",

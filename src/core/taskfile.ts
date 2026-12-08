@@ -53,8 +53,3 @@ export function deleteField(file: TaskFile, key: string): void {
 export function newTaskFile(): TaskFile {
   return { doc: new Document({}, { schema: "failsafe" }) };
 }
-
-/** [[stem]] and [[stem|label]] targets in a body. */
-export function wikiLinks(body: string): string[] {
-  return [...body.matchAll(/\[\[([^\]|\n]+)(?:\|[^\]\n]*)?\]\]/g)].map((m) => (m[1] ?? "").trim());
-}
