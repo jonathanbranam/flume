@@ -745,7 +745,13 @@ When flume check is run, it SHALL print the result of the check described in the
 - **THEN** one problem line names that task folder and the exit code is 1
 
 ### Requirement: Check reports bad guides  {#r-353a}
-When flume check is run, it SHALL also report each guide file (workspace/guides/NAME.md or projects/PROJECT/guides/NAME.md of the flume root) whose front matter is missing, unparsable, not flat, has a name differing from the file name, or has no description, as one problem naming the file. A front matter block with nothing between its two --- lines SHALL be reported as front matter is empty (needs name, description), and a front matter with no name field as front matter field name missing; neither message SHALL contain the word undefined.
+When flume check is run, it SHALL also report each guide file (workspace/guides/NAME.md or projects/PROJECT/guides/NAME.md of the flume root) whose front matter is missing, unparsable, not flat, has a name differing from the file name, or has no description, as one problem naming the file; and each guide file named list (the name flume guide list takes) as one problem naming the file. A front matter block with nothing between its two --- lines SHALL be reported as front matter is empty (needs name, description), and a front matter with no name field as front matter field name missing; neither message SHALL contain the word undefined.
+
+#### Scenario: Guide named list  {#s-26d5}
+*Verification*: **executable**
+- **GIVEN** a workspace/guides/list.md with front matter name list and description Ship it
+- **WHEN** flume check is run
+- **THEN** one problem line names workspace/guides/list.md and the exit code is 1
 
 #### Scenario: Guide without front matter  {#s-0630}
 *Verification*: **executable**
@@ -941,13 +947,13 @@ When the user runs "flume statusline --help", flume SHALL describe the command a
 - **THEN** the output holds "flume statusline" and "statusLine" and the exit code is 0
 
 ### Requirement: A name asked for that does not exist  {#r-5f3a}
-When flume guide NAME or flume prime --role ROLE is run and no layer (base, packs, workspace or project) has a file of that name, flume SHALL print flume: no guide NAME (or flume: no role ROLE) to standard error, print nothing to standard output and exit with code 1.
+When flume guide NAME is run and no layer (base, packs, workspace or project) has a file of that name, flume SHALL print flume: no guide named 'NAME' (flume guide list shows the guides) to standard error, print nothing to standard output and exit with code 1. When flume prime --role ROLE is run and no layer has a role file of that name, flume SHALL print flume: no role ROLE to standard error, print nothing to standard output and exit with code 1.
 
 #### Scenario: A missing guide and a missing role  {#s-e0b2}
 *Verification*: **executable**
 - **GIVEN** a running daemon and no guide nope and no role nope in any layer
 - **WHEN** flume guide nope and flume prime --name a --role nope are run
-- **THEN** standard error holds flume: no guide nope and flume: no role nope, standard output is empty and both exit with code 1
+- **THEN** standard error holds flume: no guide named 'nope' (flume guide list shows the guides) and flume: no role nope, standard output is empty and both exit with code 1
 
 ### Requirement: A daemon from another flume is warned about  {#r-ae9b}
 

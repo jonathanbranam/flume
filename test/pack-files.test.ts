@@ -106,7 +106,7 @@ describe("a pack's files are found by every command", () => {
   it("s-e0b2 a missing guide and a missing role exit 1", () => {
     const g = flume("guide", "nope");
     expect(g.status).toBe(1);
-    expect(g.stderr).toContain("flume: no guide nope");
+    expect(g.stderr).toContain("flume: no guide named 'nope' (flume guide list shows the guides)");
     expect(g.stdout).toBe("");
     const r = flume("prime", "--name", "a", "--role", "nope");
     expect(r.status).toBe(1);

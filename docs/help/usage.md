@@ -61,7 +61,7 @@ flume agent list                  # agents, with live and last seen (--json too)
 flume agent show scout            # one agent's entry
 flume agent start|stop|restart [--name N] [--json] [--no-handover]   # session management, see below
 flume prime --name scout          # print the prime text an agent starts with
-flume guide                       # list the guides
+flume guide                       # list the guides (flume guide list is the same)
 flume guide <name>                # print one
 ```
 

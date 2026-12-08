@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed: flume guide list lists the guides, as flume guide does; a guide that is not found says so by name and points to flume guide list; flume check reports a guide named list (fl-cgzk)
+
 ## 0.10.1 - 2026-12-08
 
 - Fixed: an agent holding a task can hand it on to the human or another agent with flume task assign, without --force; --force is needed only when someone else holds it (fl-7jzk)

@@ -13,6 +13,9 @@ import { flumeRoot, rel } from "./layout.ts";
 import { chainFolders, ownLayerFolders } from "./packs.ts";
 import { SEGMENT_RE } from "./prime.ts";
 
+/** The guide name `flume guide list` takes, so no guide may have it. */
+export const RESERVED_GUIDE = "list";
+
 /** What a guide's front matter says about it. A stage key, if a file has one, is ignored. */
 export interface GuideInfo {
   name: string;
@@ -131,6 +134,14 @@ export function checkGuides(root: string): { path: string; message: string }[] {
     for (const dir of ownLayerFolders(root, project))
       for (const n of names(join(flumeRoot(root), dir, "guides"))) {
         const path = rel(root, dir, "guides", `${n}.md`);
+        if (n === RESERVED_GUIDE) {
+          out.push({
+            path,
+            message:
+              "guide name list is reserved (flume guide list lists the guides); rename the file",
+          });
+          continue;
+        }
         const r = parseGuide(n, readFileSync(join(root, path), "utf8"));
         if (!r.ok) {
           out.push({ path, message: r.error });

@@ -312,6 +312,19 @@ describe("guides", () => {
     flume(w, "serve", "stop");
   });
 
+  it("s-abb0 guide list is the same as guide", async () => {
+    const w = workspace();
+    put(w, "workspace/guides/deploy.md", GUIDE("deploy", "Ship it", "S"));
+    await serve(w);
+    const none = flume(w, "guide");
+    const list = flume(w, "guide", "list");
+    expect([list.status, list.stdout]).toEqual([0, none.stdout]);
+    const json = flume(w, "guide", "--json");
+    const listJson = flume(w, "guide", "list", "--json");
+    expect([listJson.status, listJson.stdout]).toEqual([0, json.stdout]);
+    flume(w, "serve", "stop");
+  });
+
   it("s-9251 a stage key is ignored", async () => {
     const w = workspace();
     put(
@@ -339,6 +352,14 @@ describe("guides", () => {
     const r = flume(w, "check");
     expect(r.status).toBe(1);
     expect(r.stdout).toContain("workspace/guides/deploy.md");
+  });
+
+  it("s-26d5 check reports a guide named list", () => {
+    const w = workspace();
+    put(w, "workspace/guides/list.md", GUIDE("list", "Ship it", "S"));
+    const r = flume(w, "check");
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain("workspace/guides/list.md");
   });
 
   it("s-bd05 check reports an empty front matter block without undefined", () => {

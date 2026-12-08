@@ -276,7 +276,8 @@ export function startDaemon(opts: {
       const name = decodeURIComponent(parts[2] as string);
       const project = url.searchParams.get("project") ?? "";
       const r = bad(() => readGuide(root, project, name));
-      if (!r) throw new HttpError(404, `no guide ${name}`);
+      if (!r)
+        throw new HttpError(404, `no guide named '${name}' (flume guide list shows the guides)`);
       if (!r.ok) throw new HttpError(r.layers ? 422 : 400, r.error);
       return [200, r.guide];
     }

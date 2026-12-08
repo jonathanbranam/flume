@@ -346,7 +346,19 @@ A guide is a Markdown file with flat YAML front matter holding name (the file na
 - **THEN** the exit code is 1, standard error says the server is not running and no daemon was started
 
 ### Requirement: Guide with no name lists the guides  {#r-9a01}
-When the user runs "flume guide" with no guide name (and optionally --project and --name as above), flume SHALL ask the daemon for the guides available to the project and print a list (cli spec, r-cafd) with the columns NAME and DESCRIPTION, one line per guide, ordered by name; with --json flume SHALL print one JSON list of objects holding name and description, and nothing else; a guide with missing or unparsable front matter SHALL NOT be listed; with no guides the header row is printed alone, or nothing with --no-header (an empty list for --json); when no daemon answers flume SHALL say so on standard error and exit with code 1. Giving --json together with a guide name SHALL be a usage error (exit code 2).
+When the user runs "flume guide" or "flume guide list" with no guide name (and optionally --project and --name as above), flume SHALL ask the daemon for the guides available to the project and print a list (cli spec, r-cafd) with the columns NAME and DESCRIPTION, one line per guide, ordered by name; with --json flume SHALL print one JSON list of objects holding name and description, and nothing else; a guide with missing or unparsable front matter SHALL NOT be listed; with no guides the header row is printed alone, or nothing with --no-header (an empty list for --json); when no daemon answers flume SHALL say so on standard error and exit with code 1. Giving --json together with a guide name SHALL be a usage error (exit code 2). The word list SHALL NOT be a guide name: flume guide list SHALL print exactly what flume guide prints with the same options, and a guide file named list SHALL be reported by flume check.
+
+#### Scenario: List is the same as no name  {#s-abb0}
+*Verification*: **executable**
+- **GIVEN** a running daemon whose flume root has workspace/guides/deploy.md (description Ship it)
+- **WHEN** the user runs flume guide list, then flume guide list --json
+- **THEN** the first prints the same standard output as flume guide with no options, the second the same as flume guide --json, and both exit with code 0
+
+#### Scenario: Guide help shows both forms  {#s-6577}
+*Verification*: **executable**
+- **GIVEN** nothing
+- **WHEN** the user runs flume guide --help
+- **THEN** the output holds flume guide list and flume guide NAME, names flume help layers, and the exit code is 0
 
 #### Scenario: List the guides as text and JSON  {#s-9a02}
 *Verification*: **executable**

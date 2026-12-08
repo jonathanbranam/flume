@@ -19,6 +19,7 @@ import {
   type PrimeDocuments,
   primeDocuments,
 } from "../core/documents.ts";
+import { RESERVED_GUIDE } from "../core/guides.ts";
 import { AGENT_NAME_RE } from "../core/handover.ts";
 import { xmlBlock, xmlOpen, xmlText } from "../core/prime.ts";
 import { paneName, shq, tmux } from "../core/tmux.ts";
@@ -352,7 +353,8 @@ export async function guide(
   o: { name?: string; project?: string; json?: boolean; layers?: boolean; header?: boolean },
 ): Promise<number> {
   const json = o.json === true;
-  const bare = name === undefined ? [] : [name];
+  // `list` is reserved: `flume guide list` is the same as `flume guide` with no name.
+  const bare = name === undefined || name === RESERVED_GUIDE ? [] : [name];
   if (o.layers && bare.length === 0) throw new Usage("--layers needs a guide name");
   if (json && bare.length === 1 && !o.layers)
     throw new Usage("--json only with no guide name (a guide's text is not JSON)");
@@ -607,7 +609,10 @@ export function guideCommand(): CommandUnknownOpts {
       "--json",
       "with no guide name, print the list as JSON; with --layers, the merged document",
     )
-    .addHelpText("after", "\nTo write a guide, see flume help layers.\n")
+    .addHelpText(
+      "after",
+      "\nUsage:\n  flume guide           list the guides (same as flume guide list)\n  flume guide list      list the guides\n  flume guide NAME      print a guide\n\nTo write a guide, see flume help layers.\n",
+    )
     .action(function (name, o) {
       return act(this, () => guide(name, o));
     });

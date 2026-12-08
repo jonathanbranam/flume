@@ -236,6 +236,12 @@ describe("flume help guides", () => {
     ])
       expect(out, text).toContain(text);
   });
+  it("s-6577 flume guide --help shows both forms", () => {
+    const r = go("guide", "--help");
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("flume guide list");
+    expect(r.stdout).toContain("flume guide NAME");
+  });
   it("s-1ce5 flume guide --help names the layers guide", () => {
     const r = go("guide", "--help");
     expect(r.status).toBe(0);
