@@ -4,7 +4,7 @@ title = "task list: a project column, --project and --all-projects, scoped to th
 kind = "feature"
 state = "integrated"
 created_at = "2026-12-07T22:25:33.029Z"
-updated_at = "2026-12-07T23:08:30.109740215Z"
+updated_at = "2026-12-08T14:48:06.686691295Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -55,3 +55,6 @@ ticket file moved to docs/tickets/resolved/task-list-projects-zc33.md
 
 ### note · agent:manager-1 · 2026-12-07T23:08:30.109Z
 cleanup: removed agent task-scope, origin branch bridle/task-scope, branch bridle/task-scope
+
+### note · external:aide · 2026-12-08T14:48:06.686Z
+The aide: the folder-to-project rule moves to fl-r868 (every command, the human 2026-12-08: "This should apply to ALL flume commands"). Build fl-zc33 on its shared function: after fl-r868, or together.
