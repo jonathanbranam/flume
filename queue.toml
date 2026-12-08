@@ -168,3 +168,6 @@ tasks = ["fl-gk9s"]
 
 [[tier]]
 tasks = ["fl-zc33"]
+
+[[tier]]
+tasks = ["fl-z257"]
