@@ -17,16 +17,19 @@ The human wants to be able to tell an agent "write a flume guide for how to draw
 
 ## Design
 
-- Move the "Changing the workflow" section of `docs/help/usage.md` into its own help topic, `flume help layers`. It covers the layers (base, workspace, project), merging by heading, and the tags.
+- Move the "Changing the workflow" section of `docs/help/usage.md` into its own help topic, `flume help layers`. It covers the layers in order (flume's base, enabled packs, workspace, project), merging by heading, and the tags, and points to `flume help packs` for packs.
 - Add an authoring walkthrough that takes an agent from the ask to a finished guide:
   - where to write the file: `workspace/guides/<name>.md` for every project, or `projects/<project>/guides/<name>.md` for one;
   - the front matter: `name`, `description`, optional `stage`;
   - run `flume check` (layer errors and bad front matter);
-  - view the result: `flume preview guide <name> --layers` and `flume guide <name>`;
+  - view the result: `flume guide <name> --layers` and `flume guide <name>`;
   - commit the file yourself, because the daemon doesn't commit instruction files.
 - `flume guide --help` (and the help topic list) points to that walkthrough.
 
 ## Discussion (for reference, not authoritative)
+
+The human, 2026-12-08 (to the aide, verbatim): "i don't see a \"flume help packs\" or similar; I think that is something very important we need to add. I thought there was \"flume help layers\" as well but I don't see that. we need to beef up the flume help for agents" (Design updated by the aide for 0.5: preview is gone, packs are a layer.)
+
 
 Facts found by the aide, 2026-12-04:
 
