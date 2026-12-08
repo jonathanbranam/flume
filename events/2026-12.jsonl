@@ -267,3 +267,4 @@
 {"actor":"agent:manager-1","at":"2026-12-08T18:48:27.100104001Z","from":"built","task":"fl-ccuh","to":"integrated"}
 {"actor":"external:orchestrator","at":"2026-12-08T18:52:31.373018717Z","from":"open","task":"fl-e797","to":"planned"}
 {"actor":"external:orchestrator","at":"2026-12-08T18:52:31.383599116Z","queue":"reprioritized"}
+{"actor":"agent:manager-1","at":"2026-12-08T18:53:21.971761804Z","from":"planned","task":"fl-e797","to":"integrated"}
