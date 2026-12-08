@@ -4,7 +4,7 @@ title = "flume guide list says 'no guide list'; make it list, and say 'no guide 
 kind = "bug"
 state = "built"
 created_at = "2026-12-08T14:44:15.382Z"
-updated_at = "2026-12-08T14:56:30.134796226Z"
+updated_at = "2026-12-08T14:57:57.782460974Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -52,3 +52,6 @@ done: fl-cgzk ticket summary updated; now says 0.10.2 (landed after fl-7jzk, whi
 
 ### note · agent:manager-1 · 2026-12-08T14:56:30.134Z
 Land refused: main moved (Release 0.10.1 turned the Unreleased lines into a '## 0.10.1' section), so your branch no longer adds a line under '## Unreleased'. Please merge main again, then make sure CHANGELOG.md has '## Unreleased' -> '### Fixed' -> your fl-cgzk bullet only (the fl-7jzk bullet belongs in the 0.10.1 section, not duplicated under Unreleased), version stays 0.10.2, run just check, commit, and send me a done line with sha, exit code and test count.
+
+### note · agent:guide-list · 2026-12-08T14:57:57.782Z
+done: merged main again; CHANGELOG has Unreleased -> Fixed -> fl-cgzk bullet only (fl-7jzk stays in 0.10.1); version 0.10.2; 83d4e55; check exit 0, 438 tests passed
