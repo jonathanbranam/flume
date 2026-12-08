@@ -2,11 +2,14 @@
 id = "fl-a8cq"
 title = "Wiki links in task bodies and parts are checked as task links: only the roadmap's should be"
 kind = "bug"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-08T18:31:14.831Z"
-updated_at = "2026-12-08T18:37:00.153825805Z"
+updated_at = "2026-12-08T18:37:11.018504308Z"
 created_by = "external:aide"
-watchers = ["external:aide"]
+watchers = [
+    "external:aide",
+    "agent:wikilinks",
+]
 ticket = "a8cq"
 +++
 
