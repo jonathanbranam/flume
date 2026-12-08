@@ -28,6 +28,18 @@ Each project is its own git repository in the workspace folder, beside the flume
 
 Why: flume adds nothing to a project's own repository, so an existing project joins a workspace unchanged.
 
+## i-c1be Each project in a workspace can work its own way
+
+The projects of one workspace can be very different: a frontend, a backend, a documentation repository, a library shared by several systems; in different languages and frameworks, with different architectures, responsibilities and security needs. Each project can have its own workflow, roles, agents and guides. What projects share can be set once for the whole workspace, and each project can add to it, change it or replace it entirely.
+
+Why: this is why related projects are gathered in a workspace instead of forced into one way of working. A public-facing UI or API must guard against attacks that an internal nightly batch job never sees; a Java service, a Python library and a React app need different guides; a docs repository needs a different workflow from the code.
+
+## i-d9d9 Agents' tools and permissions fit their project and role
+
+The agents of one workspace can work under different constraints, set by their project and role. A capability most agents are kept from can be given to the agents of the one project that needs it.
+
+Why: a secure setup gives each agent only what its work needs. For example, browser use can be off for most agents, while a frontend project has an agent that drives a browser (with Playwright or similar) to verify its work and take screenshots.
+
 ## i-c81d The root rebuilds the workspace
 
 Cloning the flume root from its URL is enough to rebuild the whole workspace on a new computer: the root lists every project and where to clone it from.

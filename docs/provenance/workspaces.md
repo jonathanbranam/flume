@@ -36,6 +36,19 @@ Where each intent item in [workspaces](../intent/workspaces.md) came from. For r
 - 2026-12-07 (fl-84w9): "For the first decision level, we don't have to treat them specially. Just treat them as any other Flume project".
 - The RAFT bug report (fl-87ym, mailed by the human) describes this layout: the workspace folder with `.flume/config.yaml` naming `raft-flume`, and the project repo `raft-payment-fraud-parity` beside it.
 
+## i-c1be Each project in a workspace can work its own way
+
+- 2026-12-07 (fl-fhay, to the advisor, dictated): "I would say an additional item would be that we expect different projects may have different workflows. That goes beyond just workflows as well. Different projects in the same workspace may have: distinct workflows, distinct agents, agent roles, distinct guides, responsibility for very different things, a different architecture"
+- Same message: "There may be a frontend works project in the workspace and a backend project in the workspace. Another project might be a documentation repo. Another one might be a library. In my situation, we have a library or two that are shared between a training and serving environment, or we might have a library that's used by multiple, deployed in a batch or in a real-time context, both."
+- Same message: "Another example would be that security requirements are very different between a backend system that has no exposure to end users (where we don't have to worry about input sanitation and we don't have to worry about DDoS attacks) and a front-facing UI or a public-facing API, which could be exposed to many different kinds of attacks." And: "For example, a batch nightly job that's internal, completely on our own hardware or our own cloud, has very different security exposure and needs than a front-facing UI or a public-facing API."
+- Same message: "Similarly, the same workspace may have a Java project, a Python project, a TypeScript project, a Go project, and a Scala project. Even within TypeScript, we could have Angular or React. We could have different backends, different APIs. That's the reason why we organize things in a workspace. Some types of workflows or guides may be shared among the workspace, but individual projects can fully customize their setup."
+- How the sharing and overriding work is the layers intent (fl-e9dc); packs per workspace or project are i-10cf in docs/intent/packs.md.
+
+## i-d9d9 Agents' tools and permissions fit their project and role
+
+- 2026-12-07 (fl-fhay, to the advisor, dictated): "And then the projects may have different agents, and the agents may have different constraints on them. For example, we might restrict browser usage for most agents because they don't need it and we want to keep a secure system. But for a frontend project, we want to have an agent that knows how to work a browser, uses Playwright or whatever to use the browser, verify, and take screenshots. We want specific agents to be responsible for that."
+- Related future plan: role-specific agent settings overridable per project, fl-2fde.
+
 ## i-c81d The root rebuilds the workspace
 
 - Already the documented behaviour (flume help setup): `flume clone <git-url>` "clones the tasks repo, runs init, and clones each project listed in its flume.yaml." No separate decision by the human; recorded here as part of the layout for review.
