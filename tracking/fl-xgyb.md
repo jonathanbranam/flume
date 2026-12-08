@@ -2,9 +2,9 @@
 id = "fl-xgyb"
 title = "flume help packs: what a pack is, using packs, and writing one"
 kind = "feature"
-state = "open"
+state = "planned"
 created_at = "2026-12-08T14:33:51.167Z"
-updated_at = "2026-12-08T14:33:51.267844831Z"
+updated_at = "2026-12-08T14:40:02.661005755Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "xgyb"
