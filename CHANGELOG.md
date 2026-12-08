@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Added
+## 0.13.0 - 2026-12-08
 
 - Added: flume task list --blocked-by lists what a task blocks, task close names the open tasks it blocks and --unblock removes it from them, task list and show mark resolved blockers, and the help says blocked-by and related are not enforced (fl-ccuh)
 
