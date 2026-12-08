@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Changed
+## 0.12.0 - 2026-12-08
 
 - Changed: every Markdown file flume composes has one H1 at the top and no skipped heading level: a new body.md starts with # <title>, comments.md with # Comments and ## entries (older ### entries stay), a handover note with # Handover for <agent>, a marked plan keeps its title; retitling updates the body's H1; flume check reports body.md or comments.md that break this (fl-y725)
 
