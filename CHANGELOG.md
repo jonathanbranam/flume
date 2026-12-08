@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Added
+## 0.11.0 - 2026-12-08
 
 - Added: every command with a project scope works on the current folder's project (prime, guide, task new/list/template, pack, workflow install, agent launch and list), takes --project from anywhere (an unknown project exits 1), --all-projects on the lists and --workspace on the commands that change things; the tmux pane's name no longer picks a project (fl-r868)
 
