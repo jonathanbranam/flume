@@ -2,11 +2,14 @@
 id = "fl-ccuh"
 title = "blocked-by: list what a task blocks, warn on close, say it is not enforced"
 kind = "feature"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-08T18:36:06.157Z"
-updated_at = "2026-12-08T18:42:00.975767575Z"
+updated_at = "2026-12-08T18:42:12.933824989Z"
 created_by = "external:aide"
-watchers = ["external:aide"]
+watchers = [
+    "external:aide",
+    "agent:blocked-by",
+]
 ticket = "ccuh"
 +++
 
