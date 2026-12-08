@@ -268,3 +268,4 @@
 {"actor":"external:orchestrator","at":"2026-12-08T18:52:31.373018717Z","from":"open","task":"fl-e797","to":"planned"}
 {"actor":"external:orchestrator","at":"2026-12-08T18:52:31.383599116Z","queue":"reprioritized"}
 {"actor":"agent:manager-1","at":"2026-12-08T18:53:21.971761804Z","from":"planned","task":"fl-e797","to":"integrated"}
+{"actor":"human","at":"2026-12-08T23:19:35.418Z","from":"","task":"fl-apm6","to":"pending"}
