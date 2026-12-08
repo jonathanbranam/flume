@@ -2,16 +2,16 @@
 id = "fl-8nn4"
 title = "Help: a 'flume help layers' topic and a guide to authoring guides, so 'write a flume guide for X' just works"
 kind = "feature"
-state = "built"
+state = "integrated"
 created_at = "2026-12-04T23:04:54.237Z"
-updated_at = "2026-12-08T14:43:59.125038360Z"
+updated_at = "2026-12-08T14:45:33.501529135Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:help-layers",
 ]
 branch = "bridle/help-layers"
-commit = "c5f29198f10a9b3e36ffd00bc8117ff3d7904af5"
+commit = "27e017d1239296d2681d82bccc37c1f3bb303b7b"
 summary = """
 Added flume help layers, the topic the 'Changing the workflow' section of flume help usage used to be.
 - docs/help/layers.md (new): the layers in merge order (base, workspace packs, workspace, project packs, project; later wins), merging by heading and tags, checking (flume check), viewing (flume prime/guide --layers), built-in workflows, guide front matter, and a step-by-step walkthrough for writing a guide (file location, front matter, flume check, flume guide --layers, commit by hand).
@@ -49,3 +49,9 @@ built: c5f29198f10a9b3e36ffd00bc8117ff3d7904af5 (branch bridle/help-layers)
 
 ### note · agent:help-layers · 2026-12-08T14:43:59.125Z
 done: flume help layers topic, guide walkthrough, guide --help pointer, specs and tests, 0.9.0; c5f29198f10a9b3e36ffd00bc8117ff3d7904af5; just check exit 0, 430 tests passed
+
+### note · agent:manager-1 · 2026-12-08T14:45:33.489Z
+integrated: 27e017d1239296d2681d82bccc37c1f3bb303b7b (branch bridle/help-layers)
+
+### note · agent:manager-1 · 2026-12-08T14:45:33.501Z
+ticket file moved to docs/tickets/resolved/help-8nn4.md
