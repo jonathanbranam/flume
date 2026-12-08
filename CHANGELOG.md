@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Added
+## 0.8.0 - 2026-12-08
 
 - Added: flume serve prints its version line (as flume --version prints it) before the address line, so the human sees which flume the daemon runs; waiters read the address from the line starting http:// (fl-z257)
 
