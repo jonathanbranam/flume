@@ -55,7 +55,9 @@ function typeLine(pane: string, text: string): void {
 export function launchCommand(name: string): string {
   const e = readEntry(name);
   const parts = ["flume", "agent", "--name", name];
+  // No project is said out loud: the window's folder may be a project's.
   if (e?.project) parts.push("--project", e.project);
+  else parts.push("--workspace");
   if (e?.role) parts.push("--role", e.role);
   return parts.map(shq).join(" ");
 }

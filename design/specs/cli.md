@@ -150,7 +150,7 @@ When a command of any group (task, pack, workflow install, project, status, agen
 #### Scenario: Pack commands from the sibling repo and the workspace folder  {#s-fa86}
 *Verification*: **executable**
 - **GIVEN** a workspace folder whose config.yaml names a tasks repo inside it, a sibling project repo proj, and a local folder holding a pack named cloud with a guide
-- **WHEN** flume pack install with that folder, the path . and --force is run in the sibling project repo, and then flume pack list in the workspace folder
+- **WHEN** flume pack install with that folder, the path ., --force and --workspace is run in the sibling project repo, and then flume pack list in the workspace folder
 - **THEN** both exit with code 0, the pack's files are in workspace/packs/cloud of the flume root, and the list holds one line with the layer workspace, the name cloud and the word enabled
 
 #### Scenario: Workflow install from the sibling repo and the workspace folder  {#s-3aa9}
@@ -496,7 +496,7 @@ When flume serve stop is run, it SHALL ask the daemon to exit, wait until it has
 - **THEN** stop exits with code 0 and status prints not running with exit code 1
 
 ### Requirement: Task new creates a task  {#r-9812}
-When flume task new is run with a title, flume SHALL create the task and print its ID alone on one line (no path in the tasks repository); options are -k or --kind (default feature), --project NAME, --parent ID, --blocked-by IDS and --related IDS (comma separated lists), and the body as --body TEXT or --body-file PATH (a dash means standard input).
+When flume task new is run with a title, flume SHALL create the task and print its ID alone on one line (no path in the tasks repository); options are -k or --kind (default feature), --project NAME (default: the current project, see the requirement on it), --workspace, --parent ID, --blocked-by IDS and --related IDS (comma separated lists), and the body as --body TEXT or --body-file PATH (a dash means standard input).
 
 #### Scenario: New with a body from standard input  {#s-f616}
 *Verification*: **executable**
@@ -604,7 +604,7 @@ When flume task list is run, it SHALL print a list with the columns ID, KIND, PR
 - **THEN** with no tasks the first prints the header line alone and the second nothing, with the task the second prints exactly the first's output without its header line, and every exit code is 0
 
 ### Requirement: Task list is scoped to the project of the folder  {#r-741f}
-When flume task list is run in the folder of a project named in flume.yaml (the repository of that name in the workspace folder, a folder inside it, or a git worktree of that repository), it SHALL list only that project's tasks, leaving out those of other projects and of no project, and when run elsewhere in the workspace it SHALL list every task; with --project P it SHALL list only project P's tasks from any folder, or, when flume.yaml names no project P, print "flume: no project P in flume.yaml" to standard error, nothing to standard output, and exit with code 1; with --all-projects it SHALL list every task from any folder; --project with --all-projects SHALL exit with code 2; these SHALL combine with the other filters and apply to --json alike; and flume task list --help SHALL state the default.
+When flume task list is run in the folder of a project named in flume.yaml (the repository of that name in the workspace folder, a folder inside it, or a git worktree of that repository), it SHALL list only that project's tasks, leaving out those of other projects and of no project, and when run elsewhere in the workspace it SHALL list every task, except that a flume agent with a saved project sees that project's (the requirement on the current project); with --project P it SHALL list only project P's tasks from any folder, or, when flume.yaml names no project P, print "flume: no project P in flume.yaml" to standard error, nothing to standard output, and exit with code 1; with --all-projects it SHALL list every task from any folder; --project with --all-projects SHALL exit with code 2; these SHALL combine with the other filters and apply to --json alike; and flume task list --help SHALL state the default.
 
 #### Scenario: In a project's repository  {#s-2cdb}
 *Verification*: **executable**
@@ -659,6 +659,105 @@ When flume task list is run in the folder of a project named in flume.yaml (the 
 - **GIVEN** any folder
 - **WHEN** flume task list --help is run
 - **THEN** the output names --project and --all-projects and says that in a project's folder only that project's tasks are listed
+
+### Requirement: Every command with a project scope has the same current project  {#r-d6e3}
+The current project of a command is, in this order: the one that --project names (or none, with --workspace); else the project of the current folder, which is a project named in flume.yaml whose repository of that name in the workspace folder, a folder inside it, or a git worktree of that repository the command is run in; else, for a flume agent, the project saved on its registry entry (the agent that AGENT_NAME names, or for flume prime and guide the one --name names, and for flume agent the agent being launched); else none, which is the workspace. The name of the tmux pane SHALL NOT choose a project. flume SHALL use the current project in: prime (also with --layers and --first-prompt), guide (the list, a guide's text and --layers), task new, task list, task template (also with --layers), pack list, install, update, remove, enable and disable, workflow install, agent (the launch) and agent list. Where the current project is none, task list and agent list SHALL show every record, task new SHALL create a task with no project, and the others SHALL use the workspace's files only. Commands that name a task, an agent or a project themselves, and check, roadmap, project, init, clone, serve, status and statusline, have no project scope.
+
+#### Scenario: The project's files from its folder  {#s-c494}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo raft-flume inside it, whose flume.yaml names the projects proj and other, each a repository in the workspace folder, and project proj has its own guide, workflow section, first prompt and design template
+- **WHEN** flume guide, flume prime --name a, flume prime --layers, flume prime --first-prompt and flume task template design are run in the repository of proj, in a folder inside it and in a git worktree of it
+- **THEN** each uses the files of project proj, and the prime text says that the agent works on project proj
+
+#### Scenario: Outside a project's folder  {#s-5444}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo raft-flume inside it, whose flume.yaml names the projects proj and other, each a repository in the workspace folder
+- **WHEN** the same commands are run in the workspace folder and in the tasks repo
+- **THEN** none of them uses the files of a project
+
+#### Scenario: A new task from a project's folder  {#s-6545}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo raft-flume inside it, whose flume.yaml names the projects proj and other, each a repository in the workspace folder
+- **WHEN** flume task new is run in the repository of proj, in the workspace folder, in the tasks repo, and in the repository of proj with --workspace
+- **THEN** the first task has the project proj and the others have no project
+
+#### Scenario: An agent outside any project folder  {#s-6f30}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo raft-flume inside it, whose flume.yaml names the projects proj and other, each a repository in the workspace folder, and agent a has the saved project proj
+- **WHEN** flume guide is run with AGENT_NAME a in the workspace folder, and again in the repository of other
+- **THEN** the first lists the guides of project proj and the second those of project other
+
+#### Scenario: The tmux pane's name does not choose a project  {#s-8e26}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo raft-flume inside it, whose flume.yaml names the projects proj and other, each a repository in the workspace folder, and agent a has the saved project proj
+- **WHEN** flume guide and flume prime are run in the workspace folder, with AGENT_NAME unset, in a tmux pane named for agent a
+- **THEN** neither uses the files of project proj
+
+#### Scenario: A launch takes the folder's project  {#s-fb3a}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo raft-flume inside it, whose flume.yaml names the projects proj and other, each a repository in the workspace folder
+- **WHEN** flume agent --name a is run in the repository of other, then in the workspace folder, then with --workspace in the repository of other
+- **THEN** the agent's saved project is other after the first and second runs and empty after the third, and only the first two give claude AGENT_PROJECT
+
+### Requirement: --project names a project from anywhere  {#r-ec0d}
+When a command that has a project scope is given --project P, flume SHALL use project P from any folder of the workspace; when flume.yaml names no project P, flume SHALL change nothing, print "flume: no project P in flume.yaml" to standard error, nothing to standard output, and exit with code 1. --project together with --workspace SHALL exit with code 2.
+
+#### Scenario: Another project from a project folder, the workspace folder and the tasks repo  {#s-a30c}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo raft-flume inside it, whose flume.yaml names the projects proj and other, each a repository in the workspace folder
+- **WHEN** flume guide --project other and flume task new X --project other are run in the repository of proj, the workspace folder and the tasks repo
+- **THEN** each uses project other
+
+#### Scenario: A project flume.yaml does not name  {#s-35be}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo raft-flume inside it, whose flume.yaml names the projects proj and other, each a repository in the workspace folder
+- **WHEN** each command that has a project scope is run with --project nope
+- **THEN** each prints flume: no project nope in flume.yaml to standard error and nothing to standard output, exits with code 1 and changes nothing
+
+### Requirement: --workspace says the workspace from a project folder  {#r-0a5c}
+The commands that change things, which are task new, pack install, update, remove, enable and disable, workflow install and agent (the launch), SHALL take --workspace, which makes the current project none.
+
+#### Scenario: A change to the workspace from a project folder  {#s-c77e}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo raft-flume inside it, whose flume.yaml names the projects proj and other, each a repository in the workspace folder
+- **WHEN** flume workflow install light is run in the repository of proj, and then again with --workspace
+- **THEN** the first installs into projects/proj of the flume root and the second into workspace
+
+#### Scenario: Both flags  {#s-72a4}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo raft-flume inside it, whose flume.yaml names the projects proj and other, each a repository in the workspace folder
+- **WHEN** a command that takes --workspace is given --workspace and --project proj
+- **THEN** it exits with code 2 and changes nothing
+
+### Requirement: --all-projects shows every project  {#r-3407}
+task list, guide (the list), pack list and agent list SHALL take --all-projects. task list and agent list SHALL then show every record; pack list SHALL show the workspace's packs and those of every project in flume.yaml; the guide list SHALL show, with the columns PROJECT, NAME and DESCRIPTION (and in --json the field project, empty for the workspace), the workspace's guides, then for each project of flume.yaml the guides that the project's own folder or packs have a file for. --all-projects with --project SHALL exit with code 2, and so SHALL --all-projects with a guide name.
+
+#### Scenario: Every project's records  {#s-722b}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo raft-flume inside it, whose flume.yaml names the projects proj and other, each a repository in the workspace folder
+- **WHEN** flume guide --all-projects, flume pack list --all-projects and flume agent list --all-projects are run in the repository of proj
+- **THEN** each shows what belongs to proj and to other, and the guide list names the project of each guide
+
+#### Scenario: Agent list in a project folder  {#s-c992}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo raft-flume inside it, whose flume.yaml names the projects proj and other, each a repository in the workspace folder, and an agent with the saved project proj and one with other
+- **WHEN** flume agent list is run in the repository of proj, with --project other, and in the workspace folder
+- **THEN** the first lists only the agents of proj, the second only those of other and the third every agent
+
+#### Scenario: All and one together  {#s-e9d9}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo raft-flume inside it, whose flume.yaml names the projects proj and other, each a repository in the workspace folder
+- **WHEN** guide, pack list and agent list are given --all-projects and --project proj
+- **THEN** each exits with code 2
+
+### Requirement: Help states the default project  {#r-92f9}
+The --help of each command that has a project scope SHALL say which project it uses without --project.
+
+#### Scenario: Help of every command  {#s-ec37}
+*Verification*: **executable**
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo raft-flume inside it, whose flume.yaml names the projects proj and other, each a repository in the workspace folder
+- **WHEN** --help of each command with a project scope is run
+- **THEN** each names --project and the project of the folder you are in
 
 ### Requirement: Task update changes one field  {#r-6eca}
 When flume task update is run with an ID, a field and a value, flume SHALL set that field in the task's task.yaml and print nothing else; the fields are title, kind, parent, blocked-by and related; for blocked-by and related the value is a comma separated list of IDs, and an empty value clears a field; an unknown field or a value that would break a rule of the task-files spec SHALL be refused with exit code 1 and the file left unchanged.
@@ -815,7 +914,7 @@ When flume check is run with --json, flume SHALL print one JSON array on standar
 - **THEN** standard output is a JSON array of one object whose path names that task folder and whose message is not empty, and the exit code is 1
 
 ### Requirement: Layers print merged documents  {#r-7ebf}
-When flume prime is run with --layers (and --project P, --role R and --name N when given, else those of the named agent), flume SHALL print to standard output the merged workflow text, then the project's text when a project is known, then the role's text when a role is given, each as text holding the same text that flume prime holds for it with placeholders left as written, and exit with code 0, reading the files without a daemon. When flume prime is run with --first-prompt, flume SHALL print the first prompt (the text under its H1 of the merged first-prompt document) instead of the prime text, and with --layers the document marked as below. When flume guide NAME is run with --layers (and --project P when given), or flume task template PART is run with --layers (and --project P when given), flume SHALL print that merged document the same way. flume prime SHALL refuse --json without --layers.
+When flume prime is run with --layers (and --project P, --role R and --name N when given; else the current project, and the role of the named agent), flume SHALL print to standard output the merged workflow text, then the project's text when a project is known, then the role's text when a role is given, each as text holding the same text that flume prime holds for it with placeholders left as written, and exit with code 0, reading the files without a daemon. When flume prime is run with --first-prompt, flume SHALL print the first prompt (the text under its H1 of the merged first-prompt document) instead of the prime text, and with --layers the document marked as below. When flume guide NAME or flume task template PART is run with --layers (for the current project), flume SHALL print that merged document the same way. flume prime SHALL refuse --json without --layers.
 
 #### Scenario: A project's override in the layers  {#s-0117}
 *Verification*: **executable**

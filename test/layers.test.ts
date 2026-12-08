@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { SHIPPED_DIR } from "../src/core/documents.ts";
 import { formatLayerError, mergeLayers, renderSection } from "../src/core/layers.ts";
+import { register } from "./layout-fixture.ts";
 import { serveAddress } from "./serve-ready.ts";
 
 const LOW = `# Doc
@@ -214,6 +215,7 @@ async function workspace(files: Record<string, string>) {
   const flume = (...args: string[]) =>
     spawnSync("node", [bin, ...args], { cwd: d, encoding: "utf8", env: e });
   flume("init");
+  register(d, "web", "docs");
   for (const [rel, text] of Object.entries(files)) {
     const f = join(d, "flume", rel);
     mkdirSync(dirname(f), { recursive: true });

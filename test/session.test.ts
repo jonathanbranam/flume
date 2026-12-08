@@ -174,7 +174,7 @@ describe("agent session management specs", () => {
     expect(typed()).toEqual(["send-keys -t %1 -l /exit"]);
     r = await flume(["agent", "start", "--name", "beta"]);
     expect(r.code).toBe(0);
-    expect(typed().slice(1)).toEqual(["send-keys -t %2 -l flume agent --name beta"]);
+    expect(typed().slice(1)).toEqual(["send-keys -t %2 -l flume agent --name beta --workspace"]);
     expect(readFileSync(join(dir, "st", "opts"), "utf8")).toContain("@flume_agent beta");
     // restart: /exit now; the launcher exits shortly, then the launch is typed in the same pane.
     const before = typed().length;
@@ -191,7 +191,7 @@ describe("agent session management specs", () => {
     clearInterval(flip);
     expect(typed().slice(before)).toEqual([
       "send-keys -t %1 -l /exit",
-      "send-keys -t %1 -l flume agent --name alpha",
+      "send-keys -t %1 -l flume agent --name alpha --workspace",
     ]);
     expect(opened()).toEqual([]);
   });
@@ -247,7 +247,7 @@ describe("agent session management specs", () => {
     const r = await flume(["agent", "start", "--name", "gamma", "--new-window"]);
     expect(r.code).toBe(0);
     expect(keys().filter((k) => k === "new-window")).toHaveLength(1);
-    expect(typed().slice(1)).toEqual(["send-keys -t %9 -l flume agent --name gamma"]);
+    expect(typed().slice(1)).toEqual(["send-keys -t %9 -l flume agent --name gamma --workspace"]);
   });
 
   it("s-7920 a pane running an editor after the agent exited", async () => {
@@ -318,7 +318,7 @@ describe("agent session management specs", () => {
     killFake(launcher);
     screen("user@host $ \n");
     await until(() => typed().length > 2);
-    expect(typed()[2]).toBe("send-keys -t %1 -l flume agent --name alpha");
+    expect(typed()[2]).toBe("send-keys -t %1 -l flume agent --name alpha --workspace");
   });
 
   it("s-5e22 restart with an unread note asks for nothing", async () => {
@@ -398,7 +398,7 @@ describe("agent session management specs", () => {
     killFake(launcher);
     screen("user@host $ \n");
     await until(() => typed().length > 1);
-    expect(typed()[1]).toBe("send-keys -t %1 -l flume agent --name alpha");
+    expect(typed()[1]).toBe("send-keys -t %1 -l flume agent --name alpha --workspace");
   });
 
   it("s-5e15 a turn that never ends", async () => {

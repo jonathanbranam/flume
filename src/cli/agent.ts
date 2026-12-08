@@ -19,7 +19,7 @@ import {
   type PrimeDocuments,
   primeDocuments,
 } from "../core/documents.ts";
-import { RESERVED_GUIDE } from "../core/guides.ts";
+import { ownGuideNames, RESERVED_GUIDE } from "../core/guides.ts";
 import { AGENT_NAME_RE } from "../core/handover.ts";
 import { xmlBlock, xmlOpen, xmlText } from "../core/prime.ts";
 import { paneName, shq, tmux } from "../core/tmux.ts";
@@ -33,7 +33,9 @@ import {
 } from "../daemon/index.ts";
 import { remoteControlOn } from "../daemon/record.ts";
 import { handoverCommand } from "./handover.ts";
-import { act, outcome, Usage } from "./program.ts";
+import { act, outcome, ScopeError, Usage } from "./program.ts";
+import { currentProject, defaultHelp, notBoth, registeredProjects } from "./project-scope.ts";
+import { taskRootOf } from "./root.ts";
 import { sessionCommands } from "./session.ts";
 import { type Doc, showLayers } from "./show-layers.ts";
 import { NO_HEADER, printTable } from "./table.ts";
@@ -41,19 +43,24 @@ import { NO_HEADER, printTable } from "./table.ts";
 const NOTE = `Launch Claude Code as a named agent. The name comes only from --name, else from the tmux
 pane option @flume_agent. One bare argument is the prompt sent to the agent (quote it); with
 none, flume sends a short default. Before "--" flume accepts only --name, --project, --role,
---force, -h/--help and the prompt; any other option is an error (exit 2). Claude's options go
+--workspace, --force, -h/--help and the prompt; any other option is an error (exit 2). Claude's options go
 after "--", which flume passes to claude in order and checks only for conflicts (a second
 prompt, -n/--name, --append-system-prompt[-file], a repeated single-value option, an option
 missing its value) and exits 2 on one. The prime text always goes to claude with
 --append-system-prompt, and flume always passes --name <name>. With "agents: managed" (or
 remote_control: true in .flume/config.yaml; remote_control: false turns it off) flume also passes
 --remote-control <name>[-<project>], unless the human gives --remote-control after "--".
+
+The agent's project is --project, else the project whose folder you are in (its repository, a
+folder in it, or a git worktree of it), else the project saved for the agent, else none (the
+workspace). --workspace launches it with no project, from inside a project's folder too.
 `;
 
 interface Parsed {
   name?: string;
   project?: string;
   role?: string;
+  workspace: boolean;
   force: boolean;
   prompt?: string;
   passthrough: string[];
@@ -114,7 +121,7 @@ for (const [kind, names] of OPTIONS)
   for (const n of names) OPTION.set(n, [kind, names[0] as string]);
 
 function parse(args: string[]): Parsed | string {
-  const p: Parsed = { force: false, passthrough: [] };
+  const p: Parsed = { workspace: false, force: false, passthrough: [] };
   const seen = new Set<string>();
   const bare: string[] = [];
   let afterDash = false;
@@ -126,6 +133,10 @@ function parse(args: string[]): Parsed | string {
     }
     if (!afterDash && a === "--force") {
       p.force = true;
+      continue;
+    }
+    if (!afterDash && a === "--workspace") {
+      p.workspace = true;
       continue;
     }
     if (!afterDash && (a === "--project" || a === "--name" || a === "--role")) {
@@ -302,8 +313,15 @@ function badName(name: string): string | undefined {
 type Live = "yes" | "no";
 const liveText = (e: Entry): Live => (isRunning(e) ? "yes" : "no");
 
-/** `flume agent list [--no-header] [--json]`: a table of the entries, or a JSON array plus live. */
-function list(json: boolean, header: boolean): number {
+/** `flume agent list`: a table of the entries of a project (or all), or a JSON array plus live. */
+function list(o: {
+  project?: string;
+  allProjects?: boolean;
+  json?: boolean;
+  header: boolean;
+}): number {
+  notBoth(o);
+  const only = o.allProjects ? "" : currentProject(process.cwd(), { project: o.project });
   const dir = agentsDir();
   let files: string[] = [];
   try {
@@ -312,10 +330,10 @@ function list(json: boolean, header: boolean): number {
   const entries: (ReturnType<typeof withContext> & { live: Live })[] = [];
   for (const f of files.sort()) {
     const e = readEntry(f.slice(0, -5));
-    if (!e) continue;
+    if (!e || (only && e.project !== only)) continue;
     entries.push({ ...withContext(e), live: liveText(e) });
   }
-  if (json) {
+  if (o.json) {
     process.stdout.write(`${JSON.stringify(entries)}\n`);
     return 0;
   }
@@ -330,7 +348,7 @@ function list(json: boolean, header: boolean): number {
       e.last_seen || "-",
       tokensText(e.context_tokens),
     ]),
-    header,
+    o.header,
   );
   return 0;
 }
@@ -347,10 +365,53 @@ function show(name: string, json: boolean): number {
   return 0;
 }
 
-/** `flume guide <name> [--name N] [--project P]`: print a guide's text, via the daemon like prime. */
+interface GuideRow {
+  project?: string;
+  name: string;
+  description: string;
+}
+
+/** The guides that apply to `project` ("" the workspace), or why they cannot be had. */
+async function guidesOf(url: string, project: string): Promise<GuideRow[] | string> {
+  const r = await request(url, "GET", `/api/prime?${new URLSearchParams({ project })}`);
+  if (!r) return "the flume server did not answer";
+  if (r.status !== 200) return r.body?.error ?? `request failed (${r.status})`;
+  return (r.body.guides ?? []) as GuideRow[];
+}
+
+/**
+ * The workspace's guides (project ""), then for each project those its own layers have a file for
+ * (new guides and changed ones), each with its project.
+ */
+async function everyGuide(url: string): Promise<GuideRow[] | string> {
+  const ws = findWorkspace(process.cwd());
+  // With FLUME_URL set and no workspace here, the daemon says where its flume.yaml is.
+  const root = ws ? undefined : (await request(url, "GET", "/api/status"))?.body?.root;
+  const taskRoot = ws ? taskRootOf(ws) : root;
+  const projects = registeredProjects(process.cwd(), root) ?? [];
+  const base = await guidesOf(url, "");
+  if (typeof base === "string") return base;
+  const rows = base.map((g) => ({ project: "", ...g }));
+  for (const p of projects) {
+    const list = await guidesOf(url, p.name);
+    if (typeof list === "string") return list;
+    const own = new Set(ownGuideNames(taskRoot as string, p.name));
+    rows.push(...list.filter((g) => own.has(g.name)).map((g) => ({ project: p.name, ...g })));
+  }
+  return rows;
+}
+
+/** `flume guide [name]`: print the guides, or one's text, via the daemon like prime. */
 export async function guide(
   name: string | undefined,
-  o: { name?: string; project?: string; json?: boolean; layers?: boolean; header?: boolean },
+  o: {
+    name?: string;
+    project?: string;
+    allProjects?: boolean;
+    json?: boolean;
+    layers?: boolean;
+    header?: boolean;
+  },
 ): Promise<number> {
   const json = o.json === true;
   // `list` is reserved: `flume guide list` is the same as `flume guide` with no name.
@@ -358,9 +419,12 @@ export async function guide(
   if (o.layers && bare.length === 0) throw new Usage("--layers needs a guide name");
   if (json && bare.length === 1 && !o.layers)
     throw new Usage("--json only with no guide name (a guide's text is not JSON)");
-  const opts = o;
-  const agentName = opts.name ?? paneName() ?? process.env.AGENT_NAME;
-  const project = opts.project ?? (agentName ? readEntry(agentName)?.project : undefined) ?? "";
+  notBoth(o);
+  if (o.allProjects && bare.length === 1)
+    throw new Usage("--all-projects only lists the guides; name one project with --project");
+  const project = o.allProjects
+    ? ""
+    : currentProject(process.cwd(), { project: o.project, agent: o.name });
   if (o.layers)
     return showLayers([{ key: "guide", target: "guide", arg: name }], { project, json });
   const url = daemonUrl(process.cwd());
@@ -374,23 +438,20 @@ export async function guide(
   }
   const q = new URLSearchParams({ project });
   if (bare.length === 0) {
-    const l = await request(url, "GET", `/api/prime?${q}`);
-    if (!l) {
-      process.stderr.write("flume: the flume server did not answer\n");
+    const list = o.allProjects ? await everyGuide(url) : await guidesOf(url, project);
+    if (typeof list === "string") {
+      process.stderr.write(`flume: ${list}\n`);
       return 1;
     }
-    if (l.status !== 200) {
-      process.stderr.write(`flume: ${l.body?.error ?? `request failed (${l.status})`}\n`);
-      return 1;
-    }
-    const list = (l.body.guides ?? []) as { name: string; description: string }[];
+    const line = (g: GuideRow) => [g.name, g.description.replace(/\s+/g, " ")];
     if (json) process.stdout.write(`${JSON.stringify(list)}\n`);
-    else
+    else if (o.allProjects)
       printTable(
-        ["NAME", "DESCRIPTION"],
-        list.map((g) => [g.name, g.description.replace(/\s+/g, " ")]),
+        ["PROJECT", "NAME", "DESCRIPTION"],
+        list.map((g) => [g.project ?? "", ...line(g)]),
         o.header,
       );
+    else printTable(["NAME", "DESCRIPTION"], list.map(line), o.header);
     return 0;
   }
   const r = await request(url, "GET", `/api/guides/${encodeURIComponent(bare[0] as string)}?${q}`);
@@ -422,7 +483,7 @@ export async function prime(p: {
     const bad = name ? badName(name) : undefined;
     if (bad) throw new Usage(bad);
     const old = name ? readEntry(name) : undefined;
-    const project = p.project ?? old?.project ?? "";
+    const project = currentProject(process.cwd(), { project: p.project, agent: p.name });
     const role = p.role ?? old?.role ?? "";
     const docs: Doc[] = p.firstPrompt
       ? [{ key: "first_prompt", target: "first-prompt" }]
@@ -438,8 +499,9 @@ export async function prime(p: {
   const bad = badName(name);
   if (bad) throw new Usage(bad);
   const old = readEntry(name);
+  const project = currentProject(process.cwd(), { project: p.project, agent: p.name });
   try {
-    const r = await primeText(name, p.project ?? old?.project ?? "", p.role ?? old?.role ?? "");
+    const r = await primeText(name, project, p.role ?? old?.role ?? "");
     process.stdout.write(p.firstPrompt ? `${r.firstPrompt}\n` : r.text);
     return 0;
   } catch (e) {
@@ -468,7 +530,14 @@ export async function agent(args: string[]): Promise<number> {
     return 2;
   }
   const old = readEntry(name);
-  const project = p.project ?? old?.project ?? "";
+  let project: string;
+  try {
+    project = currentProject(process.cwd(), { ...p, agent: name });
+  } catch (e) {
+    if (!(e instanceof ScopeError || e instanceof Usage)) throw e;
+    process.stderr.write(`flume: ${e.message}\n`);
+    return e instanceof Usage ? 2 : 1;
+  }
   const role = p.role ?? old?.role ?? "";
   const pane = process.env.TMUX_PANE ?? "";
   // Only a real conflict refuses: the agent's recorded launcher is alive (and is not this process).
@@ -527,6 +596,7 @@ export async function agent(args: string[]): Promise<number> {
   ];
   const env: NodeJS.ProcessEnv = { ...process.env, AGENT_NAME: name };
   if (project) env.AGENT_PROJECT = project;
+  else delete env.AGENT_PROJECT;
   // This process stays the parent of claude for the whole session; its pid and start time say
   // whether the agent is running (fl-jhcr).
   setLauncher(name, process.pid);
@@ -543,7 +613,9 @@ export async function agent(args: string[]): Promise<number> {
 export function agentCommand(): CommandUnknownOpts {
   const group = new Command("agent")
     .description("launch Claude as a named agent; list, show, start, stop, restart, handover")
-    .usage("[--name <name>] [--project <p>] [--role <r>] [--force] [<prompt>] [-- <claude-arg>...]")
+    .usage(
+      "[--name <name>] [--project <p> | --workspace] [--role <r>] [--force] [<prompt>] [-- <claude-arg>...]",
+    )
     .addHelpText("after", `\n${NOTE}`)
     .helpOption(false)
     .allowUnknownOption()
@@ -562,10 +634,13 @@ export function agentCommand(): CommandUnknownOpts {
     .command("list")
     .helpOption("-h, --help")
     .description("list the agent entries; with --json an array of entries plus live")
+    .option("--project <p>", "only this project's agents, from any folder")
+    .option("--all-projects", "every agent, from any folder")
+    .addHelpText("after", defaultHelp("every agent is listed"))
     .option(...NO_HEADER)
     .option("--json", "print JSON")
     .action(function (o) {
-      return act(this, () => list(o.json === true, o.header));
+      return act(this, () => list(o));
     });
   group
     .command("show")
@@ -586,7 +661,11 @@ export function primeCommand(): Command {
   return new Command("prime")
     .description("print the prime text flume agent would send")
     .option("--name <name>", "the agent name (else the tmux pane's)")
-    .option("--project <p>", "project")
+    .option("--project <p>", "this project's text, from any folder")
+    .addHelpText(
+      "after",
+      `${defaultHelp()}\nWith --name, outside a project's folder, that agent's registered project counts.`,
+    )
     .option("--role <r>", "role")
     .option("--first-prompt", "print the first prompt the launcher sends instead")
     .option("--layers", "print the text with the file each section came from (reads the files)")
@@ -601,8 +680,10 @@ export function guideCommand(): CommandUnknownOpts {
   return new Command("guide")
     .description("list the guides, or print one")
     .argument("[guide-name]")
-    .option("--name <agent>", "the agent name")
-    .option("--project <p>", "project")
+    .option("--name <agent>", "outside a project's folder, use this agent's registered project")
+    .option("--project <p>", "this project's guides, from any folder")
+    .option("--all-projects", "list the workspace's guides and every project's own")
+    .addHelpText("after", defaultHelp())
     .option("--layers", "print the guide's merged text with the file each section came from")
     .option(...NO_HEADER)
     .option(

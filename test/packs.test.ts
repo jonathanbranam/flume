@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { listGuides } from "../src/core/guides.ts";
+import { register } from "./layout-fixture.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
 const env = {
@@ -31,6 +32,7 @@ function workspace(files: Record<string, string>): string {
   dirs.push(d);
   git(d, "init", "-q", "-b", "main");
   flume(d, "init");
+  register(d, "web");
   for (const [rel, text] of Object.entries(files)) {
     const f = join(d, "flume", rel);
     mkdirSync(dirname(f), { recursive: true });

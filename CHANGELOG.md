@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Added: every command with a project scope works on the current folder's project (prime, guide, task new/list/template, pack, workflow install, agent launch and list), takes --project from anywhere (an unknown project exits 1), --all-projects on the lists and --workspace on the commands that change things; the tmux pane's name no longer picks a project (fl-r868)
+
 ## 0.10.2 - 2026-12-08
 
 - Fixed: flume guide list lists the guides, as flume guide does; a guide that is not found says so by name and points to flume guide list; flume check reports a guide named list (fl-cgzk)

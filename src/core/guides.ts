@@ -73,6 +73,10 @@ const names = (dir: string): string[] =>
     .filter((f) => f.endsWith(".md"))
     .map((f) => f.slice(0, -3));
 
+/** The guides a project's own layers (its packs and its folder) have a file for. */
+export const ownGuideNames = (root: string, project: string): string[] =>
+  ownLayerFolders(root, project).flatMap((f) => names(join(flumeRoot(root), f, "guides")));
+
 /** The guide files of `name`, lowest layer first, parsed; or the first front matter error. */
 export function guideLayers(
   root: string,

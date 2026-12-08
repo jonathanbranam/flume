@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { register } from "./layout-fixture.ts";
 import { serveAddress } from "./serve-ready.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
@@ -32,6 +33,7 @@ beforeAll(async () => {
   d = realpathSync(mkdtempSync(join(tmpdir(), "flume-packfiles-")));
   execFileSync("git", ["init", "-q", "-b", "main"], { cwd: d, env });
   flume("init");
+  register(d, "web");
   put("workspace/packs/packs.yaml", yamlOf("name: wp", "name: off\n    enabled: false"));
   put("workspace/packs/wp/guides/kubectl.md", guideFile("kubectl"));
   put("workspace/packs/wp/roles/zed.md", "# Zed\n\nZED-ROLE\n");

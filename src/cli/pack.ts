@@ -6,27 +6,49 @@ import { commitPaths } from "../daemon/index.ts";
 import { Fail, install, remove, update } from "./pack-install.ts";
 import { act, Usage } from "./program.ts";
 import { locate } from "./project.ts";
+import {
+  currentProject,
+  defaultHelp,
+  notBoth,
+  registeredProjects,
+  WORKSPACE_OPTION,
+} from "./project-scope.ts";
 import { NO_HEADER, printTable } from "./table.ts";
 
 const err = (s: string) => process.stderr.write(`${s}\n`);
 const out = (s: string) => process.stdout.write(`${s}\n`);
 
-function root(cwd: string, project: string | undefined): string | undefined {
-  if (project !== undefined && !SEGMENT_RE.test(project))
-    throw new Usage(`project '${project}' is not a plain name`);
+interface Scope {
+  project?: string;
+  workspace?: boolean;
+}
+
+/** The task root and the project whose layer the command works on ("" the workspace's). */
+function root(cwd: string, o: Scope): { taskRoot: string; project: string } | undefined {
+  if (o.project !== undefined && !SEGMENT_RE.test(o.project))
+    throw new Usage(`project '${o.project}' is not a plain name`);
   const loc = locate(cwd);
   if (typeof loc === "string") {
     err(`flume: ${loc}`);
     return undefined;
   }
-  return loc.taskRoot;
+  return { taskRoot: loc.taskRoot, project: currentProject(cwd, o) };
 }
 
-/** `flume pack list [--project P] [--json]`. */
-function list(cwd: string, o: { project?: string; json?: boolean; header?: boolean }): number {
-  const taskRoot = root(cwd, o.project);
-  if (taskRoot === undefined) return 1;
-  const rows = listPacks(taskRoot, o.project === undefined ? [] : [o.project]);
+/** `flume pack list`. */
+function list(
+  cwd: string,
+  o: { project?: string; allProjects?: boolean; json?: boolean; header?: boolean },
+): number {
+  notBoth(o);
+  const at = root(cwd, o.allProjects ? { workspace: true } : o);
+  if (at === undefined) return 1;
+  const projects = o.allProjects
+    ? (registeredProjects(cwd) ?? []).map((p) => p.name)
+    : at.project
+      ? [at.project]
+      : [];
+  const rows = listPacks(at.taskRoot, projects);
   if (o.json) out(JSON.stringify(rows));
   else
     printTable(
@@ -48,11 +70,12 @@ function list(cwd: string, o: { project?: string; json?: boolean; header?: boole
   return 0;
 }
 
-/** `flume pack enable|disable NAME [--project P]`. */
-function toggle(cwd: string, name: string, project: string | undefined, on: boolean): number {
-  const taskRoot = root(cwd, project);
-  if (taskRoot === undefined) return 1;
-  const layer = project ?? "";
+/** `flume pack enable|disable NAME [--project P | --workspace]`. */
+function toggle(cwd: string, name: string, o: Scope, on: boolean): number {
+  const at = root(cwd, o);
+  if (at === undefined) return 1;
+  const { taskRoot, project } = at;
+  const layer = project;
   const verb = on ? "enable" : "disable";
   const entry = readPacks(taskRoot, layer).entries.find((e) => e.name === name);
   if (!entry) {
@@ -84,11 +107,16 @@ function toggle(cwd: string, name: string, project: string | undefined, on: bool
 }
 
 /** Run an install, update or remove; a refusal prints its message and is exit 1. */
-async function run(cwd: string, project: string | undefined, fn: (r: string) => Promise<number>) {
-  const taskRoot = root(cwd, project);
-  if (taskRoot === undefined) return 1;
+async function run(
+  cwd: string,
+  o: Scope,
+  fn: (taskRoot: string, project: string | undefined) => Promise<number>,
+) {
+  const at = root(cwd, o);
+  if (at === undefined) return 1;
   try {
-    return await fn(taskRoot);
+    // The pack functions take no project for the workspace's layer.
+    return await fn(at.taskRoot, at.project || undefined);
   } catch (e) {
     if (e instanceof Fail) {
       err(`flume: ${e.message}`);
@@ -106,16 +134,16 @@ export function packCommand(): CommandUnknownOpts {
   group
     .command("list")
     .description("list the installed packs, layer by layer, in merge order, disabled ones too")
-    .option("--project <project>", "also list this project's packs")
+    .option("--project <project>", "the workspace's packs and this project's, from any folder")
+    .option("--all-projects", "the workspace's packs and every project's")
+    .addHelpText("after", defaultHelp("the workspace's packs only"))
     .option(...NO_HEADER)
     .option("--json", "print JSON")
     .action(function (o) {
       return act(this, () => list(process.cwd(), o));
     });
-  const project = [
-    "--project <project>",
-    "the project's packs (default: the workspace's)",
-  ] as const;
+  const project = ["--project <project>", "this project's packs, from any folder"] as const;
+  const help = defaultHelp("the workspace", true);
   const force = ["--force", "do not ask for confirmation"] as const;
   group
     .command("install")
@@ -128,9 +156,13 @@ export function packCommand(): CommandUnknownOpts {
     .option("--builtin", "a pack shipped with flume")
     .option("--no-header", "with no path, print the rows without the header row")
     .option(...project)
+    .option(...WORKSPACE_OPTION)
+    .addHelpText("after", help)
     .option(...force)
     .action(function (source, path, o) {
-      return act(this, () => run(process.cwd(), o.project, (r) => install(r, source, path, o)));
+      return act(this, () =>
+        run(process.cwd(), o, (r, p) => install(r, source, path, { ...o, project: p })),
+      );
     });
   group
     .command("update")
@@ -138,27 +170,37 @@ export function packCommand(): CommandUnknownOpts {
     .argument("<name>", "the pack's local name")
     .option("--ref <ref>", "move to another branch or tag")
     .option(...project)
+    .option(...WORKSPACE_OPTION)
+    .addHelpText("after", help)
     .option(...force)
     .action(function (name, o) {
-      return act(this, () => run(process.cwd(), o.project, (r) => update(r, name, o)));
+      return act(this, () =>
+        run(process.cwd(), o, (r, p) => update(r, name, { ...o, project: p })),
+      );
     });
   group
     .command("remove")
     .description("delete an installed pack's folder and entry")
     .argument("<name>", "the pack's local name")
     .option(...project)
+    .option(...WORKSPACE_OPTION)
+    .addHelpText("after", help)
     .option(...force)
     .action(function (name, o) {
-      return act(this, () => run(process.cwd(), o.project, (r) => remove(r, name, o)));
+      return act(this, () =>
+        run(process.cwd(), o, (r, p) => remove(r, name, { ...o, project: p })),
+      );
     });
   for (const on of [true, false]) {
     group
       .command(on ? "enable" : "disable")
       .description(`${on ? "turn on" : "turn off"} an installed pack and commit packs.yaml`)
       .argument("<name>", "the pack's local name")
-      .option("--project <project>", "the project's pack (default: the workspace's)")
+      .option(...project)
+      .option(...WORKSPACE_OPTION)
+      .addHelpText("after", help)
       .action(function (name, o) {
-        return act(this, () => toggle(process.cwd(), name, o.project, on));
+        return act(this, () => toggle(process.cwd(), name, o, on));
       });
   }
   group.addHelpText("after", "\nFor what a pack is and how to write one, see flume help packs.\n");

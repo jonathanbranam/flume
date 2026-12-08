@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { register } from "./layout-fixture.ts";
 import { serveAddress } from "./serve-ready.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
@@ -63,6 +64,7 @@ function repository(): string {
 function project(): string {
   const d = repository();
   expect(flume(d, "init").status).toBe(0);
+  register(d, "web");
   return d;
 }
 /** Start a real `flume serve` (stopped by pid in afterAll). */

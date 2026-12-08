@@ -116,7 +116,7 @@ flume SHALL have, besides its standard workflow, the built-in named workflows no
 - **THEN** each prime holds the installed workflow text and none of the standard text, no tag is shown, and flume check passes
 
 ### Requirement: Listing the built-in workflows  {#r-cbe7}
-When flume workflow install --list is run, in any folder and with no daemon, flume SHALL print a list (cli spec, r-cafd) with the columns NAME and DESCRIPTION, one line per built-in workflow, and with --json one JSON array of objects with name and description; it SHALL exit with code 2 when --list is given with a name, --project or --force.
+When flume workflow install --list is run, in any folder and with no daemon, flume SHALL print a list (cli spec, r-cafd) with the columns NAME and DESCRIPTION, one line per built-in workflow, and with --json one JSON array of objects with name and description; it SHALL exit with code 2 when --list is given with a name, --project, --workspace or --force.
 
 #### Scenario: List as text and JSON  {#s-b84a}
 *Verification*: **executable**
@@ -131,7 +131,7 @@ When flume workflow install --list is run, in any folder and with no daemon, flu
 - **THEN** the first starts with the header line NAME, DESCRIPTION, the second prints exactly the first's output without that line, and both exit with code 0
 
 ### Requirement: Installing a built-in workflow  {#r-4433}
-When flume workflow install NAME [--project PROJECT] is run in a workspace, flume SHALL copy the files of the built-in workflow NAME, word for word, into projects/PROJECT of the flume root, or into workspace of the flume root without --project, commit them in the tasks repository as one commit, and print the files (with --json, one object holding workflow and files, the paths relative to the tasks repository); it SHALL NOT need or start the daemon and SHALL NOT push. When any of those files exists, flume SHALL change nothing, name it on standard error and exit with code 1, unless --force is given, in which case it SHALL overwrite the workflow's files, leaving other files as they are. With no name, an unknown name or a project that is not a plain name it SHALL change nothing and exit with code 2.
+When flume workflow install NAME [--project PROJECT | --workspace] is run in a workspace, flume SHALL copy the files of the built-in workflow NAME, word for word, into projects/PROJECT of the flume root, where PROJECT is the current project (cli spec) when not given, or into workspace of the flume root when there is none, commit them in the tasks repository as one commit, and print the files (with --json, one object holding workflow and files, the paths relative to the tasks repository); it SHALL NOT need or start the daemon and SHALL NOT push. When any of those files exists, flume SHALL change nothing, name it on standard error and exit with code 1, unless --force is given, in which case it SHALL overwrite the workflow's files, leaving other files as they are. With no name, an unknown name or a project that is not a plain name it SHALL change nothing and exit with code 2.
 
 #### Scenario: Install light into the workspace  {#s-c080}
 *Verification*: **executable**

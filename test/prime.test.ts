@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { register } from "./layout-fixture.ts";
 import { serveAddress } from "./serve-ready.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
@@ -55,6 +56,7 @@ function workspace() {
   mkdirSync(join(d, "home"));
   const env = { ...base, HOME: join(d, "home"), PATH: `${join(d, "bin")}:${process.env.PATH}` };
   spawnSync("node", [bin, "init"], { cwd: d, env });
+  register(d, "web");
   return { d, env };
 }
 const flume = (w: ReturnType<typeof workspace>, ...args: string[]) =>

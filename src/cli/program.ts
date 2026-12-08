@@ -12,6 +12,9 @@ export function usageError(cmd: Pick<Command, "error">, message: string): never 
 /** A command's own refusal of what it was given (exit 2, with the usage after the message). */
 export class Usage extends Error {}
 
+/** The project asked for cannot be used (an unknown name, a broken flume.yaml): exit 1. */
+export class ScopeError extends Error {}
+
 /** Run a command's logic as the action of `cmd`: its code becomes the exit code. */
 export async function act(
   cmd: Pick<Command, "error">,
@@ -21,7 +24,7 @@ export async function act(
     outcome.code = await fn();
   } catch (e) {
     if (e instanceof Usage) usageError(cmd, e.message);
-    if (e instanceof StdinError) {
+    if (e instanceof StdinError || e instanceof ScopeError) {
       process.stderr.write(`flume: ${e.message}\n`);
       outcome.code = 1;
       return;

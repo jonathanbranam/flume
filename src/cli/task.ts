@@ -2,12 +2,10 @@ import { readFileSync } from "node:fs";
 import { Command } from "@commander-js/extra-typings";
 import { historyColumns } from "../core/history.ts";
 import { guideBlocks } from "../core/plan-guides.ts";
-import { type ProjectEntry, readProjects } from "../core/projects.ts";
 import { actorName, isAgent } from "../daemon/actor.ts";
 import { daemonUrl, findWorkspace, noDaemon, request } from "../daemon/index.ts";
 import { act, Usage } from "./program.ts";
-import { projectOfFolder } from "./project-scope.ts";
-import { taskRootOf } from "./root.ts";
+import { currentProject, defaultHelp, notBoth, WORKSPACE_OPTION } from "./project-scope.ts";
 import { showLayers } from "./show-layers.ts";
 import { readStdin } from "./stdin.ts";
 import { NO_HEADER, printTable } from "./table.ts";
@@ -45,6 +43,7 @@ type Task = any;
 interface Opts {
   kind?: string;
   project?: string;
+  workspace?: boolean;
   parent?: string;
   blockedBy?: string;
   related?: string;
@@ -74,8 +73,7 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
     if (o.text !== undefined && o.bodyFile !== undefined)
       throw new Usage("use --text or --body-file, not both");
     if (o.closed && o.all) throw new Usage("use --closed or --all, not both");
-    if (o.allProjects && o.project !== undefined)
-      throw new Usage("use --project or --all-projects, not both");
+    notBoth(o);
     if (sub === "skip" && (o.reason ?? "").trim() === "")
       throw new Usage("skip needs --reason TEXT");
     if (sub === "close" && o.dropped !== undefined && o.dropped.trim() === "")
@@ -105,6 +103,11 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
     };
     const show = (t: Task, text: string) => out(json ? JSON.stringify(t) : text);
     const enc = encodeURIComponent;
+    // With FLUME_URL set and no workspace here, the daemon says where its flume.yaml is.
+    const scope = async () => {
+      const root = findWorkspace(cwd) ? undefined : (await call("GET", "/api/status")).root;
+      return currentProject(cwd, { project: o.project, workspace: o.workspace, root });
+    };
 
     if (sub === "new") {
       const payload: Record<string, unknown> = {
@@ -112,7 +115,8 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
         kind: o.kind ?? "feature",
       };
       if (o.parent !== undefined) payload.parent = o.parent;
-      if (o.project !== undefined) payload.project = o.project;
+      const project = await scope();
+      if (project) payload.project = project;
       if (body !== undefined) payload.body = body;
       if (o.blockedBy !== undefined) payload.blocked_by = ids(o.blockedBy);
       if (o.related !== undefined) payload.related = ids(o.related);
@@ -146,12 +150,13 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       if (json) out(JSON.stringify(t));
     } else if (sub === "template" && o.layers) {
       const code = showLayers([{ key: "template", target: "template", arg: pos[0] }], {
-        project: o.project,
+        project: currentProject(cwd, { project: o.project }),
         json,
       });
       if (code !== 0) return code;
     } else if (sub === "template") {
-      const q = o.project === undefined ? "" : `?project=${enc(o.project)}`;
+      const project = await scope();
+      const q = project ? `?project=${enc(project)}` : "";
       const r = await call("GET", `/api/templates/${enc(pos[0] as string)}${q}`);
       if (json) out(JSON.stringify(r));
       else process.stdout.write(r.text);
@@ -164,19 +169,8 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       if (o.assignee !== undefined) q.set("assignee", o.assignee);
       let list: Task[] = await call("GET", `/api/tasks?${q}`);
       if (!o.allProjects) {
-        // With FLUME_URL set and no workspace here, the daemon says where its flume.yaml is.
-        const ws = findWorkspace(cwd);
-        const root = ws ? taskRootOf(ws) : (await call("GET", "/api/status")).root;
-        let projects: ProjectEntry[];
-        try {
-          projects = root === undefined ? [] : readProjects(root);
-        } catch (e) {
-          throw new Failure(`flume: ${(e as Error).message}`);
-        }
-        if (o.project !== undefined && !projects.some((p) => p.name === o.project))
-          throw new Failure(`flume: no project ${o.project} in flume.yaml`);
-        const only = o.project ?? (ws ? projectOfFolder(ws, projects, cwd) : undefined);
-        if (only !== undefined) list = list.filter((t) => t.project === only);
+        const only = await scope();
+        if (only) list = list.filter((t) => t.project === only);
       }
       if (json) out(JSON.stringify(list));
       else
@@ -261,7 +255,9 @@ export function taskCommand(): Command {
   sub("new", "create a task; prints its ID")
     .argument("<title>")
     .option("-k, --kind <kind>", "task kind (default feature)")
-    .option("--project <p>", "project")
+    .option("--project <p>", "the task's project")
+    .option(...WORKSPACE_OPTION)
+    .addHelpText("after", defaultHelp("the task has none (the workspace's)", true))
     .option("--parent <id>", "parent task")
     .option("--blocked-by <ids>", "comma separated task IDs")
     .option("--related <ids>", "comma separated task IDs")
@@ -310,7 +306,8 @@ export function taskCommand(): Command {
     });
   sub("template", "print the template to start a part from")
     .argument("<part>")
-    .option("--project <p>", "project")
+    .option("--project <p>", "this project's template, from any folder")
+    .addHelpText("after", defaultHelp())
     .option("--layers", "print the template with the file each section came from (reads the files)")
     .option(J, JD)
     .action(function (part, o) {
@@ -326,7 +323,7 @@ export function taskCommand(): Command {
   sub("list", "list tasks: ID, kind, project, state, assignee, title")
     .addHelpText(
       "after",
-      "\nIn a project's folder (its repository, a folder in it, or a git worktree of it) only that\nproject's tasks are listed, not those of other projects or of no project. Elsewhere in the\nworkspace every task is listed.",
+      "\nIn a project's folder (its repository, a folder in it, or a git worktree of it) only that\nproject's tasks are listed, not those of other projects or of no project. Elsewhere in the\nworkspace a flume agent ($AGENT_NAME) with a registered project sees that project's; anyone\nelse sees every task.",
     )
     .option("--project <p>", "only this project's tasks, from any folder")
     .option("--all-projects", "every project's tasks, and those of no project, from any folder")

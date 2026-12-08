@@ -12,6 +12,7 @@ import {
 import { commitPaths, hasChanges } from "../daemon/index.ts";
 import { act, Usage } from "./program.ts";
 import { locate } from "./project.ts";
+import { currentProject, defaultHelp, WORKSPACE_OPTION } from "./project-scope.ts";
 import { printTable } from "./table.ts";
 
 const err = (s: string) => process.stderr.write(`${s}\n`);
@@ -65,17 +66,18 @@ export function installWorkflow(
 
 interface InstallOptions {
   project?: string;
+  workspace?: boolean;
   force?: boolean;
   list?: boolean;
   json?: boolean;
   header?: boolean;
 }
 
-/** `flume workflow install NAME [--project P] [--force]` and `--list`; returns the exit code. */
+/** `flume workflow install NAME [--project P | --workspace] [--force]` and `--list`; returns the exit code. */
 function install(cwd: string, name: string | undefined, o: InstallOptions): number {
   if (o.list) {
-    if (name !== undefined || o.project !== undefined || o.force)
-      throw new Usage("--list takes no name, --project or --force");
+    if (name !== undefined || o.project !== undefined || o.workspace || o.force)
+      throw new Usage("--list takes no name, --project, --workspace or --force");
     if (o.json) out(JSON.stringify(SHIPPED_WORKFLOWS));
     else
       printTable(
@@ -94,9 +96,10 @@ function install(cwd: string, name: string | undefined, o: InstallOptions): numb
     err(`flume: ${loc}`);
     return 1;
   }
+  const project = currentProject(cwd, o) || undefined;
   let files: string[] | undefined;
   try {
-    files = installWorkflow(loc.taskRoot, name, o.project, o.force === true);
+    files = installWorkflow(loc.taskRoot, name, project, o.force === true);
   } catch (e) {
     err(`flume: ${(e as Error).message}`);
     return 1;
@@ -114,7 +117,9 @@ export function workflowCommand(): CommandUnknownOpts {
     .command("install")
     .description("copy a built-in workflow into the tasks repo and commit it")
     .argument("[name]", "the workflow (see --list)")
-    .option("--project <project>", "install for one project (default: the whole workspace)")
+    .option("--project <project>", "install for this project, from any folder")
+    .option(...WORKSPACE_OPTION)
+    .addHelpText("after", defaultHelp("the whole workspace", true))
     .option("--force", "overwrite existing files")
     .option("--list", "list the built-in workflows")
     .option("--no-header", "with --list, print the rows without the header row")

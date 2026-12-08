@@ -76,7 +76,8 @@ Flume also has built-in whole workflows to use instead of its standard one, for 
 
 ```sh
 flume workflow install --list     # none, light (--json too)
-flume workflow install light [--project P]   # copy into workspace/ (or projects/P/) and commit
+flume workflow install light                 # copy into projects/<current project>/, else workspace/, and commit
+flume workflow install light --workspace     # the workspace's, from inside a project folder (--project P: another's)
 ```
 
 The copies are yours to edit; a flume update does not change them. An existing file stops the

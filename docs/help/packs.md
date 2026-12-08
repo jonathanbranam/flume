@@ -53,6 +53,10 @@ flume pack update NAME [--ref R] [--project P] [--force]
 flume pack remove NAME [--project P] [--force]
 ```
 
+In a project's folder these work on that project's packs (`list` shows the workspace's and its
+own). `--project P` names another; `--workspace` (all but `list`) means the workspace's packs from
+inside a project folder; `pack list --all-projects` shows every project's.
+
 - **list** prints a header row and aligned columns; `--no-header` drops the header. Parse
   `--json`, not the text.
 - **install** with no PATH lists the packs in the source: any folder holding a `pack.yaml`, at any

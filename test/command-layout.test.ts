@@ -53,7 +53,7 @@ describe("every command group from the sibling repo and the workspace folder (fl
       "pack.yaml": "name: cloud\ndescription: the cloud pack\n",
       "guides/kube.md": "# Kube\n",
     });
-    const install = flume(sibling(ws), "pack", "install", src, ".", "--force");
+    const install = flume(sibling(ws), "pack", "install", src, ".", "--force", "--workspace");
     expect(install.status, install.stderr).toBe(0);
     const list = flume(ws, "pack", "list");
     expect(list.status, list.stderr).toBe(0);

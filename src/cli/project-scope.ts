@@ -1,8 +1,11 @@
-// Which project's tasks flume task list shows (fl-zc33).
-import { realpathSync } from "node:fs";
+// Which project a command works on (fl-zc33, fl-r868): one order for every command.
+import { existsSync, realpathSync } from "node:fs";
 import { join, sep } from "node:path";
-import type { ProjectEntry } from "../core/index.ts";
-import { findProject } from "../daemon/index.ts";
+import { readEntry } from "../core/agents.ts";
+import { type ProjectEntry, readProjects } from "../core/projects.ts";
+import { findProject, findWorkspace } from "../daemon/index.ts";
+import { ScopeError, Usage } from "./program.ts";
+import { taskRootOf } from "./root.ts";
 
 const real = (p: string) => {
   try {
@@ -33,3 +36,71 @@ export function projectOfFolder(
     dirs.find((d) => here === d.dir || here.startsWith(`${d.dir}${sep}`))
   )?.name;
 }
+
+/**
+ * The projects flume.yaml names, read from the task root of the workspace of `cwd`, else from
+ * `root` (the daemon's, when FLUME_URL is set outside any workspace); undefined with neither.
+ */
+export function registeredProjects(cwd: string, root?: string): ProjectEntry[] | undefined {
+  const ws = findWorkspace(cwd);
+  const taskRoot = ws ? taskRootOf(ws) : root;
+  if (taskRoot === undefined || !existsSync(taskRoot)) return undefined;
+  try {
+    return readProjects(taskRoot);
+  } catch (e) {
+    throw new ScopeError((e as Error).message);
+  }
+}
+
+export interface ScopeOptions {
+  /** --project */
+  project?: string;
+  /** --workspace */
+  workspace?: boolean;
+  /** The agent whose registered project is the fallback (--name); else $AGENT_NAME. */
+  agent?: string;
+  /** The task root to read flume.yaml from when `cwd` is in no workspace. */
+  root?: string;
+}
+
+/**
+ * The project a command works on, "" for the workspace. In order: --project (or --workspace); the
+ * project of the folder `cwd`; a flume agent's registered project; the workspace. --project must
+ * name a project of flume.yaml when there is a flume.yaml to read.
+ */
+export function currentProject(cwd: string, o: ScopeOptions = {}): string {
+  if (o.workspace && o.project !== undefined)
+    throw new Usage("use --project or --workspace, not both");
+  if (o.workspace) return "";
+  const projects = registeredProjects(cwd, o.root);
+  if (o.project !== undefined) {
+    if (projects !== undefined && !projects.some((p) => p.name === o.project))
+      throw new ScopeError(`no project ${o.project} in flume.yaml`);
+    return o.project;
+  }
+  const ws = findWorkspace(cwd);
+  const here = ws && projects ? projectOfFolder(ws, projects, cwd) : undefined;
+  if (here !== undefined) return here;
+  const agent = o.agent ?? process.env.AGENT_NAME;
+  return (agent ? readEntry(agent)?.project : undefined) ?? "";
+}
+
+/** --all-projects with --project is a usage error (exit 2). */
+export function notBoth(o: { project?: string; allProjects?: boolean }): void {
+  if (o.allProjects && o.project !== undefined)
+    throw new Usage("use --project or --all-projects, not both");
+}
+
+const ORDER =
+  "the project whose folder you are in (its repository, a folder in it, or a git worktree of it), else a flume agent's registered project ($AGENT_NAME)";
+
+/** The --help paragraph that states a command's default project. */
+export const defaultHelp = (otherwise = "the workspace", workspaceFlag = false): string =>
+  `\nWithout --project the project is ${ORDER}, else ${otherwise}.${
+    workspaceFlag ? "\n--workspace means the workspace, from inside a project's folder too." : ""
+  }`;
+
+export const WORKSPACE_OPTION = [
+  "--workspace",
+  "the workspace, not the current folder's project",
+] as const;

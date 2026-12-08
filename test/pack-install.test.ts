@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { register } from "./layout-fixture.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
 const version = JSON.parse(
@@ -57,6 +58,7 @@ function workspace(): string {
   const d = tmp("flume-pi-");
   git(d, "init", "-q", "-b", "main");
   flume(d, "init");
+  register(d, "web");
   return d;
 }
 

@@ -14,6 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { register } from "./layout-fixture.ts";
 import { serveAddress } from "./serve-ready.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
@@ -64,6 +65,7 @@ function tempRepo(): string {
 async function project(): Promise<string> {
   const repo = tempRepo();
   spawnSync("node", [bin, "init"], { cwd: repo, env });
+  register(repo, "backend");
   const child = spawn("node", [bin, "serve"], { cwd: repo, env });
   if (child.pid) pids.push(child.pid);
   await serveAddress(child);

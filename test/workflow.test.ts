@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { register } from "./layout-fixture.ts";
 import { serveAddress } from "./serve-ready.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
@@ -46,6 +47,7 @@ async function project(): Promise<string> {
   git("add", "-A");
   git("commit", "-qm", "init");
   spawnSync("node", [bin, "init"], { cwd: d, env });
+  register(d, "web");
   const child = spawn("node", [bin, "serve"], { cwd: d, env });
   if (child.pid) pids.push(child.pid);
   await serveAddress(child);

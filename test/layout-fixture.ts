@@ -1,9 +1,17 @@
 // The documented layout (fl-87ym, extended by fl-m5j7, fl-twyb and fl-cdea): a workspace folder
 // with .flume/config.yaml, a separate tasks repo named by root:, and a sibling project repo.
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { parseDocument } from "yaml";
 
 export const bin = new URL("../bin/flume.js", import.meta.url).pathname;
 
@@ -74,4 +82,15 @@ export function documentedWorkspace(
   });
   repo(join(ws, "proj"), { "src/.keep": "" });
   return ws;
+}
+
+/** Name the projects in `root`'s flume.yaml (writing one when there is none) and commit it. */
+export function register(root: string, ...names: string[]): void {
+  const file = join(root, "flume.yaml");
+  const doc = parseDocument(existsSync(file) ? readFileSync(file, "utf8") : "dir: flume\n");
+  doc.set("projects", doc.createNode(Object.fromEntries(names.map((n) => [n, {}]))));
+  writeFileSync(file, String(doc));
+  if (!existsSync(join(root, ".git"))) return;
+  git(root, "add", "flume.yaml");
+  git(root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-qm", "projects");
 }

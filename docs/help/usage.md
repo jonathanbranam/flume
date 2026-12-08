@@ -37,9 +37,20 @@ flume task assign <id> human   # hand the task back to the human
 flume task close <id>          # resolve it as done; close <id> --dropped "why" for not done; reopen reverses it
 ```
 
-In a project's folder (its repo in the workspace, a folder in it, or a git worktree of it) `task
-list` shows only that project's tasks, leaving out other projects' tasks and those with no project;
-elsewhere in the workspace it shows all. `--project <p>` and `--all-projects` choose from any folder.
+## The current project
+
+In a project's folder (its repo in the workspace, a folder in it, or a git worktree of it) every
+command works on that project: `prime`, `guide`, `task new`, `task list`, `task template`, `pack`,
+`workflow install`, `agent` (launch) and `agent list`. Elsewhere in the workspace a flume agent
+(`$AGENT_NAME`) works on its registered project; anyone else on the workspace.
+
+- `--project <p>` names another project from any folder.
+- `--all-projects` shows every project (`task list`, `guide`, `pack list`, `agent list`).
+- `--workspace` means the workspace, from inside a project folder (`task new`, `agent`, `pack
+  install|update|remove|enable|disable`, `workflow install`).
+
+So in a project's folder `task list` leaves out other projects' tasks and those with no project,
+and `task new` files the task in that project.
 
 Other task commands: `task show <id> [part]` (fields and parts, or one part's text), `task update
 <id> <field> <value>` (title, kind, parent, blocked-by, related), `task history <id>` (every change, oldest first). Most take `--json`.
@@ -56,7 +67,7 @@ committed in the tasks repo and logged in the task's `history.jsonl`.
 ## Agents
 
 ```sh
-flume agent --name scout [--project P] [--role R] ["a prompt"]   # launch Claude Code as scout
+flume agent --name scout [--project P | --workspace] [--role R] ["a prompt"]   # launch Claude Code as scout
 flume agent list                  # agents, with live and last seen (--json too)
 flume agent show scout            # one agent's entry
 flume agent start|stop|restart [--name N] [--json] [--no-handover]   # session management, see below
