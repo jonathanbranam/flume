@@ -34,8 +34,28 @@ Run in a registered project's folder, every flume command that has a project sco
   a way to say "the workspace" from inside a project folder: `--workspace`. The worker confirms
   which commands need it.
 - `--help` of each command states the default (P5).
-- This supersedes fl-zc33's own folder rule: fl-zc33 uses this function (build this first, or
-  together).
+- fl-zc33 (landed) already has the folder rule for `task list`; this ticket makes its function
+  the shared one for every command.
+
+### Which project wins (aide, 2026-12-08)
+
+Today an agent's project comes from its registry entry (src/cli/agent.ts:360: the agent's name
+from `--name`, else the tmux pane's name, else `$AGENT_NAME`, then `~/.flume/agents`), and the
+folder is never looked at; so the human in a plain shell gets no project, and a human in a tmux
+window that happens to carry an agent's name gets that agent's project. One order for every
+command:
+
+1. `--project` (or `--all-projects` / `--workspace`);
+2. the current folder's project (fl-zc33's `projectOfFolder`, src/cli/project-scope.ts, made the
+   shared function);
+3. the agent's registered project, when the command runs as a flume agent (`$AGENT_NAME` set by
+   the launcher) outside any project folder;
+4. none: the workspace.
+
+The tmux pane's name no longer chooses a project (it may still name the agent for prime).
+Assumption: folder before the agent's entry, since agents start in their project's folder
+(fl-dsny) and the two agree there; the folder is what a human sees. Alternative: the agent's
+entry first. Change it if agents regularly work outside their project's folder.
 
 ### Rule and intent
 
