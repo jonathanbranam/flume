@@ -186,3 +186,6 @@ tasks = [
 
 [[tier]]
 tasks = ["fl-r868"]
+
+[[tier]]
+tasks = ["fl-y725"]
