@@ -4,7 +4,7 @@ title = "Help: a 'flume help layers' topic and a guide to authoring guides, so '
 kind = "feature"
 state = "integrated"
 created_at = "2026-12-04T23:04:54.237Z"
-updated_at = "2026-12-08T14:45:33.501529135Z"
+updated_at = "2026-12-08T14:45:35.537623432Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -55,3 +55,6 @@ integrated: 27e017d1239296d2681d82bccc37c1f3bb303b7b (branch bridle/help-layers)
 
 ### note · agent:manager-1 · 2026-12-08T14:45:33.501Z
 ticket file moved to docs/tickets/resolved/help-8nn4.md
+
+### note · agent:manager-1 · 2026-12-08T14:45:35.537Z
+cleanup: removed agent help-layers, origin branch bridle/help-layers, branch bridle/help-layers
