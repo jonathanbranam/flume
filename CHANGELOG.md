@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed: an agent holding a task can hand it on to the human or another agent with flume task assign, without --force; --force is needed only when someone else holds it (fl-7jzk)
+
 ## 0.10.0 - 2026-12-08
 
 - Added: flume help packs explains what a pack is, how to list, install, update, remove, enable and disable packs, and how to write and publish one; flume pack --help points to it (fl-xgyb)

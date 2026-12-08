@@ -298,6 +298,12 @@ The daemon SHALL answer these and commit each change as one commit naming the ta
 - **WHEN** it is assigned to scout with actor rook and no force, then with force, a plan is written with PUT and marked with plan/done, and the plan is read with plan/next
 - **THEN** the first assign answers 200 (nobody held it), a second assign by actor rook for another holder answers 400, the others answer 200, each change is one commit naming the task, and the plan/next answer is complete
 
+#### Scenario: An agent hands its own task to the human  {#s-105f}
+*Verification*: **executable**
+- **GIVEN** a task assigned to scout
+- **WHEN** scout, as AGENT_NAME, assigns it to human without force
+- **THEN** the exit code is 0, the assignee is human, and the agent is still scout
+
 #### Scenario: Templates over HTTP  {#s-223e}
 *Verification*: **executable**
 - **GIVEN** a running daemon

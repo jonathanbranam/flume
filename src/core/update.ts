@@ -94,7 +94,8 @@ export function assigneeOf(e: TaskEntry): string {
 /**
  * Set assignee (and agent, when the assignee is an agent). `actor` is the agent running the
  * command, or undefined for the human. An agent taking a task that someone else holds needs
- * `force`; assigning to the current holder changes nothing.
+ * `force`; an agent handing on a task it holds itself does not, and assigning to the current
+ * holder changes nothing.
  */
 export function assignTask(
   root: string,
@@ -108,7 +109,7 @@ export function assignTask(
   const e = load(root, ref);
   const holder = assigneeOf(e);
   if (holder === assignee) return { entry: e, changed: false };
-  if (actor !== undefined && holder !== "" && !force)
+  if (actor !== undefined && holder !== "" && holder !== actor && !force)
     throw new Error(`task ${e.nameId} is held by ${holder}; use --force to take it over`);
   const entry = editYaml(root, ref, (file) => {
     setField(file, "assignee", assignee);

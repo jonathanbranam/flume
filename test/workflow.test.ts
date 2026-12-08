@@ -86,6 +86,18 @@ describe("workflow fields and assignment", () => {
     flume(repo, ["serve", "stop"]);
   });
 
+  it("s-105f an agent hands its own task to the human", async () => {
+    const repo = await project();
+    const id = mk(repo);
+    expect(flume(repo, ["task", "assign", id, "scout"]).status).toBe(0);
+    const r = flume(repo, ["task", "assign", id, "human"], undefined, as("scout"));
+    expect(r.status).toBe(0);
+    const y = yaml(repo, id);
+    expect(y).toMatch(/assignee: human/);
+    expect(y).toMatch(/agent: scout/);
+    flume(repo, ["serve", "stop"]);
+  });
+
   it("s-2bb8 assign with no name uses AGENT_NAME", async () => {
     const repo = await project();
     const id = mk(repo);
