@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { serveAddress } from "./serve-ready.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
 const env = {
@@ -46,10 +47,7 @@ beforeAll(async () => {
   execFileSync("git", ["commit", "-qm", "files"], { cwd: d, env });
   const child = spawn("node", [bin, "serve"], { cwd: d, env });
   pid = child.pid as number;
-  await new Promise<void>((res, rej) => {
-    child.stdout.once("data", () => res());
-    child.once("exit", () => rej(new Error("serve exited")));
-  });
+  await serveAddress(child);
 });
 afterAll(() => {
   try {

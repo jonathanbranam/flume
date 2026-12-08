@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bin, documentedWorkspace, git, run, sandbox, write } from "./layout-fixture.ts";
+import { serveAddress } from "./serve-ready.ts";
 
 const { top, env } = sandbox("flume-cmdlayout-");
 const flume = (cwd: string, ...args: string[]) => run(env, cwd, args);
@@ -21,10 +22,7 @@ let daemon: ChildProcess;
 beforeAll(async () => {
   served = documentedWorkspace(top, "served");
   daemon = spawn("node", [bin, "serve"], { cwd: served, env, stdio: ["ignore", "pipe", "pipe"] });
-  await new Promise<void>((ok, fail) => {
-    daemon.stdout?.once("data", () => ok());
-    daemon.once("exit", (c) => fail(new Error(`serve exited ${c}`)));
-  });
+  await serveAddress(daemon);
 });
 
 afterAll(async () => {
@@ -151,11 +149,8 @@ describe("every command group from the sibling repo and the workspace folder (fl
       stdio: ["ignore", "pipe", "pipe"],
     });
     try {
-      const first = await new Promise<string>((ok, fail) => {
-        child.stdout?.once("data", (d) => ok(String(d)));
-        child.once("exit", (c) => fail(new Error(`serve exited ${c}`)));
-      });
-      expect(first).toMatch(/^http:\/\/127\.0\.0\.1:\d+/);
+      const address = await serveAddress(child);
+      expect(address).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
     } finally {
       const gone = new Promise((r) => child.once("exit", r));
       child.kill("SIGTERM");

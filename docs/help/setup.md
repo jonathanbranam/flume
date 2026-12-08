@@ -70,7 +70,7 @@ change in the tasks repo (never pushing). Only the human runs `flume serve`; age
 flume never starts it for you.
 
 ```sh
-flume serve     # foreground; prints its address; leave it running in its own pane
+flume serve     # foreground; prints its version, then its address; leave it running in its own pane
 flume status    # in another terminal: "running at <address>" and the task root; exit 1 if not running
 flume serve stop  # ask the daemon to exit
 ```

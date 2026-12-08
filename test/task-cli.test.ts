@@ -14,6 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { serveAddress } from "./serve-ready.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
 const env = {
@@ -65,10 +66,7 @@ async function project(): Promise<string> {
   spawnSync("node", [bin, "init"], { cwd: repo, env });
   const child = spawn("node", [bin, "serve"], { cwd: repo, env });
   if (child.pid) pids.push(child.pid);
-  await new Promise<void>((res, rej) => {
-    child.stdout.once("data", () => res());
-    child.once("exit", () => rej(new Error("serve exited")));
-  });
+  await serveAddress(child);
   return repo;
 }
 

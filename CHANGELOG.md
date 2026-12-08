@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Added: flume serve prints its version line (as flume --version prints it) before the address line, so the human sees which flume the daemon runs; waiters read the address from the line starting http:// (fl-z257)
+
 ## 0.7.0 - 2026-12-07
 
 - Changed: task list has a PROJECT column and, in a project's folder, lists only that project's tasks; --project and --all-projects choose from any folder (fl-zc33)

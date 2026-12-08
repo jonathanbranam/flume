@@ -16,6 +16,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { SHIPPED_DIR } from "../src/core/documents.ts";
 import { type Daemon, startDaemon } from "../src/daemon/index.ts";
+import { serveAddress, serveLines } from "./serve-ready.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
 const gitEnv = {
@@ -582,17 +583,16 @@ describe("flume serve, status and stop", () => {
       flume(cwd, "init", ...(ri < 0 ? [] : ["--root", args[ri + 1] as string]));
     const child = spawn("node", [bin, "serve", ...serveArgs], { cwd, env: gitEnv });
     if (child.pid) started.push(child.pid);
-    return new Promise((res, rej) => {
-      child.stdout.once("data", (b: Buffer) =>
-        res({ url: b.toString().split("\n")[0] ?? "", pid: child.pid ?? 0 }),
-      );
-      child.once("exit", () => rej(new Error("serve exited")));
-    });
+    return serveAddress(child).then((url) => ({ url, pid: child.pid ?? 0 }));
   }
 
   it("s-a4db serve prints its address", async () => {
     const repo = tempRepo();
-    const { url } = await serve(repo, "--port", "0");
+    flume(repo, "init");
+    const child = spawn("node", [bin, "serve", "--port", "0"], { cwd: repo, env: gitEnv });
+    if (child.pid) started.push(child.pid);
+    const [version, url] = await serveLines(child);
+    expect(version).toBe(flume(repo, "--version").stdout.trimEnd());
     expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
     expect(flume(repo, "status").status).toBe(0);
     expect(flume(repo, "serve", "stop").status).toBe(0);

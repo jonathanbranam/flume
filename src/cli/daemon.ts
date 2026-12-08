@@ -16,6 +16,7 @@ import {
 } from "../daemon/index.ts";
 import { act, Usage } from "./program.ts";
 import { taskRootOf } from "./root.ts";
+import { version } from "./version.ts";
 
 const err = (s: string) => process.stderr.write(`${s}\n`);
 
@@ -64,7 +65,8 @@ export async function serve(cwd: string, port: number): Promise<number> {
     onStop: () => stopped(),
   });
   writeRecord(ws, { url: daemon.url, pid: process.pid, root: taskRoot });
-  process.stdout.write(`${daemon.url}\n`);
+  // Version line, then address line (the one starting http://).
+  process.stdout.write(`${version()}\n${daemon.url}\n`);
   const onSignal = () => stopped();
   process.once("SIGINT", onSignal);
   process.once("SIGTERM", onSignal);

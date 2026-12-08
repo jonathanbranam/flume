@@ -11,6 +11,7 @@ import {
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { serveAddress } from "./serve-ready.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
 const dirs: string[] = [];
@@ -73,10 +74,7 @@ async function project(): Promise<{ repo: string; url: string }> {
   flume(repo, ["init"]);
   const child = spawn("node", [bin, "serve"], { cwd: repo, env });
   if (child.pid) pids.push(child.pid);
-  await new Promise<void>((res, rej) => {
-    child.stdout.once("data", () => res());
-    child.once("exit", () => rej(new Error("serve exited")));
-  });
+  await serveAddress(child);
   const { url } = JSON.parse(readFileSync(join(repo, ".flume", "daemon.json"), "utf8"));
   return { repo, url };
 }

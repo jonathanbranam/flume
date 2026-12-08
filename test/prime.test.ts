@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { serveAddress } from "./serve-ready.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
 const base = {
@@ -66,10 +67,7 @@ const put = (w: ReturnType<typeof workspace>, rel: string, text: string) => {
 async function serve(w: ReturnType<typeof workspace>): Promise<void> {
   const child = spawn("node", [bin, "serve"], { cwd: w.d, env: w.env });
   if (child.pid) pids.push(child.pid);
-  await new Promise<void>((res, rej) => {
-    child.stdout.once("data", () => res());
-    child.once("exit", () => rej(new Error("serve exited")));
-  });
+  await serveAddress(child);
 }
 
 describe("prime prints the workflow", () => {

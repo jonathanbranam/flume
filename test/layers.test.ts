@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { SHIPPED_DIR } from "../src/core/documents.ts";
 import { formatLayerError, mergeLayers, renderSection } from "../src/core/layers.ts";
+import { serveAddress } from "./serve-ready.ts";
 
 const LOW = `# Doc
 
@@ -220,10 +221,7 @@ async function workspace(files: Record<string, string>) {
   }
   const child = spawn("node", [bin, "serve"], { cwd: d, env: e });
   if (child.pid) pids.push(child.pid);
-  await new Promise<void>((res, rej) => {
-    child.stdout.once("data", () => res());
-    child.once("exit", () => rej(new Error("serve exited")));
-  });
+  await serveAddress(child);
   return { d, flume };
 }
 

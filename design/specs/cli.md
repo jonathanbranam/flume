@@ -193,7 +193,7 @@ When a command of any group (task, pack, workflow install, project, status, agen
 *Verification*: **executable**
 - **GIVEN** a workspace folder whose config.yaml names a tasks repo inside it, a sibling project repo proj, and no daemon running
 - **WHEN** flume serve is run in the sibling project repo, and then in the workspace folder
-- **THEN** the first exits with code 1, standard error is exactly "flume: run flume serve in the workspace folder: PATH" naming the workspace folder, and creates nothing; the second prints an address on its first line and keeps running
+- **THEN** the first exits with code 1, standard error is exactly "flume: run flume serve in the workspace folder: PATH" naming the workspace folder, and creates nothing; the second prints an address on its second line and keeps running
 
 ### Requirement: Without a daemon, commands say so  {#r-67a9}
 When a command needs the daemon and none answers, in a workspace or with FLUME_URL set, flume SHALL print to standard error exactly these two lines: "flume: the flume daemon is not running for this workspace." and "Ask the human to start it: flume serve (in its own pane)." and exit with code 1. flume SHALL NOT start a daemon itself.
@@ -220,13 +220,13 @@ When flume --version is run, it SHALL print the Flume version and git commit on 
 - **THEN** standard error holds a usage message and the exit code is 2
 
 ### Requirement: Serve starts the daemon  {#r-495d}
-When flume serve is run in a folder (the workspace) that holds a .flume folder (made by flume init), it SHALL start the daemon on the local machine only, write its address to .flume/daemon.json in that folder, print one line stating the address, and keep running until stopped, removing daemon.json when it stops; with --port N it SHALL listen on port N, and otherwise on a free port. The workspace folder need not be a git repository, and flume SHALL NOT run git init or create a repository.
+When flume serve is run in a folder (the workspace) that holds a .flume folder (made by flume init), it SHALL start the daemon on the local machine only, write its address to .flume/daemon.json in that folder, print on standard output first the line that flume --version prints and then one line stating the address, and keep running until stopped, removing daemon.json when it stops; with --port N it SHALL listen on port N, and otherwise on a free port. The workspace folder need not be a git repository, and flume SHALL NOT run git init or create a repository.
 
 #### Scenario: Serve prints its address  {#s-a4db}
 *Verification*: **executable**
 - **GIVEN** a git repository set up with flume init and no daemon running
 - **WHEN** flume serve --port 0 is run
-- **THEN** the first output line holds an address beginning http://127.0.0.1: and flume status then exits with code 0
+- **THEN** the first output line is the line flume --version prints, the second output line holds an address beginning http://127.0.0.1:, and flume status then exits with code 0
 
 #### Scenario: The flume folder is ignored  {#s-fe02}
 *Verification*: **executable**

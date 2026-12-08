@@ -4,6 +4,7 @@ import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bin, documentedWorkspace, git, repo, run, sandbox, write } from "./layout-fixture.ts";
+import { serveAddress } from "./serve-ready.ts";
 
 const { top, home, env } = sandbox("flume-anyfolder-");
 
@@ -40,10 +41,7 @@ beforeAll(async () => {
   served = workspace("served");
   unserved = workspace("unserved");
   daemon = spawn("node", [bin, "serve"], { cwd: served, env, stdio: ["ignore", "pipe", "pipe"] });
-  await new Promise<void>((ok, fail) => {
-    daemon.stdout?.once("data", () => ok());
-    daemon.once("exit", (c) => fail(new Error(`serve exited ${c}`)));
-  });
+  await serveAddress(daemon);
 });
 
 afterAll(async () => {

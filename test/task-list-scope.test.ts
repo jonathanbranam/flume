@@ -4,6 +4,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bin, documentedWorkspace, git, repo, run, sandbox, write } from "./layout-fixture.ts";
+import { serveAddress } from "./serve-ready.ts";
 
 const { top, env } = sandbox("flume-listscope-");
 const flume = (cwd: string, ...args: string[]) => run(env, cwd, args);
@@ -38,10 +39,7 @@ beforeAll(async () => {
   git(join(ws, "proj"), "worktree", "add", "-q", join(ws, "wt", "one"), "-b", "one");
   git(join(ws, "proj"), "worktree", "add", "-q", join(ws, "other", "wt"), "-b", "two");
   daemon = spawn("node", [bin, "serve"], { cwd: ws, env, stdio: ["ignore", "pipe", "pipe"] });
-  await new Promise<void>((ok, fail) => {
-    daemon.stdout?.once("data", () => ok());
-    daemon.once("exit", (c) => fail(new Error(`serve exited ${c}`)));
-  });
+  await serveAddress(daemon);
   ids.proj = mk("Mine", "--project", "proj");
   ids.other = mk("Theirs", "--project", "other");
   ids.none = mk("Nobody's");
