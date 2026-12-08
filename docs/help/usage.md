@@ -17,7 +17,11 @@ Claude Code set, a command counts as the human's.
 
 ## A task's life
 
-A task is a folder of files in the tasks repo. Its text is in parts: `body` (the ask, which
+A task is a folder of files in the tasks repo. Each Markdown file flume composes has one `#` heading
+at the top and skips no heading level: a new body starts with `# <title>`, `comments.md` with
+`# Comments` and `## <time>, <author>` entries, and a handover note with `# Handover for <agent>`
+(text that already starts with an H1 is kept). `flume check` reports a body or comments file that
+breaks this; your own text is never rewritten. A task's text is in parts: `body` (the ask, which
 every task has) and any other part an agent writes, by any plain name. The standard workflow uses
 `design`, `spec` and `plan` (a checklist grouped by headings). The workflow itself is text in
 `workflow.md`, given to agents by `flume prime`; flume does not enforce it.

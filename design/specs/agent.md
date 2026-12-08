@@ -551,7 +551,7 @@ When the user runs "flume agent --help", flume SHALL print usage text in standar
 
 ### Requirement: Handover note file  {#r-9856}
 
-flume SHALL keep at most one handover note per agent, in the file agents/<agent>/handover.md of the flume root: Markdown with YAML front matter holding agent (the agent's name), written (ISO 8601 UTC), machine (the host name of the machine that wrote it, for information only) and read (empty until the note is read, then the ISO 8601 UTC time of the latest read), followed by the note's text as the body. The daemon writes the file and commits each change as one commit.
+flume SHALL keep at most one handover note per agent, in the file agents/<agent>/handover.md of the flume root: Markdown with YAML front matter holding agent (the agent's name), written (ISO 8601 UTC), machine (the host name of the machine that wrote it, for information only) and read (empty until the note is read, then the ISO 8601 UTC time of the latest read), followed by the body: the note's text, under the line "# Handover for <agent>" and a blank line unless the text already starts with an H1 heading. The daemon writes the file and commits each change as one commit.
 
 #### Scenario: A written note  {#s-1bd6}
 
@@ -559,7 +559,7 @@ flume SHALL keep at most one handover note per agent, in the file agents/<agent>
 
 - **GIVEN** a running daemon and no note for alpha
 - **WHEN** the user runs flume agent handover write --name alpha with the text NEXT STEPS on standard input
-- **THEN** the file agents/alpha/handover.md of the flume root holds agent alpha, a written time, a machine, an empty read and the body NEXT STEPS
+- **THEN** the file agents/alpha/handover.md of the flume root holds agent alpha, a written time, a machine, an empty read and the body # Handover for alpha, a blank line and NEXT STEPS
 - **AND** the tasks repository has one new commit and a clean working tree
 
 ### Requirement: Handover write  {#r-a4df}

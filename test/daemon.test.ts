@@ -326,8 +326,8 @@ describe("daemon api", () => {
       author: "scout",
     });
     expect(r.status).toBe(200);
-    expect(r.body.comments).toMatch(/^### [^\n]*, scout\n\nFound the cause\n$/);
-    expect(r.body.body).toBe("## The ask\n\n");
+    expect(r.body.comments).toMatch(/^# Comments\n\n## [^\n]*, scout\n\nFound the cause\n$/);
+    expect(r.body.body).toMatch(/^# [^\n]+\n\n## The ask\n\n$/);
     expect((await call("POST", `/api/tasks/${t.id}/comments`, { text: " " })).status).toBe(400);
     expect((await call("POST", "/api/tasks/abcd/comments", { text: "x" })).status).toBe(404);
   });

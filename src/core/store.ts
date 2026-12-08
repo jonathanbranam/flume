@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { checkProject } from "./check.ts";
+import { retitled, withTitle } from "./headings.ts";
 import { isValidId, mintId } from "./ids.ts";
 import { rel } from "./layout.ts";
 import { listParts } from "./parts.ts";
@@ -109,6 +110,13 @@ export interface NewTask {
 
 const DEFAULT_BODY = "## The ask\n\n";
 
+/** Change body.md's H1 with the title, when the H1 is the old title; else leave the body. */
+export function retitleBody(root: string, e: TaskEntry, old: unknown, title: string): void {
+  if (e.body === undefined || typeof old !== "string") return;
+  const next = retitled(e.body, old, title);
+  if (next !== undefined && next !== e.body) writeFileSync(join(root, e.path, BODY_MD), next);
+}
+
 /** Create a task folder in open. Throws, writing nothing, when the kind or parent is refused. */
 export function createTask(root: string, t: NewTask): TaskEntry {
   if (!(KINDS as readonly string[]).includes(t.kind)) {
@@ -145,12 +153,16 @@ export function createTask(root: string, t: NewTask): TaskEntry {
   const name = `${slugify(t.title)}-${id}`;
   const folder = join(root, dirOf(root, "open"), name);
   const linked = Boolean(t.blockedBy?.length || t.related?.length);
-  const before = linked ? new Set(checkProject(root).map((p) => `${p.path}: ${p.message}`)) : null;
+  const before = linked
+    ? new Set(checkProject(root, { headings: false }).map((p) => `${p.path}: ${p.message}`))
+    : null;
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, TASK_YAML), serializeTaskYaml(file));
-  writeFileSync(join(folder, BODY_MD), t.body ?? DEFAULT_BODY);
+  writeFileSync(join(folder, BODY_MD), withTitle(t.title, t.body?.trim() ? t.body : DEFAULT_BODY));
   if (before) {
-    const added = checkProject(root).filter((p) => !before.has(`${p.path}: ${p.message}`));
+    const added = checkProject(root, { headings: false }).filter(
+      (p) => !before.has(`${p.path}: ${p.message}`),
+    );
     if (added.length > 0) {
       rmSync(folder, { recursive: true, force: true });
       throw new Error(added[0]?.message ?? "the change breaks a rule");
@@ -177,12 +189,14 @@ function mustFind(root: string, ref: string): TaskEntry {
   return e;
 }
 
-/** Change the title field only; the folder name stays. */
+/** Change the title (and the body's H1 when it is the old title); the folder name stays. */
 export function retitleTask(root: string, ref: string, title: string): TaskEntry {
   const e = mustFind(root, ref);
   const file = parseOrThrow(e);
+  const old = fields(file).title;
   setField(file, "title", title);
   writeFileSync(join(root, e.path, TASK_YAML), serializeTaskYaml(file));
+  retitleBody(root, e, old, title);
   return mustFind(root, ref);
 }
 

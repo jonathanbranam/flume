@@ -48,7 +48,7 @@ function project(roadmap?: string): string {
     const dir = join(d, state === "open" ? "flume/tasks" : "flume/archive/tasks", stem);
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, "task.yaml"), put(stem, title, extra));
-    writeFileSync(join(dir, "body.md"), "body\n");
+    writeFileSync(join(dir, "body.md"), "# T\n\nbody\n");
   }
   if (roadmap !== undefined) writeFileSync(join(d, "flume/roadmap.md"), roadmap);
   return d;

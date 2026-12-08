@@ -115,23 +115,56 @@ A task's parent, when present, SHALL be the ID of an epic, and a task of kind ep
 - **THEN** the task is refused saying the parent is not an epic
 
 ### Requirement: The body is free text  {#r-0aca}
-body.md SHALL hold the ask as free Markdown with no front matter, that flume keeps as written, and a new task's body.md SHALL be the text given at creation, or the heading "## The ask" followed by an empty line when none is given.
+body.md SHALL hold the ask as free Markdown with no front matter, that flume keeps as written apart from the title heading of the requirement on retitling; a new task's body.md SHALL be the line "# <title>", an empty line and then the text given at creation, or the heading "## The ask" followed by an empty line when none or a blank one is given; a given text that already starts with an H1 heading SHALL be written as it is, with nothing added.
 
 #### Scenario: Default body  {#s-3437}
 *Verification*: **executable**
 - **GIVEN** a project with no tasks
 - **WHEN** a task is created with no body
-- **THEN** body.md is the line ## The ask followed by a blank line
+- **THEN** body.md is the line # followed by the title, a blank line, the line ## The ask and a blank line
+
+#### Scenario: A given body gets the title heading  {#s-6e1c}
+*Verification*: **executable**
+- **GIVEN** a project with no tasks
+- **WHEN** a task titled Fix it is created with the body Details here
+- **THEN** body.md is the line # Fix it, a blank line and Details here
+
+#### Scenario: A given body with its own H1  {#s-336d}
+*Verification*: **executable**
+- **GIVEN** a project with no tasks
+- **WHEN** a task titled Fix it is created with a body starting with the line # My heading
+- **THEN** body.md is that body as given, and # Fix it is not in it
+
+### Requirement: Retitling follows the body's heading  {#r-0621}
+When a task's title is changed and body.md starts with an H1 heading that is the old title, flume SHALL change that heading to the new title and nothing else in body.md; otherwise flume SHALL leave body.md unchanged.
+
+#### Scenario: The heading is the title  {#s-6ff2}
+*Verification*: **executable**
+- **GIVEN** an open task titled Old title with the default body
+- **WHEN** its title is changed to New title
+- **THEN** body.md starts with the line # New title and the rest is unchanged
+
+#### Scenario: The heading is something else  {#s-36db}
+*Verification*: **executable**
+- **GIVEN** an open task whose body.md starts with the line # My heading
+- **WHEN** its title is changed to New title
+- **THEN** body.md is unchanged
 
 ### Requirement: Comments go in comments.md  {#r-7090}
-When a comment is added to a task, flume SHALL append it to comments.md in the task folder (creating the file when missing), newest last, each comment being a line "### <time>, <author>", a blank line and the text, separated from the one before by a blank line, where time is the local time with its UTC offset to the minute (as in 2026-11-17 14:05 -05:00), and flume SHALL NOT change task.yaml or body.md.
+When a comment is added to a task, flume SHALL append it to comments.md in the task folder (creating the file when missing), newest last, a new comments.md starting with the line "# Comments" and a blank line, each comment being a line "## <time>, <author>", a blank line and the text as given, separated from the one before by a blank line (comments written as "### <time>, <author>" lines remain valid and are kept as they are), where time is the local time with its UTC offset to the minute (as in 2026-11-17 14:05 -05:00), and flume SHALL NOT change task.yaml or body.md.
 
 #### Scenario: First and second comment  {#s-1c69}
 *Verification*: **executable**
 - **GIVEN** an open task with the default body
 - **WHEN** a comment First by scout and then a comment Second by remus are added
-- **THEN** comments.md holds a header line ending in ", scout" and First, then a header line ending in ", remus" and Second, and the header time matches the form 2026-11-17 14:05 -05:00
+- **THEN** comments.md starts with the line # Comments and a blank line, and holds a header line starting with ## and ending in ", scout" and First, then a header line ending in ", remus" and Second, and the header time matches the form 2026-11-17 14:05 -05:00
 - **THEN** body.md is unchanged
+
+#### Scenario: An older comments.md  {#s-de7ce}
+*Verification*: **executable**
+- **GIVEN** an open task whose comments.md holds one comment under a ### header line and no H1
+- **WHEN** a comment is added
+- **THEN** the old text is unchanged at the start of the file, followed by a blank line and the new comment under a ## header line
 
 #### Scenario: Other files stay and travel  {#s-b2c3}
 *Verification*: **executable**
@@ -207,6 +240,33 @@ When flume check runs, it SHALL report a folder name that is not a slug of lower
 - **GIVEN** two open tasks that each name the other in blocked_by
 - **WHEN** flume check runs
 - **THEN** it exits with code 1 and prints a problem for each of the two folders
+
+### Requirement: Check reports bad headings in task files  {#r-f68f}
+Every Markdown file flume composes SHALL have exactly one H1 heading, at the top (after any front matter), and no heading more than one level deeper than the one before it. When flume check runs, it SHALL report, as a line holding the folder path, the file name and a message, each body.md and comments.md that has no H1, has more than one, or skips a heading level (a file with no H1 is reported only for that); lines in code fences and HTML comments are not headings; flume SHALL NOT rewrite the file, and SHALL NOT refuse another change because of these problems.
+
+#### Scenario: Bad headings  {#s-ab87}
+*Verification*: **executable**
+- **GIVEN** a task whose body.md has no H1, one whose body.md has two H1s, and one whose comments.md has an H1 followed by a ### heading
+- **WHEN** flume check runs
+- **THEN** it exits with code 1 and prints one line for each, naming the file and saying no H1, more than one H1 or skips a heading level, and the files are unchanged
+
+#### Scenario: Headings in code are text  {#s-5503}
+*Verification*: **executable**
+- **GIVEN** a task whose body.md has one H1 and a code fence holding the line # not a heading
+- **WHEN** flume check runs
+- **THEN** it prints no problems and exits with code 0
+
+#### Scenario: A bad body does not block a link  {#s-f9b0}
+*Verification*: **executable**
+- **GIVEN** an open task
+- **WHEN** a task is created with the body ### Deep that is related to the first
+- **THEN** the task is created
+
+#### Scenario: Files shipped with flume  {#s-b1b9}
+*Verification*: **executable**
+- **GIVEN** the built-in layer files, workflows and packs
+- **WHEN** their headings are examined
+- **THEN** each has exactly one H1 at the top and no skipped level
 
 ### Requirement: flume.yaml lists the projects  {#r-686f}
 flume.yaml MAY hold projects, mapping each project's name (its folder in the workspace) to a set of fields: url (the git URL; optional, a project without one is set up by hand) and branch (optional; without it the repository's own default branch). The check SHALL report, as a problem naming flume.yaml, each project name that is not a valid folder name; it SHALL NOT report a project for having no url.

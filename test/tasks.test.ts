@@ -46,7 +46,7 @@ const ls = (state: string) => {
   }
 };
 /** Write a task folder by hand: task.yaml from `yaml`, body.md from `body`. */
-const put = (state: string, name: string, yaml: string, body = "## The ask\n\n") => {
+const put = (state: string, name: string, yaml: string, body = "# T\n\n## The ask\n\n") => {
   const d = join(root, state === "open" ? "flume/tasks" : "flume/archive/tasks", name);
   mkdirSync(d, { recursive: true });
   writeFileSync(join(d, "task.yaml"), yaml);
@@ -165,7 +165,7 @@ describe("task files", () => {
 
   it("s-3437 default body", () => {
     const e = createTask(root, { title: "Plain", kind: "chore" });
-    expect(read(e, "body.md")).toBe("## The ask\n\n");
+    expect(read(e, "body.md")).toBe("# Plain\n\n## The ask\n\n");
   });
 
   it("s-1c69 first and second comment", () => {
@@ -173,9 +173,9 @@ describe("task files", () => {
     addComment(root, e.stem, "First", "scout", new Date(2026, 10, 17, 14, 5));
     const u = addComment(root, e.stem, "Second", "remus", new Date(2026, 10, 17, 14, 6));
     expect(read(u, "comments.md")).toMatch(
-      /^### 2026-11-17 14:05 [+-]\d\d:\d\d, scout\n\nFirst\n\n### 2026-11-17 14:06 [+-]\d\d:\d\d, remus\n\nSecond\n$/,
+      /^# Comments\n\n## 2026-11-17 14:05 [+-]\d\d:\d\d, scout\n\nFirst\n\n## 2026-11-17 14:06 [+-]\d\d:\d\d, remus\n\nSecond\n$/,
     );
-    expect(read(u, "body.md")).toBe("## The ask\n\n");
+    expect(read(u, "body.md")).toBe("# Plain\n\n## The ask\n\n");
   });
 
   it("s-b2c3 other files stay and travel", () => {
@@ -185,7 +185,7 @@ describe("task files", () => {
     const r = resolveTask(root, e.stem);
     expect(readFileSync(join(root, r.path, "notes.csv"), "utf8")).toBe("a,b\n1,2\n");
     expect(r.path).toContain("/archive/tasks/");
-    expect(read(r, "body.md")).toBe("## The ask\n\n");
+    expect(read(r, "body.md")).toBe("# Plain\n\n## The ask\n\n");
   });
 
   it("s-daad tasks at the top of the repository", () => {
@@ -245,7 +245,7 @@ describe("flume check", () => {
   });
 
   it("s-b427 a broken reference and a broken link", () => {
-    put("open", "aa-k7tm", fm("k7tm", "blocked_by: [mmmm]\n"), "[[no-such-task-abcd]]\n");
+    put("open", "aa-k7tm", fm("k7tm", "blocked_by: [mmmm]\n"), "# T\n\n[[no-such-task-abcd]]\n");
     const r = runCheck();
     expect(r.code).toBe(1);
     expect(r.out).toHaveLength(2);

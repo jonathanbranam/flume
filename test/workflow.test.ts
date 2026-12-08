@@ -401,8 +401,22 @@ describe("the plan", () => {
     expect(flume(repo, ["task", "done", id, "1.1"]).status).toBe(0);
     expect(flume(repo, ["task", "skip", id, "1.2", "--reason", "not needed"]).status).toBe(0);
     expect(plan(repo, id)).toBe(
-      "## 1. G\n\n- [x] 1.1 a\n- [-] 1.2 b\n  Skipped: not needed\n- [ ] 1.3 c\n",
+      "# Plan\n\n## 1. G\n\n- [x] 1.1 a\n- [-] 1.2 b\n  Skipped: not needed\n- [ ] 1.3 c\n",
     );
+    flume(repo, ["serve", "stop"]);
+  });
+
+  it("s-24e0 a marked plan keeps its heading", async () => {
+    const repo = await project();
+    for (const [text, title] of [
+      ["# Search plan\n\n## 1. G\n\n- [ ] 1.1 a\n", "# Search plan"],
+      ["## 1. G\n\n- [ ] 1.1 a\n", "# Plan"],
+    ] as const) {
+      const id = mk(repo);
+      writePlan(repo, id, text);
+      expect(flume(repo, ["task", "done", id, "1.1"]).status).toBe(0);
+      expect(plan(repo, id)).toBe(`${title}\n\n## 1. G\n\n- [x] 1.1 a\n`);
+    }
     flume(repo, ["serve", "stop"]);
   });
 

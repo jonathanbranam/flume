@@ -152,7 +152,9 @@ describe("flume task commands", () => {
     const path = JSON.parse(flume(repo, ["task", "show", r.stdout.trim(), "--json"]).stdout)
       .path as string;
     expect(readFile(repo, path, "task.yaml")).toMatch(/kind: bug/);
-    expect(readFile(repo, path, "body.md").trim()).toBe("Users land on the home page");
+    expect(readFile(repo, path, "body.md").trim()).toBe(
+      "# Fix redirect\n\nUsers land on the home page",
+    );
     flume(repo, ["serve", "stop"]);
   });
 
@@ -393,7 +395,7 @@ describe("flume task commands", () => {
       0,
     );
     expect(readFile(repo, t.path, "comments.md")).toMatch(
-      /^### \d{4}-\d\d-\d\d \d\d:\d\d [+-]\d\d:\d\d, scout\n\nFirst\n\n### [^\n]*, scout\n\nSecond\n$/,
+      /^# Comments\n\n## \d{4}-\d\d-\d\d \d\d:\d\d [+-]\d\d:\d\d, scout\n\nFirst\n\n## [^\n]*, scout\n\nSecond\n$/,
     );
     expect(flume(repo, ["task", "comment", t.id]).status).toBe(2);
     flume(repo, ["serve", "stop"]);
@@ -514,7 +516,7 @@ describe("flume check as JSON", () => {
       join(repo, "flume/tasks/hello-aaaa/task.yaml"),
       "id: bbbb\ntitle: Hello\nkind: feature\ncreated: 2026-11-16\n",
     );
-    writeFileSync(join(repo, "flume/tasks/hello-aaaa/body.md"), "body\n");
+    writeFileSync(join(repo, "flume/tasks/hello-aaaa/body.md"), "# Hello\n\nbody\n");
     const r = flume(repo, ["check", "--json"]);
     expect(r.status).toBe(1);
     const problems = JSON.parse(r.stdout) as { path: string; message: string }[];
@@ -610,7 +612,9 @@ describe("standard input", () => {
     for (const r of [...made, ...wrote]) expect(r.status, r.stderr).toBe(0);
     for (const i of runs) {
       const id = (made[i] as Run).stdout.trim();
-      expect(flume(repo, ["task", "show", id, "body"]).stdout).toBe(`first second ${i}\n`);
+      expect(flume(repo, ["task", "show", id, "body"]).stdout).toBe(
+        `# T${i}\n\nfirst second ${i}\n`,
+      );
       expect(flume(repo, ["task", "show", target, `part${i}`]).stdout).toBe(`first second ${i}\n`);
     }
   }, 60_000);

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Changed: every Markdown file flume composes has one H1 at the top and no skipped heading level: a new body.md starts with # <title>, comments.md with # Comments and ## entries (older ### entries stay), a handover note with # Handover for <agent>, a marked plan keeps its title; retitling updates the body's H1; flume check reports body.md or comments.md that break this (fl-y725)
+
 ## 0.11.0 - 2026-12-08
 
 - Added: every command with a project scope works on the current folder's project (prime, guide, task new/list/template, pack, workflow install, agent launch and list), takes --project from anywhere (an unknown project exits 1), --all-projects on the lists and --workspace on the commands that change things; the tmux pane's name no longer picks a project (fl-r868)

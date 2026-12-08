@@ -2,6 +2,7 @@ export * from "./check.ts";
 export * from "./documents.ts";
 export * from "./guides.ts";
 export * from "./handover.ts";
+export * from "./headings.ts";
 export * from "./history.ts";
 export * from "./ids.ts";
 export * from "./layers.ts";

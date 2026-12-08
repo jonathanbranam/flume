@@ -520,7 +520,7 @@ When flume task new is run with a title, flume SHALL create the task and print i
 *Verification*: **executable**
 - **GIVEN** open tasks k7tm and q3rp
 - **WHEN** flume task new "Follow up" --blocked-by k7tm --related q3rp --body "Details here" is run
-- **THEN** the new task's task.yaml has blocked_by holding k7tm and related holding q3rp, and its body.md is Details here
+- **THEN** the new task's task.yaml has blocked_by holding k7tm and related holding q3rp, and its body.md is the title as an H1 heading, a blank line and Details here
 
 ### Requirement: Task new gives scripts the name a link uses  {#r-899e}
 When flume task new is run with --json, flume SHALL print one JSON object on standard output holding at least id (the task's ID), name (the task's file name, which a wiki link uses) and path (the task folder).

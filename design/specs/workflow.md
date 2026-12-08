@@ -178,13 +178,19 @@ When flume task next ID is run, flume SHALL print the first group of the plan th
 - **THEN** the exit code is 1 and standard error says the task has no plan
 
 ### Requirement: Done and skip mark items of the current group  {#r-776d}
-When flume task done ID ITEM... is run, flume SHALL mark those items done in the plan; when flume task skip ID ITEM... --reason TEXT is run, flume SHALL mark them skipped and store the reason on the line "  Skipped: TEXT" under each; --reason is required (exit 2 without it); for an item that is outside the current group or not in the plan, or when the plan is complete, flume SHALL exit with code 1 and change nothing, not even the other items named.
+When flume task done ID ITEM... is run, flume SHALL mark those items done in the plan; when flume task skip ID ITEM... --reason TEXT is run, flume SHALL mark them skipped and store the reason on the line "  Skipped: TEXT" under each; --reason is required (exit 2 without it); for an item that is outside the current group or not in the plan, or when the plan is complete, flume SHALL exit with code 1 and change nothing, not even the other items named. A plan flume rewrites SHALL start with its H1 heading, kept as it was, or "# Plan" when it had none.
 
 #### Scenario: Done and skip  {#s-c986}
 *Verification*: **executable**
 - **GIVEN** a task whose plan has group 1 with items 1.1, 1.2 and 1.3
 - **WHEN** 1.1 is marked done, and then 1.2 is skipped with the reason not needed
 - **THEN** the plan holds - [x] 1.1, - [-] 1.2 followed by the line "  Skipped: not needed", and - [ ] 1.3
+
+#### Scenario: A marked plan keeps its heading  {#s-24e0}
+*Verification*: **executable**
+- **GIVEN** a task whose plan starts with the line # Search plan, and another whose plan has no H1 heading
+- **WHEN** an item of each is marked done
+- **THEN** the first plan starts with the line # Search plan and the second with the line # Plan
 
 #### Scenario: Refused marks change nothing  {#s-7d6a}
 *Verification*: **executable**

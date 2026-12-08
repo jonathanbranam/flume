@@ -6,6 +6,7 @@ import {
   listTaskFiles,
   parseOrThrow,
   resolveRef,
+  retitleBody,
   TASK_YAML,
   type TaskEntry,
 } from "./store.ts";
@@ -37,6 +38,7 @@ export function updateTask(root: string, ref: string, patch: TaskPatch): TaskEnt
   const entries = listTaskFiles(root);
   const bare = (r: string) => resolveRef(entries, r)?.nameId ?? r;
   const file = parseOrThrow(e);
+  const oldTitle = fields(file).title;
   if (patch.title !== undefined) {
     if (typeof patch.title !== "string" || patch.title.trim() === "")
       throw new Error("title must be a non-empty string");
@@ -61,14 +63,19 @@ export function updateTask(root: string, ref: string, patch: TaskPatch): TaskEnt
       setField(file, k, v.map(bare));
     }
   }
-  const before = new Set(checkProject(root).map((p) => `${p.path}: ${p.message}`));
+  const before = new Set(
+    checkProject(root, { headings: false }).map((p) => `${p.path}: ${p.message}`),
+  );
   const yamlPath = join(root, e.path, TASK_YAML);
   writeFileSync(yamlPath, serializeTaskYaml(file));
-  const added = checkProject(root).filter((p) => !before.has(`${p.path}: ${p.message}`));
+  const added = checkProject(root, { headings: false }).filter(
+    (p) => !before.has(`${p.path}: ${p.message}`),
+  );
   if (added.length > 0) {
     writeFileSync(yamlPath, e.yaml ?? "");
     throw new Error(added[0]?.message ?? "the change breaks a rule");
   }
+  if (patch.title !== undefined) retitleBody(root, e, oldTitle, patch.title);
   return load(root, e.stem);
 }
 
@@ -126,7 +133,7 @@ export function commentTime(d: Date): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())} ${off < 0 ? "-" : "+"}${p(Math.floor(a / 60))}:${p(a % 60)}`;
 }
 
-/** Append a comment to comments.md (created when missing), after one blank line. */
+/** Append a comment to comments.md (created with its H1 when missing), after one blank line. */
 export function addComment(
   root: string,
   ref: string,
@@ -137,7 +144,7 @@ export function addComment(
   if (typeof text !== "string" || text.trim() === "") throw new Error("text must not be empty");
   const e = load(root, ref);
   const old = e.comments.trimEnd();
-  const next = `${old === "" ? "" : `${old}\n\n`}### ${commentTime(now)}, ${author}\n\n${text.trimEnd()}\n`;
+  const next = `${old === "" ? "# Comments" : old}\n\n## ${commentTime(now)}, ${author}\n\n${text.trimEnd()}\n`;
   writeFileSync(join(root, e.path, COMMENTS_MD), next);
   return load(root, e.stem);
 }

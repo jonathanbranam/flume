@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { checkDocuments, projectNames } from "./documents.ts";
 import { checkGuides } from "./guides.ts";
 import { checkHandovers } from "./handover.ts";
+import { headingProblems } from "./headings.ts";
 import { isValidId } from "./ids.ts";
 import { formatLayerError } from "./layers.ts";
 import { rel } from "./layout.ts";
@@ -32,8 +33,12 @@ interface Parsed {
   body: string;
 }
 
-/** Examine every task file under root; one Problem per issue, in path order. */
-export function checkProject(root: string): Problem[] {
+/**
+ * Examine every task file under root; one Problem per issue, in path order. `headings: false`
+ * leaves out the heading problems, which are in text flume keeps as written, so never refuse a
+ * change.
+ */
+export function checkProject(root: string, { headings = true } = {}): Problem[] {
   const entries = listTaskFiles(root);
   const problems: Problem[] = [];
   const add = (e: TaskEntry, message: string) => problems.push({ path: e.path, message });
@@ -59,6 +64,15 @@ export function checkProject(root: string): Problem[] {
       add(e, `duplicate id ${e.nameId}, also in ${others.join(", ")}`);
     }
     if (e.body === undefined) add(e, "body.md missing");
+    if (headings) {
+      for (const [file, text] of [
+        ["body.md", e.body],
+        ["comments.md", e.comments || undefined],
+      ] as const) {
+        if (text === undefined) continue;
+        for (const problem of headingProblems(text)) add(e, `${file} ${problem}`);
+      }
+    }
     if (e.yaml === undefined) {
       add(e, "task.yaml missing");
       continue;

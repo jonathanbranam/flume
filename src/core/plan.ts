@@ -139,5 +139,8 @@ export function markItems(
     item.state = to;
     item.reason = to === "skipped" ? (reason as string).replace(/\s+/g, " ").trim() : undefined;
   }
-  return formatPlan(r.groups);
+  // The file keeps its H1 (or gets one); the title is the plan's first non comment line.
+  const first = text.split("\n").find((l) => l.trim() !== "" && !COMMENT.test(l.trim()));
+  const title = first && TITLE.test(first.trimEnd()) ? first.trimEnd() : "# Plan";
+  return `${title}\n\n${formatPlan(r.groups)}`;
 }

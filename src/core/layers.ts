@@ -80,8 +80,8 @@ const h1Problem =
 const resolve = (m: Message, below: string | undefined): string =>
   typeof m === "string" ? m : m(below);
 
-const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$/;
-const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+export const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$/;
+export const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 const UNDERLINE = /^ {0,3}(=+|-+)[ \t]*$/;
 /** A line a === or --- line below would not turn into a heading. */
 const NOT_PARAGRAPH = /^(\s*$| {4}| {0,3}([-*+>#|<`~]|\d+[.)]))/;
@@ -98,7 +98,7 @@ function trimBlank(lines: string[]): string {
 }
 
 /** Whether a line leaves an HTML comment open, given whether one was open before it. */
-function commentOpen(line: string, open: boolean): boolean {
+export function commentOpen(line: string, open: boolean): boolean {
   let rest = open ? line : line.replace(/`[^`]*`/g, "");
   let inside = open;
   for (;;) {

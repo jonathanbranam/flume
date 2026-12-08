@@ -41,6 +41,7 @@ import {
   taskObject,
   templateFor,
   updateTask,
+  withTitle,
   writeHandover,
   writePart,
 } from "../core/index.ts";
@@ -204,7 +205,7 @@ export function startDaemon(opts: {
         written: now,
         machine: hostname(),
         read: "",
-        body: text.endsWith("\n") ? text : `${text}\n`,
+        body: withTitle(`Handover for ${name}`, text.endsWith("\n") ? text : `${text}\n`),
       };
       save(note, "write handover note");
       return [200, { note }];
