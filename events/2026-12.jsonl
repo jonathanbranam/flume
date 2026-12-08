@@ -212,3 +212,4 @@
 {"actor":"external:aide","at":"2026-12-08T14:22:37.102294732Z","from":"pending","task":"fl-z257","to":"open"}
 {"actor":"external:orchestrator","at":"2026-12-08T14:28:33.709427526Z","from":"open","task":"fl-z257","to":"planned"}
 {"actor":"external:orchestrator","at":"2026-12-08T14:28:33.722160091Z","queue":"reprioritized"}
+{"actor":"agent:serve-version","at":"2026-12-08T14:31:23.682686100Z","from":"claimed","task":"fl-z257","to":"built"}
