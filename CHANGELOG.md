@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Added: flume help layers explains the layers, merging and tags, how to check your files, and how to write a guide step by step; flume guide --help points to it (fl-8nn4)
+
 ## 0.8.0 - 2026-12-08
 
 - Added: flume serve prints its version line (as flume --version prints it) before the address line, so the human sees which flume the daemon runs; waiters read the address from the line starting http:// (fl-z257)

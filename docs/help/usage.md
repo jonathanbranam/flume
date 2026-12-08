@@ -88,78 +88,9 @@ These need the daemon.
 
 ## Changing the workflow
 
-The base layer holds `workflow.md` (the workflow, as text), `project.md`, `first-prompt.md`
-and `templates/{body,design,spec,plan}.md`. A file of the same name in the workspace layer
-(the flume-root's `workspace/`), then in the project layer (`projects/<project>/`), is an overlay:
-it merges into the one below by heading. `roles/<role>.md` and `guides/<name>.md` merge the same
-way. Every such file has exactly one `# H1` (a guide's comes after its front
-matter), and it must match the H1 below.
-
-- A heading with no tag replaces that section's own text; sub-sections you don't mention stay.
-- `## Name @add` adds a new section; `@append` adds text; `@remove` drops a section (give it no
-  text); `@replace` replaces the section and all its sub-sections.
-- `# Name @replace` on the H1: your file stands alone.
-- Anything flume cannot place (such as a heading that matches nothing) is an error: the command
-  that needs the file stops, and `flume check` lists every error with its file and line.
-
-```markdown
-# Flume workflow
-
-## Guides @replace
-
-Read the guide testing before you write any code.
-
-## The human is in control @append
-
-Ask the human to read the plan before you start.
-```
-
-### Guide front matter
-
-A guide file (`guides/<name>.md`) starts with a front matter block: two `---` lines around flat
-`key: value` lines. Both fields are required:
-
-```markdown
----
-name: vitest-worktrees        # required; equals the file name without .md
-description: One line shown by flume guide.   # required
----
-
-# Vitest with Claude worktrees
-```
-
-- `name` must equal the file name without `.md`. Otherwise `flume check` reports a `front matter
-  name ... differs from the file name ...` line, and `front matter field name missing` when there
-  is no `name` field.
-- `description` is what `flume guide` lists. A block with nothing in it reports `front matter is
-  empty (needs name, description)`.
-- A `stage` key, if present, is ignored.
-- An overlay (a guide of the same name in `projects/<project>/` or `workspace/`) needs its own
-  front matter too, with both fields: today flume parses the front matter of every layer's file,
-  so a layer without it is an error, and `flume check` names it. The overlay's front matter is the
-  one used.
-
-## Printing a merged document with its layers
-
-```sh
-flume prime --layers --project P --role worker   # prime's text, each section preceded by the file it came from
-flume prime --first-prompt --layers              # the first prompt, the same way
-flume guide NAME --layers                        # a guide
-flume task template PART --layers                # a part's template
-flume guide NAME --layers --json                 # the sections as JSON, each with its sources
-```
-
-`--layers` reads the files, so it needs no daemon. A layer error prints its file, line and heading and exits 1.
-Flume also has built-in whole workflows to use instead of its standard one, for repos that need less:
-
-```sh
-flume workflow install --list     # none, light (--json too)
-flume workflow install light [--project P]   # copy into workspace/ (or projects/P/) and commit
-```
-
-The copies are yours to edit; a flume update does not change them. An existing file stops the
-install (`--force` overwrites the workflow's files). To go back to the standard workflow, remove
-the installed files.
+Your files in the flume root (`workspace/`, `projects/<project>/`) change flume's built-in workflow text,
+heading by heading; a guide is a file in `guides/`. `flume help layers` says how the layers merge,
+how to check and view your files, and how to write a guide. Run `flume check` after changing one.
 
 ## Packs
 

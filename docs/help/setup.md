@@ -19,9 +19,9 @@ pushes and never starts the daemon.
 
 Inside the flume-root folder of the tasks repo live your own files: `workspace/` and
 `projects/<project>/` (workflow text, roles, guides, templates) and `roadmap.md`. Agents receive
-them through `flume prime`, never by reading the files. How your files change the built-in ones is in
-`flume help usage` under "Changing the workflow". A guide needs front matter (`name` and
-`description`); its fields are under "Guide front matter" in that same section.
+them through `flume prime`, never by reading the files. How your files change the built-in ones, and how to write a guide, is in
+`flume help layers`. A guide needs front matter (`name` and `description`); its fields are under
+"Guide front matter" in that same guide.
 
 ## A new project
 
@@ -38,7 +38,7 @@ flume init --root tasks  # the tasks repo is the folder named tasks
 ```
 
 Add `--workflow none` or `--workflow light` to start with a smaller workflow than the standard
-one (`flume help usage`, "Changing the workflow").
+one (`flume help layers`).
 
 ## An existing project
 

@@ -1,0 +1,131 @@
+# Layers and guides
+
+How flume's text is built up from layers, how to change it, and how to write a guide. `flume
+help usage` says what to run and when; this guide says what the files are and what they do.
+
+## The layers
+
+Flume's workflow text is made of Markdown documents. Each one is read from these layers, in
+order, and the later layer wins where they overlap:
+
+1. **base**: the documents flume ships with (`workflow.md`, `project.md`, `first-prompt.md`,
+   `templates/{body,design,spec,plan}.md`). You never edit these.
+2. **workspace packs**: the enabled packs in the workspace's `packs/` folder, in the order of
+   `packs/packs.yaml`.
+3. **workspace**: `workspace/` in the flume root (the `flume/` folder of the tasks repo by default).
+4. **project packs**: the enabled packs in `projects/<project>/packs/`.
+5. **project**: `projects/<project>/` in the flume root.
+
+Packs are folders of layer files, installed with `flume pack`. The Packs section of `flume help
+usage` says how to install and manage them.
+
+A file of the same name in a higher layer is an **overlay**: it changes the document below it,
+and the result is the **layered document**. Roles (`roles/<role>.md`) and guides
+(`guides/<name>.md`) merge the same way.
+
+## Merging by heading
+
+Every such file has exactly one `# H1`, and it must match the H1 of the file below it (a guide's
+H1 comes after its front matter). Each heading in an overlay is placed by its name:
+
+- A heading with no tag replaces that section's own text; sub-sections you don't mention stay.
+- `## Name @add` adds a new section; `@append` adds text; `@remove` drops a section (give it no
+  text); `@replace` replaces the section and all its sub-sections.
+- `# Name @replace` on the H1: your file stands alone.
+- Anything flume cannot place (such as a heading that matches nothing) is an error: the command
+  that needs the file stops, and `flume check` lists every error with its file and line.
+
+```markdown
+# Flume workflow
+
+## Guides @replace
+
+Read the guide testing before you write any code.
+
+## The human is in control @append
+
+Ask the human to read the plan before you start.
+```
+
+## Checking your files
+
+```sh
+flume check              # validate task files, workflow files, guides and roadmap; exit 1 if any
+flume check --json       # the same as JSON, if you want to read the problems with jq
+```
+
+Run `flume check` after you change any file in the flume root. It lists every layer error with
+its file and line, and every guide whose front matter is bad. It needs no daemon.
+
+## Viewing the result
+
+```sh
+flume prime --layers --project P --role worker   # prime's text, each section preceded by the file it came from
+flume prime --first-prompt --layers              # the first prompt, the same way
+flume guide NAME --layers                        # a guide, with the file each section came from
+flume task template PART --layers                # a part's template
+flume guide NAME --layers --json                 # the sections as JSON, each with its sources
+flume guide NAME                                 # a guide as an agent would get it (needs the daemon)
+```
+
+`--layers` reads the files, so it needs no daemon. A layer error prints its file, line and heading and exits 1.
+
+## Built-in workflows
+
+Flume also has built-in whole workflows to use instead of its standard one, for repos that need less:
+
+```sh
+flume workflow install --list     # none, light (--json too)
+flume workflow install light [--project P]   # copy into workspace/ (or projects/P/) and commit
+```
+
+The copies are yours to edit; a flume update does not change them. An existing file stops the
+install (`--force` overwrites the workflow's files). To go back to the standard workflow, remove
+the installed files.
+
+## Guide front matter
+
+A guide file (`guides/<name>.md`) starts with a front matter block: two `---` lines around flat
+`key: value` lines. Both fields are required:
+
+```markdown
+---
+name: vitest-worktrees        # required; equals the file name without .md
+description: One line shown by flume guide.   # required
+---
+
+# Vitest with Claude worktrees
+```
+
+- `name` must equal the file name without `.md`. Otherwise `flume check` reports a `front matter
+  name ... differs from the file name ...` line, and `front matter field name missing` when there
+  is no `name` field.
+- `description` is what `flume guide` lists. A block with nothing in it reports `front matter is
+  empty (needs name, description)`.
+- A `stage` key, if present, is ignored.
+- An overlay (a guide of the same name in `projects/<project>/` or `workspace/`) needs its own
+  front matter too, with both fields: today flume parses the front matter of every layer's file,
+  so a layer without it is an error, and `flume check` names it. The overlay's front matter is the
+  one used.
+
+## Writing a guide
+
+A guide is a Markdown file that tells an agent how to do one kind of work in this workspace. When
+the human asks for "a flume guide for X", these steps take you from that ask to a finished guide.
+Flume gives agents no other help with this: the guide is the part you write.
+
+1. **Find out what the work needs.** Read the repo and the files the guide covers, so the guide
+   names real paths, commands and tools.
+2. **Write the file** in the flume root, at `workspace/guides/<name>.md` for every project, or
+   `projects/<project>/guides/<name>.md` for one project only. `<name>` is short and lower case,
+   and is the guide's name.
+3. **Give it front matter**: `name` (equal to `<name>`) and `description` (one line). See "Guide
+   front matter" above.
+4. **Run the check**: `flume check`. Fix every problem it names, then run it again until it exits 0.
+5. **View the result**: `flume guide <name> --layers` shows the guide with the file each section
+   came from; `flume guide <name>` prints it as an agent gets it (the daemon must be running).
+   Read it as the agent would, and fix anything unclear.
+6. **Commit the file yourself.** Flume does not commit guide files: in the tasks repo, `git add`
+   the new file and `git commit` it, with a message that names the guide.
+
+Agents may edit these files directly or through the CLI; the steps above hold either way.

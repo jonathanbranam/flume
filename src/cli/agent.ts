@@ -607,6 +607,7 @@ export function guideCommand(): CommandUnknownOpts {
       "--json",
       "with no guide name, print the list as JSON; with --layers, the merged document",
     )
+    .addHelpText("after", "\nTo write a guide, see flume help layers.\n")
     .action(function (name, o) {
       return act(this, () => guide(name, o));
     });

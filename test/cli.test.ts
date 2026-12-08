@@ -177,7 +177,14 @@ describe("flume help guides", () => {
     for (const [name] of topics) expect(r.stdout).toMatch(new RegExp(`^ +${name} +\\S`, "m"));
   });
   it("s-71b0 each topic prints a guide", () => {
-    expect(topics.map(([n]) => n)).toEqual(["install", "setup", "usage", "bug", "changelog"]);
+    expect(topics.map(([n]) => n)).toEqual([
+      "install",
+      "setup",
+      "usage",
+      "layers",
+      "bug",
+      "changelog",
+    ]);
     for (const [name] of topics) {
       const r = go("help", name);
       expect(r.status, name).toBe(0);
@@ -200,6 +207,38 @@ describe("flume help guides", () => {
       .map((l) => /^ {2}(\S+)/.exec(l)?.[1]);
     expect(cmds).toContain("task");
     for (const [name] of topics) expect(cmds).not.toContain(name);
+  });
+  it("s-83c3 help layers names the layers in merge order and says the later one wins", () => {
+    const r = go("help", "layers");
+    expect(r.status).toBe(0);
+    const order = [
+      "1. **base**",
+      "2. **workspace packs**",
+      "3. **workspace**",
+      "4. **project packs**",
+      "5. **project**",
+    ];
+    const at = order.map((o) => r.stdout.indexOf(o));
+    for (const i of at) expect(i).toBeGreaterThan(-1);
+    expect([...at].sort((x, y) => x - y)).toEqual(at);
+    expect(r.stdout).toMatch(/later layer wins/);
+    for (const tag of ["@add", "@append", "@remove", "@replace"]) expect(r.stdout).toContain(tag);
+  });
+  it("s-5850 help layers gives the steps to write a guide", () => {
+    const out = go("help", "layers").stdout;
+    for (const text of [
+      "workspace/guides/<name>.md",
+      "projects/<project>/guides/<name>.md",
+      "flume check",
+      "flume guide <name> --layers",
+      "commit",
+    ])
+      expect(out, text).toContain(text);
+  });
+  it("s-1ce5 flume guide --help names the layers guide", () => {
+    const r = go("guide", "--help");
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("flume help layers");
   });
   it("s-6710 top-level help lists help and points at setup", () => {
     const r = go("--help");

@@ -25,18 +25,18 @@ When --help (or -h) is given to flume, to any command or to any subcommand, flum
 - **THEN** each prints a usage line to standard output, nothing to standard error, exits with code 0, and flume help prints the same text as --help for the same command
 
 ### Requirement: Help prints guides  {#r-99ef}
-When flume help is run with no argument, flume SHALL print the list of help topics (install, setup, usage, bug and changelog), one line each with a one-line summary, and say how to print one, and exit with code 0; when flume help TOPIC is run, flume SHALL print that topic's guide to standard output and exit with code 0; when the argument is neither a topic nor a command, flume SHALL print the topic list to standard error and exit with code 1; and no topic name SHALL be the name of a command. The top-level help SHALL list the help command and say, before the command list, what flume is and that flume help setup is the place to start.
+When flume help is run with no argument, flume SHALL print the list of help topics (install, setup, usage, layers, bug and changelog), one line each with a one-line summary, and say how to print one, and exit with code 0; when flume help TOPIC is run, flume SHALL print that topic's guide to standard output and exit with code 0; when the argument is neither a topic nor a command, flume SHALL print the topic list to standard error and exit with code 1; and no topic name SHALL be the name of a command. The top-level help SHALL list the help command and say, before the command list, what flume is and that flume help setup is the place to start.
 
 #### Scenario: The topic list  {#s-b8ca}
 *Verification*: **executable**
 - **GIVEN** any folder
 - **WHEN** flume help is run
-- **THEN** standard output names install, setup, usage, bug and changelog, each with a summary, and the exit code is 0
+- **THEN** standard output names install, setup, usage, layers, bug and changelog, each with a summary, and the exit code is 0
 
 #### Scenario: Each topic prints  {#s-71b0}
 *Verification*: **executable**
 - **GIVEN** any folder
-- **WHEN** flume help install, flume help setup, flume help usage, flume help bug and flume help changelog are run
+- **WHEN** flume help install, flume help setup, flume help usage, flume help layers, flume help bug and flume help changelog are run
 - **THEN** each prints a non-empty guide to standard output, nothing to standard error, and exits with code 0
 
 #### Scenario: An unknown topic  {#s-56a4}
@@ -864,6 +864,27 @@ When flume task template is run with --layers and a name that is not a plain nam
 - **GIVEN** no daemon running
 - **WHEN** flume task template ../escape --layers is run
 - **THEN** standard error names it, standard output is empty and the exit code is 1
+
+### Requirement: help layers  {#r-32c3}
+When flume help layers is run, flume SHALL print a guide to standard output and exit with code 0, and the guide SHALL name the layers in their merge order (base, workspace packs, workspace, project packs, project) and say that the later layer wins; SHALL say that a heading in an overlay is placed by its name and list the tags add, append, remove and replace; SHALL say that flume check reports layer errors and bad guide front matter; and SHALL give the steps to write a guide: the file workspace/guides/NAME.md or projects/PROJECT/guides/NAME.md of the flume root, its front matter fields name (equal to the file name) and description, running flume check, viewing it with flume guide NAME --layers, and committing the file yourself. When flume guide --help is run, its output SHALL name flume help layers.
+
+#### Scenario: The layers guide names the layers in order  {#s-83c3}
+*Verification*: **executable**
+- **GIVEN** any folder
+- **WHEN** flume help layers is run
+- **THEN** standard output names base, workspace packs, workspace, project packs and project in that order, says the later layer wins, lists the tags add, append, remove and replace, and the exit code is 0
+
+#### Scenario: The layers guide gives the steps to write a guide  {#s-5850}
+*Verification*: **executable**
+- **GIVEN** any folder
+- **WHEN** flume help layers is run
+- **THEN** standard output holds workspace/guides/NAME.md, projects/PROJECT/guides/NAME.md, flume check, flume guide NAME --layers and the word commit, and the exit code is 0
+
+#### Scenario: Guide help names the layers guide  {#s-1ce5}
+*Verification*: **executable**
+- **GIVEN** any folder
+- **WHEN** flume guide --help is run
+- **THEN** standard output holds flume help layers and the exit code is 0
 
 ### Requirement: help changelog  {#r-fb6c}
 When flume help changelog is run, flume SHALL print flume's own CHANGELOG.md to standard output as written and exit with code 0.
