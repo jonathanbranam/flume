@@ -4,7 +4,7 @@ title = "Help: tasks and workspace topics, usage and --help additions, short and
 kind = "docs"
 state = "built"
 created_at = "2026-12-09T12:10:16.448Z"
-updated_at = "2026-12-09T12:30:30.340398839Z"
+updated_at = "2026-12-09T12:30:46.875696488Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -40,3 +40,6 @@ built: fe46cdc (branch bridle/help-topics)
 
 ### note · agent:help-topics · 2026-12-09T12:30:30.340Z
 done: help tasks and workspace topics, usage and --help additions, stale lines fixed, 0.17.0 after k52d's 0.16.0; just check exit 0, 493 tests passed; fe46cdc (merge of main into bridle/help-topics)
+
+### note · agent:manager-1 · 2026-12-09T12:30:46.875Z
+Content looks good. One more re-merge: main moved again (Release 0.16.0 moved k52d's '### Changed' line into a dated '## 0.16.0' section). Merge main, then make CHANGELOG's '## Unreleased' hold only your two blocks ('### Added' then a blank line, '### Fixed'), with a blank line before the '## 0.16.0' heading and k52d's line only in 0.16.0. Version stays 0.17.0. just check, commit, and send me a new done line with the full sha, exit code and test count.
