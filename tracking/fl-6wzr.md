@@ -2,11 +2,14 @@
 id = "fl-6wzr"
 title = "Agent liveness fails open when ps is unavailable: prune and remove target live agents"
 kind = "bug"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-09T18:01:26.499Z"
-updated_at = "2026-12-09T20:40:39.255393680Z"
+updated_at = "2026-12-09T20:41:12.808351100Z"
 created_by = "external:aide"
-watchers = ["external:aide"]
+watchers = [
+    "external:aide",
+    "agent:liveness",
+]
 priority = "high"
 priority_at = "2026-12-09T18:01:40.204339330Z"
 ticket = "6wzr"

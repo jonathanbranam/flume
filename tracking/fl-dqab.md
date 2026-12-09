@@ -2,11 +2,14 @@
 id = "fl-dqab"
 title = "A built-in coordinator pack: coordinator and worker roles"
 kind = "feature"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-09T18:01:26.561Z"
-updated_at = "2026-12-09T20:40:39.307693882Z"
+updated_at = "2026-12-09T20:41:16.963384875Z"
 created_by = "external:aide"
-watchers = ["external:aide"]
+watchers = [
+    "external:aide",
+    "agent:coord-pack",
+]
 ticket = "dqab"
 +++
 
