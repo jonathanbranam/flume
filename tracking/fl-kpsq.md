@@ -2,9 +2,9 @@
 id = "fl-kpsq"
 title = "Named workflows: workflows/<name>.md in any layer, chosen by a layered workflows config (part 2 of fl-apm6)"
 kind = "feature"
-state = "open"
+state = "planned"
 created_at = "2026-12-09T03:08:57.035Z"
-updated_at = "2026-12-09T03:09:18.118805286Z"
+updated_at = "2026-12-09T03:15:11.898188780Z"
 created_by = "external:orchestrator"
 watchers = [
     "external:orchestrator",

@@ -198,3 +198,9 @@ tasks = ["fl-ccuh"]
 
 [[tier]]
 tasks = ["fl-e797"]
+
+[[tier]]
+tasks = ["fl-apm6"]
+
+[[tier]]
+tasks = ["fl-kpsq"]
