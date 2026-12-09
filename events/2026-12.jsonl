@@ -276,3 +276,4 @@
 {"actor":"external:orchestrator","at":"2026-12-09T03:15:11.898188780Z","from":"open","task":"fl-kpsq","to":"planned"}
 {"actor":"external:orchestrator","at":"2026-12-09T03:15:11.907375627Z","queue":"reprioritized"}
 {"actor":"external:orchestrator","at":"2026-12-09T03:15:11.915191441Z","queue":"reprioritized"}
+{"actor":"agent:prime-split","at":"2026-12-09T03:22:07.033186752Z","from":"claimed","task":"fl-apm6","to":"built"}
