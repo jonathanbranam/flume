@@ -217,6 +217,7 @@ interface InstallOptions {
   force?: boolean;
   builtin?: boolean;
   header?: boolean;
+  json?: boolean;
 }
 
 /** `flume pack install`; returns the exit code. */
@@ -250,7 +251,18 @@ export async function install(
           ? [p, "", "", `(${meta})`]
           : [p, meta.name, meta.version ?? "", meta.description];
       });
-      printTable(["PATH", "NAME", "VERSION", "DESCRIPTION"], rows, o.header);
+      if (o.json) {
+        out(
+          JSON.stringify(
+            rows.map(([path, name, version, description]) => ({
+              path,
+              name,
+              version,
+              description,
+            })),
+          ),
+        );
+      } else printTable(["PATH", "NAME", "VERSION", "DESCRIPTION"], rows, o.header);
       return 0;
     }
     const norm = sub.replace(/\/+$/, "") || ".";

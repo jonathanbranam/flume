@@ -47,7 +47,7 @@ packs:
 flume pack list [--project P] [--json]      # every pack, in order, disabled ones too
 flume pack disable NAME [--project P]       # turn a pack off (its folder stays) and commit
 flume pack enable NAME [--project P]
-flume pack install SOURCE [PATH] [--ref R] [--project P] [--force]   # git URL, bare repo or folder
+flume pack install SOURCE [PATH] [--ref R] [--project P] [--force] [--json]   # git URL, bare repo or folder
 flume pack install --builtin [PACK] [--project P] [--force]          # packs shipped with flume
 flume pack update NAME [--ref R] [--project P] [--force]
 flume pack remove NAME [--project P] [--force]
@@ -60,7 +60,7 @@ inside a project folder; `pack list --all-projects` shows every project's.
 - **list** prints a header row and aligned columns; `--no-header` drops the header. Parse
   `--json`, not the text.
 - **install** with no PATH lists the packs in the source: any folder holding a `pack.yaml`, at any
-  depth, not inside a pack. Pick one and install it with its PATH. The source is a git URL or a
+  depth, not inside a pack, with `--json` for one JSON array of the same records. Pick one and install it with its PATH. The source is a git URL or a
   bare repository (`--ref` picks a branch or tag) or a folder on disk (copied as it is).
 - **install** fetches the source with your shell's git (or copies the folder), shows what the pack
   holds, copies it to `packs/NAME`, adds its `packs.yaml` entry (name, source, path, ref, commit,

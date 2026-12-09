@@ -110,7 +110,7 @@ When flume pack enable NAME or flume pack disable NAME [--project PROJECT] is ru
 - **THEN** only the entry in projects/web of the flume root is disabled
 
 ### Requirement: Listing the packs of a source  {#r-1d01}
-When flume pack install SOURCE [--ref REF] is run with no path (or flume pack install --builtin with no pack), flume SHALL print on standard output a list (cli spec, r-cafd) with the columns PATH, NAME, VERSION and DESCRIPTION, one line per pack found in the source at any depth, without looking inside a pack, holding the pack's path in the source, its name, its version (empty when it has none) and its description (for a pack.yaml that cannot be used, the path and the reason in parentheses), print its progress messages on standard error only, change nothing and exit with code 0. A source that cannot be fetched SHALL give exit code 1 and a message on standard error. A --ref with a local folder or with --builtin SHALL be exit code 2.
+When flume pack install SOURCE [--ref REF] is run with no path (or flume pack install --builtin with no pack), flume SHALL print on standard output a list (cli spec, r-cafd) with the columns PATH, NAME, VERSION and DESCRIPTION, one line per pack found in the source at any depth, without looking inside a pack, holding the pack's path in the source, its name, its version (empty when it has none) and its description (for a pack.yaml that cannot be used, the path and the reason in parentheses), print its progress messages on standard error only, change nothing and exit with code 0. A source that cannot be fetched SHALL give exit code 1 and a message on standard error. A --ref with a local folder or with --builtin SHALL be exit code 2. With --json it SHALL print on standard output one JSON array with one object per pack, in the same order, holding the fields path, name, version and description with the same values as the listing's columns (empty strings where the listing is blank), and nothing else on standard output; --no-header SHALL change nothing in it.
 
 #### Scenario: Packs at any depth  {#s-f31a}
 *Verification*: **executable**
@@ -124,8 +124,15 @@ When flume pack install SOURCE [--ref REF] is run with no path (or flume pack in
 - **WHEN** flume pack install with each folder and no path is run, with and without --no-header
 - **THEN** for the empty folder standard output is the header line PATH, NAME, VERSION, DESCRIPTION alone, or empty with --no-header, for the other it is the header and one line, or that line alone, and every exit code is 0
 
+#### Scenario: Source listing as JSON  {#s-5823}
+*Verification*: **executable**
+- **GIVEN** a local folder holding one pack a, and a folder holding no packs
+- **WHEN** flume pack install with the folder holding one pack and no path is run with --json, then with the folder holding no packs and --json and --no-header
+- **THEN** the first prints one JSON array holding one object with path a, name a, version and description of the pack, the second prints the empty array [], and both exit with code 0
+
 ### Requirement: Installing a pack  {#r-2e11}
 When flume pack install SOURCE PATH [--ref REF] [--project PROJECT] [--force] is run in a workspace, with no daemon, flume SHALL fetch the source (a git URL or bare repository with git, at REF when given, else its default branch; a local folder as it is), print the pack's description and files and what it changes, copy the pack's folder to packs/NAME in the workspace layer (or the current project's, cli spec; --workspace says the workspace's), where NAME is the name in its pack.yaml, add an entry at the end of packs.yaml with name, source, path (the pack's path in the source), ref (when given), commit (the full commit, for a git source) and version (when its pack.yaml has one), commit the packs folder in the tasks repository as one commit, print a line for each step and exit with code 0. It SHALL NOT push, and SHALL NOT touch any file outside the packs folder. flume SHALL need confirmation, which --force gives, when the name is already installed from the same source (the folder is replaced; the entry keeps its place and its enabled value) and when the pack's workflow.md has a first heading tagged @replace; without it, flume SHALL ask on a terminal, and with no terminal on standard input SHALL change nothing, say on standard error to use --force, and exit with code 1. When the name is already installed from a different source, or packs/NAME exists and packs.yaml does not list it, flume SHALL change nothing, say so on standard error and exit with code 1. When PATH is not a folder of the source holding a valid pack.yaml, it SHALL change nothing and exit with code 1.
+
 
 #### Scenario: Install from a local folder  {#s-2e12}
 *Verification*: **executable**

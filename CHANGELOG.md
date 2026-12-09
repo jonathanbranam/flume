@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed: `flume pack install <source>` with no path takes `--json` (one JSON array of path, name, version and description, as the list shows them), as every list does (fl-xty7)
+
 ## 0.20.0 - 2026-12-09
 
 - Added: `flume agent stage --name <name> [--project] [--role] (<prompt> | --file <path|->)` pre-registers an agent and a staged first prompt without launching it (`--clear` removes it; refused while the agent is live or unknown); `flume agent --name <name>` with no prompt then uses it once, before the handover note, and `agent show` / `list --json` carry `staged_prompt` (fl-dbja)

@@ -130,6 +130,20 @@ describe("pack install, update and remove", { timeout: 60_000 }, () => {
     expect([bare.status, bare.stdout]).toEqual([0, `${full[1]}\n`]);
   });
 
+  it("s-5823 source listing as JSON", () => {
+    const d = workspace();
+    const one = tmp("flume-jsonpack-");
+    put(one, { "a/pack.yaml": pack("a", "2.1.0") });
+    const r = flume(d, "pack", "install", one, "--json");
+    expect(r.status).toBe(0);
+    expect(JSON.parse(r.stdout)).toEqual([
+      { path: "a", name: "a", version: "2.1.0", description: "the a pack" },
+    ]);
+    const none = tmp("flume-jsonnone-");
+    const empty = flume(d, "pack", "install", none, "--json", "--no-header");
+    expect([empty.status, empty.stdout]).toEqual([0, "[]\n"]);
+  });
+
   it("s-2e12 installs from a local folder", () => {
     const d = workspace();
     const s = source();

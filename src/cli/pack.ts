@@ -155,6 +155,7 @@ export function packCommand(): CommandUnknownOpts {
     .option("--ref <ref>", "branch or tag (git sources)")
     .option("--builtin", "a pack shipped with flume")
     .option("--no-header", "with no path, print the rows without the header row")
+    .option("--json", "with no path, print the list as JSON")
     .option(...project)
     .option(...WORKSPACE_OPTION)
     .addHelpText("after", help)
