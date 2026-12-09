@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Changed: an agent can claim (or assign to itself) only a task of its own registered project, or a task with no project; a task of another project is refused with exit 1 and a message to start an agent in that project (flume agent --project). An agent with no project takes only workspace tasks. --force does not bypass it; the human is never refused (fl-k52d)
+
 ## 0.15.0 - 2026-12-09
 
 - Added: named workflows: flume ships standard, light and none by name, a workflows/NAME.md in any layer changes or adds one, and workflows: { default: [...] } in flume.yaml (workspace, or per project) chooses what flume prime gives; flume workflow shows the choice and flume check flags unknown names. With nothing configured, and for existing workflow.md files, nothing changes (fl-kpsq)

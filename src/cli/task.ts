@@ -402,6 +402,10 @@ export function taskCommand(): Command {
       return run(this, "comment", [id], o);
     });
   sub("assign", "hold the task: NAME, or yourself ($AGENT_NAME)")
+    .addHelpText(
+      "after",
+      "\nAn agent ($AGENT_NAME) can take only a task of its own project (flume agent --project) or a task with no project; --force does not change that.",
+    )
     .argument("<id>")
     .argument("[name]", "a name, or human")
     .option("--force", "take it even when someone holds it")
@@ -410,6 +414,10 @@ export function taskCommand(): Command {
       return run(this, "assign", name === undefined ? [id] : [id, name], o);
     });
   sub("claim", "same as: assign ID (to yourself)")
+    .addHelpText(
+      "after",
+      "\nAn agent ($AGENT_NAME) can take only a task of its own project (flume agent --project) or a task with no project; --force does not change that.",
+    )
     .argument("<id>")
     .option("--force", "take it even when someone holds it")
     .option(J, JD)

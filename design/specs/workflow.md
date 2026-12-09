@@ -263,3 +263,36 @@ When flume task history ID is run, flume SHALL print the task's history oldest f
 - **GIVEN** a running daemon, a task with one history entry and a task with no history
 - **WHEN** flume task history is run for each, with and without --no-header
 - **THEN** the first task prints the header line TIME, BY, ACTION, DETAILS and one line, or that line alone with --no-header, the second prints the header line alone, or nothing, and every exit code is 0
+
+### Requirement: An agent takes only its own project's tasks  {#r-ee06}
+When an agent (AGENT_NAME set, with an agent entry) runs flume task claim, or flume task assign with itself as the assignee, on a task whose project is not the agent's registered project, flume SHALL refuse with exit code 1 and change nothing; the message on standard error SHALL name the task's project and the agent's project (or say it has none) and say to start an agent in the task's project with flume agent --project. A task with no project SHALL be claimable by any agent, an agent with no project SHALL be able to claim only tasks with no project, --force SHALL NOT bypass the refusal, and a run without AGENT_NAME (the human) SHALL never be refused. The daemon applies the same rule to POST /api/tasks/{id}/assign with an actor equal to the assignee, answering 400. flume task claim --help and flume task assign --help SHALL state the rule.
+
+#### Scenario: A cross-project claim is refused  {#s-a90c}
+*Verification*: **executable**
+- **GIVEN** an agent scout registered in project api and an open task in project web
+- **WHEN** scout runs flume task claim on it, then again with --force
+- **THEN** both exit with code 1, standard error names web and api and says flume agent --project web, and the task has no assignee
+
+#### Scenario: A self-assign across projects is refused  {#s-9134}
+*Verification*: **executable**
+- **GIVEN** an agent scout registered in project api and an open task in project web
+- **WHEN** scout runs flume task assign with the task ID and the name scout
+- **THEN** it exits with code 1 and the task has no assignee
+
+#### Scenario: A workspace task and own-project task are claimable  {#s-30f2}
+*Verification*: **executable**
+- **GIVEN** an agent scout registered in project web, an open task in project web and an open task with no project
+- **WHEN** scout runs flume task claim on each
+- **THEN** both exit with code 0 and both are assigned to scout
+
+#### Scenario: An agent with no project is refused on a project task  {#s-b4da}
+*Verification*: **executable**
+- **GIVEN** an agent rook with no project, an open task in project web and an open task with no project
+- **WHEN** rook runs flume task claim on each
+- **THEN** the first exits with code 1 and says rook is not in a project, and the second exits with code 0
+
+#### Scenario: The human is never refused  {#s-48df}
+*Verification*: **executable**
+- **GIVEN** an open task in project web and an agent scout registered in project api
+- **WHEN** the human, with no AGENT_NAME, runs flume task assign with the task ID and the name scout
+- **THEN** it exits with code 0 and the task is assigned to scout

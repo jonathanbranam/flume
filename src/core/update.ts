@@ -1,5 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { readEntry } from "./agents.ts";
 import { checkProject } from "./check.ts";
 import {
   COMMENTS_MD,
@@ -111,6 +112,26 @@ export function assigneeOf(e: TaskEntry): string {
 }
 
 /**
+ * fl-k52d: an agent with a registered entry takes only its own project's tasks (and workspace
+ * tasks); an agent with no project takes only workspace tasks. An actor with no entry (an unnamed
+ * Claude Code agent) has no registered project, so it is not checked. No override.
+ */
+function refuseOtherProject(e: TaskEntry, actor: string): void {
+  const entry = readEntry(actor);
+  if (!entry) return;
+  const f = fields(parseOrThrow(e));
+  const taskProject = typeof f.project === "string" ? f.project : "";
+  if (taskProject === "") return;
+  const mine = entry.project ?? "";
+  if (taskProject === mine) return;
+  throw new Error(
+    `task ${e.nameId} is in project ${taskProject}, but agent ${actor} is ${
+      mine === "" ? "not in a project" : `in project ${mine}`
+    }: an agent works only its own project's tasks. Start an agent in ${taskProject} (flume agent --project ${taskProject})`,
+  );
+}
+
+/**
  * Set assignee (and agent, when the assignee is an agent). `actor` is the agent running the
  * command, or undefined for the human. An agent taking a task that someone else holds needs
  * `force`; an agent handing on a task it holds itself does not, and assigning to the current
@@ -126,6 +147,7 @@ export function assignTask(
   if (typeof assignee !== "string" || assignee.trim() === "" || /\s/.test(assignee))
     throw new Error("the assignee must be an agent name or human");
   const e = load(root, ref);
+  if (actor !== undefined && assignee === actor) refuseOtherProject(e, actor);
   const holder = assigneeOf(e);
   if (holder === assignee) return { entry: e, changed: false };
   if (actor !== undefined && holder !== "" && holder !== actor && !force)
