@@ -2,12 +2,9 @@
 
 ## Unreleased
 
-### Added
+## 0.17.0 - 2026-12-09
 
 - Added: `flume help workspace` and `flume help tasks` topics (a task's life moved out of usage, which now has a daemon table, roles, agent names and a shorter text; topics stay within 150 lines and 8 KB), and the help of check, guide, task new and task update and of agents says the current rules, with agents expected to be launched from the workspace folder (best practice, not required) (fl-a7xr)
-
-### Fixed
-
 - Fixed: stale help lines: usage's `flume serve stop` and which commands are human-only, setup's claim about which commands use the daemon, the `check` description, the not-set-up text of `flume prime` (which now says `flume init --root` for a folder of repos and no longer opens with "the workflow text is missing") (fl-a7xr)
 
 ## 0.16.0 - 2026-12-09
