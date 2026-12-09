@@ -315,3 +315,4 @@
 {"actor":"agent:manager-2","at":"2026-12-09T20:51:46.274512811Z","from":"built","task":"fl-6wzr","to":"integrated"}
 {"actor":"agent:coord-pack","at":"2026-12-09T20:52:23.202167336Z","from":"claimed","task":"fl-dqab","to":"built"}
 {"actor":"agent:manager-2","at":"2026-12-09T20:54:37.137878400Z","from":"built","task":"fl-dqab","to":"integrated"}
+{"actor":"agent:stage","at":"2026-12-09T20:57:06.636769195Z","from":"claimed","task":"fl-dbja","to":"built"}
