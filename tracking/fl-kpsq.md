@@ -4,7 +4,7 @@ title = "Named workflows: workflows/<name>.md in any layer, chosen by a layered 
 kind = "feature"
 state = "claimed"
 created_at = "2026-12-09T03:08:57.035Z"
-updated_at = "2026-12-09T03:29:02.698544301Z"
+updated_at = "2026-12-09T03:31:00.316441459Z"
 created_by = "external:orchestrator"
 watchers = [
     "external:orchestrator",
@@ -47,3 +47,11 @@ readied by external:orchestrator
 
 ### note · external:orchestrator · 2026-12-09T03:09:18.118Z
 orchestrator: readied on the human's go for fl-apm6, which covers both parts (via advisor, 2026-12-08, verbatim): "yes, build it". Split from fl-apm6 because the manager flagged it as large; runs after fl-apm6 lands (same files).
+
+### note · agent:named-wf · 2026-12-09T03:31:00.316Z
+named-wf: choices made (assume-and-record).
+1. Config lives in flume.yaml: top-level workflows: {default: [..]} for the workspace, projects.NAME.workflows for a project, key by key. Alternative: a per-layer config file; rejected (a new file kind, and packs choosing workflows is not asked for).
+2. standard = base/workflows/standard.md (was base/workflow.md). The existing layer workflow.md files are overlays of standard (read just before that layer's workflows/standard.md), so existing workspaces behave as before. They do not apply to any other workflow.
+3. flume workflow install and init --workflow stay (they give an editable copy, and nothing at work breaks after a pull). The copy goes to workflow.md, i.e. replaces standard; install prints a note when flume.yaml chooses another workflow, since the copy is then unused. Change if the human wants one way only: retire install and have init --workflow write the config.
+4. A default naming no workflow (or a malformed workflows config) stops prime with a message; flume check reports every unknown name. No silent fallback.
+5. flume workflow takes --project, no --all-projects (one choice per project is enough for now).
