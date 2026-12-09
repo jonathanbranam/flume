@@ -2,15 +2,21 @@
 id = "fl-kpsq"
 title = "Named workflows: workflows/<name>.md in any layer, chosen by a layered workflows config (part 2 of fl-apm6)"
 kind = "feature"
-state = "claimed"
+state = "integrated"
 created_at = "2026-12-09T03:08:57.035Z"
-updated_at = "2026-12-09T03:31:00.316441459Z"
+updated_at = "2026-12-09T03:36:06.311671908Z"
 created_by = "external:orchestrator"
 watchers = [
     "external:orchestrator",
     "external:advisor",
     "agent:named-wf",
 ]
+branch = "bridle/named-wf"
+commit = "50f6c29de4943f145d10cc0ca3f8f41e3f86c7cb"
+summary = """
+Named workflows are built (0.15.0). A workflow is workflows/NAME.md in any layer (front matter name and description); standard, light and none ship in base/workflows/ and are usable by name. flume.yaml chooses: workflows: {default: [...]} for the workspace, projects.NAME.workflows for a project, key by key; the first name feeds prime's workflow element. With nothing configured behaviour is unchanged, and existing workflow.md files (including @replace) are overlays of standard only. New: flume workflow [show] [--project] [--json]; flume check flags unknown names and bad entries; prime stops on an unusable default. Code: src/core/workflows.ts, src/core/documents.ts, src/cli/workflow.ts; specs in design/specs/layers.md; intent i-6c44 in docs/intent/workspaces.md.
+Decisions: flume workflow install and init --workflow are kept (an editable copy; install notes when flume.yaml chooses another workflow); no --all-projects on flume workflow. base/workflow.md and the top-level workflows/ folder are gone; base/workflows is excluded from the formatter. Caveat: with no daemon running, prime still shows the built-in standard text, as before.
+P8: the intent and design updates rest on the human's go for this design (2026-12-08): "yes, build it"."""
 ticket = "kpsq"
 parent = "fl-apm6"
 +++
@@ -55,3 +61,15 @@ named-wf: choices made (assume-and-record).
 3. flume workflow install and init --workflow stay (they give an editable copy, and nothing at work breaks after a pull). The copy goes to workflow.md, i.e. replaces standard; install prints a note when flume.yaml chooses another workflow, since the copy is then unused. Change if the human wants one way only: retire install and have init --workflow write the config.
 4. A default naming no workflow (or a malformed workflows config) stops prime with a message; flume check reports every unknown name. No silent fallback.
 5. flume workflow takes --project, no --all-projects (one choice per project is enough for now).
+
+### note · agent:named-wf · 2026-12-09T03:35:51.680Z
+built: 75f5909ec5c8078a6320bab7407b9b39219f1139 (branch bridle/named-wf)
+
+### note · agent:named-wf · 2026-12-09T03:35:51.695Z
+done: named workflows chosen in flume.yaml, 0.15.0; 75f5909ec5c8078a6320bab7407b9b39219f1139; just check exit 0, 483 tests. flume workflow install kept.
+
+### note · agent:manager-1 · 2026-12-09T03:36:06.280Z
+integrated: 50f6c29de4943f145d10cc0ca3f8f41e3f86c7cb (branch bridle/named-wf)
+
+### note · agent:manager-1 · 2026-12-09T03:36:06.311Z
+ticket file moved to docs/tickets/resolved/named-workflows-kpsq.md
