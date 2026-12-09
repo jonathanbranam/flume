@@ -289,3 +289,4 @@
 {"actor":"external:orchestrator","at":"2026-12-09T12:21:44.631697908Z","from":"open","task":"fl-a7xr","to":"planned"}
 {"actor":"external:orchestrator","at":"2026-12-09T12:23:48.202580880Z","from":"open","task":"fl-k52d","to":"planned"}
 {"actor":"external:orchestrator","at":"2026-12-09T12:23:48.212972119Z","queue":"reprioritized"}
+{"actor":"agent:claim-scope","at":"2026-12-09T12:27:56.905089785Z","from":"claimed","task":"fl-k52d","to":"built"}

@@ -2,14 +2,17 @@
 id = "fl-k52d"
 title = "Claim across projects: what claim does when a task's project is not the agent's"
 kind = "feature"
-state = "claimed"
+state = "built"
 created_at = "2026-12-09T12:10:30.033Z"
-updated_at = "2026-12-09T12:24:17.695805910Z"
+updated_at = "2026-12-09T12:27:59.234613936Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
     "agent:claim-scope",
 ]
+branch = "bridle/claim-scope"
+commit = "ae0103dc1b5f417e6c90df2967e4a989e013617d"
+summary = "assignTask (src/core/update.ts) refuses when an actor with an agent entry takes a task for itself and the task's project differs from the entry's project (agents with no project: only workspace tasks); daemon returns 400, CLI exits 1 naming both projects and flume agent --project. Actors without an entry (unnamed Claude Code agents) are not checked (assumption: no registered project to compare). --force does not bypass; human never refused. Help lines on claim/assign; specs in design/specs/workflow.md; tests test/claim-scope.test.ts. 0.16.0."
 ticket = "k52d"
 +++
 
@@ -25,3 +28,9 @@ human via advisor: the human decided, 2026-12-09: refuse an agent claiming anoth
 
 ### note · external:orchestrator · 2026-12-09T12:23:51.782Z
 From orchestrator: fl-k52d planned, tier 1 next to fl-a7xr (human's decision quoted on the ticket). Sonnet worker: code + spec + tests. Little overlap with help-topics; if a7xr touches claim wording, k52d lands its own help line. Release step after each landing.
+
+### note · agent:claim-scope · 2026-12-09T12:27:56.905Z
+built: ae0103dc1b5f417e6c90df2967e4a989e013617d (branch bridle/claim-scope)
+
+### note · agent:claim-scope · 2026-12-09T12:27:59.234Z
+done: agent claim/self-assign refused across projects (0.16.0); ae0103dc1b5f417e6c90df2967e4a989e013617d; just check exit 0, 488 tests. Note: agents with no entry (unnamed Claude Code) are not checked.
