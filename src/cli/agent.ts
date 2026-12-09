@@ -7,6 +7,8 @@ import {
   clearLauncher,
   type Entry,
   isRunning,
+  type Liveness,
+  liveness,
   readEntry,
   setLauncher,
   tokensText,
@@ -307,8 +309,8 @@ function badName(name: string): string | undefined {
   return `agent name '${name}' is not allowed; use lowercase letters, digits and dashes, starting with a letter or digit (pattern ${AGENT_NAME_RE.source})`;
 }
 
-type Live = "yes" | "no";
-const liveText = (e: Entry): Live => (isRunning(e) ? "yes" : "no");
+type Live = Liveness;
+const liveText = (e: Entry): Live => liveness(e);
 
 /** `flume agent list`: a table of the entries of a project (or all), or a JSON array plus live. */
 function list(o: {

@@ -359,6 +359,29 @@ The daemon SHALL answer POST /api/agents/{name}/context with a JSON body holding
 - **WHEN** POST /api/agents/alpha/context is requested with tokens 5, with tokens -1, and for nope with tokens 5, POST /api/agents/Bad/context with tokens 5 and GET /api/agents/alpha/context
 - **THEN** the answers are 200, 400, 404, 400 and 405
 
+### Requirement: Agent remove endpoint  {#r-97ef}
+
+The daemon SHALL answer DELETE /api/agents/{name} by deleting the agent's entry and its handover note and answering 200 with removed holding the name. Unless the query has force=1, it answers 409 with a one-line error naming force=1 when the agent is live, when its liveness is unknown (the process check could not run) or when it holds an open task. It answers 404 for an agent with no entry, 400 for a name that is not an allowed agent name, 405 for any other method, and 500 with a one-line error naming the path when the entry cannot be deleted. Ticket: fl-6wzr.
+
+#### Scenario: Remove over HTTP  {#s-94bb}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, an idle agent beta and an agent alpha with a live launcher
+- **WHEN** DELETE /api/agents/alpha, DELETE /api/agents/nope, DELETE /api/agents/Bad, GET /api/agents/alpha, DELETE /api/agents/alpha?force=1 and DELETE /api/agents/beta are requested
+- **THEN** the answers are 409, 404, 400, 405, 200 and 200, and neither entry exists afterwards
+
+### Requirement: Agent prune endpoint  {#r-55ae}
+
+The daemon SHALL answer POST /api/agents/prune, with an optional JSON body holding project (a string; only that project's agents, all when absent or empty), older_than_ms (a non-negative number; only entries last seen at least that long ago) and dry_run (a boolean), by removing every agent in scope that is not live and holds no open task, and answering 200 with dry_run, names (the agents removed, or that would be) and skipped_unknown (the agents it left alone because their liveness is unknown). It answers 400 for a bad body field and 405 for any other method. Ticket: fl-6wzr.
+
+#### Scenario: Prune over HTTP  {#s-5718}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, an idle agent beta and an agent alpha with a live launcher
+- **WHEN** POST /api/agents/prune is requested with dry_run true, with older_than_ms -1, with an empty body, and GET /api/agents/prune is requested
+- **THEN** the answers are 200 with names holding beta only and the entry kept, 400, 200 with names holding beta and the entry gone, and 405
 
 ### Requirement: Every reply names the daemon's version  {#r-23e4}
 

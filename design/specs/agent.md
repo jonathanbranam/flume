@@ -169,7 +169,7 @@ When no --name is given, flume SHALL read the name from the tmux pane option @fl
 
 ### Requirement: Running means the launcher is alive  {#r-a5c0}
 
-An agent is running when the launcher process it recorded in its entry (launcher_pid and launcher_start, its process ID and its start time) is alive and started at that time; flume SHALL NOT judge it from a process name, from what a pane runs or from what a pane shows, and a process ID reused by a later process (another start time) SHALL NOT count. A launch SHALL record its own process ID and start time in the entry before it runs claude, and SHALL remove them when claude exits. When a launch finds the agent running, other than in the launch itself, flume SHALL change nothing, name the recorded pane (or say it was launched outside tmux) on standard error and exit with code 1, unless --force is given; otherwise, whatever pane the entry records, flume SHALL launch, record the current pane and, inside tmux, set the pane option @flume_agent of the current pane to the name, and when the entry recorded a different pane SHALL print one line naming that pane to standard error.
+An agent is running when the launcher process it recorded in its entry (launcher_pid and launcher_start, its process ID and its start time) is alive and started at that time; flume SHALL NOT judge it from a process name, from what a pane runs or from what a pane shows, and a process ID reused by a later process (another start time) SHALL NOT count. When the process check cannot run (the tool that reads process start times fails or is not allowed, as in a sandbox), the agent's liveness is unknown, not no: flume SHALL print unknown wherever it prints live, and SHALL NOT treat an unknown agent as not running (fl-6wzr). A launch SHALL record its own process ID and start time in the entry before it runs claude, and SHALL remove them when claude exits. When a launch finds the agent running, other than in the launch itself, flume SHALL change nothing, name the recorded pane (or say it was launched outside tmux) on standard error and exit with code 1, unless --force is given; otherwise, whatever pane the entry records, flume SHALL launch, record the current pane and, inside tmux, set the pane option @flume_agent of the current pane to the name, and when the entry recorded a different pane SHALL print one line naming that pane to standard error.
 
 #### Scenario: Refused while running in another pane  {#s-a5c1}
 
@@ -962,7 +962,7 @@ When the user launches an agent with flume agent (by hand, or by start or restar
 
 ### Requirement: Remove an agent  {#r-d83c}
 
-When the user runs "flume agent remove <name>", flume SHALL delete the agent's entry and its handover note and print the name removed, and SHALL refuse with exit code 1, naming --force and changing nothing, when the agent is live or holds an open task (a task assigned to it that is not closed); with --force flume SHALL remove it anyway and SHALL NOT stop a live session; for a name with no entry flume SHALL exit with 1 naming it. Tasks the agent worked keep its name as text. Ticket: fl-fcut.
+When the user runs "flume agent remove <name>", flume SHALL do it through the daemon (so it works from a process that cannot write the agent entries itself), delete the agent's entry and its handover note and print the name removed, and SHALL refuse with exit code 1, naming --force and changing nothing, when the agent is live, may be live (its liveness is unknown) or holds an open task (a task assigned to it that is not closed); with --force flume SHALL remove it anyway and SHALL NOT stop a live session; for a name with no entry flume SHALL exit with 1 naming it. Tasks the agent worked keep its name as text. A filesystem error SHALL be one line on standard error naming the path, with exit code 1, never a stack trace. Ticket: fl-fcut, fl-6wzr.
 
 #### Scenario: Remove an idle agent  {#s-0ace}
 
@@ -1008,9 +1008,43 @@ When the user runs "flume agent remove <name>", flume SHALL delete the agent's e
 - **WHEN** the user runs flume agent remove ghost
 - **THEN** the exit code is 1 and the error names ghost
 
+#### Scenario: Liveness unknown when the process check cannot run  {#s-fe0b}
+
+*Verification*: **executable**
+
+- **GIVEN** an entry for a that records a launcher process, and the process-listing tool not available to flume
+- **WHEN** the user runs flume agent list --json and flume agent show a
+- **THEN** the JSON has live unknown for a and the YAML says live unknown, and the exit code is 0
+
+#### Scenario: Remove refused when liveness is unknown  {#s-0886}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon whose process check cannot run, and an agent alpha that records a launcher process
+- **WHEN** the user runs flume agent remove alpha
+- **THEN** the exit code is 1, the error says alpha may be live and names --force, and the entry still exists
+- **AND** flume agent remove alpha --force exits 0 and the entry is gone
+
+#### Scenario: Remove from a process that cannot write the entries  {#s-f6c0}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon that can write the agent entries and an idle agent alpha
+- **WHEN** a process that cannot write the agent entries runs flume agent remove alpha
+- **THEN** the exit code is 0 and the entry of alpha no longer exists
+
+#### Scenario: A filesystem failure is one line  {#s-381e}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon that cannot delete the entry of an idle agent alpha
+- **WHEN** the user runs flume agent remove alpha
+- **THEN** the exit code is 1 and standard error is one line naming the path of the entry, with no stack trace
+
+
 ### Requirement: Prune agents  {#r-49df}
 
-When the user runs "flume agent prune", flume SHALL remove the entry and handover note of every agent in the project scope that is not live and holds no open task, and print the names removed; with --older-than <duration> (a number and m, h or d) flume SHALL remove only entries last seen before that long ago (the last launch when never seen); with --dry-run flume SHALL print the names it would remove and remove nothing; with --json flume SHALL print one JSON object with dry_run and names. The project scope is that of every agent command: --project, --all-projects, else the current folder's project. Ticket: fl-fcut.
+When the user runs "flume agent prune", flume SHALL remove the entry and handover note of every agent in the project scope that is not live and holds no open task, through the daemon, and print the names removed; an agent whose liveness is unknown SHALL be skipped, and flume SHALL say on standard error how many it skipped and why (the JSON object also holds skipped_unknown, the names); with --older-than <duration> (a number and m, h or d) flume SHALL remove only entries last seen before that long ago (the last launch when never seen); with --dry-run flume SHALL print the names it would remove and remove nothing; with --json flume SHALL print one JSON object with dry_run, names and skipped_unknown. The project scope is that of every agent command: --project, --all-projects, else the current folder's project. Ticket: fl-fcut.
 
 #### Scenario: Prune the idle  {#s-97d2}
 
@@ -1043,3 +1077,13 @@ When the user runs "flume agent prune", flume SHALL remove the entry and handove
 - **GIVEN** a running daemon and an idle agent old
 - **WHEN** the user runs flume agent prune --json --all-projects
 - **THEN** standard output is one JSON object with dry_run false and names holding old
+#### Scenario: Prune skips unknown liveness  {#s-4933}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon whose process check cannot run, an agent alpha that records a launcher process and an agent beta that records none
+- **WHEN** the user runs flume agent prune --all-projects
+- **THEN** beta is removed, alpha still exists, and standard error says one agent was skipped because its liveness could not be checked
+- **AND** with --json the object holds skipped_unknown with alpha
+
+

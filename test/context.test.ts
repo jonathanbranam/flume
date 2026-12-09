@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { stringify } from "yaml";
+import { processStart } from "../src/core/agents.ts";
 import { type Daemon, startDaemon } from "../src/daemon/index.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
@@ -196,6 +197,85 @@ describe("context reporting specs", () => {
     expect(await post("/api/agents/nope/context", { tokens: 5 })).toBe(404);
     expect(await post("/api/agents/Bad/context", { tokens: 5 })).toBe(400);
     expect(await post("/api/agents/alpha/context", {}, "GET")).toBe(405);
+  });
+
+  it("s-94bb remove over HTTP", async () => {
+    entry("beta");
+    mkdirSync(join(dir, "home", ".flume", "agents"), { recursive: true });
+    writeFileSync(
+      join(dir, "home", ".flume", "agents", "alpha.yaml"),
+      stringify({
+        name: "alpha",
+        project: "",
+        role: "",
+        pane: "",
+        created: "x",
+        last_launch: "x",
+        launcher_pid: String(process.pid),
+        launcher_start: processStart(process.pid),
+      }),
+    );
+    await start();
+    const has = (n: string) => existsSync(join(dir, "home", ".flume", "agents", `${n}.yaml`));
+    const call = async (method: string, path: string, body?: unknown) => {
+      const r = await fetch(`${d?.url}${path}`, {
+        method,
+        headers: { "content-type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      return { status: r.status, body: await r.json() };
+    };
+    const codes = [];
+    for (const [m, path] of [
+      ["DELETE", "/api/agents/alpha"],
+      ["DELETE", "/api/agents/nope"],
+      ["DELETE", "/api/agents/Bad"],
+      ["GET", "/api/agents/alpha"],
+    ] as const)
+      codes.push((await call(m, path)).status);
+    expect(codes).toEqual([409, 404, 400, 405]);
+    expect((await call("DELETE", "/api/agents/alpha?force=1")).body).toEqual({ removed: "alpha" });
+    expect((await call("DELETE", "/api/agents/beta")).status).toBe(200);
+    expect([has("alpha"), has("beta")]).toEqual([false, false]);
+  });
+
+  it("s-5718 prune over HTTP", async () => {
+    entry("beta");
+    mkdirSync(join(dir, "home", ".flume", "agents"), { recursive: true });
+    writeFileSync(
+      join(dir, "home", ".flume", "agents", "alpha.yaml"),
+      stringify({
+        name: "alpha",
+        project: "",
+        role: "",
+        pane: "",
+        created: "x",
+        last_launch: "x",
+        launcher_pid: String(process.pid),
+        launcher_start: processStart(process.pid),
+      }),
+    );
+    await start();
+    const has = (n: string) => existsSync(join(dir, "home", ".flume", "agents", `${n}.yaml`));
+    const call = async (method: string, path: string, body?: unknown) => {
+      const r = await fetch(`${d?.url}${path}`, {
+        method,
+        headers: { "content-type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      return { status: r.status, body: await r.json() };
+    };
+    const dry = await call("POST", "/api/agents/prune", { dry_run: true });
+    expect([dry.status, dry.body]).toEqual([
+      200,
+      { dry_run: true, names: ["beta"], skipped_unknown: [] },
+    ]);
+    expect(has("beta")).toBe(true);
+    expect((await call("POST", "/api/agents/prune", { older_than_ms: -1 })).status).toBe(400);
+    const real = await call("POST", "/api/agents/prune", {});
+    expect([real.status, real.body.names]).toEqual([200, ["beta"]]);
+    expect(has("beta")).toBe(false);
+    expect((await call("GET", "/api/agents/prune")).status).toBe(405);
   });
 
   it("s-c0d4 setup help names statusline", async () => {

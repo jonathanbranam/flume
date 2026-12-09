@@ -1,11 +1,13 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -151,7 +153,11 @@ describe("agent remove and prune", () => {
     expect([dry.status, dry.stdout]).toEqual([0, "would remove agent old\n"]);
     expect(left()).toEqual(["old", "busy", "tasked"]);
     const j = flume(repo, ["agent", "prune", "--json", "--all-projects"]);
-    expect(JSON.parse(j.stdout)).toEqual({ dry_run: false, names: ["old"] });
+    expect(JSON.parse(j.stdout)).toEqual({
+      dry_run: false,
+      names: ["old"],
+      skipped_unknown: [],
+    });
     expect(left()).toEqual(["busy", "tasked"]);
     expect(existsSync(notePath(repo, "old"))).toBe(false);
     const again = flume(repo, ["agent", "prune", "--all-projects"]);
@@ -167,4 +173,106 @@ describe("agent remove and prune", () => {
     expect(left()).toEqual(["recent"]);
     expect(flume(repo, ["agent", "prune", "--older-than", "soon"]).status).toBe(2);
   }, 20000);
+});
+
+/** A PATH holding node and git but no ps: the process check cannot run (fl-6wzr). */
+const noPsPath = (() => {
+  const d = temp("flume-rm-bin-");
+  for (const tool of ["node", "git"]) {
+    const found = spawnSync("sh", ["-c", `command -v ${tool}`], { encoding: "utf8" }).stdout.trim();
+    symlinkSync(found, join(d, tool));
+  }
+  return d;
+})();
+const noPs: NodeJS.ProcessEnv = { ...env, PATH: noPsPath };
+const flumeNoPs = (cwd: string, args: string[]) =>
+  spawnSync(process.execPath, [bin, ...args], { cwd, encoding: "utf8", env: noPs });
+
+/** Make an entry that records a launcher (alive or not, nobody can tell without ps). */
+function launched(name: string) {
+  entry(name);
+  const f = entryPath(name);
+  writeFileSync(
+    f,
+    `${readFileSync(f, "utf8")}launcher_pid: "${process.pid}"\nlauncher_start: "Thu Jan  1 00:00:00 1970"\n`,
+  );
+}
+
+/** A repo whose daemon runs without ps. */
+async function projectNoPs(): Promise<string> {
+  const repo = await project();
+  const c = spawn(process.execPath, [bin, "serve", "stop"], { cwd: repo, env });
+  await new Promise((r) => c.on("exit", r));
+  const child = spawn(process.execPath, [bin, "serve"], { cwd: repo, env: noPs });
+  if (child.pid) pids.push(child.pid);
+  await serveAddress(child);
+  return repo;
+}
+
+describe("agent liveness unknown (fl-6wzr)", () => {
+  it("s-fe0b unknown when ps cannot run", async () => {
+    const repo = await project();
+    launched("a");
+    const j = flumeNoPs(repo, ["agent", "list", "--json", "--all-projects"]);
+    expect(JSON.parse(j.stdout)[0].live).toBe("unknown");
+    const y = flumeNoPs(repo, ["agent", "show", "a"]);
+    expect([y.status, y.stdout]).toEqual([0, expect.stringContaining("live: unknown")]);
+  }, 20000);
+
+  it("s-0886 remove refused when unknown, --force removes", async () => {
+    const repo = await projectNoPs();
+    launched("alpha");
+    const r = flume(repo, ["agent", "remove", "alpha"]);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("agent 'alpha' may be live");
+    expect(r.stderr).toContain("--force");
+    expect(existsSync(entryPath("alpha"))).toBe(true);
+    expect(flume(repo, ["agent", "remove", "alpha", "--force"]).status).toBe(0);
+    expect(existsSync(entryPath("alpha"))).toBe(false);
+  }, 30000);
+
+  it("s-4933 prune skips unknown", async () => {
+    const repo = await projectNoPs();
+    launched("alpha");
+    entry("beta");
+    const r = flume(repo, ["agent", "prune", "--all-projects"]);
+    expect([r.status, r.stdout]).toEqual([0, "removed agent beta\n"]);
+    expect(r.stderr).toContain("skipped 1 agent whose liveness could not be checked (alpha)");
+    expect(existsSync(entryPath("alpha"))).toBe(true);
+    const j = flume(repo, ["agent", "prune", "--json", "--all-projects"]);
+    expect(JSON.parse(j.stdout)).toEqual({ dry_run: false, names: [], skipped_unknown: ["alpha"] });
+  }, 30000);
+
+  it("s-f6c0 remove from a process that cannot write the entries", async () => {
+    const repo = await project();
+    entry("alpha");
+    const ro = temp("flume-rm-ro-");
+    const r = spawnSync("node", [bin, "agent", "remove", "alpha"], {
+      cwd: repo,
+      encoding: "utf8",
+      env: { ...env, HOME: join(ro, "missing") },
+    });
+    expect([r.status, r.stdout]).toEqual([0, "removed agent alpha\n"]);
+    expect(existsSync(entryPath("alpha"))).toBe(false);
+  }, 20000);
+
+  it.skipIf(process.getuid?.() === 0)(
+    "s-381e a filesystem failure is one line",
+    async () => {
+      const repo = await project();
+      entry("alpha");
+      const dir = join(home, ".flume", "agents");
+      chmodSync(dir, 0o555);
+      try {
+        const r = flume(repo, ["agent", "remove", "alpha"]);
+        expect(r.status).toBe(1);
+        expect(r.stderr.trim().split("\n")).toHaveLength(1);
+        expect(r.stderr).toContain(entryPath("alpha"));
+        expect(r.stderr).not.toContain("    at ");
+      } finally {
+        chmodSync(dir, 0o755);
+      }
+    },
+    20000,
+  );
 });

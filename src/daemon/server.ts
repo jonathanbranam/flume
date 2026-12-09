@@ -4,7 +4,14 @@ import type { AddressInfo } from "node:net";
 import { hostname, userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { gitCommit, packageVersion, version } from "../cli/version.ts";
-import { touchSeen } from "../core/agents.ts";
+import {
+  type Entry,
+  listEntries,
+  liveness,
+  readEntry,
+  removeEntry,
+  touchSeen,
+} from "../core/agents.ts";
 import {
   AGENT_NAME_RE,
   addComment,
@@ -147,6 +154,71 @@ export function startDaemon(opts: {
       if (e instanceof SessionError) throw new HttpError(e.status, e.message);
       throw e;
     }
+  };
+
+  /** Names of agents holding an open task (assignee, task not resolved). */
+  const busyNames = (): Set<string> =>
+    new Set(
+      listTaskFiles(root)
+        .filter((e) => e.state === "open")
+        .map((e) => taskObject(e).assignee ?? ""),
+    );
+
+  /** Delete an agent's entry and handover note; any failure is an HttpError naming the path. */
+  const dropAgent = (name: string) => {
+    handover("DELETE", name, undefined, {});
+    try {
+      removeEntry(name);
+    } catch (e) {
+      throw new HttpError(500, (e as Error).message);
+    }
+  };
+
+  /** DELETE /api/agents/{name}[?force=1] (fl-6wzr): remove an agent; refused when live, unknown or busy. */
+  const agentRemove = (method: string, name: string, force: boolean): [number, unknown] => {
+    if (!AGENT_NAME_RE.test(name)) throw new HttpError(400, `agent name '${name}' is not allowed`);
+    if (method !== "DELETE") throw new HttpError(405, `${method} not allowed here`);
+    const e = readEntry(name);
+    if (!e) throw new HttpError(404, `no agent '${name}'`);
+    if (!force) {
+      const live = liveness(e);
+      const why =
+        live === "yes"
+          ? "is live"
+          : live === "unknown"
+            ? "may be live (its process could not be checked)"
+            : busyNames().has(name)
+              ? "holds an open task"
+              : "";
+      if (why) throw new HttpError(409, `agent '${name}' ${why}; use --force to remove it anyway`);
+    }
+    dropAgent(name);
+    return [200, { removed: name }];
+  };
+
+  /** POST /api/agents/prune (fl-6wzr): remove idle agents; unknown liveness is skipped and counted. */
+  const agentPrune = (method: string, body: Json): [number, unknown] => {
+    if (method !== "POST") throw new HttpError(405, `${method} not allowed here`);
+    const { project, older_than_ms: age, dry_run: dry } = body;
+    if (project !== undefined && typeof project !== "string")
+      throw new HttpError(400, "project must be a string");
+    if (age !== undefined && (typeof age !== "number" || !(age >= 0)))
+      throw new HttpError(400, "older_than_ms must be a non-negative number");
+    const cutoff = age === undefined ? undefined : Date.now() - (age as number);
+    const busy = busyNames();
+    const names: string[] = [];
+    const skipped: string[] = [];
+    for (const e of listEntries() as Entry[]) {
+      if (project && e.project !== project) continue;
+      const live = liveness(e);
+      if (live === "yes" || busy.has(e.name)) continue;
+      const seen = Date.parse(e.last_seen ?? e.last_launch);
+      if (cutoff !== undefined && !(seen < cutoff)) continue;
+      if (live === "unknown") skipped.push(e.name);
+      else names.push(e.name);
+    }
+    if (dry !== true) for (const n of names) dropAgent(n);
+    return [200, { dry_run: dry === true, names, skipped_unknown: skipped }];
   };
 
   const find = (ref: string): TaskEntry => {
@@ -311,6 +383,9 @@ export function startDaemon(opts: {
       const project = url.searchParams.get("project") ?? "";
       return [200, { part, text: bad(() => templateFor(root, project, part)) }];
     }
+    if (a === "agents" && id === "prune" && parts.length === 3) return agentPrune(method, body);
+    if (a === "agents" && c === undefined && parts.length === 3)
+      return agentRemove(method, id as string, url.searchParams.get("force") === "1");
     if (a === "agents" && c === "handover" && parts.length <= 5)
       return handover(method, id as string, parts[4], body);
     if (a === "agents" && c === "context" && parts.length === 4)

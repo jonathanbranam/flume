@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseDocument, stringify } from "yaml";
@@ -68,29 +68,77 @@ export function touchSeen(name: string): void {
   if (e) writeEntry({ ...e, last_seen: new Date().toISOString() });
 }
 
-/**
- * When process `pid` started, as ps prints it (`ps -o lstart=`, which Linux and macOS share;
- * C locale so the text is stable), or undefined when there is no such process.
- */
-export function processStart(pid: number): string | undefined {
+/** What the process check found: a start time, none (no such process), or unknown (it could not run). */
+export type Start = { start: string } | { none: true } | { unknown: true };
+
+function psStart(pid: number): Start {
   const r = spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], {
     encoding: "utf8",
     env: { ...process.env, LC_ALL: "C" },
-    stdio: ["ignore", "pipe", "ignore"],
+    stdio: ["ignore", "pipe", "pipe"],
   });
-  const t = r.status === 0 ? r.stdout.trim() : "";
-  return t === "" ? undefined : t;
+  if (r.error || r.status === null) return { unknown: true };
+  const t = String(r.stdout).trim();
+  if (r.status === 0 && t !== "") return { start: t };
+  // ps exits 1 with no output for a process that does not exist; anything else is a failure to ask.
+  if (r.status === 1 && t === "" && String(r.stderr).trim() === "") return { none: true };
+  return { unknown: true };
 }
 
 /**
- * Whether the agent is running (fl-jhcr): the launcher process it recorded is alive and started
- * when it recorded (a reused process ID has another start time). Nothing else counts: no process
- * names, no pane contents.
+ * When process `pid` started, as ps prints it (`ps -o lstart=`, which Linux and macOS share;
+ * C locale so the text is stable), or undefined when there is no such process or ps cannot say.
  */
-export function isRunning(e: Entry | undefined): boolean {
+export function processStart(pid: number): string | undefined {
+  const r = psStart(pid);
+  return "start" in r ? r.start : undefined;
+}
+
+/** Whether an agent is running: yes, no, or unknown when the process check could not run (fl-6wzr). */
+export type Liveness = "yes" | "no" | "unknown";
+
+/**
+ * The agent's liveness (fl-jhcr, fl-6wzr): the launcher process it recorded is alive and started
+ * when it recorded (a reused process ID has another start time). Nothing else counts: no process
+ * names, no pane contents. When the check cannot run (ps fails, any error) the answer is
+ * unknown, never no.
+ */
+export function liveness(e: Entry | undefined): Liveness {
   const pid = Number(e?.launcher_pid);
-  if (!e || !Number.isInteger(pid) || pid <= 0 || !e.launcher_start) return false;
-  return processStart(pid) === e.launcher_start;
+  if (!e || !Number.isInteger(pid) || pid <= 0 || !e.launcher_start) return "no";
+  try {
+    const r = psStart(pid);
+    if ("unknown" in r) return "unknown";
+    return "start" in r && r.start === e.launcher_start ? "yes" : "no";
+  } catch {
+    return "unknown";
+  }
+}
+
+/** Whether the agent is surely running; unknown is not running here (see liveness). */
+export const isRunning = (e: Entry | undefined): boolean => liveness(e) === "yes";
+
+/** Delete the agent's entry file; a failure is an Error naming the path (no stack trace owed). */
+export function removeEntry(name: string): void {
+  try {
+    rmSync(entryFile(name), { force: true });
+  } catch (e) {
+    throw new Error(
+      `cannot remove ${entryFile(name)}: ${(e as NodeJS.ErrnoException).code ?? (e as Error).message}`,
+    );
+  }
+}
+
+/** Every entry in agentsDir(), by name. */
+export function listEntries(): Entry[] {
+  let files: string[] = [];
+  try {
+    files = readdirSync(agentsDir()).filter((f) => f.endsWith(".yaml"));
+  } catch {}
+  return files
+    .sort()
+    .map((f) => readEntry(f.slice(0, -5)))
+    .filter((e): e is Entry => e !== undefined);
 }
 
 /** Record process `pid` as the agent's launcher. */

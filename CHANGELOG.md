@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed: agent liveness is live, not live or unknown: when ps cannot run (a sandbox) `agent list/show` say `unknown`, `agent remove` refuses it like a live agent (--force overrides) and `agent prune` skips it and says how many; remove and prune go through the daemon, so they work from a sandboxed session, and a filesystem error is one line, not a stack trace (fl-6wzr)
+
 ## 0.18.0 - 2026-12-09
 
 - Added: `flume agent remove <name>` (deletes an agent's entry and handover note; refused naming --force when the agent is live or holds an open task) and `flume agent prune` (removes every idle entry; --older-than, --dry-run, --json) (fl-fcut)
