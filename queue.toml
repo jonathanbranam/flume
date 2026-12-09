@@ -3,3 +3,6 @@ tasks = [
     "fl-a7xr",
     "fl-k52d",
 ]
+
+[[tier]]
+tasks = ["fl-fcut"]

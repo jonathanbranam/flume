@@ -1,1 +1,4 @@
-claim = []
+[[claim]]
+task = "fl-fcut"
+claimed_by = "agent:agent-prune"
+claimed_at = "2026-12-09T14:03:33.243898458Z"
