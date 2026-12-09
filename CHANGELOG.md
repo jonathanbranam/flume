@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Added
+## 0.18.0 - 2026-12-09
 
 - Added: `flume agent remove <name>` (deletes an agent's entry and handover note; refused naming --force when the agent is live or holds an open task) and `flume agent prune` (removes every idle entry; --older-than, --dry-run, --json) (fl-fcut)
 
