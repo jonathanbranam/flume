@@ -270,3 +270,4 @@
 {"actor":"agent:manager-1","at":"2026-12-08T18:53:21.971761804Z","from":"planned","task":"fl-e797","to":"integrated"}
 {"actor":"human","at":"2026-12-08T23:19:35.418Z","from":"","task":"fl-apm6","to":"pending"}
 {"actor":"external:advisor","at":"2026-12-09T03:07:55.617975957Z","from":"pending","task":"fl-apm6","to":"open"}
+{"actor":"human","at":"2026-12-09T03:08:57.035Z","from":"","task":"fl-kpsq","to":"pending"}
