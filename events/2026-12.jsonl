@@ -321,3 +321,4 @@
 {"actor":"external:orchestrator","at":"2026-12-09T21:09:57.115520368Z","from":"open","task":"fl-xty7","to":"planned"}
 {"actor":"external:orchestrator","at":"2026-12-09T21:09:57.124372798Z","queue":"reprioritized"}
 {"actor":"agent:pack-json","at":"2026-12-09T21:13:00.230193710Z","from":"claimed","task":"fl-xty7","to":"built"}
+{"actor":"agent:manager-2","at":"2026-12-09T21:15:22.872407299Z","from":"built","task":"fl-xty7","to":"integrated"}
