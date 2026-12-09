@@ -285,3 +285,4 @@
 {"actor":"external:advisor","at":"2026-12-09T12:10:36.080412113Z","from":"pending","task":"fl-a7xr","to":"open"}
 {"actor":"external:orchestrator","at":"2026-12-09T12:11:05.992682252Z","queue":"reprioritized"}
 {"actor":"human","at":"2026-12-09T12:12:28.066Z","from":"","task":"fl-39e9","to":"pending"}
+{"actor":"external:advisor","at":"2026-12-09T12:17:08.640193906Z","from":"pending","task":"fl-k52d","to":"open"}
