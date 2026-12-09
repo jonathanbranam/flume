@@ -6,3 +6,12 @@ tasks = [
 
 [[tier]]
 tasks = ["fl-fcut"]
+
+[[tier]]
+tasks = [
+    "fl-6wzr",
+    "fl-dqab",
+]
+
+[[tier]]
+tasks = ["fl-dbja"]
