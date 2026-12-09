@@ -204,3 +204,6 @@ tasks = ["fl-apm6"]
 
 [[tier]]
 tasks = ["fl-kpsq"]
+
+[[tier]]
+tasks = ["fl-a7xr"]

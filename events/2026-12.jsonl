@@ -283,3 +283,4 @@
 {"actor":"human","at":"2026-12-09T12:10:16.448Z","from":"","task":"fl-a7xr","to":"pending"}
 {"actor":"human","at":"2026-12-09T12:10:30.033Z","from":"","task":"fl-k52d","to":"pending"}
 {"actor":"external:advisor","at":"2026-12-09T12:10:36.080412113Z","from":"pending","task":"fl-a7xr","to":"open"}
+{"actor":"external:orchestrator","at":"2026-12-09T12:11:05.992682252Z","queue":"reprioritized"}
