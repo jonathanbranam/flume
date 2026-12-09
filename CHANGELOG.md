@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Added
+## 0.19.0 - 2026-12-09
 
 - Added: built-in pack `coordinator` (`flume pack install --builtin coordinator`) with the coordinator and worker roles, so `flume prime --role coordinator` works without writing roles/coordinator.md (fl-dqab)
 
