@@ -2,9 +2,9 @@
 id = "fl-kpsq"
 title = "Named workflows: workflows/<name>.md in any layer, chosen by a layered workflows config (part 2 of fl-apm6)"
 kind = "feature"
-state = "pending"
+state = "open"
 created_at = "2026-12-09T03:08:57.035Z"
-updated_at = "2026-12-09T03:09:04.707944237Z"
+updated_at = "2026-12-09T03:09:18.118805286Z"
 created_by = "external:orchestrator"
 watchers = [
     "external:orchestrator",
@@ -38,3 +38,11 @@ Kind-to-workflow lists and a task naming its own workflow (fl-4k35 / fl-h8ty nex
 `just check` green; a test workspace with a project whose config says `default: [light]` primes with light's text, and still gets orientation.md and workspace.md; flume check flags an unknown workflow name.
 
 Model: Sonnet.
+
+## Thread
+
+### note · external:orchestrator · 2026-12-09T03:09:18.087Z
+readied by external:orchestrator
+
+### note · external:orchestrator · 2026-12-09T03:09:18.118Z
+orchestrator: readied on the human's go for fl-apm6, which covers both parts (via advisor, 2026-12-08, verbatim): "yes, build it". Split from fl-apm6 because the manager flagged it as large; runs after fl-apm6 lands (same files).
