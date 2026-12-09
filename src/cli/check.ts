@@ -23,7 +23,9 @@ export function check(cwd: string, json: boolean): number {
 /** The `flume check` command. */
 export function checkCommand(): Command {
   return new Command("check")
-    .description("validate the task files; one line per problem, exit 1 if any")
+    .description(
+      "validate the task files, workflow files, guides, roadmap and packs; one line per problem, exit 1 if any",
+    )
     .option("--json", "print JSON")
     .action(function (o) {
       return act(this, () => check(process.cwd(), o.json === true));

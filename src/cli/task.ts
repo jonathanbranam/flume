@@ -296,7 +296,7 @@ export function taskCommand(): Command {
 
   sub("new", "create a task; prints its ID")
     .argument("<title>")
-    .option("-k, --kind <kind>", "task kind (default feature)")
+    .option("-k, --kind <kind>", "task kind: feature (default), bug, chore, docs, research or epic")
     .option("--project <p>", "the task's project")
     .option(...WORKSPACE_OPTION)
     .addHelpText("after", defaultHelp("the task has none (the workspace's)", true))
@@ -389,7 +389,7 @@ export function taskCommand(): Command {
     .argument("<field>")
     .argument("<value>", "for blocked-by and related: comma separated IDs; empty clears")
     .option(J, JD)
-    .addHelpText("after", RELATIONS)
+    .addHelpText("after", `\nThe project is set by task new and cannot be changed.\n${RELATIONS}`)
     .action(function (id, field, value, o) {
       return run(this, "update", [id, field, value], o);
     });

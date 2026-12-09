@@ -180,7 +180,9 @@ describe("flume help guides", () => {
     expect(topics.map(([n]) => n)).toEqual([
       "install",
       "setup",
+      "workspace",
       "usage",
+      "tasks",
       "layers",
       "packs",
       "bug",
@@ -285,6 +287,65 @@ describe("flume help guides", () => {
     expect(text).toMatch(/^ {2}help /m);
     expect(text.indexOf("flume help setup")).toBeGreaterThan(-1);
     expect(text.indexOf("flume help setup")).toBeLessThan(text.indexOf("Commands:"));
+  });
+
+  it("s-c55b help tasks names the kinds, the rules and the output", () => {
+    const r = go("help", "tasks");
+    expect(r.status).toBe(0);
+    expect(r.stderr).toBe("");
+    for (const text of [
+      "feature",
+      "research",
+      "epic",
+      "parent must be an epic",
+      "blocked-by",
+      "--unblock",
+      "reopen",
+      "cannot be changed",
+      "flume:",
+      "--json",
+    ])
+      expect(r.stdout, text).toContain(text);
+  });
+  it("s-40c0 help workspace names the layout", () => {
+    const r = go("help", "workspace");
+    expect(r.status).toBe(0);
+    expect(r.stderr).toBe("");
+    for (const text of ["flume.yaml", ".flume", "archive/tasks", "roadmap.md", "best practice"])
+      expect(r.stdout, text).toContain(text);
+  });
+  it("s-5327 each short topic fits 150 lines and 8192 bytes", () => {
+    // changelog is the release history and layers is longer, to be shortened by its own change.
+    for (const [name] of topics) {
+      if (name === "changelog" || name === "layers") continue;
+      const out = go("help", name).stdout;
+      expect(out.split("\n").length - 1, name).toBeLessThanOrEqual(150);
+      expect(Buffer.byteLength(out), name).toBeLessThanOrEqual(8192);
+    }
+  });
+  it("s-679e the help says agents are expected to be launched from the workspace folder", () => {
+    const cases: string[][] = [
+      ["help", "setup"],
+      ["help", "usage"],
+      ["help", "workspace"],
+      ["agent", "--help"],
+    ];
+    for (const args of cases) {
+      const text = go(...args).stdout.replace(/\s+/g, " ");
+      expect(text, args.join(" ")).toContain("launched from the workspace folder");
+      expect(text, args.join(" ")).toContain("best practice");
+    }
+  });
+  it("s-9e63 command help names the current rules", () => {
+    const norm = (t: string) => t.replace(/\s+/g, " ");
+    const check = norm(go("check", "--help").stdout);
+    expect(check).toContain("workflow files, guides, roadmap and packs");
+    expect(norm(go("guide", "--help").stdout)).toContain("Needs the daemon");
+    expect(norm(go("task", "new", "--help").stdout)).toContain("research or epic");
+    expect(norm(go("task", "update", "--help").stdout)).toContain("cannot be changed");
+    const top = norm(go("--help").stdout);
+    expect(top).toContain("flume help tasks");
+    expect(top).toContain("flume help workspace");
   });
 });
 

@@ -14,7 +14,8 @@ flume --version
 ```
 
 Then `flume --help` says what flume is, and `flume help` lists the guides: `flume help install`,
-`flume help setup` (adopt a project, run the daemon) and `flume help usage` (what to run when).
+`flume help setup` (adopt a project, run the daemon), `flume help workspace` (the folders),
+`flume help tasks` (a task's life) and `flume help usage` (what to run when).
 The guides live in `docs/help/`. Releases and how they are cut are in `docs/release.md`.
 
 ## Develop

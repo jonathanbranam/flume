@@ -35,8 +35,8 @@ import { sessionCommands } from "./session.ts";
 import { type Doc, showLayers } from "./show-layers.ts";
 import { NO_HEADER, printTable } from "./table.ts";
 
-const NOTE = `Launch Claude Code as a named agent. The name comes only from --name, else from the tmux
-pane option @flume_agent. One bare argument is the prompt sent to the agent (quote it); with
+const NOTE = `Launch Claude Code as a named agent. Agents are expected to be launched from the workspace folder:
+best practice, not a requirement (launched there, Claude sees the whole workspace). The name comes only from --name, else from the tmux pane option @flume_agent. One bare argument is the prompt sent to the agent (quote it); with
 none, flume sends a short default. Before "--" flume accepts only --name, --project, --role,
 --workspace, --force, -h/--help and the prompt; any other option is an error (exit 2). Claude's options go
 after "--", which flume passes to claude in order and checks only for conflicts (a second
@@ -202,12 +202,12 @@ function serverNotRunning(ws: string): string {
 Ask the human to run: flume serve (in ${ws}, in its own pane). Do not start it yourself.`;
 }
 
-const NOT_SET_UP = `The workflow text is missing, and no flume workspace was found here (no .flume folder in this folder or above it).
+const NOT_SET_UP = `No flume workspace was found here (no .flume folder in this folder or above it).
 
 Flume manages agents' work with tasks and workflows. Tasks live in a tasks repo; agents work them through flume commands. "flume serve" is the server that agents and the web UI talk to; the human starts it.
 
 To set up a new workspace, tell the human to do this:
-1. In the workspace folder (a folder of related repos): flume init
+1. In a git repo that holds its own tasks: flume init inside it. For a folder of repos with a separate tasks repo: flume init --root <tasks-repo> in that folder. Launch agents from the workspace folder (best practice).
 2. For each project: flume project add <git-url>. Or, to set up a whole workspace from an existing tasks repo: flume clone <tasks-repo-url>, then flume project clone for the projects it already lists.
 3. flume serve, run by the human in its own pane.
 
@@ -690,7 +690,7 @@ export function guideCommand(): CommandUnknownOpts {
     )
     .addHelpText(
       "after",
-      "\nUsage:\n  flume guide           list the guides (same as flume guide list)\n  flume guide list      list the guides\n  flume guide NAME      print a guide\n\nTo write a guide, see flume help layers.\n",
+      "\nUsage:\n  flume guide           list the guides (same as flume guide list)\n  flume guide list      list the guides\n  flume guide NAME      print a guide\n\nNeeds the daemon, except with --layers. To write a guide, see flume help layers.\n",
     )
     .action(function (name, o) {
       return act(this, () => guide(name, o));

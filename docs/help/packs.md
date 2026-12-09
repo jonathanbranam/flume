@@ -13,8 +13,8 @@ between flume's base and the layers you write, by the same rules as those layers
 layers`). The later layer wins where two overlap.
 
 - A pack is installed for the **workspace** (every project shares it) or for **one project**.
-- Installed packs sit in `packs/` inside the workspace folder (`flume/workspace/packs/`) or a
-  project's (`flume/projects/P/packs/`), listed in `packs/packs.yaml`. The order in that file is
+- Installed packs sit in `packs/` in the workspace's text (`workspace/packs/` in the flume root) or a
+  project's (`projects/P/packs/`), listed in `packs/packs.yaml`. The order in that file is
   the merge order: base, workspace packs, workspace, project packs, project.
 - An installed pack is a committed copy: flume copies it into the flume root and commits it, so
   agents read plain files and need no network.

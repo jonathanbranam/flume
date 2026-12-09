@@ -79,6 +79,7 @@ No tags are cut for now.
 After the install above, no daemon is needed. Put a `flume` shim on PATH, e.g. `alias flume='node <checkout>/bin/flume.js'`
 (or `ln -s <checkout>/bin/flume.js ~/bin/flume`), with `claude` and (optionally) `tmux` on PATH.
 Then `flume agent --name <name> [--project <p>] [<prompt>]` starts Claude as that agent; `flume agent list` shows them.
+Agents are expected to be launched from the workspace folder: best practice, not a requirement (launched there, Claude sees the whole workspace).
 Spec: `design/specs/agent.md`.
 
 ## Bug reports

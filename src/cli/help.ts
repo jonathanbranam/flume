@@ -4,8 +4,10 @@ import { Command, type CommandUnknownOpts } from "@commander-js/extra-typings";
 /** The guides `flume help` prints, in order: name and one-line summary. Files are docs/help/<name>.md. */
 export const topics: [name: string, summary: string][] = [
   ["install", "clone, install and update flume"],
-  ["setup", "adopt flume for a project; workspace layouts; run the daemon"],
-  ["usage", "what to run where and when; the order of a task's life"],
+  ["setup", "adopt flume for a project; run the daemon; the status line"],
+  ["workspace", "the workspace folder and its layout; the flume root; which files the CLI commits"],
+  ["usage", "who runs what; the daemon; agents, roles and handover; checks and the roadmap"],
+  ["tasks", "a task's fields, kinds, parts and plans; holding, closing and relating tasks"],
   ["layers", "how your workflow files merge (layers, tags); checking them; writing a guide"],
   ["packs", "what a pack is; installing, updating and removing packs; writing a pack"],
   ["bug", "print a bug-report template to paste into an email"],
@@ -50,7 +52,7 @@ export function isCommandPath(program: CommandUnknownOpts, names: string[]): boo
 export function helpCommand(): Command<[string[]]> {
   return new Command("help")
     .description(
-      "detailed help on using flume: install, setup, usage, layers, packs, bug, changelog; flume help <command> is flume <command> --help",
+      "detailed help on using flume: install, setup, workspace, usage, tasks, layers, packs, bug, changelog; flume help <command> is flume <command> --help",
     )
     .argument("[topic-or-command...]");
 }

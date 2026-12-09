@@ -25,18 +25,18 @@ When --help (or -h) is given to flume, to any command or to any subcommand, flum
 - **THEN** each prints a usage line to standard output, nothing to standard error, exits with code 0, and flume help prints the same text as --help for the same command
 
 ### Requirement: Help prints guides  {#r-99ef}
-When flume help is run with no argument, flume SHALL print the list of help topics (install, setup, usage, layers, packs, bug and changelog), one line each with a one-line summary, and say how to print one, and exit with code 0; when flume help TOPIC is run, flume SHALL print that topic's guide to standard output and exit with code 0; when the argument is neither a topic nor a command, flume SHALL print the topic list to standard error and exit with code 1; and no topic name SHALL be the name of a command. The top-level help SHALL list the help command and say, before the command list, what flume is and that flume help setup is the place to start.
+When flume help is run with no argument, flume SHALL print the list of help topics (install, setup, workspace, usage, tasks, layers, packs, bug and changelog), one line each with a one-line summary, and say how to print one, and exit with code 0; when flume help TOPIC is run, flume SHALL print that topic's guide to standard output and exit with code 0; when the argument is neither a topic nor a command, flume SHALL print the topic list to standard error and exit with code 1; and no topic name SHALL be the name of a command. The top-level help SHALL list the help command and say, before the command list, what flume is and that flume help setup is the place to start.
 
 #### Scenario: The topic list  {#s-b8ca}
 *Verification*: **executable**
 - **GIVEN** any folder
 - **WHEN** flume help is run
-- **THEN** standard output names install, setup, usage, layers, bug and changelog, each with a summary, and the exit code is 0
+- **THEN** standard output names install, setup, workspace, usage, tasks, layers, packs, bug and changelog, each with a summary, and the exit code is 0
 
 #### Scenario: Each topic prints  {#s-71b0}
 *Verification*: **executable**
 - **GIVEN** any folder
-- **WHEN** flume help install, flume help setup, flume help usage, flume help layers, flume help packs, flume help bug and flume help changelog are run
+- **WHEN** flume help install, flume help setup, flume help workspace, flume help usage, flume help tasks, flume help layers, flume help packs, flume help bug and flume help changelog are run
 - **THEN** each prints a non-empty guide to standard output, nothing to standard error, and exits with code 0
 
 #### Scenario: An unknown topic  {#s-56a4}
@@ -56,6 +56,51 @@ When flume help is run with no argument, flume SHALL print the list of help topi
 - **GIVEN** any folder
 - **WHEN** flume --help is run
 - **THEN** standard output lists the help command, mentions flume help setup before the command list, and the exit code is 0
+
+### Requirement: help tasks  {#r-e0ed}
+When flume help tasks is run, flume SHALL print a guide to standard output and exit with code 0; the guide SHALL name the six kinds (feature, bug, chore, docs, research and epic); SHALL say that a parent must be an epic and that an epic closes only when no child is open; SHALL say that blocked-by and related are recorded and not enforced, and that close with --unblock removes a task from the blocked-by of the tasks it blocks; SHALL name the states open and resolved and the commands close, reopen and assign; SHALL say that a project is set when a task is made and cannot be changed; SHALL say that errors start with "flume:" and that the exit codes are 0, 1 and 2; and SHALL say that --json prints one JSON document.
+
+#### Scenario: The tasks guide names the rules  {#s-c55b}
+*Verification*: **executable**
+- **GIVEN** any folder
+- **WHEN** flume help tasks is run
+- **THEN** standard output holds feature, epic, blocked-by, --unblock, reopen, "flume:" and --json, nothing is written to standard error, and the exit code is 0
+
+### Requirement: help workspace  {#r-be19}
+When flume help workspace is run, flume SHALL print a guide to standard output and exit with code 0; the guide SHALL say that the workspace folder is not a git repository and holds a .flume folder; SHALL say that the tasks repo holds flume.yaml, which names the flume root folder and lists the projects; SHALL say that each project is a repository in the workspace folder named after the project; SHALL name the folders tasks, archive/tasks, workspace, projects and agents and the file roadmap.md; SHALL say which files the CLI commits and which the human commits; and SHALL say that agents are expected to be launched from the workspace folder, as best practice and not as a requirement.
+
+#### Scenario: The workspace guide names the layout  {#s-40c0}
+*Verification*: **executable**
+- **GIVEN** any folder
+- **WHEN** flume help workspace is run
+- **THEN** standard output holds flume.yaml, .flume, archive/tasks, roadmap.md and "best practice", nothing is written to standard error, and the exit code is 0
+
+### Requirement: Help topics stay short  {#r-11ad}
+flume SHALL print each help topic in at most 150 lines and 8192 bytes, so that a reader can take it in one go. The changelog topic (the release history) and the layers topic are exempt: layers is longer than the limit and is to be shortened by a change of its own.
+
+#### Scenario: Each short topic fits the limit  {#s-5327}
+*Verification*: **executable**
+- **GIVEN** any folder
+- **WHEN** flume help is run, and then flume help is run on each topic except changelog and layers
+- **THEN** each topic's standard output has at most 150 lines and at most 8192 bytes
+
+### Requirement: Help says where agents are launched  {#r-3709}
+Wherever the help shows how to launch an agent, flume SHALL first say that agents are expected to be launched from the workspace folder, presented as best practice and not as a requirement. The guides setup, usage and workspace, and the help of flume agent, SHALL say this.
+
+#### Scenario: The launch advice is in the help  {#s-679e}
+*Verification*: **executable**
+- **GIVEN** any folder
+- **WHEN** flume help setup, flume help usage, flume help workspace and flume agent --help are run
+- **THEN** each holds "launched from the workspace folder" and "best practice", and the exit code is 0
+
+### Requirement: Command help names the current rules  {#r-9ff2}
+flume check --help SHALL say that it validates the task files, workflow files, guides, roadmap and packs; flume guide --help SHALL say that it needs the daemon except with --layers; flume task new --help SHALL list the six task kinds; flume task update --help SHALL say that the project cannot be changed; and the top-level help SHALL name flume help tasks and flume help workspace.
+
+#### Scenario: The help names the rules  {#s-9e63}
+*Verification*: **executable**
+- **GIVEN** any folder
+- **WHEN** flume check --help, flume guide --help, flume task new --help, flume task update --help and flume --help are run
+- **THEN** check's help holds "workflow files", guide's holds "Needs the daemon", task new's holds "research or epic", task update's holds "cannot be changed", the top-level help holds "flume help tasks" and "flume help workspace", and each exit code is 0
 
 ### Requirement: The CLI finds the daemon by walking up  {#r-656f}
 When a command needs the daemon, flume SHALL use the address in the FLUME_URL environment variable if set, and otherwise the address in the file .flume/daemon.json of the workspace (the requirement "Every command finds the same workspace"); it SHALL NOT use the daemon of a workspace further up.
