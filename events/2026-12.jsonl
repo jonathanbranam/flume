@@ -297,3 +297,4 @@
 {"actor":"external:aide","at":"2026-12-09T13:57:16.291424840Z","from":"pending","task":"fl-fcut","to":"open"}
 {"actor":"external:orchestrator","at":"2026-12-09T14:03:18.576841007Z","from":"open","task":"fl-fcut","to":"planned"}
 {"actor":"external:orchestrator","at":"2026-12-09T14:03:18.587499732Z","queue":"reprioritized"}
+{"actor":"agent:agent-prune","at":"2026-12-09T14:08:37.990081416Z","from":"claimed","task":"fl-fcut","to":"built"}

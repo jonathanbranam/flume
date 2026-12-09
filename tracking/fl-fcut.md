@@ -2,14 +2,17 @@
 id = "fl-fcut"
 title = "flume agent remove and prune: clean up finished agents' entries"
 kind = "feature"
-state = "claimed"
+state = "built"
 created_at = "2026-12-09T13:57:08.874Z"
-updated_at = "2026-12-09T14:03:33.243898458Z"
+updated_at = "2026-12-09T14:08:38.004141561Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:agent-prune",
 ]
+branch = "bridle/agent-prune"
+commit = "dd16022a2dc9da800454d351608c36912568b173"
+summary = "Added flume agent remove and prune (src/cli/agent-remove.ts). Open task = open task assigned to the name (no separate claim state); live = isRunning. The handover note is deleted via a new DELETE /api/agents/{name}/handover on the daemon (it owns and commits the note), so both commands need the daemon. remove takes no project flags (the name picks the entry); prune uses the shared scope (--project/--all-projects/current project). Specs r-d83c, r-49df in design/specs/agent.md; tests in test/agent-remove.test.ts; 0.18.0."
 ticket = "fcut"
 +++
 
@@ -25,3 +28,9 @@ aide: readied. The human asked for this by mail with the design (standing instru
 
 ### note · external:orchestrator · 2026-12-09T14:03:18.596Z
 From orchestrator: fl-fcut planned, tier 1 (the human's mailed request, readied by aide; their words on the ticket). Sonnet worker: agent remove + prune, spec + tests, MINOR bump. Release step after landing.
+
+### note · agent:agent-prune · 2026-12-09T14:08:37.990Z
+built: dd16022a2dc9da800454d351608c36912568b173 (branch bridle/agent-prune)
+
+### note · agent:agent-prune · 2026-12-09T14:08:38.004Z
+done: flume agent remove + prune, specs, tests, 0.18.0; dd16022a2dc9da800454d351608c36912568b173; just check exit 0, 497 tests passed
