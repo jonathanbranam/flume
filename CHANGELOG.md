@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Added: `flume agent stage --name <name> [--project] [--role] (<prompt> | --file <path|->)` pre-registers an agent and a staged first prompt without launching it (`--clear` removes it; refused while the agent is live or unknown); `flume agent --name <name>` with no prompt then uses it once, before the handover note, and `agent show` / `list --json` carry `staged_prompt` (fl-dbja)
+
 ## 0.19.0 - 2026-12-09
 
 - Added: built-in pack `coordinator` (`flume pack install --builtin coordinator`) with the coordinator and worker roles, so `flume prime --role coordinator` works without writing roles/coordinator.md (fl-dqab)

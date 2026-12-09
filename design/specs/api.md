@@ -371,6 +371,18 @@ The daemon SHALL answer DELETE /api/agents/{name} by deleting the agent's entry 
 - **WHEN** DELETE /api/agents/alpha, DELETE /api/agents/nope, DELETE /api/agents/Bad, GET /api/agents/alpha, DELETE /api/agents/alpha?force=1 and DELETE /api/agents/beta are requested
 - **THEN** the answers are 409, 404, 400, 405, 200 and 200, and neither entry exists afterwards
 
+### Requirement: Agent stage endpoint  {#r-dba5}
+
+The daemon SHALL answer POST /api/agents/{name}/stage, with a JSON body holding optional project and role (strings) and either prompt (a non-empty string) or clear true, by creating the agent's entry when it has none (empty pane, created and last_launch now), setting project and role when given, and storing the prompt as the entry's staged prompt or, with clear, removing it, and answering 200 with name, project, role and staged (true when a prompt was stored). It answers 409 with a one-line error when the agent is live or its liveness is unknown, 400 for a name that is not an allowed agent name or a bad body (neither prompt nor clear, both, a field of the wrong type, an empty prompt), 405 for any other method, and 500 with a one-line error naming the path when the entry cannot be written. Ticket: fl-dbja.
+
+#### Scenario: Stage over HTTP  {#s-dba6}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon and an agent alpha with a live launcher
+- **WHEN** POST /api/agents/beta/stage is requested with prompt "p" and project "web", with clear true, with an empty body, and POST /api/agents/alpha/stage with prompt "p", POST /api/agents/Bad/stage with prompt "p" and GET /api/agents/beta/stage are requested
+- **THEN** the answers are 200 (staged true), 200 (staged false), 400, 409, 400 and 405, and beta's entry holds project web
+
 ### Requirement: Agent prune endpoint  {#r-55ae}
 
 The daemon SHALL answer POST /api/agents/prune, with an optional JSON body holding project (a string; only that project's agents, all when absent or empty), older_than_ms (a non-negative number; only entries last seen at least that long ago) and dry_run (a boolean), by removing every agent in scope that is not live and holds no open task, and answering 200 with dry_run, names (the agents removed, or that would be) and skipped_unknown (the agents it left alone because their liveness is unknown). It answers 400 for a bad body field and 405 for any other method. Ticket: fl-6wzr.

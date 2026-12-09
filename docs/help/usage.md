@@ -54,6 +54,7 @@ lists the roles; look in the `roles/` folders.
 flume agent --name scout [--project P | --workspace] [--role R] ["a prompt"]   # launch Claude as scout
 flume agent list                  # agents, with live and last seen (--json too)
 flume agent show scout            # one agent's entry
+flume agent stage --name scout --project web "first task"   # pre-register an agent and its first prompt; launch with: flume agent --name scout
 flume agent remove scout [--force]   # delete an entry and its note; not if live or holding an open task
 flume agent prune [--older-than 7d] [--dry-run] [--json]   # remove every idle entry (needs the daemon)
 flume agent start|stop|restart [--name N] [--json] [--no-handover]   # session management, see below

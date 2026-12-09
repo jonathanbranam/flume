@@ -436,6 +436,36 @@ When the user runs "flume agent list", flume SHALL list the entries of the curre
 - **WHEN** flume agent list and flume agent list --no-header are run, then an entry alpha is added and flume agent list --no-header is run
 - **THEN** the first prints the header line alone, the second prints nothing, the last prints one line starting with alpha, and every exit code is 0
 
+### Requirement: stage  {#r-dba1}
+
+When the user runs "flume agent stage --name <name>" with a prompt (as the argument, or read with --file <path>, where - is standard input), flume SHALL create the agent's entry as a launch would, without starting claude, holding the project (--project, or --workspace for none, else the current project as the cli spec says, else the project already in the entry), the role (--role, else the role already in the entry) and the prompt as its staged prompt, and exit with code 0. Run again it SHALL replace the staged prompt, and the project and role when given; with --clear it SHALL remove the staged prompt and change no other field. It SHALL refuse with exit code 1, changing nothing, when the agent is live or its liveness is unknown (the requirement "Running means the launcher is alive"), exit with code 2 for a name that is not an allowed agent name, for no prompt and no --clear, and for a prompt together with --clear, and exit with code 1 with a message when no daemon answers. The staged prompt SHALL be kept apart from the agent's handover note. When the user runs "flume agent --name <name>" with no prompt and the entry holds a staged prompt, flume SHALL give claude the staged prompt as the first prompt, use the entry's project (as for any launch), and remove the staged prompt from the entry, so it is used once; this comes before the handover note, which stays unread, and before the default prompt. With a prompt from the user flume SHALL use that prompt and leave the staged prompt in place. "flume agent show" and "flume agent list --json" SHALL hold staged_prompt, the text or null, and show prints it as YAML. Ticket: fl-dbja.
+
+#### Scenario: Stage and launch  {#s-dba2}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, a project web, and a handover note for alpha that is unread
+- **WHEN** the user runs flume agent stage --name alpha --project web --role worker with the prompt "build X", then flume agent show alpha --json, then flume agent --name alpha twice
+- **THEN** the stage exits 0 and the show holds project web, role worker and staged_prompt "build X"
+- **AND** the first launch runs claude with project web and the last argument "build X", the note still unread, and show then holds staged_prompt null
+- **AND** the second launch gives the note body as the last argument
+
+#### Scenario: Restage, clear and a prompt from the user  {#s-dba3}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon and alpha staged with the prompt "one"
+- **WHEN** the user stages alpha again with "two" and no project, runs flume agent --name alpha "mine", then stages "three" and runs flume agent stage --name alpha --clear
+- **THEN** the project is unchanged, the launch with "mine" gives "mine" and leaves staged_prompt "two", and after the clear staged_prompt is null and the launch gives the default prompt
+
+#### Scenario: Refusals  {#s-dba4}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon and an agent alpha with a live launcher
+- **WHEN** the user runs flume agent stage --name alpha "x", flume agent stage --name Bad "x", flume agent stage --name beta with no prompt, and flume agent stage --name beta --clear "x"
+- **THEN** the exit codes are 1, 2, 2 and 2, and alpha's entry is unchanged
+
 ### Requirement: show  {#r-b2c0}
 
 When the user runs "flume agent show <name>", flume SHALL print the entry, with its context_tokens (a number, or null when none was reported) and context_updated (the time of the report, or null), as YAML and exit with code 0, with live (yes or no, as the list shows it) added; with --json it SHALL print that as one JSON object instead; and for an unknown name SHALL print an error to standard error and exit with code 1.

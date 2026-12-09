@@ -6,11 +6,13 @@ import { dirname, join } from "node:path";
 import { gitCommit, packageVersion, version } from "../cli/version.ts";
 import {
   type Entry,
+  entryFile,
   listEntries,
   liveness,
   readEntry,
   removeEntry,
   touchSeen,
+  writeEntry,
 } from "../core/agents.ts";
 import {
   AGENT_NAME_RE,
@@ -194,6 +196,59 @@ export function startDaemon(opts: {
     }
     dropAgent(name);
     return [200, { removed: name }];
+  };
+
+  /**
+   * POST /api/agents/{name}/stage (fl-dbja): create or update the agent's entry without launching
+   * it, and store or clear its staged prompt. A live agent, or one whose liveness is unknown, is refused.
+   */
+  const agentStage = (method: string, name: string, body: Json): [number, unknown] => {
+    if (!AGENT_NAME_RE.test(name)) throw new HttpError(400, `agent name '${name}' is not allowed`);
+    if (method !== "POST") throw new HttpError(405, `${method} not allowed here`);
+    const { project, role, prompt, clear } = body;
+    for (const [k, v] of [
+      ["project", project],
+      ["role", role],
+      ["prompt", prompt],
+    ] as const)
+      if (v !== undefined && typeof v !== "string")
+        throw new HttpError(400, `${k} must be a string`);
+    if (clear !== undefined && typeof clear !== "boolean")
+      throw new HttpError(400, "clear must be a boolean");
+    if (prompt !== undefined && (prompt as string).trim() === "")
+      throw new HttpError(400, "prompt must not be empty");
+    if (prompt === undefined && clear !== true)
+      throw new HttpError(400, "a prompt or clear true is required");
+    if (prompt !== undefined && clear === true)
+      throw new HttpError(400, "give a prompt or clear, not both");
+    const old = readEntry(name);
+    const live = liveness(old);
+    if (live !== "no")
+      throw new HttpError(
+        409,
+        `agent '${name}' ${live === "yes" ? "is live" : "may be live (its process could not be checked)"}; it cannot be staged while it runs`,
+      );
+    const now = new Date().toISOString();
+    const { staged_prompt: _gone, ...rest } = old ?? ({} as Partial<Entry>);
+    const entry: Entry = {
+      pane: "",
+      ...rest,
+      name,
+      project: (project as string | undefined) ?? old?.project ?? "",
+      role: (role as string | undefined) ?? old?.role ?? "",
+      created: old?.created ?? now,
+      last_launch: old?.last_launch ?? now,
+    };
+    if (clear !== true) entry.staged_prompt = prompt as string;
+    try {
+      writeEntry(entry);
+    } catch (e) {
+      throw new HttpError(
+        500,
+        `cannot write ${entryFile(name)}: ${(e as NodeJS.ErrnoException).code ?? (e as Error).message}`,
+      );
+    }
+    return [200, { name, project: entry.project, role: entry.role, staged: clear !== true }];
   };
 
   /** POST /api/agents/prune (fl-6wzr): remove idle agents; unknown liveness is skipped and counted. */
@@ -384,6 +439,8 @@ export function startDaemon(opts: {
       return [200, { part, text: bad(() => templateFor(root, project, part)) }];
     }
     if (a === "agents" && id === "prune" && parts.length === 3) return agentPrune(method, body);
+    if (a === "agents" && c === "stage" && parts.length === 4)
+      return agentStage(method, id as string, body);
     if (a === "agents" && c === undefined && parts.length === 3)
       return agentRemove(method, id as string, url.searchParams.get("force") === "1");
     if (a === "agents" && c === "handover" && parts.length <= 5)

@@ -30,6 +30,7 @@ import {
 } from "../daemon/index.ts";
 import { remoteControlOn } from "../daemon/record.ts";
 import { removeCommands } from "./agent-remove.ts";
+import { stageCommand } from "./agent-stage.ts";
 import { handoverCommand } from "./handover.ts";
 import { act, outcome, ScopeError, Usage } from "./program.ts";
 import { currentProject, defaultHelp, notBoth, registeredProjects } from "./project-scope.ts";
@@ -574,7 +575,14 @@ export async function agent(args: string[]): Promise<number> {
   }
   if (pane) tmux(["set-option", "-p", "-t", pane, "@flume_agent", name]);
   // A prompt from the human wins; the note then stays unread for the next launch.
-  const prompt = p.prompt ?? (await pickUpHandover(name)) ?? primed.firstPrompt;
+  // A staged prompt (flume agent stage) comes before the handover note and is used once; a prompt
+  // from the human leaves it in place.
+  const staged = p.prompt === undefined ? old?.staged_prompt : undefined;
+  if (staged !== undefined) {
+    const { staged_prompt: _s, ...rest } = readEntry(name) ?? entry;
+    writeEntry(rest);
+  }
+  const prompt = p.prompt ?? staged ?? (await pickUpHandover(name)) ?? primed.firstPrompt;
 
   // Remote Control (fl-x95s): on with management unless the workspace says otherwise; one the
   // human passed after "--" wins. The name carries the project so workspaces stay apart.
@@ -614,7 +622,7 @@ export async function agent(args: string[]): Promise<number> {
 export function agentCommand(): CommandUnknownOpts {
   const group = new Command("agent")
     .description(
-      "launch Claude as a named agent; list, show, remove, prune, start, stop, restart, handover",
+      "launch Claude as a named agent; list, show, stage, remove, prune, start, stop, restart, handover",
     )
     .usage(
       "[--name <name>] [--project <p> | --workspace] [--role <r>] [--force] [<prompt>] [-- <claude-arg>...]",
@@ -656,6 +664,7 @@ export function agentCommand(): CommandUnknownOpts {
     });
   for (const c of sessionCommands()) group.addCommand(c);
   for (const c of removeCommands()) group.addCommand(c);
+  group.addCommand(stageCommand());
   group.addCommand(handoverCommand());
   return group;
 }
