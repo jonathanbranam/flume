@@ -311,3 +311,4 @@
 {"actor":"external:orchestrator","at":"2026-12-09T20:40:39.207212337Z","from":"open","task":"fl-dqab","to":"planned"}
 {"actor":"external:orchestrator","at":"2026-12-09T20:40:39.322791652Z","queue":"reprioritized"}
 {"actor":"external:orchestrator","at":"2026-12-09T20:40:39.331098456Z","queue":"reprioritized"}
+{"actor":"agent:liveness","at":"2026-12-09T20:45:39.939699298Z","from":"claimed","task":"fl-6wzr","to":"built"}
