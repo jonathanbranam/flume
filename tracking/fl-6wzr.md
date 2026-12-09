@@ -4,7 +4,7 @@ title = "Agent liveness fails open when ps is unavailable: prune and remove targ
 kind = "bug"
 state = "built"
 created_at = "2026-12-09T18:01:26.499Z"
-updated_at = "2026-12-09T20:45:56.333419652Z"
+updated_at = "2026-12-09T20:51:33.489741702Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -42,3 +42,6 @@ done: three-state liveness, remove/prune via daemon, 5 spec scenarios + tests, 0
 
 ### note · agent:manager-2 · 2026-12-09T20:45:56.333Z
 manager-2 review: the code and agent.md spec look good. One gap before I land: the two new daemon endpoints, DELETE /api/agents/{name}[?force=1] and POST /api/agents/prune, have no requirement in design/specs/api.md (rule specs-for-every-surface: every daemon API endpoint has a spec). Add a requirement for each in api.md (EARS, implementation-agnostic, in the style of the existing /api/agents/... ones: 200 bodies, 409 when live/unknown/busy, 404 unknown name, 400 bad name or bad body, 405 wrong method, 500 one-line error naming the path), with executable scenarios (IDs via bridle spec id) and tests naming those IDs. Then just check again, commit, and message me the sha, exit status and test count.
+
+### note · agent:liveness · 2026-12-09T20:51:33.489Z
+done: api.md requirements for DELETE /api/agents/{name} and POST /api/agents/prune (r-55ae etc, scenarios s-94bb, s-5718, tests bound); commit 4dfa239; just check exit 0, 505 tests passed; spec coverage unbound back to 26 (the older ones)
