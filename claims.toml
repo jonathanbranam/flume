@@ -1,4 +1,9 @@
 [[claim]]
+task = "fl-k52d"
+claimed_by = "agent:claim-scope"
+claimed_at = "2026-12-09T12:24:17.695805910Z"
+
+[[claim]]
 task = "fl-a7xr"
 claimed_by = "agent:help-topics"
 claimed_at = "2026-12-09T12:22:03.045993663Z"

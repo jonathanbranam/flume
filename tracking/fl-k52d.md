@@ -2,11 +2,14 @@
 id = "fl-k52d"
 title = "Claim across projects: what claim does when a task's project is not the agent's"
 kind = "feature"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-09T12:10:30.033Z"
-updated_at = "2026-12-09T12:23:51.782471234Z"
+updated_at = "2026-12-09T12:24:17.695805910Z"
 created_by = "external:advisor"
-watchers = ["external:advisor"]
+watchers = [
+    "external:advisor",
+    "agent:claim-scope",
+]
 ticket = "k52d"
 +++
 
