@@ -2,13 +2,14 @@
 id = "fl-kpsq"
 title = "Named workflows: workflows/<name>.md in any layer, chosen by a layered workflows config (part 2 of fl-apm6)"
 kind = "feature"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-09T03:08:57.035Z"
-updated_at = "2026-12-09T03:15:11.898188780Z"
+updated_at = "2026-12-09T03:29:02.698544301Z"
 created_by = "external:orchestrator"
 watchers = [
     "external:orchestrator",
     "external:advisor",
+    "agent:named-wf",
 ]
 ticket = "kpsq"
 parent = "fl-apm6"

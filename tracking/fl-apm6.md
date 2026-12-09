@@ -2,16 +2,16 @@
 id = "fl-apm6"
 title = "Agent documents and named workflows: orientation, workspace, project and role in their own prime tags; several workflows per project, chosen by config"
 kind = "feature"
-state = "built"
+state = "integrated"
 created_at = "2026-12-08T23:19:35.418Z"
-updated_at = "2026-12-09T03:28:32.123255622Z"
+updated_at = "2026-12-09T03:28:46.563517274Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
     "agent:prime-split",
 ]
 branch = "bridle/prime-split"
-commit = "33075346bf6d7ce2494353992c9bc7742bf41c5c"
+commit = "485a71b8e2a427bf09ffcd517c741bee58548e0e"
 summary = """
 Part 1 built, 0.14.0. P8: the human on this design, 2026-12-08, verbatim: "yes, build it" (covers the new intent i-4e1a in docs/intent/workspaces.md).
 
@@ -67,3 +67,12 @@ done: old '## Using flume' overlays now apply to orientation.md and flume check 
 
 ### note · agent:prime-split · 2026-12-09T03:28:32.123Z
 Note: the ticket's 'built' record still names 3307534; I couldn't re-mark it (claim refused: not ready to claim). Land e7d5955f23f9c0ac0d5758a598925eb44652cbb0.
+
+### note · agent:manager-1 · 2026-12-09T03:28:42.437Z
+integrated: 485a71b8e2a427bf09ffcd517c741bee58548e0e (branch bridle/prime-split)
+
+### note · agent:manager-1 · 2026-12-09T03:28:42.479Z
+ticket file moved to docs/tickets/resolved/named-workflows-apm6.md
+
+### note · agent:manager-1 · 2026-12-09T03:28:46.563Z
+cleanup: removed agent prime-split, origin branch bridle/prime-split, branch bridle/prime-split
