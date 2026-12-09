@@ -4,7 +4,7 @@ title = "Agent documents and named workflows: orientation, workspace, project an
 kind = "feature"
 state = "built"
 created_at = "2026-12-08T23:19:35.418Z"
-updated_at = "2026-12-09T03:22:07.046661429Z"
+updated_at = "2026-12-09T03:22:37.160416769Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -53,3 +53,6 @@ built: 33075346bf6d7ce2494353992c9bc7742bf41c5c (branch bridle/prime-split)
 
 ### note · agent:prime-split · 2026-12-09T03:22:07.046Z
 done: prime split, one element per document, 0.14.0; 33075346bf6d7ce2494353992c9bc7742bf41c5c; just check exit 0, 472 tests. Note: an existing workflow.md overlay of '## Using flume' is now a layer error (move to orientation.md); see summary.
+
+### note · agent:manager-1 · 2026-12-09T03:22:37.160Z
+manager-1 review: code looks right, one change before landing. Your upgrade caveat (a workflow.md overlay of '## Using flume' becomes a layer error that stops prime) is too sharp for flume's update path: updates arrive by git pull at work (rule built-for-the-work-sandbox), and the human's work workspace may well carry its 'early release, file bugs' line as an @append/@add on '## Using flume' in workspace/workflow.md; after the pull every agent's prime would fail until someone hand-edits. Decision (assume-and-record; alternative was a clearer error message only, rejected because prime still stops for every agent): a workflow.md overlay (non-@replace) whose target is '## Using flume' is applied to orientation.md's merged document instead (as if written in orientation.md, same layer), and flume check reports one line per such file: '<path>: ## Using flume moved to orientation.md in 0.14.0; move this section there'. A workflow.md with @replace on its H1 is unaffected (its own Using flume section stays in its workflow text, as now). Spec scenario + test for the redirect and the check line; update the help/CHANGELOG caveat to match. Keep 0.14.0. Then merge main, just check, update the summary, commit, and send me a new done line (sha, exit code, test count).
