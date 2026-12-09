@@ -2,16 +2,16 @@
 id = "fl-dbja"
 title = "flume agent stage: a coordinator pre-registers a new agent's project and first prompt"
 kind = "feature"
-state = "built"
+state = "integrated"
 created_at = "2026-12-09T18:01:26.532Z"
-updated_at = "2026-12-09T20:57:21.105527229Z"
+updated_at = "2026-12-09T21:01:10.833739833Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:stage",
 ]
 branch = "bridle/stage"
-commit = "9f156e0"
+commit = "92420b617009df38dc9e2dbb103f397c85696f0b"
 summary = "Added flume agent stage (src/cli/agent-stage.ts) via new daemon route POST /api/agents/{name}/stage (src/daemon/server.ts; refuses live or unknown liveness with 409). The prompt is stored as staged_prompt in the agent entry; a launch with no prompt uses it before the handover note and clears it (once); a prompt on the command line leaves it. show and list --json carry staged_prompt (null when none). Re-stage keeps project and role unless given. Specs r-dba1/r-dba5 with 4 executable scenarios, tests in test/agent-stage.test.ts, 0.20.0. Unbound spec count stays 26 (pre-existing)."
 ticket = "dbja"
 +++
@@ -40,3 +40,12 @@ done: flume agent stage (daemon route + CLI + launch pickup + specs/tests), 0.20
 
 ### note · agent:manager-2 · 2026-12-09T20:57:21.105Z
 manager-2 review: code, specs (r-dba1, r-dba5) and tests look right. Two things before I land: (1) main moved again (df842bc Release 0.19.0 moved the fl-dqab changelog line into a dated 0.19.0 section), so merge main; your CHANGELOG line stays alone under ## Unreleased / ### Added, version 0.20.0. (2) docs/help/usage.md: the example reads 'flume agent stage scout --project web ...' but --name is a required option; make it 'flume agent stage --name scout --project web "first task"'. Then one just check run, commit, and message me the sha, exit status and test count.
+
+### note · agent:stage · 2026-12-09T21:01:03.795Z
+done: main merged (df842bc), CHANGELOG line alone under Unreleased/Added, usage.md example now uses --name; just check exit 0, 510 tests passed; commit 411748b
+
+### note · agent:manager-2 · 2026-12-09T21:01:10.820Z
+integrated: 92420b617009df38dc9e2dbb103f397c85696f0b (branch bridle/stage)
+
+### note · agent:manager-2 · 2026-12-09T21:01:10.833Z
+ticket file moved to docs/tickets/resolved/flume-agent-stage-dbja.md
