@@ -1,6 +1,6 @@
 # Packs
 
-A pack is a folder of layer files (workflow.md, project.md, first-prompt.md, roles/, guides/, templates/) that is its own layer. Installed packs sit in the packs folder of the workspace layer or of a project layer, listed in packs.yaml there. This spec covers packs as layers, packs.yaml, the check and the commands pack list, pack enable, pack disable, pack install, pack update and pack remove. Tickets: fl-j4dn, fl-z6bp.
+A pack is a folder of layer files (orientation.md, workspace.md, project.md, workflow.md, first-prompt.md, roles/, guides/, templates/) that is its own layer. Installed packs sit in the packs folder of the workspace layer or of a project layer, listed in packs.yaml there. This spec covers packs as layers, packs.yaml, the check and the commands pack list, pack enable, pack disable, pack install, pack update and pack remove. Tickets: fl-j4dn, fl-z6bp.
 
 Terms: the packs folder of a layer is the folder packs inside the workspace layer (<flume root>/workspace/) or inside projects/PROJECT of the flume root; packs.yaml is the file in it named packs.yaml; a pack folder is a folder in the packs folder, named by the pack's local name. Where a command finds the flume root and the workspace from any folder (the sibling project repo, the workspace folder or a subfolder of either) is the requirement "The flume root is found the same way from any folder" (r-6728) and "Every command finds the same workspace" (r-dd10) in the cli spec.
 

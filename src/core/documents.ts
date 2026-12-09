@@ -1,8 +1,16 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BrokenLayers, type Layer, mergeLayers, renderSection, sectionBody } from "./layers.ts";
+import {
+  BrokenLayers,
+  type Layer,
+  mergeLayers,
+  renderSection,
+  type Section,
+  sectionBody,
+} from "./layers.ts";
 import { flumeRoot, rel } from "./layout.ts";
+import { splitMoved } from "./moved.ts";
 import { chainFolders, ownLayerFolders } from "./packs.ts";
 import { SEGMENT_RE } from "./prime.ts";
 
@@ -35,11 +43,47 @@ export function documentFiles(
   return all.filter((f) => existsSync(f.path));
 }
 
-export const layersOf = (root: string | undefined, project: string, doc: string): Layer[] =>
+const readLayers = (root: string | undefined, project: string, doc: string): Layer[] =>
   documentFiles(root, project, doc).map((f) => ({
     file: f.file,
     text: readFileSync(f.path, "utf8"),
   }));
+
+/**
+ * The layers of a document as they are merged: those of workflow.md and orientation.md with any
+ * old "## Using flume" overlay moved from the first to the second (moved.ts).
+ */
+export function layersOf(root: string | undefined, project: string, doc: string): Layer[] {
+  if (doc === "workflow.md")
+    return splitMoved(readLayers(root, project, doc)).flatMap((s) => s.workflow ?? []);
+  if (doc !== "orientation.md" || root === undefined) return readLayers(root, project, doc);
+
+  const files = documentFiles(root, project, doc);
+  const workflows = documentFiles(root, project, "workflow.md");
+  const split = splitMoved(readLayers(root, project, "workflow.md"));
+  const read = (f: { path: string; file: string }): Layer => ({
+    file: f.file,
+    text: readFileSync(f.path, "utf8"),
+  });
+  let out = files.filter((f) => f.path === join(SHIPPED_DIR, doc)).map(read);
+  // Folder by folder, a moved section first, so the folder's own orientation.md wins.
+  for (const folder of chainFolders(root, project)) {
+    const dir = join(flumeRoot(root), folder);
+    const s = split[workflows.findIndex((f) => f.path === join(dir, "workflow.md"))];
+    if (s?.removes) out = [{ file: s.moved?.file as string, text: "# Using flume\n" }];
+    else if (s?.moved) out.push(s.moved);
+    out.push(...files.filter((f) => f.path === join(dir, doc)).map(read));
+  }
+  return out;
+}
+
+/** The overlay files whose "## Using flume" is read from workflow.md. */
+export function movedSections(root: string): string[] {
+  const files = ["", ...projectNames(root)].flatMap((project) =>
+    splitMoved(readLayers(root, project, "workflow.md")).flatMap((s) => s.moved?.file ?? []),
+  );
+  return [...new Set(files)];
+}
 
 /** The merged document, or undefined when no layer has it. Throws BrokenLayers. */
 export function readDocument(root: string | undefined, project: string, doc: string) {
@@ -54,16 +98,26 @@ export function documentText(root: string | undefined, project: string, doc: str
   return d ? renderSection(d) : "";
 }
 
+/**
+ * What prime puts in its elements, each "" when no layer has anything under the document's H1.
+ */
 export interface PrimeDocuments {
-  /** workflow.md, merged. */
-  workflow: string;
+  /** orientation.md, merged. */
+  orientation: string;
+  /** workspace.md, merged. */
+  workspace: string;
   /** project.md, merged; "" with no project. */
   project: string;
+  /** workflow.md, merged. */
+  workflow: string;
   /** roles/ROLE.md, merged; "" with no role or no file. */
   role: string;
   /** The text under the H1 of first-prompt.md. */
   first_prompt: string;
 }
+
+/** A document with nothing under its H1 (the built-in workspace.md) says nothing to an agent. */
+export const bareTitle = (d: Section): boolean => d.text === "" && d.children.length === 0;
 
 /**
  * The documents prime and the launcher use, placeholders unfilled. Every error of every one of
@@ -84,12 +138,14 @@ export function primeDocuments(
   };
   const text = (doc: string) => {
     const d = merged(doc);
-    return d ? renderSection(d) : "";
+    return d && !bareTitle(d) ? renderSection(d) : "";
   };
   const first = merged("first-prompt.md");
   const out = {
-    workflow: text("workflow.md"),
+    orientation: text("orientation.md"),
+    workspace: text("workspace.md"),
     project: project ? text("project.md") : "",
+    workflow: text("workflow.md"),
     role: role ? text(`roles/${role}.md`) : "",
     first_prompt: first ? sectionBody(first).replace(/\n+$/, "") : "",
   };
@@ -97,9 +153,9 @@ export function primeDocuments(
   return out;
 }
 
-/** Workflow, project and role text joined by a blank line, empty ones left out. */
+/** The documents' texts in prime's order joined by a blank line, empty ones left out. */
 export const joinedText = (d: PrimeDocuments): string =>
-  [d.workflow, d.project, d.role].filter((x) => x !== "").join("\n");
+  [d.orientation, d.workspace, d.project, d.workflow, d.role].filter((x) => x !== "").join("\n");
 
 export function listFiles(dir: string): string[] {
   try {
@@ -113,7 +169,7 @@ export function listFiles(dir: string): string[] {
 export const projectNames = (root: string): string[] =>
   listFiles(join(flumeRoot(root), "projects")).filter((p) => SEGMENT_RE.test(p));
 
-const TOP = ["workflow.md", "project.md", "first-prompt.md"];
+const TOP = ["orientation.md", "workspace.md", "project.md", "workflow.md", "first-prompt.md"];
 
 /**
  * Every layered document file of the tasks repo (in each layer folder, packs included), by the name
@@ -140,7 +196,9 @@ export function checkDocuments(root: string): { file: string; errors: BrokenLaye
   return layeredDocs(root).map(({ project, doc, folder }) => {
     // Report each file's own errors only: lower files are checked in their own turn.
     const file = rel(root, folder, doc);
-    const r = mergeLayers(layersOf(root, project, doc));
-    return { file, errors: r.errors.filter((e) => e.file === file) };
+    // A workflow.md may hold a section that is merged into orientation.md.
+    const docs = doc === "workflow.md" ? [doc, "orientation.md"] : [doc];
+    const errors = docs.flatMap((d) => mergeLayers(layersOf(root, project, d)).errors);
+    return { file, errors: errors.filter((e) => e.file === file) };
   });
 }

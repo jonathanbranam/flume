@@ -226,13 +226,13 @@ flume SHALL always give claude a first prompt as the last argument, after a clos
 - **AND** the argument before it is --
 
 ### Requirement: Prime prints the workflow from the daemon  {#r-1d13}
-When flume prime or flume agent builds the prime text, flume SHALL ask the daemon (the prime endpoint of the api spec) with the agent's project and role, and print what it returns in one workflow element (see the requirement on the XML layout): the merged workflow document, then the merged project document (when a project is known), then the merged role document (when a role is given and a file of it exists), each separated by a blank line, merged as the layers spec says, with a missing file skipped without an error. flume SHALL NOT tell the agent to read workflow files, SHALL NOT read the flume root's files itself, and SHALL NOT start the daemon. When a layered file used has an error, flume SHALL print the errors (file, line and heading) to standard error and exit with code 1, printing no prime text (flume agent SHALL NOT start claude). When the daemon refuses the request for another reason, flume SHALL print the built-in workflow and project documents followed by a workflow_missing element holding one line saying the workflow text is missing, and exit with code 0. When no daemon answers, flume SHALL print a workflow element holding the base documents alone and then, depending on the folder, and exit with code 0: if a .flume folder is found in the current folder or the nearest one above it (other than the home folder's own .flume), a server_not_running element naming that workspace folder, saying flume looks set up there but its server is not running and asking the human to run flume serve in it; otherwise a flume_not_set_up element that explains what flume is (managing agents' work with tasks and workflows, run through flume commands, with flume serve as the server the human starts) and the setup steps (flume init in the workspace folder; flume project add <git-url> for each project, or flume clone <tasks-repo-url> and flume project clone; flume serve run by the human in its own pane), and says the agent must not run them without the human.
+When flume prime or flume agent builds the prime text, flume SHALL ask the daemon (the prime endpoint of the api spec) with the agent's project and role, and print what it returns, each document in its own element (see the requirement on the XML layout): the merged orientation, workspace, project (when a project is known), workflow and role documents (the role when one is given and a file of it exists), merged as the layers spec says, with a missing file skipped without an error. flume SHALL NOT tell the agent to read workflow files, SHALL NOT read the flume root's files itself, and SHALL NOT start the daemon. When a layered file used has an error, flume SHALL print the errors (file, line and heading) to standard error and exit with code 1, printing no prime text (flume agent SHALL NOT start claude). When the daemon refuses the request for another reason, flume SHALL print the built-in orientation, project and workflow documents followed by a workflow_missing element holding one line saying the workflow text is missing, and exit with code 0. When no daemon answers, flume SHALL print the elements of the base documents alone and then, depending on the folder, and exit with code 0: if a .flume folder is found in the current folder or the nearest one above it (other than the home folder's own .flume), a server_not_running element naming that workspace folder, saying flume looks set up there but its server is not running and asking the human to run flume serve in it; otherwise a flume_not_set_up element that explains what flume is (managing agents' work with tasks and workflows, run through flume commands, with flume serve as the server the human starts) and the setup steps (flume init in the workspace folder; flume project add <git-url> for each project, or flume clone <tasks-repo-url> and flume project clone; flume serve run by the human in its own pane), and says the agent must not run them without the human.
 
 #### Scenario: Prime with a workflow  {#s-1d08}
 *Verification*: **executable**
 - **GIVEN** a running daemon whose flume root has workspace/workflow.md adding a section holding BASE, projects/web/workflow.md adding a section holding WEB, workspace/roles/worker.md holding ROLE and projects/web/roles/worker.md appending WEBROLE
 - **WHEN** the user runs flume prime --name a --project web --role worker
-- **THEN** the output holds "You are agent a" and "You are working on project web, stored in $AGENT_PROJECT." before the workflow element, holds BASE, WEB, the project text, ROLE and WEBROLE in that order, all in the one workflow element, and does not contain "read the .md files" or a tag word such as @add
+- **THEN** the output holds "You are agent a" and "You are working on project web, stored in $AGENT_PROJECT." before the first element, holds the project text in the project element, then BASE and WEB in the workflow element, then ROLE and WEBROLE in the role_instructions element, in that order, and does not contain "read the .md files" or a tag word such as @add
 
 #### Scenario: Prime with no role  {#s-141b}
 *Verification*: **executable**
@@ -244,7 +244,7 @@ When flume prime or flume agent builds the prime text, flume SHALL ask the daemo
 *Verification*: **executable**
 - **GIVEN** no daemon running and a workspace folder holding a .flume folder
 - **WHEN** the user runs flume prime --name a from a folder inside that workspace
-- **THEN** the exit code is 0, the output holds "You are agent a" before the workflow element and, inside the flume_prime element, a server_not_running element naming the workspace folder and asking for flume serve, no text from the flume root, and no daemon has been started
+- **THEN** the exit code is 0, the output holds "You are agent a" before the first element and, inside the flume_prime element, a server_not_running element naming the workspace folder and asking for flume serve, no text from the flume root, and no daemon has been started
 
 #### Scenario: Prime with no daemon and no workspace  {#s-ad01}
 *Verification*: **executable**
@@ -260,7 +260,7 @@ When flume prime or flume agent builds the prime text, flume SHALL ask the daemo
 
 ### Requirement: Built-in prime text  {#r-a8c0}
 
-flume's own part of the prime text SHALL come only from the base documents (workflow.md and project.md), merged with the overlays of the flume root by the daemon; flume SHALL replace {name} and {project} in the merged workflow and project documents. The identity lines (the identity requirement) are not part of either document and are not read from any layer.
+flume's own part of the prime text SHALL come only from the base documents (orientation.md, workspace.md, project.md and workflow.md), merged with the overlays of the flume root by the daemon; flume SHALL replace {name} and {project} in these merged documents. The identity lines (the identity requirement) are not part of any of these documents and are not read from any layer.
 
 #### Scenario: Built-in workflow in the prime text  {#s-a8c2}
 
@@ -272,7 +272,7 @@ flume's own part of the prime text SHALL come only from the base documents (work
 
 ### Requirement: prime  {#r-a9c0}
 
-When the user runs "flume prime [--name <name>] [--project <p>] [--role <r>]", flume SHALL print the prime text a launch would send, the identity lines then the workflow text, in the XML layout of the requirement below, with no --json, and exit with code 0; with no --project it SHALL use the current project (cli spec), and with no --role the one saved on the entry.
+When the user runs "flume prime [--name <name>] [--project <p>] [--role <r>]", flume SHALL print the prime text a launch would send, the identity lines then the documents, in the XML layout of the requirement below, with no --json, and exit with code 0; with no --project it SHALL use the current project (cli spec), and with no --role the one saved on the entry.
 
 #### Scenario: Prime with a project  {#s-a9c1}
 
@@ -283,13 +283,13 @@ When the user runs "flume prime [--name <name>] [--project <p>] [--role <r>]", f
 - **THEN** the output contains "You are agent alpha" and "You are working on project web, stored in $AGENT_PROJECT." and "CLAUDE.md"
 
 ### Requirement: Prime XML layout  {#r-87a1}
-The prime text (flume prime, and what flume agent passes to claude) SHALL be one flume_prime element with attributes agent, project (only when known) and role (only when known), holding the identity lines first (the identity requirement, outside any element of the workflow), then one child element per part, in this order: workflow (the merged workflow, project and role documents), then workflow_missing, server_not_running or flume_not_set_up when one applies, then guides; each opening and closing tag SHALL be on its own line with the part's text unchanged between them, and one blank line between parts. Where a part's text, a guide's description or an attribute value would end or forge one of these elements (a tag with one of these element names, opening or closing, in text; a double quote in an attribute value), flume SHALL neutralize it (the less-than sign of the tag written as &lt;; quotes in attributes as &quot;) and SHALL pass all other text through as written. flume prime SHALL take no --json.
+The prime text (flume prime, and what flume agent passes to claude) SHALL be one flume_prime element with attributes agent, project (only when known) and role (only when known), holding the identity lines first (the identity requirement, outside every other element), then one child element per part, in this order: flume_orientation (the merged orientation.md), workspace (the merged workspace.md), project (the merged project.md, only with a project), workflow (the merged workflow.md), role_instructions (the merged roles/ROLE.md, only with a role), then workflow_missing, server_not_running or flume_not_set_up when one applies, then guides; a document with no text and no sub-heading under its H1 SHALL have no element (so the built-in workspace.md alone gives no workspace element); each opening and closing tag SHALL be on its own line with the part's text unchanged between them, and one blank line between parts. Where a part's text, a guide's description or an attribute value would end or forge one of these elements (a tag with one of these element names, opening or closing, in text; for the names project and workspace, which are common placeholders, a closing tag only; a double quote in an attribute value), flume SHALL neutralize it (the less-than sign of the tag written as &lt;; quotes in attributes as &quot;) and SHALL pass all other text through as written. flume prime SHALL take no --json.
 
 #### Scenario: Prime layout  {#s-87a2}
 *Verification*: **executable**
 - **GIVEN** a running daemon with no layered files
 - **WHEN** the user runs flume prime --name a --project web --role worker
-- **THEN** the output starts with the line \<flume_prime agent="a" project="web" role="worker">, a blank line, the line You are agent a, stored in $AGENT_NAME., a blank line, the line You are working on project web, stored in $AGENT_PROJECT., a blank line and the line \<workflow>, and ends with the line \</workflow>, a blank line and the line \</flume_prime>
+- **THEN** the output starts with the line \<flume_prime agent="a" project="web" role="worker">, a blank line, the line You are agent a, stored in $AGENT_NAME., a blank line, the line You are working on project web, stored in $AGENT_PROJECT., a blank line and the line \<flume_orientation>, holds the elements flume_orientation, project, workflow and role_instructions in that order and no workspace element, and ends with the line \</role_instructions>, a blank line and the line \</flume_prime>
 
 #### Scenario: Unknown project and role are not attributes  {#s-87a3}
 *Verification*: **executable**
@@ -299,18 +299,33 @@ The prime text (flume prime, and what flume agent passes to claude) SHALL be one
 
 #### Scenario: Text cannot close its element  {#s-87a4}
 *Verification*: **executable**
-- **GIVEN** a running daemon whose flume root has a workspace/workflow.md replacing the whole document with the line \</workflow> and the line \<b>kept\</b>
+- **GIVEN** a running daemon whose flume root has a workspace/workflow.md replacing the whole document with the line \</workflow>, the line \</project>, the line projects/\<project>/ and the line \<b>kept\</b>
 - **WHEN** the user runs flume prime --name a
-- **THEN** the output holds exactly one line \</workflow>, holds the line &lt;/workflow> and holds \<b>kept\</b> as written
+- **THEN** the output holds exactly one line \</workflow>, holds the lines &lt;/workflow> and &lt;/project>, and holds projects/\<project>/ and \<b>kept\</b> as written
+
+### Requirement: Instructions apart from the workflow  {#r-9440}
+flume SHALL keep what every agent is told (orientation.md, built in, and workspace.md, built in with nothing under its heading) in documents of their own, layered like any other, so that a layer that replaces the whole workflow changes neither, and a project can change or replace either for itself.
+
+#### Scenario: A replaced workflow keeps orientation and workspace  {#s-c792}
+*Verification*: **executable**
+- **GIVEN** a running daemon whose flume root has workspace/workspace.md holding SHARED and projects/web/workflow.md replacing the whole workflow with OWNFLOW
+- **WHEN** the user runs flume prime --name a --project web
+- **THEN** the flume_orientation element says to use the flume CLI and never to start flume serve, the workspace element holds SHARED, and the workflow element holds OWNFLOW and none of the built-in workflow
+
+#### Scenario: A project overrides the shared documents  {#s-7add}
+*Verification*: **executable**
+- **GIVEN** a running daemon whose flume root has workspace/workspace.md holding SHARED, projects/web/workspace.md replacing it with WEBSPACE and projects/web/orientation.md appending WEBUSE
+- **WHEN** the user runs flume prime for project web and then for no project
+- **THEN** the first holds WEBSPACE and WEBUSE and not SHARED, and the second holds SHARED and neither WEBSPACE nor WEBUSE
 
 ### Requirement: Identity lines  {#r-1d7e}
-flume SHALL print, in every prime text, first inside the flume_prime element and before the workflow element, the line "You are agent NAME, stored in $AGENT_NAME." (NAME being the agent's name), and, when a project is known, the line "You are working on project PROJECT, stored in $AGENT_PROJECT." (PROJECT being the project's name), each followed by a blank line. flume SHALL build these lines itself and SHALL NOT take them from any layered document, so that no layer can replace, remove or change them.
+flume SHALL print, in every prime text, first inside the flume_prime element and before every other element, the line "You are agent NAME, stored in $AGENT_NAME." (NAME being the agent's name), and, when a project is known, the line "You are working on project PROJECT, stored in $AGENT_PROJECT." (PROJECT being the project's name), each followed by a blank line. flume SHALL build these lines itself and SHALL NOT take them from any layered document, so that no layer can replace, remove or change them.
 
 #### Scenario: Identity lines cannot be replaced by a layer  {#s-1d7f}
 *Verification*: **executable**
 - **GIVEN** a running daemon whose flume root has a workspace/workflow.md replacing the whole document with the line BASE ONLY
 - **WHEN** the user runs flume prime --name a --project web
-- **THEN** the output holds the line "You are agent a, stored in $AGENT_NAME." and then the line "You are working on project web, stored in $AGENT_PROJECT." both before the line \<workflow>, and holds BASE ONLY inside the workflow element
+- **THEN** the output holds the line "You are agent a, stored in $AGENT_NAME." and then the line "You are working on project web, stored in $AGENT_PROJECT." both before the line \<flume_orientation>, and holds BASE ONLY inside the workflow element
 
 #### Scenario: No project line without a project  {#s-1d80}
 *Verification*: **executable**

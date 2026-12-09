@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Changed: flume prime gives each document its own element: flume_orientation (new orientation.md, the "Using flume" section moved out of the workflow), workspace (new workspace.md, empty until you write it), project, workflow and role_instructions, so replacing a workflow no longer drops what every agent is told. A workflow.md overlay of "## Using flume" still applies, now to orientation.md, and flume check asks you to move it (fl-apm6)
+
 ## 0.13.0 - 2026-12-08
 
 - Added: flume task list --blocked-by lists what a task blocks, task close names the open tasks it blocks and --unblock removes it from them, task list and show mark resolved blockers, and the help says blocked-by and related are not enforced (fl-ccuh)

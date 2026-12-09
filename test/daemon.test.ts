@@ -390,13 +390,15 @@ describe("daemon api", () => {
     putFlume("projects/web/roles/worker.md", "# Worker @append\n\nWEBROLE\n");
     const r = await call("GET", "/api/prime?project=web&role=worker");
     expect(r.status).toBe(200);
-    const { workflow, project, role } = r.body.parts;
+    const { orientation, workspace, project, workflow, role } = r.body.parts;
     expect(workflow).toMatch(/^# Flume workflow\n[\s\S]*## Base\n\nBASE\n\n## Web\n\nWEB\n$/);
     expect(project).toBe(
       "# Project\n\nRead that project's CLAUDE.md and follow its instructions.\n",
     );
     expect(role).toBe("# Worker\n\nROLE\n\nWEBROLE\n");
-    expect(r.body.text).toBe([workflow, project, role].join("\n"));
+    expect(orientation).toBe(readFileSync(join(SHIPPED_DIR, "orientation.md"), "utf8"));
+    expect(workspace).toBe("");
+    expect(r.body.text).toBe([orientation, project, workflow, role].join("\n"));
     expect(r.body.first_prompt).toBe(
       "Check your tickets and status, suggest next steps, and follow up.",
     );
@@ -407,7 +409,11 @@ describe("daemon api", () => {
     expect(r.status).toBe(200);
     expect(r.body.parts.workflow).toBe(readFileSync(join(SHIPPED_DIR, "workflow.md"), "utf8"));
     expect([r.body.parts.project, r.body.parts.role]).toEqual(["", ""]);
-    expect(r.body.text).toBe(r.body.parts.workflow);
+    expect(r.body.parts.orientation).toBe(
+      readFileSync(join(SHIPPED_DIR, "orientation.md"), "utf8"),
+    );
+    expect(r.body.parts.workspace).toBe("");
+    expect(r.body.text).toBe([r.body.parts.orientation, r.body.parts.workflow].join("\n"));
   });
 
   it("s-6a1d a role with no file answers 404", async () => {

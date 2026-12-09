@@ -18,7 +18,7 @@ flume-root folder (`flume` by default; `--dir .` uses the repo top) and commits 
 pushes and never starts the daemon.
 
 Inside the flume-root folder of the tasks repo live your own files: `workspace/` and
-`projects/<project>/` (workflow text, roles, guides, templates) and `roadmap.md`. Agents receive
+`projects/<project>/` (workspace and project instructions, workflow text, roles, guides, templates) and `roadmap.md`. Agents receive
 them through `flume prime`, never by reading the files. How your files change the built-in ones, and how to write a guide, is in
 `flume help layers`. A guide needs front matter (`name` and `description`); its fields are under
 "Guide front matter" in that same guide.

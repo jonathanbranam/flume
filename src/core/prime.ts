@@ -4,6 +4,8 @@ export const SEGMENT_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 /** The element names the prime and guide text use; text inside them cannot forge these. */
 const ENVELOPE = [
   "flume_prime",
+  "flume_orientation",
+  "role_instructions",
   "workflow",
   "workflow_missing",
   "server_not_running",
@@ -12,11 +14,17 @@ const ENVELOPE = [
   "guide",
   "guide_missing",
 ];
-const ENVELOPE_RE = new RegExp(`<(/?)(${ENVELOPE.join("|")})(?=[\\s>/]|$)`, "g");
+// <project> and <workspace> are common placeholders in instructions (projects/<project>/), so only
+// their closing tags are neutralized.
+const CLOSING_ONLY = ["project", "workspace"];
+const ENVELOPE_RE = new RegExp(
+  `<(?:(/?)(${ENVELOPE.join("|")})|(/)(${CLOSING_ONLY.join("|")}))(?=[\\s>/]|$)`,
+  "g",
+);
 
 /** Text for inside an element: any tag of ours in it (opening or closing) is neutralized. */
 export function xmlText(text: string): string {
-  return text.replace(ENVELOPE_RE, "&lt;$1$2");
+  return text.replace(ENVELOPE_RE, "&lt;$1$2$3$4");
 }
 
 /** A value for inside a double-quoted attribute. */

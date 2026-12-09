@@ -5,10 +5,10 @@ help usage` says what to run and when; this guide says what the files are and wh
 
 ## The layers
 
-Flume's workflow text is made of Markdown documents. Each one is read from these layers, in
+What flume tells an agent is made of Markdown documents. Each one is read from these layers, in
 order, and the later layer wins where they overlap:
 
-1. **base**: the documents flume ships with (`workflow.md`, `project.md`, `first-prompt.md`,
+1. **base**: the documents flume ships with (`orientation.md`, `workspace.md`, `project.md`, `workflow.md`, `first-prompt.md`,
    `templates/{body,design,spec,plan}.md`). You never edit these.
 2. **workspace packs**: the enabled packs in the workspace's `packs/` folder, in the order of
    `packs/packs.yaml`.
@@ -22,6 +22,37 @@ is, how to install and manage packs, and how to write one.
 A file of the same name in a higher layer is an **overlay**: it changes the document below it,
 and the result is the **layered document**. Roles (`roles/<role>.md`) and guides
 (`guides/<name>.md`) merge the same way.
+
+## What each document is for
+
+`flume prime` puts each document in its own element, in this order:
+
+| File | Element | What goes in it |
+| --- | --- | --- |
+| `orientation.md` | `flume_orientation` | how an agent uses flume (built in) |
+| `workspace.md` | `workspace` | what this workspace is and what every agent in it must know; empty until you write it |
+| `project.md` | `project` | instructions for one project (only when the agent has a project) |
+| `workflow.md` | `workflow` | how to work a task |
+| `roles/<role>.md` | `role_instructions` | instructions for one role |
+
+Keep instructions every agent needs out of `workflow.md`: replacing a workflow
+(`# Flume workflow @replace`) drops only workflow text, so `orientation.md` and `workspace.md`
+still reach that project's agents. A project can overlay `orientation.md` and `workspace.md` too,
+but that is rarely wanted. For example, `workspace/workspace.md` in the flume root:
+
+```markdown
+# Workspace
+
+Flume is an early release here: report bugs in it to the human.
+```
+
+The built-in `workspace.md` has no sections, so add yours as text under the H1, or as
+`## Name @add` sections.
+
+The `## Using flume` section was part of `workflow.md` before 0.14.0. A `workflow.md` overlay of
+it still works: flume reads that section as part of `orientation.md`. `flume check` names each
+such file until you move the section to an `orientation.md` beside it (H1 `# Using flume`, with
+any sub-headings one level up).
 
 ## Merging by heading
 
@@ -60,7 +91,7 @@ its file and line, and every guide whose front matter is bad. It needs no daemon
 ## Viewing the result
 
 ```sh
-flume prime --layers --project P --role worker   # prime's text, each section preceded by the file it came from
+flume prime --layers --project P --role worker   # prime's documents, each section preceded by the file it came from
 flume prime --first-prompt --layers              # the first prompt, the same way
 flume guide NAME --layers                        # a guide, with the file each section came from
 flume task template PART --layers                # a part's template
@@ -82,7 +113,9 @@ flume workflow install light --workspace     # the workspace's, from inside a pr
 
 The copies are yours to edit; a flume update does not change them. An existing file stops the
 install (`--force` overwrites the workflow's files). To go back to the standard workflow, remove
-the installed files.
+the installed files. A `light` or `none` copy installed by an older flume still has its own
+`## Using flume` text, which now repeats `orientation.md`; remove it from the copy or install again
+with `--force`.
 
 ## Guide front matter
 

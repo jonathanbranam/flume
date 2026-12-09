@@ -1,4 +1,4 @@
-import { layersOf } from "../core/documents.ts";
+import { bareTitle, layersOf } from "../core/documents.ts";
 import { guideLayers } from "../core/guides.ts";
 import { BrokenLayers, type Layer, mergeLayers, type Section } from "../core/layers.ts";
 import { mustPartName } from "../core/parts.ts";
@@ -6,7 +6,15 @@ import { SEGMENT_RE } from "../core/prime.ts";
 import { findRoot } from "./root.ts";
 
 /** The documents --layers can print: the name the command takes, and what it reads. */
-export type Target = "workflow" | "project" | "first-prompt" | "role" | "guide" | "template";
+export type Target =
+  | "orientation"
+  | "workspace"
+  | "project"
+  | "workflow"
+  | "first-prompt"
+  | "role"
+  | "guide"
+  | "template";
 
 export interface LayerOptions {
   project?: string;
@@ -24,6 +32,10 @@ function layersFor(
 ): { doc: string; layers: Layer[] } {
   const named = (doc: string) => ({ doc, layers: layersOf(root, project, doc) });
   switch (target) {
+    case "orientation":
+      return named("orientation.md");
+    case "workspace":
+      return named("workspace.md");
     case "workflow":
       return named("workflow.md");
     case "project":
@@ -71,7 +83,7 @@ export interface Doc {
   key: string;
   target: Target;
   arg?: string;
-  /** Left out when no layer has it (prime's project and role), not an error. */
+  /** Left out, not an error, when no layer has anything for it (as prime leaves it out). */
   optional?: boolean;
 }
 
@@ -94,8 +106,8 @@ export function showLayers(docs: Doc[], o: LayerOptions): number {
       const { doc, layers } = layersFor(root, d.target, d.arg, project);
       const r = mergeLayers(layers);
       if (r.errors.length > 0) throw new BrokenLayers(r.errors);
+      if (d.optional && (!r.doc || bareTitle(r.doc))) continue;
       if (!r.doc) {
-        if (d.optional) continue;
         process.stderr.write(`flume: no layer has ${doc}\n`);
         return 1;
       }

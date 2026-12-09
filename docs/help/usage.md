@@ -96,7 +96,8 @@ flume guide <name>                # print one
 ```
 
 `flume agent` needs `claude` on PATH (`tmux` optional). Its prime text holds the merged
-workflow, project and role documents (see below). In tmux, the LIVE column of `flume agent list`
+orientation, workspace, project, workflow and role documents, each in its own element (`flume help
+layers`). In tmux, the LIVE column of `flume agent list`
 is `yes` (running in its saved pane), `no`, or `other` (that pane is no longer the agent's). A
 launch is refused only when the agent is running in another pane; `--force` overrides.
 
@@ -118,8 +119,8 @@ These need the daemon.
 
 ## Changing the workflow
 
-Your files in the flume root (`workspace/`, `projects/<project>/`) change flume's built-in workflow text,
-heading by heading; a guide is a file in `guides/`. `flume help layers` says how the layers merge,
+Your files in the flume root (`workspace/`, `projects/<project>/`) change flume's built-in text (workflow,
+workspace and project instructions, roles), heading by heading; a guide is a file in `guides/`. `flume help layers` says how the layers merge,
 how to check and view your files, and how to write a guide. Run `flume check` after changing one.
 
 ## Packs

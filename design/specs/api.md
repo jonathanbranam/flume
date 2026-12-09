@@ -175,19 +175,19 @@ When GET /api/roadmap is requested, the daemon SHALL answer 200 with sections, a
 - **THEN** the status is 404 and the body has an error message
 
 ### Requirement: Prime text from the flume root  {#r-216d}
-When GET /api/prime is requested with the optional query parameters project and role, the daemon SHALL answer 200 with an object holding parts, an object with workflow (the merged workflow.md), project (the merged project.md, "" with no project) and role (the merged roles/ROLE.md, "" with no role), merged as the layers spec says with placeholders left as written; text, the non-empty parts in that order separated by a blank line; and first_prompt, the text under the H1 of the merged first-prompt.md. A role with no file in any layer (base, packs, workspace or project) SHALL answer 404 with the error no role ROLE. A project or role that is not one plain name (letters, digits, dots, hyphens and underscores, starting with a letter or digit) SHALL answer 400 with an error message, and a merge error in one of these documents SHALL answer 422 with an error message holding every such error's file, line and heading.
+When GET /api/prime is requested with the optional query parameters project and role, the daemon SHALL answer 200 with an object holding parts, an object with orientation (the merged orientation.md), workspace (the merged workspace.md), project (the merged project.md, "" with no project), workflow (the merged workflow.md) and role (the merged roles/ROLE.md, "" with no role), merged as the layers spec says with placeholders left as written, each "" when its document has nothing under its H1; text, the non-empty parts in that order separated by a blank line; and first_prompt, the text under the H1 of the merged first-prompt.md. A role with no file in any layer (base, packs, workspace or project) SHALL answer 404 with the error no role ROLE. A project or role that is not one plain name (letters, digits, dots, hyphens and underscores, starting with a letter or digit) SHALL answer 400 with an error message, and a merge error in one of these documents SHALL answer 422 with an error message holding every such error's file, line and heading.
 
 #### Scenario: Layers in order  {#s-1581}
 *Verification*: **executable**
 - **GIVEN** a flume root with workspace/workflow.md adding BASE, projects/web/workflow.md adding WEB, workspace/roles/worker.md holding ROLE and projects/web/roles/worker.md appending WEBROLE
 - **WHEN** GET /api/prime is requested with project web and role worker
-- **THEN** the status is 200, parts.workflow is the built-in workflow with BASE and then WEB added, parts.project is the built-in project document, parts.role holds ROLE then WEBROLE, text joins the three and first_prompt is the built-in first prompt
+- **THEN** the status is 200, parts.workflow is the built-in workflow with BASE and then WEB added, parts.project is the built-in project document, parts.role holds ROLE then WEBROLE, parts.orientation is the built-in orientation, parts.workspace is empty, text joins the non-empty parts and first_prompt is the built-in first prompt
 
 #### Scenario: Missing files are skipped  {#s-3fa0}
 *Verification*: **executable**
 - **GIVEN** a flume root with no layered files
 - **WHEN** GET /api/prime is requested with no role
-- **THEN** the status is 200, parts.workflow is the built-in workflow, parts.project and parts.role are empty and text equals parts.workflow
+- **THEN** the status is 200, parts.orientation and parts.workflow are the built-in documents, parts.workspace, parts.project and parts.role are empty and text joins the two
 
 #### Scenario: A role with no file  {#s-6a1d}
 *Verification*: **executable**

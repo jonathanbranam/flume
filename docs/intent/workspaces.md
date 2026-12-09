@@ -34,6 +34,12 @@ The projects of one workspace can be very different: a frontend, a backend, a do
 
 Why: this is why related projects are gathered in a workspace instead of forced into one way of working. A public-facing UI or API must guard against attacks that an internal nightly batch job never sees; a Java service, a Python library and a React app need different guides; a docs repository needs a different workflow from the code.
 
+## i-4e1a What every agent is told is apart from the workflow
+
+Instructions meant for every agent (how to use flume, what the workspace is, what the project asks) are documents of their own, not part of a workflow. Changing or replacing a project's workflow leaves them in place. Nothing is private: a project can override any of them.
+
+Why: a project that replaced its workflow also lost every workspace-wide line, so its agents never saw them (the human's work case, fl-apm6). The human, 2026-12-08: "I actually don't like having anything private, basically."
+
 ## i-d9d9 Agents' tools and permissions fit their project and role
 
 The agents of one workspace can work under different constraints, set by their project and role. A capability most agents are kept from can be given to the agents of the one project that needs it, and the instructions for using it are given only to those agents. A constraint can be stated in an agent's instructions (Claude Code's auto mode honours a stated "not allowed"); enforcing tool access is a possibility for later.

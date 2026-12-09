@@ -13,12 +13,7 @@ import {
   withContext,
   writeEntry,
 } from "../core/agents.ts";
-import {
-  documentText,
-  joinedText,
-  type PrimeDocuments,
-  primeDocuments,
-} from "../core/documents.ts";
+import { documentText, type PrimeDocuments, primeDocuments } from "../core/documents.ts";
 import { ownGuideNames, RESERVED_GUIDE } from "../core/guides.ts";
 import { AGENT_NAME_RE } from "../core/handover.ts";
 import { xmlBlock, xmlOpen, xmlText } from "../core/prime.ts";
@@ -226,9 +221,9 @@ interface Prime {
 
 /**
  * The prime text: one flume_prime element holding the identity lines (built here, first, outside
- * every layer) and then a workflow element (the merged workflow.md,
- * project.md and role, which the daemon builds from the built-in files and the flume-root's),
- * then the guides. With no daemon (or a refusal) the workflow element holds the base documents
+ * every layer) and then one element per document (orientation.md, workspace.md, project.md,
+ * workflow.md and the role, which the daemon builds from the built-in files and the flume-root's),
+ * then the guides. With no daemon (or a refusal) the elements hold the base documents
  * alone, followed by a server_not_running element (a workspace was found), a flume_not_set_up
  * element (none was) or a workflow_missing element (refused) saying why the rest is missing.
  * Throws when a layered file has an error.
@@ -243,7 +238,8 @@ async function primeText(name: string, project: string, role: string): Promise<P
   let docs: PrimeDocuments;
   const after: string[] = [];
   if (r?.status === 200) {
-    docs = { ...r.body.parts, first_prompt: r.body.first_prompt };
+    // A daemon older than this flume sends no orientation or workspace part.
+    docs = { orientation: "", workspace: "", ...r.body.parts, first_prompt: r.body.first_prompt };
     const guides = (r.body.guides ?? []) as { name: string; description: string }[];
     if (guides.length > 0) {
       let g = "<guides>\n<!-- Print one with: flume guide <name> -->\n";
@@ -264,14 +260,14 @@ async function primeText(name: string, project: string, role: string): Promise<P
       else after.push(xmlBlock("flume_not_set_up", {}, NOT_SET_UP));
     }
   }
-  const body = joinedText({
-    ...docs,
-    workflow: fill(docs.workflow, vars),
-    project: fill(docs.project, vars),
-  });
+  const element = (tag: string, text: string) => (text ? [xmlBlock(tag, {}, text)] : []);
   const warn = daemonMismatch();
   const parts = [
-    ...(body ? [xmlBlock("workflow", {}, body)] : []),
+    ...element("flume_orientation", fill(docs.orientation, vars)),
+    ...element("workspace", fill(docs.workspace, vars)),
+    ...element("project", fill(docs.project, vars)),
+    ...element("workflow", fill(docs.workflow, vars)),
+    ...element("role_instructions", docs.role),
     ...after,
     ...(warn ? [xmlBlock("daemon_version_mismatch", {}, warn)] : []),
   ];
@@ -488,8 +484,10 @@ export async function prime(p: {
     const docs: Doc[] = p.firstPrompt
       ? [{ key: "first_prompt", target: "first-prompt" }]
       : [
-          { key: "workflow", target: "workflow" },
+          { key: "orientation", target: "orientation", optional: true },
+          { key: "workspace", target: "workspace", optional: true },
           ...(project ? [{ key: "project", target: "project", optional: true } as Doc] : []),
+          { key: "workflow", target: "workflow" },
           ...(role ? [{ key: "role", target: "role", arg: role } as Doc] : []),
         ];
     return showLayers(docs, { project, json: p.json, keyed: !p.firstPrompt });

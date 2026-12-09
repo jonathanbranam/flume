@@ -1,6 +1,6 @@
 # Layers
 
-flume's workflow text is made of Markdown documents that are built in to flume and that the tasks repository can change, heading by heading.
+flume's instructions to agents are made of Markdown documents that are built in to flume and that the tasks repository can change, heading by heading.
 
 Terms: the base layer is the documents flume ships (each of them a base document); the workspace layer is the folder workspace of the flume root; the project layer is the folder projects/PROJECT of the flume root. Where a command finds the flume root and the workspace from any folder (the sibling project repo, the workspace folder or a subfolder of either) is the requirement "The flume root is found the same way from any folder" (r-6728) and "Every command finds the same workspace" (r-dd10) in the cli spec. An overlay is a workspace or project file that changes the same document in the layer below. A layered document is the base document with every overlay applied.
 
@@ -11,7 +11,7 @@ Assumptions (recorded on fl-mv4r): flume enforces the rules below and does not r
 ## Requirements
 
 ### Requirement: The documents and their layers  {#r-8072}
-flume SHALL have the base documents workflow.md, project.md, first-prompt.md and templates/PART.md (PART being body, design, spec or plan), and for each of these, for templates/PART.md of any other plain part name and for roles/ROLE.md and guides/NAME.md SHALL merge the files of that name that exist, in this order, each into the result of those before it: the base document, the one in the workspace layer, and the one in the project layer (when a project is known); installed packs are layers too, between those (see the packs spec), and a file only an enabled pack has is found by every command that finds files by layer. With no file in the flume root, flume SHALL use the base document word for word.
+flume SHALL have the base documents orientation.md, workspace.md, project.md, workflow.md, first-prompt.md and templates/PART.md (PART being body, design, spec or plan), and for each of these, for templates/PART.md of any other plain part name and for roles/ROLE.md and guides/NAME.md SHALL merge the files of that name that exist, in this order, each into the result of those before it: the base document, the one in the workspace layer, and the one in the project layer (when a project is known); installed packs are layers too, between those (see the packs spec), and a file only an enabled pack has is found by every command that finds files by layer. With no file in the flume root, flume SHALL use the base document word for word.
 
 #### Scenario: Base documents alone  {#s-0df4}
 *Verification*: **executable**
@@ -78,6 +78,21 @@ When a project's files override the base documents, flume SHALL show the project
 - **GIVEN** a project docs whose workflow.md replaces the whole document, and a project web whose workflow.md replaces the Guides section and adds a Review section, with its own first-prompt.md
 - **WHEN** flume prime is run for docs and for web, flume agent for web with no prompt, and flume check
 - **THEN** the docs prime holds only its own workflow text (and the project text), the web prime holds the built-in workflow with its Guides section and then its Review section, claude's prompt is the project's first prompt with {name} and {project} filled, and check passes
+
+### Requirement: An old Using flume overlay still applies  {#r-61bd}
+The built-in section Using flume moved from workflow.md to orientation.md in version 0.14.0. When a layer's workflow.md whose H1 is not tagged replace has a section Using flume, tagged append, replace, remove or not at all, and the workflow below it has no such section of its own, flume SHALL merge that section into orientation.md instead, as if the same layer's orientation.md held it (its heading as the H1, its sub-headings one level up, before that layer's own orientation.md), SHALL leave it out of the workflow, and flume check SHALL report, once for each such file, the file followed by: ## Using flume moved to orientation.md in 0.14.0; move this section there.
+
+#### Scenario: An old overlay is read as orientation  {#s-7e82}
+*Verification*: **executable**
+- **GIVEN** a workspace workflow.md that holds only the section Using flume appending FILEBUGS, and a project web whose workflow.md replaces the whole workflow
+- **WHEN** flume prime is run for web and for no project, and flume check
+- **THEN** both primes hold FILEBUGS in the flume_orientation element after the built-in text and not in the workflow element, and check names the workspace workflow.md once with the moved message and exits with code 1
+
+#### Scenario: A workflow with its own section keeps it  {#s-922b}
+*Verification*: **executable**
+- **GIVEN** a workspace workflow.md that replaces the whole workflow and has a section Using flume, and a project workflow.md appending MORE to that section
+- **WHEN** flume prime is run for the project, and flume check
+- **THEN** the workflow element holds the section and MORE, the flume_orientation element holds neither, and check passes
 
 ### Requirement: A broken layer stops the command  {#r-fe99}
 When a layered file that flume prime, flume agent, flume task template or flume guide needs has an error, flume SHALL print the errors (file, line and heading) to standard error, print nothing on standard output and exit with code 1.

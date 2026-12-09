@@ -7,7 +7,7 @@ facts are in the specs (design/specs/packs.md and the cli spec); the commands ar
 
 ## What a pack is
 
-A pack is a folder of layer files (`workflow.md`, `project.md`, `first-prompt.md`, `roles/`,
+A pack is a folder of layer files (`orientation.md`, `workspace.md`, `project.md`, `workflow.md`, `first-prompt.md`, `roles/`,
 `guides/`, `templates/`) with a `pack.yaml` at its top. A pack is a layer of its own: it is merged
 between flume's base and the layers you write, by the same rules as those layers (see `flume help
 layers`). The later layer wins where two overlap.
@@ -87,7 +87,7 @@ change a pack.
 
 A pack is a folder of plain files laid out like a layer, with no build step.
 
-1. **Lay out the folder.** Put the layer files at the top: `workflow.md`, `project.md`,
+1. **Lay out the folder.** Put the layer files at the top: `orientation.md`, `workspace.md`, `project.md`, `workflow.md`,
    `first-prompt.md`, `roles/<role>.md`, `guides/<name>.md`, `templates/<part>.md` (only the ones
    you change). Write them as flume's layer files are written (`flume help layers`): one H1, and
    headings placed by name, with the tags `@add`, `@append`, `@remove` and `@replace`.

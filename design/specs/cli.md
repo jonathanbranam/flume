@@ -947,7 +947,7 @@ When flume check is run with --json, flume SHALL print one JSON array on standar
 - **THEN** standard output is a JSON array of one object whose path names that task folder and whose message is not empty, and the exit code is 1
 
 ### Requirement: Layers print merged documents  {#r-7ebf}
-When flume prime is run with --layers (and --project P, --role R and --name N when given; else the current project, and the role of the named agent), flume SHALL print to standard output the merged workflow text, then the project's text when a project is known, then the role's text when a role is given, each as text holding the same text that flume prime holds for it with placeholders left as written, and exit with code 0, reading the files without a daemon. When flume prime is run with --first-prompt, flume SHALL print the first prompt (the text under its H1 of the merged first-prompt document) instead of the prime text, and with --layers the document marked as below. When flume guide NAME or flume task template PART is run with --layers (for the current project), flume SHALL print that merged document the same way. flume prime SHALL refuse --json without --layers.
+When flume prime is run with --layers (and --project P, --role R and --name N when given; else the current project, and the role of the named agent), flume SHALL print to standard output the merged orientation text, then the workspace's text when it has any, then the project's text when a project is known, then the workflow text, then the role's text when a role is given, each as text holding the same text that flume prime holds for it with placeholders left as written, and exit with code 0, reading the files without a daemon. When flume prime is run with --first-prompt, flume SHALL print the first prompt (the text under its H1 of the merged first-prompt document) instead of the prime text, and with --layers the document marked as below. When flume guide NAME or flume task template PART is run with --layers (for the current project), flume SHALL print that merged document the same way. flume prime SHALL refuse --json without --layers.
 
 #### Scenario: A project's override in the layers  {#s-0117}
 *Verification*: **executable**
@@ -957,9 +957,9 @@ When flume prime is run with --layers (and --project P, --role R and --name N wh
 
 #### Scenario: Guide, template and first prompt print their documents  {#s-d4a8}
 *Verification*: **executable**
-- **GIVEN** no daemon running, and a workspace role file, a workspace guide, a workspace template for body and a workspace first prompt
+- **GIVEN** no daemon running, and a workspace role file, a workspace-layer workspace.md, a workspace guide, a workspace template for body and a workspace first prompt
 - **WHEN** flume prime --layers --role NAME, flume guide NAME --layers, flume task template body --layers and flume prime --first-prompt --layers are run
-- **THEN** each prints its merged text to standard output and exits with code 0
+- **THEN** each prints its merged text to standard output and exits with code 0, and the prime one holds the orientation, workspace, workflow and role texts in that order
 
 ### Requirement: Layers mark the source of each section  {#r-7c9b}
 When flume prime, flume guide or flume task template is run with --layers, flume SHALL print before each section's heading a line of the form "<!-- from: FILES -->", where FILES names, separated by commas, the files the section's text came from, each named as the layer errors name it (for example flume/workspace/workflow.md or flume/projects/acme/workflow.md).
@@ -971,7 +971,7 @@ When flume prime, flume guide or flume task template is run with --layers, flume
 - **THEN** the line before the heading Extra names the project's workflow file, and the line before a section only the workspace file has names the workspace file, and the exit code is 0
 
 ### Requirement: Layers take --json  {#r-a44b}
-When flume guide NAME, flume task template PART or flume prime --first-prompt is run with --layers and --json, flume SHALL print one JSON object on standard output holding the document's root section, with the fields level, name, text, sources (the list of files its text came from) and children (the same shape, one per sub-section, in order), and exit with code 0. When flume prime is run with --layers and --json, flume SHALL print one JSON object with the fields workflow, project and role, each such a root section (project and role only when there is one).
+When flume guide NAME, flume task template PART or flume prime --first-prompt is run with --layers and --json, flume SHALL print one JSON object on standard output holding the document's root section, with the fields level, name, text, sources (the list of files its text came from) and children (the same shape, one per sub-section, in order), and exit with code 0. When flume prime is run with --layers and --json, flume SHALL print one JSON object with the fields orientation, workspace, project, workflow and role, each such a root section (workspace, project and role only when there is one).
 
 #### Scenario: Layers as JSON  {#s-abcd}
 *Verification*: **executable**

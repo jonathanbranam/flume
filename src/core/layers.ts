@@ -1,6 +1,6 @@
 /**
- * Merging layered Markdown documents by heading (workflow, project, first-prompt, roles,
- * guides and templates). Each layer's file merges into the result of the layers below it; whatever
+ * Merging layered Markdown documents by heading (orientation, workspace, project, workflow,
+ * first-prompt, roles, guides and templates). Each layer's file merges into the result of the layers below it; whatever
  * cannot be placed exactly is an error, never a guess.
  */
 

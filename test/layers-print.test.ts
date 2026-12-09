@@ -50,6 +50,7 @@ describe("--layers prints a merged document", () => {
   it("s-d4a8 each other target prints its document", () => {
     const d = repo({
       "workspace/roles/worker.md": "# Worker\n\nRole text.\n",
+      "workspace/workspace.md": "# Workspace\n\nSpace text.\n",
       "workspace/guides/g.md": "---\nname: g\ndescription: a guide\n---\n# G\n\nGuide text.\n",
       "workspace/templates/body.md": "# Body\n\nTemplate text.\n",
       "workspace/first-prompt.md": "# First prompt\n\nFirst text.\n",
@@ -58,7 +59,11 @@ describe("--layers prints a merged document", () => {
     const guide = flume(d, "guide", "g", "--layers");
     const template = flume(d, "task", "template", "body", "--layers");
     expect(role.status).toBe(0);
-    expect(role.stdout).toContain("Role text.");
+    const order = ["# Using flume", "Space text.", "# Flume workflow", "Role text."].map((x) =>
+      role.stdout.indexOf(x),
+    );
+    expect(order.every((i) => i >= 0)).toBe(true);
+    expect([...order].sort((x, y) => x - y)).toEqual(order);
     expect(guide.status).toBe(0);
     expect(guide.stdout).toContain("Guide text.");
     expect(template.status).toBe(0);

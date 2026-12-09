@@ -24,10 +24,10 @@ const base = {
   GIT_COMMITTER_EMAIL: "t@example.com",
   FLUME_URL: "",
 };
-/** The identity line for agent a comes first, before the workflow element and outside it. */
+/** The identity line for agent a comes first, before the first element and outside it. */
 const identityBeforeWorkflow = (out: string, name: string) => {
   const at = out.indexOf(`You are agent ${name}, stored in $AGENT_NAME.`);
-  const wf = out.indexOf("<workflow>\n");
+  const wf = out.indexOf("<flume_orientation>\n");
   return at >= 0 && wf > at && !out.slice(wf).includes("You are agent ");
 };
 
@@ -85,15 +85,47 @@ describe("prime prints the workflow", () => {
     const order = [
       "You are agent a, stored in $AGENT_NAME.",
       "You are working on project web, stored in $AGENT_PROJECT.",
-      "## Base\n\nBASE\n\n## Web\n\nWEB\n",
-      "# Project\n\nRead that project's CLAUDE.md",
-      "# Worker\n\nROLE\n\nWEBROLE\n</workflow>\n",
+      "<project>\n# Project\n\nRead that project's CLAUDE.md",
+      "## Base\n\nBASE\n\n## Web\n\nWEB\n</workflow>\n",
+      "<role_instructions>\n# Worker\n\nROLE\n\nWEBROLE\n</role_instructions>\n",
     ].map((x) => r.stdout.indexOf(x));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((x, y) => x - y)).toEqual(order);
     expect(r.stdout).not.toContain("read the .md files");
     expect(r.stdout).not.toContain("@add");
     expect(r.stdout.match(/^<workflow>$/gm)).toHaveLength(1);
+    flume(w, "serve", "stop");
+  });
+
+  it("s-c792 a replaced workflow keeps orientation and workspace", async () => {
+    const w = workspace();
+    put(w, "workspace/workspace.md", "# Workspace\n\nSHARED\n");
+    put(w, "projects/web/workflow.md", "# Flume workflow @replace\n\nOWNFLOW\n");
+    await serve(w);
+    const out = flume(w, "prime", "--name", "a", "--project", "web").stdout;
+    expect(out).toMatch(
+      /<flume_orientation>\n[^<]*Use the flume CLI[^<]*Never start `flume serve`/,
+    );
+    expect(out).toContain("<workspace>\n# Workspace\n\nSHARED\n</workspace>\n");
+    expect(out).toContain("<workflow>\n# Flume workflow\n\nOWNFLOW\n</workflow>\n");
+    expect(out).not.toContain("## Working a task");
+    flume(w, "serve", "stop");
+  });
+
+  it("s-7add a project overrides the shared documents", async () => {
+    const w = workspace();
+    put(w, "workspace/workspace.md", "# Workspace\n\nSHARED\n");
+    put(w, "projects/web/workspace.md", "# Workspace\n\nWEBSPACE\n");
+    put(w, "projects/web/orientation.md", "# Using flume @append\n\nWEBUSE\n");
+    await serve(w);
+    const web = flume(w, "prime", "--name", "a", "--project", "web").stdout;
+    expect(web).toContain("WEBSPACE");
+    expect(web).toContain("WEBUSE");
+    expect(web).not.toContain("SHARED");
+    const none = flume(w, "prime", "--name", "a").stdout;
+    expect(none).toContain("SHARED");
+    expect(none).not.toMatch(/WEBSPACE|WEBUSE/);
+    expect(flume(w, "check").status).toBe(0);
     flume(w, "serve", "stop");
   });
 
@@ -105,7 +137,7 @@ describe("prime prints the workflow", () => {
     expect(r.status).toBe(0);
     expect(identityBeforeWorkflow(r.stdout, "a")).toBe(true);
     expect(r.stdout).toContain(
-      "You are working on project web, stored in $AGENT_PROJECT.\n\n<workflow>\n",
+      "You are working on project web, stored in $AGENT_PROJECT.\n\n<flume_orientation>\n",
     );
     expect(r.stdout).toMatch(/<workflow>\n[\s\S]*BASE ONLY[\s\S]*<\/workflow>/);
     flume(w, "serve", "stop");
@@ -202,11 +234,17 @@ describe("prime layout", () => {
       r.stdout.startsWith(
         '<flume_prime agent="a" project="web" role="worker">\n\n' +
           "You are agent a, stored in $AGENT_NAME.\n\n" +
-          "You are working on project web, stored in $AGENT_PROJECT.\n\n<workflow>\n",
+          "You are working on project web, stored in $AGENT_PROJECT.\n\n<flume_orientation>\n",
       ),
     ).toBe(true);
     expect(r.stdout.endsWith("\n</flume_prime>\n")).toBe(true);
-    expect(r.stdout).toContain("</workflow>\n\n</flume_prime>\n");
+    expect(r.stdout.match(/^<[a-z_]+>$/gm)).toEqual([
+      "<flume_orientation>",
+      "<project>",
+      "<workflow>",
+      "<role_instructions>",
+    ]);
+    expect(r.stdout).toContain("</role_instructions>\n\n</flume_prime>\n");
     flume(w, "serve", "stop");
   });
 
@@ -221,12 +259,18 @@ describe("prime layout", () => {
 
   it("s-87a4 text cannot close its element", async () => {
     const w = workspace();
-    put(w, "workspace/workflow.md", "# Flume workflow @replace\n\n</workflow>\n<b>kept</b>\n");
+    put(
+      w,
+      "workspace/workflow.md",
+      "# Flume workflow @replace\n\n</workflow>\n</project>\nprojects/<project>/\n<b>kept</b>\n",
+    );
     await serve(w);
     const r = flume(w, "prime", "--name", "a");
     const lines = r.stdout.split("\n");
     expect(lines.filter((l) => l === "</workflow>")).toHaveLength(1);
     expect(lines).toContain("&lt;/workflow>");
+    expect(lines).toContain("&lt;/project>");
+    expect(lines).toContain("projects/<project>/");
     expect(lines).toContain("<b>kept</b>");
     flume(w, "serve", "stop");
   });

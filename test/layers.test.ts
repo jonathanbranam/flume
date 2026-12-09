@@ -253,7 +253,9 @@ describe("layers through the commands", () => {
     const out = w.flume("prime", "--name", "a", "--project", "web").stdout;
     const base = shipped("workflow.md").replaceAll("{name}", "a");
     const project = shipped("project.md").replaceAll("{project}", "web");
-    expect(out).toContain(`<workflow>\n${base}\n${project}</workflow>\n`);
+    expect(out).toContain(
+      `<flume_orientation>\n${shipped("orientation.md")}</flume_orientation>\n\n<project>\n${project}</project>\n\n<workflow>\n${base}</workflow>\n`,
+    );
     for (const p of ["body", "design", "spec", "plan"])
       expect(w.flume("task", "template", p).stdout).toBe(shipped(`templates/${p}.md`));
     w.flume("agent", "--name", "a");
@@ -270,7 +272,7 @@ describe("layers through the commands", () => {
     });
     const out = w.flume("prime", "--name", "a", "--project", "docs").stdout;
     expect(out).toContain(
-      `<workflow>\n# Flume workflow\n\n${DOCS.replace("{name}", "a").split("\n").slice(2).join("\n")}\n# Project\n`,
+      `<workflow>\n# Flume workflow\n\n${DOCS.replace("{name}", "a").split("\n").slice(2).join("\n")}</workflow>\n`,
     );
     expect(out).not.toContain("Working a task");
     const web = w.flume("prime", "--name", "a", "--project", "web").stdout;
@@ -346,6 +348,62 @@ describe("layers through the commands", () => {
     const r = w.flume("guide", "g", "--project", "web");
     expect(r.stdout).toBe('<guide name="g">\n# G\n\n## A\n\nBASE A\n\n## B\n\nWEB B\n</guide>\n');
     expect(w.flume("guide", "--project", "web").stdout).toBe("NAME  DESCRIPTION\ng     web\n");
+    w.flume("serve", "stop");
+  });
+});
+
+describe("an old Using flume overlay", () => {
+  const OLD = "# Flume workflow\n\n## Using flume @append\n\nFILEBUGS\n";
+  const element = (out: string, tag: string) =>
+    out.slice(out.indexOf(`<${tag}>\n`), out.indexOf(`</${tag}>\n`));
+
+  it("s-7e82 is read as orientation", async () => {
+    const w = await workspace({
+      "workspace/workflow.md": OLD,
+      "projects/web/workflow.md": "# Flume workflow @replace\n\nOWN\n",
+    });
+    for (const args of [["--project", "web"], []]) {
+      const r = w.flume("prime", "--name", "a", ...args);
+      const orientation = element(r.stdout, "flume_orientation");
+      expect(orientation).toMatch(/Use the flume CLI[\s\S]*\n\nFILEBUGS\n$/);
+      expect(element(r.stdout, "workflow")).not.toContain("FILEBUGS");
+    }
+    const check = w.flume("check");
+    expect(check.status).toBe(1);
+    expect(check.stdout + check.stderr).toContain(
+      "flume/workspace/workflow.md: ## Using flume moved to orientation.md in 0.14.0; move this section there",
+    );
+    expect((check.stdout + check.stderr).match(/moved to orientation/g)).toHaveLength(1);
+    w.flume("serve", "stop");
+  });
+
+  it("s-922b stays in a workflow that has its own section", async () => {
+    const w = await workspace({
+      "workspace/workflow.md": "# Flume workflow @replace\n\n## Using flume\n\nOWN\n",
+      "projects/web/workflow.md": "# Flume workflow\n\n## Using flume @append\n\nMORE\n",
+    });
+    const out = w.flume("prime", "--name", "a", "--project", "web").stdout;
+    expect(element(out, "workflow")).toContain("## Using flume\n\nOWN\n\nMORE\n");
+    expect(element(out, "flume_orientation")).not.toMatch(/OWN|MORE/);
+    expect(w.flume("check").status).toBe(0);
+    w.flume("serve", "stop");
+  });
+
+  it("s-7e82 moves sub-sections, replacing text and @remove too", async () => {
+    const w = await workspace({
+      "workspace/workflow.md":
+        "# Flume workflow\n\n## Using flume\n\n### Bugs @add\n\nFILEBUGS\n\n## Mine @add\n\nKEPT\n",
+      "projects/web/workflow.md": "# Flume workflow\n\n## Using flume @remove\n",
+      "projects/docs/workflow.md": "# Flume workflow\n\n## Using flume\n\nONLY\n",
+    });
+    const prime = (...args: string[]) => w.flume("prime", "--name", "a", ...args).stdout;
+    const all = prime();
+    expect(element(all, "flume_orientation")).toContain("## Bugs\n\nFILEBUGS\n");
+    expect(element(all, "workflow")).toContain("## Mine\n\nKEPT\n");
+    expect(prime("--project", "web")).not.toContain("<flume_orientation>");
+    const docs = element(prime("--project", "docs"), "flume_orientation");
+    expect(docs).toContain("# Using flume\n\nONLY\n\n## Bugs\n");
+    expect(docs).not.toContain("Use the flume CLI");
     w.flume("serve", "stop");
   });
 });
