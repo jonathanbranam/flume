@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Changed
+## 0.16.0 - 2026-12-09
 
 - Changed: an agent can claim (or assign to itself) only a task of its own registered project, or a task with no project; a task of another project is refused with exit 1 and a message to start an agent in that project (flume agent --project). An agent with no project takes only workspace tasks. --force does not bypass it; the human is never refused (fl-k52d)
 
