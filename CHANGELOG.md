@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Fixed
+## 0.18.1 - 2026-12-09
 
 - Fixed: agent liveness is live, not live or unknown: when ps cannot run (a sandbox) `agent list/show` say `unknown`, `agent remove` refuses it like a live agent (--force overrides) and `agent prune` skips it and says how many; remove and prune go through the daemon, so they work from a sandboxed session, and a filesystem error is one line, not a stack trace (fl-6wzr)
 
