@@ -291,3 +291,4 @@
 {"actor":"external:orchestrator","at":"2026-12-09T12:23:48.212972119Z","queue":"reprioritized"}
 {"actor":"agent:claim-scope","at":"2026-12-09T12:27:56.905089785Z","from":"claimed","task":"fl-k52d","to":"built"}
 {"actor":"agent:manager-1","at":"2026-12-09T12:28:11.539683282Z","from":"built","task":"fl-k52d","to":"integrated"}
+{"actor":"agent:help-topics","at":"2026-12-09T12:30:26.270992357Z","from":"claimed","task":"fl-a7xr","to":"built"}
