@@ -47,6 +47,23 @@ The four items, the gaps and the stale lines are the advisor's proposal on fl-fm
 - Present it as the best practice, not a requirement: launched there, Claude can see the whole
   workspace. Where you launch is up to the user.
 
+### One running example, with real names
+
+Every example in the help, README and docs/ uses the same made-up todo app, laid out the way
+flume recommends. Don't use "my-project", "my-workspace", "tasks", foo or bar:
+
+```
+todo-work/          the workspace folder (not a git repo; launch agents here)
+  todo-flume/       the tasks repo
+  todo-api/         a project repo
+  todo-client/      a project repo
+```
+
+- A one-repo example uses `todo-api` on its own, with its tasks under `flume/` in that repo.
+- These are example names, not rules. The docs don't tell users what to name their folders, but
+  each example shows the recommended layout.
+- Specs and tests keep their own values. This covers what people and agents read.
+
 ### Not in this ticket
 
 - `flume help <topic> --outline` and `flume help grep` (see the Discussion). The human said to
@@ -86,3 +103,17 @@ anytime we show somebody launching it or there's a discussion about how to launc
 indicate, first and foremost, that we expect them to be launched from the workspace folder. We
 shouldn't say this is required, but this is a best practice so that, if you want Claude to be able
 to see the entire workspace"
+
+On example names, the human, 2026-12-09 (to the advisor, verbatim): "We don't need to tell the
+users what to name their folder, but if we're building an example or showing example code, I think
+any examples should follow our design, our recommended names. I think we should use a real project
+name. I don't know, Fubar is a bit overused. Let's just come up with a name. I'm trying to think of
+a good name, but a real name, not the vague names "workspace" and "project" or something. Maybe
+"to do" right, so they'd have "to do-work" and then "to do-Flume", and then we'd have "front
+end" and "back end" as folders, or "to do server", "to do client", something. I don't know.
+Of course, a lot of people would for "to do API" and then "to do client", maybe. That'll just
+give people a sense of what we're talking about." (advisor: read as todo-work, todo-flume, todo-api,
+todo-client; now in Design.)
+
+The human tabled the outline and help grep ideas, 2026-12-09: "Let's table the idea for the outline
+or the grep for now."
