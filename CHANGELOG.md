@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Fixed
+## 0.20.1 - 2026-12-09
 
 - Fixed: `flume pack install <source>` with no path takes `--json` (one JSON array of path, name, version and description, as the list shows them), as every list does (fl-xty7)
 
