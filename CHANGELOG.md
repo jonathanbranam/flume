@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Changed
+## 0.14.0 - 2026-12-09
 
 - Changed: flume prime gives each document its own element: flume_orientation (new orientation.md, the "Using flume" section moved out of the workflow), workspace (new workspace.md, empty until you write it), project, workflow and role_instructions, so replacing a workflow no longer drops what every agent is told. A workflow.md overlay of "## Using flume" still applies, now to orientation.md, and flume check asks you to move it (fl-apm6)
 
