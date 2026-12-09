@@ -42,7 +42,9 @@ if set, is the daemon's address; without it flume reads the address from `.flume
 ## Roles
 
 A role is a document that says how an agent works: `roles/<role>.md` in the workspace's or a
-project's folder of the flume root (`flume help workspace`). Flume ships none, so you write them.
+project's folder of the flume root (`flume help workspace`). Flume ships two, in the built-in pack `coordinator`
+(`flume pack install --builtin coordinator`): `coordinator` (plans an epic, starts and reviews
+workers) and `worker` (claims a task and works it). Your own `roles/<role>.md` overlays a pack's.
 Launch with `flume agent --name N --role R`; `flume prime --role R` prints the text. No command
 lists the roles; look in the `roles/` folders.
 

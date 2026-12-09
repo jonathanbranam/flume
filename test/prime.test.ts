@@ -217,6 +217,22 @@ describe("prime prints the workflow", () => {
     expect(log).toContain("ROLE");
     flume(w, "serve", "stop");
   });
+
+  it("s-9bc0 the coordinator pack installs and gives the coordinator role", async () => {
+    const w = workspace();
+    const i = spawnSync("node", [bin, "pack", "install", "--builtin", "coordinator", "--force"], {
+      cwd: w.d,
+      encoding: "utf8",
+      env: { ...w.env, FLUME_BUILTIN_PACKS: "" },
+    });
+    expect(i.status).toBe(0);
+    expect(existsSync(join(w.d, "flume/workspace/packs/coordinator/roles/worker.md"))).toBe(true);
+    await serve(w);
+    const r = flume(w, "prime", "--name", "a", "--role", "coordinator");
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("<role_instructions>\n# Coordinator\n");
+    flume(w, "serve", "stop");
+  });
 });
 
 const GUIDE = (n: string, d: string, body: string) =>

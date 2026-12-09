@@ -198,3 +198,12 @@ When flume pack remove NAME [--project PROJECT | --workspace] [--force] is run i
 - **GIVEN** two installed packs
 - **WHEN** flume pack remove is run for the first with no terminal and no --force, then with --force, then again for the same name
 - **THEN** the first changes nothing and exits with code 1, the second deletes the folder and the entry, keeps the other pack and makes one commit, and the third exits with code 1
+
+### Requirement: The coordinator built-in pack  {#r-3460}
+flume SHALL ship a built-in pack named coordinator, holding the role documents coordinator and worker, so that after flume pack install --builtin coordinator is run in a workspace, flume prime --role coordinator SHALL print the coordinator role document as the role_instructions element, and flume prime --role worker SHALL print the worker role document in the same way.
+
+#### Scenario: The coordinator pack installs and gives the coordinator role  {#s-9bc0}
+*Verification*: **executable**
+- **GIVEN** a workspace made by flume init in a git repository, a running daemon, and flume's built-in packs as shipped
+- **WHEN** flume pack install --builtin coordinator --force is run, then flume prime --name a --role coordinator is run
+- **THEN** the install exits with code 0 and packs/coordinator holds the roles coordinator and worker, and the prime output holds a role_instructions element whose first line is the heading Coordinator, and exits with code 0

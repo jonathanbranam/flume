@@ -1,0 +1,2 @@
+name: coordinator
+description: A coordinator role that plans an epic, starts and reviews worker agents, and a worker role that claims a task and works it.
