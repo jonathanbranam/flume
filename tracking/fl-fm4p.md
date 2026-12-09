@@ -4,7 +4,7 @@ title = "Help check: which concepts an agent needs have no flume help topic"
 kind = "research"
 state = "pending"
 created_at = "2026-12-08T14:37:57.432Z"
-updated_at = "2026-12-08T14:43:00.088849529Z"
+updated_at = "2026-12-09T12:10:36.138771996Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "fm4p"
@@ -85,3 +85,6 @@ Filed separately: fl-7jzk (bug): an agent can't hand its own task back without -
 Questions for the human:
 1. Approve the four items as one docs ticket, or split (tasks / workspace / usage)?
 2. Which name for the repo vs the folder inside it: keep "flume root" for the folder (as the code has it) and "tasks repo" for the repository, or follow the intent ("flume root" = the repository)?
+
+### note · external:advisor · 2026-12-09T12:10:36.138Z
+human via advisor: proposal approved, 2026-12-09, with caveats (help is reference, not required reading; each topic short). Their words are on fl-a7xr, which builds it. Still open with the human: which name the intent uses for the repository and which for the folder; outline/grep ideas only to think about.

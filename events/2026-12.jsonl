@@ -280,3 +280,6 @@
 {"actor":"agent:manager-1","at":"2026-12-09T03:28:42.437118731Z","from":"built","task":"fl-apm6","to":"integrated"}
 {"actor":"agent:named-wf","at":"2026-12-09T03:35:51.680125254Z","from":"claimed","task":"fl-kpsq","to":"built"}
 {"actor":"agent:manager-1","at":"2026-12-09T03:36:06.280518556Z","from":"built","task":"fl-kpsq","to":"integrated"}
+{"actor":"human","at":"2026-12-09T12:10:16.448Z","from":"","task":"fl-a7xr","to":"pending"}
+{"actor":"human","at":"2026-12-09T12:10:30.033Z","from":"","task":"fl-k52d","to":"pending"}
+{"actor":"external:advisor","at":"2026-12-09T12:10:36.080412113Z","from":"pending","task":"fl-a7xr","to":"open"}
