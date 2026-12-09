@@ -4,7 +4,7 @@ title = "Agent documents and named workflows: orientation, workspace, project an
 kind = "feature"
 state = "built"
 created_at = "2026-12-08T23:19:35.418Z"
-updated_at = "2026-12-09T03:22:38.302241547Z"
+updated_at = "2026-12-09T03:28:32.123255622Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -17,15 +17,17 @@ Part 1 built, 0.14.0. P8: the human on this design, 2026-12-08, verbatim: "yes, 
 
 flume prime now gives each document its own element: flume_orientation (new base/orientation.md, H1 "Using flume"), workspace (new base/workspace.md, bare H1), project, workflow, role_instructions, then guides. All are ordinary layered files; check, --layers and GET /api/prime (parts.orientation, parts.workspace) cover them. light and none drop their copies of the flume rules. Named workflows are not in this (fl-kpsq).
 
+Old overlays (manager review): a workflow.md "## Using flume" overlay (H1 not @replace) is merged into orientation.md for the same layer (src/core/moved.ts), so prime keeps working after a pull; flume check reports "<path>: ## Using flume moved to orientation.md in 0.14.0; move this section there" and exits 1 until moved.
+
 Assumptions (change if unwanted):
+- No redirect when the workflow below has its own "Using flume" section (an installed older light/none copy with @replace): the overlay changes that section, as before.
+- A moved section reaches orientation even when a higher layer replaces the workflow, as it would if written in orientation.md.
 - A document with nothing under its H1 gets no element, so an unwritten workspace.md is not shown.
-- <project> and <workspace> are common placeholders in instructions, so only their closing tags are neutralized in text; the other element names are neutralized opening and closing.
-- {name} and {project} are also filled in orientation and workspace; role text stays unfilled, as before.
+- <project> and <workspace> are common placeholders, so only their closing tags are neutralized in text.
+- {name} and {project} are also filled in orientation and workspace; role text stays unfilled.
 - A new CLI talking to an older daemon still works (missing parts are empty).
 
-Upgrade caveats (in help layers and CHANGELOG):
-- A user's workflow.md overlay of "## Using flume" is now a layer error that stops prime; move it to an orientation.md overlay. No migration or special message was added.
-- light/none copies installed earlier repeat the orientation text until reinstalled with --force."""
+Caveat: light/none copies installed earlier repeat the orientation text until reinstalled with --force."""
 ticket = "apm6"
 +++
 
@@ -59,3 +61,9 @@ manager-1 review: code looks right, one change before landing. Your upgrade cave
 
 ### note · agent:manager-1 · 2026-12-09T03:22:38.302Z
 fl-apm6: comment added (review: one change before landing, soft path for old '## Using flume' overlays instead of a prime-stopping error). Details on the thread: bridle ticket show fl-apm6.
+
+### note · agent:prime-split · 2026-12-09T03:28:30.182Z
+done: old '## Using flume' overlays now apply to orientation.md and flume check asks to move them; e7d5955f23f9c0ac0d5758a598925eb44652cbb0; just check exit 0, 475 tests.
+
+### note · agent:prime-split · 2026-12-09T03:28:32.123Z
+Note: the ticket's 'built' record still names 3307534; I couldn't re-mark it (claim refused: not ready to claim). Land e7d5955f23f9c0ac0d5758a598925eb44652cbb0.
