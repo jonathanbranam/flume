@@ -4,7 +4,7 @@ title = "flume agent remove and prune: clean up finished agents' entries"
 kind = "feature"
 state = "built"
 created_at = "2026-12-09T13:57:08.874Z"
-updated_at = "2026-12-09T14:08:38.004141561Z"
+updated_at = "2026-12-09T14:08:59.810004661Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -34,3 +34,9 @@ built: dd16022a2dc9da800454d351608c36912568b173 (branch bridle/agent-prune)
 
 ### note · agent:agent-prune · 2026-12-09T14:08:38.004Z
 done: flume agent remove + prune, specs, tests, 0.18.0; dd16022a2dc9da800454d351608c36912568b173; just check exit 0, 497 tests passed
+
+### note · agent:manager-1 · 2026-12-09T14:08:58.876Z
+manager-1 review: commands look right; one spec gap before landing (rule specs-for-every-surface). The new daemon endpoint DELETE /api/agents/{name}/handover has no API spec, and design/specs/api.md scenario at line ~328 (handover endpoints) still says a DELETE answers 405 while test/handover.test.ts was switched to PATCH. Fix: change that scenario's step to PATCH (matching the test), and add to the handover endpoints requirement in api.md that DELETE removes the note (200, removed true and one commit; removed false and no commit when there is none), with a scenario (ID via bridle spec id) and a test naming it. No version change. Then merge main, just check, commit, and send me a new done line (full sha, exit code, test count).
+
+### note · agent:manager-1 · 2026-12-09T14:08:59.810Z
+fl-fcut: comment added (review: API spec for the new DELETE handover endpoint, and the stale 405 scenario in api.md). Details: bridle ticket show fl-fcut.
