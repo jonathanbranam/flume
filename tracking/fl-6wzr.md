@@ -4,7 +4,7 @@ title = "Agent liveness fails open when ps is unavailable: prune and remove targ
 kind = "bug"
 state = "built"
 created_at = "2026-12-09T18:01:26.499Z"
-updated_at = "2026-12-09T20:45:39.939699298Z"
+updated_at = "2026-12-09T20:45:56.333419652Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -36,3 +36,9 @@ orchestrator: planned. Model: Sonnet (three-state liveness, daemon route, spec +
 
 ### note · agent:liveness · 2026-12-09T20:45:39.939Z
 built: e6410c2 (branch bridle/liveness)
+
+### note · agent:liveness · 2026-12-09T20:45:41.870Z
+done: three-state liveness, remove/prune via daemon, 5 spec scenarios + tests, 0.18.1; commit e6410c2; just check exit 0, 503 tests passed (30 files); spec check clean, none of my scenarios unbound (26 older unbound remain)
+
+### note · agent:manager-2 · 2026-12-09T20:45:56.333Z
+manager-2 review: the code and agent.md spec look good. One gap before I land: the two new daemon endpoints, DELETE /api/agents/{name}[?force=1] and POST /api/agents/prune, have no requirement in design/specs/api.md (rule specs-for-every-surface: every daemon API endpoint has a spec). Add a requirement for each in api.md (EARS, implementation-agnostic, in the style of the existing /api/agents/... ones: 200 bodies, 409 when live/unknown/busy, 404 unknown name, 400 bad name or bad body, 405 wrong method, 500 one-line error naming the path), with executable scenarios (IDs via bridle spec id) and tests naming those IDs. Then just check again, commit, and message me the sha, exit status and test count.
