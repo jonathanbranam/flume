@@ -103,7 +103,7 @@ describe("headings of task files", () => {
 
   it("s-b1b9 files shipped with flume have one H1 and skip no level", () => {
     const top = fileURLToPath(new URL("..", import.meta.url));
-    for (const dir of ["base", "workflows", "packs"]) {
+    for (const dir of ["base", "packs"]) {
       const files = (readdirSync(join(top, dir), { recursive: true }) as string[]).filter((f) =>
         f.endsWith(".md"),
       );

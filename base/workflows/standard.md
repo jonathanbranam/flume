@@ -1,3 +1,8 @@
+---
+name: standard
+description: 'the full workflow: proposal, design, specs, plan and implementation'
+---
+
 # Flume workflow
 
 ## The human is in control

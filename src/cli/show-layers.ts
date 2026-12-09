@@ -3,6 +3,7 @@ import { guideLayers } from "../core/guides.ts";
 import { BrokenLayers, type Layer, mergeLayers, type Section } from "../core/layers.ts";
 import { mustPartName } from "../core/parts.ts";
 import { SEGMENT_RE } from "../core/prime.ts";
+import { chosenWorkflow, workflowDoc } from "../core/workflows.ts";
 import { findRoot } from "./root.ts";
 
 /** The documents --layers can print: the name the command takes, and what it reads. */
@@ -37,7 +38,7 @@ function layersFor(
     case "workspace":
       return named("workspace.md");
     case "workflow":
-      return named("workflow.md");
+      return named(workflowDoc(chosenWorkflow(root, project)));
     case "project":
       return named("project.md");
     case "first-prompt":

@@ -122,7 +122,7 @@ When a guide is in both the workspace layer and a project layer, flume SHALL mer
 - **THEN** the guide holds A and then B, and the list shows the project's description
 
 ### Requirement: Built-in named workflows  {#r-2ee0}
-flume SHALL have, besides its standard workflow, the built-in named workflows none and light (each a workflow.md only), each file's first heading tagged @replace so that, once installed, the layers below it are not read.
+flume SHALL have the built-in named workflows standard, light and none, available by name in every workspace with nothing copied into it; flume workflow install SHALL write light or none as a workflow.md whose first heading is tagged @replace, so that, once installed, the layers below it are not read.
 
 #### Scenario: Each installed workflow is what prime shows  {#s-322f}
 *Verification*: **executable**
@@ -146,13 +146,13 @@ When flume workflow install --list is run, in any folder and with no daemon, flu
 - **THEN** the first starts with the header line NAME, DESCRIPTION, the second prints exactly the first's output without that line, and both exit with code 0
 
 ### Requirement: Installing a built-in workflow  {#r-4433}
-When flume workflow install NAME [--project PROJECT | --workspace] is run in a workspace, flume SHALL copy the files of the built-in workflow NAME, word for word, into projects/PROJECT of the flume root, where PROJECT is the current project (cli spec) when not given, or into workspace of the flume root when there is none, commit them in the tasks repository as one commit, and print the files (with --json, one object holding workflow and files, the paths relative to the tasks repository); it SHALL NOT need or start the daemon and SHALL NOT push. When any of those files exists, flume SHALL change nothing, name it on standard error and exit with code 1, unless --force is given, in which case it SHALL overwrite the workflow's files, leaving other files as they are. With no name, an unknown name or a project that is not a plain name it SHALL change nothing and exit with code 2.
+When flume workflow install NAME [--project PROJECT | --workspace] is run in a workspace, flume SHALL write the text of the built-in workflow NAME (none or light), without its front matter and with @replace on its H1, as workflow.md into projects/PROJECT of the flume root, where PROJECT is the current project (cli spec) when not given, or into workspace of the flume root when there is none, commit them in the tasks repository as one commit, and print the files (with --json, one object holding workflow and files, the paths relative to the tasks repository); it SHALL NOT need or start the daemon and SHALL NOT push. When any of those files exists, flume SHALL change nothing, name it on standard error and exit with code 1, unless --force is given, in which case it SHALL overwrite the workflow's files, leaving other files as they are. When flume.yaml chooses a workflow other than standard for that place, flume SHALL install and also say on standard error that the installed workflow.md is not used. With no name, an unknown name or a project that is not a plain name it SHALL change nothing and exit with code 2.
 
 #### Scenario: Install light into the workspace  {#s-c080}
 *Verification*: **executable**
 - **GIVEN** a workspace set up with flume init and no daemon running
 - **WHEN** flume workflow install light is run
-- **THEN** workspace of the flume root holds workflow.md equal to the built-in file, the task repository has one new commit and nothing uncommitted
+- **THEN** workspace of the flume root holds workflow.md with the built-in text, the task repository has one new commit and nothing uncommitted
 
 #### Scenario: Install for a project  {#s-cf59}
 *Verification*: **executable**
@@ -164,7 +164,7 @@ When flume workflow install NAME [--project PROJECT | --workspace] is run in a w
 *Verification*: **executable**
 - **GIVEN** a workspace whose workspace/workflow.md of the flume root was written by the human
 - **WHEN** flume workflow install light is run, then again with --force
-- **THEN** the first exits with code 1, names workflow.md and changes nothing, and the second overwrites it with the built-in file and commits
+- **THEN** the first exits with code 1, names workflow.md and changes nothing, and the second overwrites it with the built-in text and commits
 
 #### Scenario: A name that cannot be installed  {#s-2bce}
 *Verification*: **executable**
@@ -186,3 +186,66 @@ When flume init --workflow NAME is run, flume SHALL also install the built-in wo
 - **GIVEN** a git repository, and another whose flume/workspace/workflow.md exists
 - **WHEN** flume init --workflow bogus is run in the first and flume init --workflow none in the second
 - **THEN** they exit with codes 2 and 1, no .flume folder or flume.yaml is made, and the existing file is unchanged
+
+### Requirement: A named workflow is a layered file  {#r-4e97}
+flume SHALL treat a file workflows/NAME.md of any layer, built-in ones included, as a layer of the workflow NAME, merged by the rules above; the file SHALL start with front matter holding name, equal to the file name without .md, and a description, and flume check SHALL report a file whose front matter does not.
+
+#### Scenario: A workspace changes a built-in workflow and adds its own  {#s-3ab6}
+*Verification*: **executable**
+- **GIVEN** a workspace layer with workflows/light.md appending EXTRA to a section of light, workflows/review.md with its own text, and a flume.yaml choosing light for project web and review for project docs
+- **WHEN** flume prime is run for web and for docs, and flume check
+- **THEN** web's workflow element holds light's text and EXTRA, docs holds the review text, and check passes
+
+#### Scenario: Bad front matter  {#s-9650}
+*Verification*: **executable**
+- **GIVEN** a workspace workflows/review.md whose front matter name is other, and flume.yaml choosing review
+- **WHEN** flume check and flume prime are run
+- **THEN** both exit with code 1 naming the file and the name
+
+### Requirement: flume.yaml chooses the workflow  {#r-13ce}
+flume SHALL read from flume.yaml the key workflows of the workspace and the key workflows of each project of projects, each holding lists of workflow names under the key default; a project's key replaces the workspace's for that key. The workflow element of flume prime (also with --layers) SHALL hold the workflow named first in the default list that applies, or standard when none is configured.
+
+#### Scenario: A project primes with light  {#s-3343}
+*Verification*: **executable**
+- **GIVEN** a workspace with orientation and workspace text, and a flume.yaml whose project web has workflows default light
+- **WHEN** flume prime is run for web and for no project
+- **THEN** web's workflow element holds light's text and none of standard's, both primes hold the orientation and workspace text, and the other holds standard's text
+
+#### Scenario: The workspace's choice, replaced by a project  {#s-a0b4}
+*Verification*: **executable**
+- **GIVEN** a flume.yaml choosing none for the workspace and standard then light for project web
+- **WHEN** flume prime is run for no project and for web
+- **THEN** the first holds none's text and the second standard's
+
+### Requirement: workflow.md belongs to the standard workflow  {#r-03df}
+flume SHALL merge each layer's workflow.md into the standard workflow, before that layer's workflows/standard.md, and into no other workflow.
+
+#### Scenario: Existing overlays with and without a choice  {#s-1be5}
+*Verification*: **executable**
+- **GIVEN** a workspace workflow.md that replaces the whole workflow with OLDTEXT, and a project workflows/standard.md appending NEWTEXT to it
+- **WHEN** flume prime is run for the project with no choice configured, then with light chosen
+- **THEN** the first workflow element holds OLDTEXT and NEWTEXT, and the second light's text and neither
+
+### Requirement: A bad choice is reported  {#r-e91c}
+When a name in a workflows list of flume.yaml is not a workflow of that workspace or project, or the entry is not lists under known keys, flume check SHALL report flume.yaml with the entry; when this applies to the entry's default (an unknown first name, or an unreadable entry), flume prime SHALL print it on standard error, print nothing on standard output and exit with code 1.
+
+#### Scenario: Check flags an unknown name  {#s-34e2}
+*Verification*: **executable**
+- **GIVEN** a flume.yaml whose workspace default is standard then bogus, and whose project web has the default nothing
+- **WHEN** flume check is run, then flume prime for no project and for web
+- **THEN** check exits with code 1 naming bogus and nothing, the first prime succeeds, and the second exits with code 1 naming nothing and prints nothing else
+
+#### Scenario: A malformed entry  {#s-50ee}
+*Verification*: **executable**
+- **GIVEN** a flume.yaml whose workflows default is a single name, not a list
+- **WHEN** flume check and flume prime are run
+- **THEN** both exit with code 1 and name flume.yaml and workflows.default
+
+### Requirement: Showing the workflows  {#r-4fa0}
+When flume workflow (or flume workflow show) is run in a workspace, with or without the daemon, flume SHALL print for the current project (cli spec) a list (cli spec, r-cafd) with the columns NAME, CHOICE and DESCRIPTION of every available workflow, CHOICE being default for the first name of the default list, listed for its other names and empty otherwise; with --json it SHALL print one object holding project (null for the workspace), workflows (the lists that apply) and available (name and description of each).
+
+#### Scenario: The choice and the available workflows  {#s-4d4c}
+*Verification*: **executable**
+- **GIVEN** a workspace with its own workflows/review.md and a flume.yaml choosing light then review for project web
+- **WHEN** flume workflow --project web, the same with --json, and flume workflow with no project are run
+- **THEN** web marks light default and review listed, the JSON names project web, that default list and standard, light, none and review as available, and the last marks standard default

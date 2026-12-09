@@ -88,7 +88,7 @@ change a pack.
 A pack is a folder of plain files laid out like a layer, with no build step.
 
 1. **Lay out the folder.** Put the layer files at the top: `orientation.md`, `workspace.md`, `project.md`, `workflow.md`,
-   `first-prompt.md`, `roles/<role>.md`, `guides/<name>.md`, `templates/<part>.md` (only the ones
+   `first-prompt.md`, `roles/<role>.md`, `guides/<name>.md`, `templates/<part>.md`, `workflows/<name>.md` (only the ones
    you change). Write them as flume's layer files are written (`flume help layers`): one H1, and
    headings placed by name, with the tags `@add`, `@append`, `@remove` and `@replace`.
 2. **Write `pack.yaml`** with `name` (the pack's name, a plain name) and `description`, and

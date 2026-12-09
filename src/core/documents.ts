@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseGuide } from "./guides.ts";
 import {
   BrokenLayers,
   type Layer,
@@ -13,6 +14,7 @@ import { flumeRoot, rel } from "./layout.ts";
 import { splitMoved } from "./moved.ts";
 import { chainFolders, ownLayerFolders } from "./packs.ts";
 import { SEGMENT_RE } from "./prime.ts";
+import { chosenWorkflow, STANDARD, workflowDoc } from "./workflows.ts";
 
 /** The base layer: the documents flume ships, read at run time. */
 export const SHIPPED_DIR = fileURLToPath(new URL("../../base", import.meta.url));
@@ -25,7 +27,7 @@ export function plainName(what: string, v: string): void {
 }
 
 /**
- * The existing files of the document `doc` (such as workflow.md or roles/worker.md), lowest layer
+ * The existing files of the document `doc` (such as project.md or roles/worker.md), lowest layer
  * first: base, workspace packs, workspace (workspace/), project packs, project (projects/PROJECT/). With
  * no root, base only.
  */
@@ -43,36 +45,64 @@ export function documentFiles(
   return all.filter((f) => existsSync(f.path));
 }
 
+const readLayer = (f: { path: string; file: string }): Layer => ({
+  file: f.file,
+  text: readFileSync(f.path, "utf8"),
+});
+
 const readLayers = (root: string | undefined, project: string, doc: string): Layer[] =>
-  documentFiles(root, project, doc).map((f) => ({
-    file: f.file,
-    text: readFileSync(f.path, "utf8"),
-  }));
+  documentFiles(root, project, doc).map(readLayer);
+
+/** A workflows/NAME.md as a layer: its front matter checked and taken off. */
+function workflowLayer(name: string, f: { path: string; file: string }): Layer {
+  const r = parseGuide(name, readFileSync(f.path, "utf8"));
+  if (!r.ok) return { file: f.file, text: "", error: r.error };
+  return { file: f.file, text: r.guide.body, lineOffset: r.offset };
+}
 
 /**
- * The layers of a document as they are merged: those of workflow.md and orientation.md with any
- * old "## Using flume" overlay moved from the first to the second (moved.ts).
+ * The layers of the workflow `name`, lowest first. The standard workflow also reads each folder's
+ * workflow.md, just before the folder's workflows/standard.md.
+ */
+function workflowLayers(root: string | undefined, project: string, name: string): Layer[] {
+  const doc = workflowDoc(name);
+  const files = documentFiles(root, project, doc);
+  if (name !== STANDARD || root === undefined) return files.map((f) => workflowLayer(name, f));
+
+  const old = documentFiles(root, project, "workflow.md");
+  const split = splitMoved(old.map(readLayer));
+  const out = files
+    .filter((f) => f.path === join(SHIPPED_DIR, doc))
+    .map((f) => workflowLayer(name, f));
+  for (const folder of chainFolders(root, project)) {
+    const dir = join(flumeRoot(root), folder);
+    const workflow = split[old.findIndex((f) => f.path === join(dir, "workflow.md"))]?.workflow;
+    if (workflow) out.push(workflow);
+    out.push(...files.filter((f) => f.path === join(dir, doc)).map((f) => workflowLayer(name, f)));
+  }
+  return out;
+}
+
+/**
+ * The layers of a document as they are merged: a workflow's as above, and orientation.md's with
+ * any old "## Using flume" overlay moved to it from workflow.md (moved.ts).
  */
 export function layersOf(root: string | undefined, project: string, doc: string): Layer[] {
-  if (doc === "workflow.md")
-    return splitMoved(readLayers(root, project, doc)).flatMap((s) => s.workflow ?? []);
+  const workflow = /^workflows\/(.+)\.md$/.exec(doc);
+  if (workflow) return workflowLayers(root, project, workflow[1] as string);
   if (doc !== "orientation.md" || root === undefined) return readLayers(root, project, doc);
 
   const files = documentFiles(root, project, doc);
   const workflows = documentFiles(root, project, "workflow.md");
   const split = splitMoved(readLayers(root, project, "workflow.md"));
-  const read = (f: { path: string; file: string }): Layer => ({
-    file: f.file,
-    text: readFileSync(f.path, "utf8"),
-  });
-  let out = files.filter((f) => f.path === join(SHIPPED_DIR, doc)).map(read);
+  let out = files.filter((f) => f.path === join(SHIPPED_DIR, doc)).map(readLayer);
   // Folder by folder, a moved section first, so the folder's own orientation.md wins.
   for (const folder of chainFolders(root, project)) {
     const dir = join(flumeRoot(root), folder);
     const s = split[workflows.findIndex((f) => f.path === join(dir, "workflow.md"))];
     if (s?.removes) out = [{ file: s.moved?.file as string, text: "# Using flume\n" }];
     else if (s?.moved) out.push(s.moved);
-    out.push(...files.filter((f) => f.path === join(dir, doc)).map(read));
+    out.push(...files.filter((f) => f.path === join(dir, doc)).map(readLayer));
   }
   return out;
 }
@@ -108,7 +138,7 @@ export interface PrimeDocuments {
   workspace: string;
   /** project.md, merged; "" with no project. */
   project: string;
-  /** workflow.md, merged. */
+  /** The workflow flume.yaml chooses, merged. */
   workflow: string;
   /** roles/ROLE.md, merged; "" with no role or no file. */
   role: string;
@@ -140,12 +170,13 @@ export function primeDocuments(
     const d = merged(doc);
     return d && !bareTitle(d) ? renderSection(d) : "";
   };
+  const chosen = root === undefined ? STANDARD : chosenWorkflow(root, project);
   const first = merged("first-prompt.md");
   const out = {
     orientation: text("orientation.md"),
     workspace: text("workspace.md"),
     project: project ? text("project.md") : "",
-    workflow: text("workflow.md"),
+    workflow: text(workflowDoc(chosen)),
     role: role ? text(`roles/${role}.md`) : "",
     first_prompt: first ? sectionBody(first).replace(/\n+$/, "") : "",
   };
@@ -185,7 +216,12 @@ export function layeredDocs(root: string): { project: string; doc: string; folde
         listFiles(join(dir, sub))
           .filter((f) => f.endsWith(".md") && SEGMENT_RE.test(f))
           .map((f) => `${sub}/${f}`);
-      const docs = [...TOP, ...inFolder("roles"), ...inFolder("templates")];
+      const docs = [
+        ...TOP,
+        ...inFolder("roles"),
+        ...inFolder("templates"),
+        ...inFolder("workflows"),
+      ];
       for (const doc of docs) if (existsSync(join(dir, doc))) out.push({ project, doc, folder });
     }
   return out;
@@ -197,7 +233,7 @@ export function checkDocuments(root: string): { file: string; errors: BrokenLaye
     // Report each file's own errors only: lower files are checked in their own turn.
     const file = rel(root, folder, doc);
     // A workflow.md may hold a section that is merged into orientation.md.
-    const docs = doc === "workflow.md" ? [doc, "orientation.md"] : [doc];
+    const docs = doc === "workflow.md" ? [workflowDoc(STANDARD), "orientation.md"] : [doc];
     const errors = docs.flatMap((d) => mergeLayers(layersOf(root, project, d)).errors);
     return { file, errors: errors.filter((e) => e.file === file) };
   });

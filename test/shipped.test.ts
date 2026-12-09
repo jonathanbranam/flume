@@ -42,8 +42,11 @@ const flume = (cwd: string, ...args: string[]) =>
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", args, { cwd, encoding: "utf8", env }).trim();
 const count = (repo: string) => git(repo, "rev-list", "--count", "HEAD");
-const shipped = (file: string) =>
-  readFileSync(new URL(`../workflows/${file}`, import.meta.url), "utf8");
+/** What install writes: the built-in text without front matter, its H1 tagged @replace. */
+const shipped = (name: string) =>
+  readFileSync(new URL(`../base/workflows/${name}.md`, import.meta.url), "utf8")
+    .replace(/^---\n[\s\S]*?\n---\n\n/, "")
+    .replace(/^# Flume workflow$/m, "# Flume workflow @replace");
 const read = (repo: string, file: string) => readFileSync(join(repo, "flume", file), "utf8");
 const there = (repo: string, file: string) => existsSync(join(repo, "flume", file));
 
@@ -117,7 +120,7 @@ describe("shipped workflows", () => {
     const repo = project();
     const before = Number(count(repo));
     expect(flume(repo, "workflow", "install", "light").status).toBe(0);
-    expect(read(repo, "workspace/workflow.md")).toBe(shipped("light/workflow.md"));
+    expect(read(repo, "workspace/workflow.md")).toBe(shipped("light"));
     expect(Number(count(repo))).toBe(before + 1);
     expect(git(repo, "status", "--porcelain")).toBe("");
   });
@@ -130,7 +133,7 @@ describe("shipped workflows", () => {
       workflow: "none",
       files: ["flume/projects/web/workflow.md"],
     });
-    expect(read(repo, "projects/web/workflow.md")).toBe(shipped("none/workflow.md"));
+    expect(read(repo, "projects/web/workflow.md")).toBe(shipped("none"));
     expect(there(repo, "workspace/workflow.md")).toBe(false);
   });
 
@@ -147,7 +150,7 @@ describe("shipped workflows", () => {
     expect(read(repo, "workspace/workflow.md")).toBe("# Flume workflow\n");
     expect(Number(count(repo))).toBe(before);
     expect(flume(repo, "workflow", "install", "light", "--force").status).toBe(0);
-    expect(read(repo, "workspace/workflow.md")).toBe(shipped("light/workflow.md"));
+    expect(read(repo, "workspace/workflow.md")).toBe(shipped("light"));
     expect(Number(count(repo))).toBe(before + 1);
   });
 
@@ -163,7 +166,7 @@ describe("shipped workflows", () => {
   it("s-637a init installs a workflow", () => {
     const repo = repository();
     expect(flume(repo, "init", "--workflow", "light").status).toBe(0);
-    expect(read(repo, "workspace/workflow.md")).toBe(shipped("light/workflow.md"));
+    expect(read(repo, "workspace/workflow.md")).toBe(shipped("light"));
     expect(git(repo, "status", "--porcelain")).toBe("");
   });
 

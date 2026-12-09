@@ -2,17 +2,22 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { Command, type CommandUnknownOpts } from "@commander-js/extra-typings";
 import {
+  chosenWorkflow,
+  configuredWorkflows,
   flumeRoot,
   isShippedWorkflow,
+  listWorkflows,
   rel,
   SEGMENT_RE,
-  SHIPPED_WORKFLOWS,
+  STANDARD,
   shippedFiles,
+  shippedWorkflows,
 } from "../core/index.ts";
 import { commitPaths, hasChanges } from "../daemon/index.ts";
 import { act, Usage } from "./program.ts";
 import { locate } from "./project.ts";
 import { currentProject, defaultHelp, WORKSPACE_OPTION } from "./project-scope.ts";
+import { findRoot } from "./root.ts";
 import { printTable } from "./table.ts";
 
 const err = (s: string) => process.stderr.write(`${s}\n`);
@@ -21,7 +26,9 @@ const out = (s: string) => process.stdout.write(`${s}\n`);
 /** Refuse a name that is not a built-in workflow (exit 2). */
 export function checkWorkflowName(name: string): void {
   if (!isShippedWorkflow(name)) {
-    const names = SHIPPED_WORKFLOWS.map((w) => w.name).join(", ");
+    const names = shippedWorkflows()
+      .map((w) => w.name)
+      .join(", ");
     throw new Usage(`no built-in workflow '${name}'; the built-in workflows are ${names}`);
   }
 }
@@ -78,11 +85,12 @@ function install(cwd: string, name: string | undefined, o: InstallOptions): numb
   if (o.list) {
     if (name !== undefined || o.project !== undefined || o.workspace || o.force)
       throw new Usage("--list takes no name, --project, --workspace or --force");
-    if (o.json) out(JSON.stringify(SHIPPED_WORKFLOWS));
+    const shipped = shippedWorkflows();
+    if (o.json) out(JSON.stringify(shipped));
     else
       printTable(
         ["NAME", "DESCRIPTION"],
-        SHIPPED_WORKFLOWS.map((w) => [w.name, w.description]),
+        shipped.map((w) => [w.name, w.description]),
         o.header,
       );
     return 0;
@@ -105,14 +113,79 @@ function install(cwd: string, name: string | undefined, o: InstallOptions): numb
     return 1;
   }
   if (!files) return 1;
+  noteUnused(loc.taskRoot, project ?? "");
   if (o.json) out(JSON.stringify({ workflow: name, files }));
   else for (const f of files) out(`installed ${f}`);
   return 0;
 }
 
+/** An installed workflow.md replaces the standard workflow: say so when another one is chosen. */
+function noteUnused(taskRoot: string, project: string): void {
+  let chosen: string;
+  try {
+    chosen = chosenWorkflow(taskRoot, project);
+  } catch {
+    return; // flume check reports a bad choice.
+  }
+  if (chosen !== STANDARD)
+    err(
+      `flume: note: flume.yaml chooses the workflow ${chosen}, so the installed workflow.md is not used`,
+    );
+}
+
+interface ShowOptions {
+  project?: string;
+  json?: boolean;
+  header?: boolean;
+}
+
+/** `flume workflow`: the workflows flume.yaml chooses and those there are to choose. */
+function show(cwd: string, o: ShowOptions): number {
+  const project = currentProject(cwd, o);
+  try {
+    const root = findRoot(cwd);
+    const configured = configuredWorkflows(root, project);
+    const available = listWorkflows(root, project);
+    if (o.json) {
+      out(JSON.stringify({ project: project || null, workflows: configured, available }));
+      return 0;
+    }
+    const list = configured.default;
+    const unknown = list
+      .filter((n) => !available.some((w) => w.name === n))
+      .map((name) => ({ name, description: "no such workflow (see flume check)" }));
+    const choice = (n: string) => (n === list[0] ? "default" : list.includes(n) ? "listed" : "");
+    printTable(
+      ["NAME", "CHOICE", "DESCRIPTION"],
+      [...available, ...unknown].map((w) => [w.name, choice(w.name), w.description]),
+      o.header,
+    );
+    return 0;
+  } catch (e) {
+    err(`flume: ${(e as Error).message}`);
+    return 1;
+  }
+}
+
 /** The `flume workflow` command. */
 export function workflowCommand(): CommandUnknownOpts {
-  const group = new Command("workflow").description("install a built-in workflow");
+  const group = new Command("workflow").description(
+    "the workflows agents can follow, and which are chosen",
+  );
+  group
+    .command("show", { isDefault: true })
+    .description("print the chosen and the available workflows (flume workflow does the same)")
+    .option("--project <project>", "this project's choice, from any folder")
+    .addHelpText("after", defaultHelp())
+    .addHelpText(
+      "after",
+      "\nflume.yaml chooses, for the workspace (workflows) or a project (projects.NAME.workflows):\n  workflows: { default: [standard, light] }   # the first is the default\nflume help layers says how to write a workflow.",
+    )
+    .option("--no-header", "print the rows without the header row")
+    .option("--json", "print JSON")
+    .action(function (o) {
+      return act(this, () => show(process.cwd(), o));
+    });
   group
     .command("install")
     .description("copy a built-in workflow into the tasks repo and commit it")

@@ -270,15 +270,18 @@ export async function install(
       );
     log(`pack ${meta.name}${meta.version ? ` ${meta.version}` : ""}: ${meta.description}`);
     for (const f of files(dir)) out(`  ${f}`);
-    const wfFile = join(dir, "workflow.md");
-    const replaces = existsSync(wfFile) && /^# .*@replace/m.test(readFileSync(wfFile, "utf8"));
-    if (replaces)
-      log("its workflow.md replaces the whole workflow (H1 tagged @replace) when enabled");
+    // Both files are overlays of the standard workflow.
+    const replacing = ["workflow.md", "workflows/standard.md"].find((f) => {
+      const file = join(dir, f);
+      return existsSync(file) && /^# .*@replace/m.test(readFileSync(file, "utf8"));
+    });
+    if (replacing)
+      log(`its ${replacing} replaces the whole workflow (H1 tagged @replace) when enabled`);
     if (there) log(`it replaces the installed folder of '${meta.name}'`);
     else log(`it is added at the end of packs.yaml of the ${layer}, enabled`);
     const why = [
       ...(there ? [`'${meta.name}' is already installed from the same source`] : []),
-      ...(replaces ? ["its workflow.md replaces the whole workflow"] : []),
+      ...(replacing ? [`its ${replacing} replaces the whole workflow`] : []),
     ];
     if (why.length > 0 && !(await confirm(why.join(" and "), force))) {
       log("cancelled, nothing changed");

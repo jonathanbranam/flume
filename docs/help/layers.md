@@ -9,7 +9,7 @@ What flume tells an agent is made of Markdown documents. Each one is read from t
 order, and the later layer wins where they overlap:
 
 1. **base**: the documents flume ships with (`orientation.md`, `workspace.md`, `project.md`, `workflow.md`, `first-prompt.md`,
-   `templates/{body,design,spec,plan}.md`). You never edit these.
+   `templates/{body,design,spec,plan}.md`, `workflows/{standard,light,none}.md`). You never edit these.
 2. **workspace packs**: the enabled packs in the workspace's `packs/` folder, in the order of
    `packs/packs.yaml`.
 3. **workspace**: `workspace/` in the flume root (the `flume/` folder of the tasks repo by default).
@@ -32,7 +32,7 @@ and the result is the **layered document**. Roles (`roles/<role>.md`) and guides
 | `orientation.md` | `flume_orientation` | how an agent uses flume (built in) |
 | `workspace.md` | `workspace` | what this workspace is and what every agent in it must know; empty until you write it |
 | `project.md` | `project` | instructions for one project (only when the agent has a project) |
-| `workflow.md` | `workflow` | how to work a task |
+| `workflows/<name>.md` (and `workflow.md`) | `workflow` | how to work a task: the chosen workflow ("Workflows" below) |
 | `roles/<role>.md` | `role_instructions` | instructions for one role |
 
 Keep instructions every agent needs out of `workflow.md`: replacing a workflow
@@ -101,9 +101,64 @@ flume guide NAME                                 # a guide as an agent would get
 
 `--layers` reads the files, so it needs no daemon. A layer error prints its file, line and heading and exits 1.
 
-## Built-in workflows
+## Workflows
 
-Flume also has built-in whole workflows to use instead of its standard one, for repos that need less:
+A workspace can hold several workflows, and `flume.yaml` says which one agents follow. Flume ships
+three, usable by name everywhere with nothing copied: `standard` (the default), `light` and `none`.
+
+```sh
+flume workflow                    # the chosen and the available workflows (--json too)
+flume workflow --project web      # another project's
+```
+
+### Choosing
+
+In `flume.yaml` (top of the tasks repo), for the workspace and, if it differs, for a project:
+
+```yaml
+dir: flume
+workflows:
+  default: [standard, light]     # the first is the default, which flume prime gives
+projects:
+  web:
+    url: git@example.com:web.git
+    workflows:
+      default: [light]           # replaces the workspace's default list for web
+```
+
+With no `workflows` anywhere, agents get `standard`. Commit `flume.yaml` yourself and run
+`flume check`: it reports a name that is no workflow. `flume prime` stops with a message when the
+default it needs is such a name.
+
+### Changing a workflow or writing one
+
+A workflow is `workflows/<name>.md` in any layer (a pack, `workspace/` or `projects/<project>/`),
+layered by name like any document. Every such file starts with front matter holding `name` (equal
+to the file name) and `description`:
+
+```markdown
+---
+name: light
+description: a task for each code change, then a review
+---
+
+# Flume workflow
+
+## Working a task @append
+
+Ask the human to review the change before you close the task.
+```
+
+The built-in workflows all have the H1 `# Flume workflow`. A new name (say `review.md`) is a new
+workflow with whatever H1 you give it.
+
+A `workflow.md` in a layer is an overlay of `standard` only (read before that layer's
+`workflows/standard.md`). It has no effect on a project that chooses another workflow.
+
+### Copying a built-in workflow
+
+`flume workflow install` copies `light` or `none` as a `workflow.md` that replaces `standard`,
+for you to edit; choosing by name in `flume.yaml` needs no copy.
 
 ```sh
 flume workflow install --list     # none, light (--json too)

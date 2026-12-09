@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Added: named workflows: flume ships standard, light and none by name, a workflows/NAME.md in any layer changes or adds one, and workflows: { default: [...] } in flume.yaml (workspace, or per project) chooses what flume prime gives; flume workflow shows the choice and flume check flags unknown names. With nothing configured, and for existing workflow.md files, nothing changes (fl-kpsq)
+
 ## 0.14.0 - 2026-12-09
 
 - Changed: flume prime gives each document its own element: flume_orientation (new orientation.md, the "Using flume" section moved out of the workflow), workspace (new workspace.md, empty until you write it), project, workflow and role_instructions, so replacing a workflow no longer drops what every agent is told. A workflow.md overlay of "## Using flume" still applies, now to orientation.md, and flume check asks you to move it (fl-apm6)

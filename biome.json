@@ -8,7 +8,8 @@
       "!.bridle",
       "!docs",
       "!design",
-      "!packs"
+      "!packs",
+      "!base/workflows"
     ]
   }
 }

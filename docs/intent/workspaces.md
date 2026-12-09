@@ -40,6 +40,12 @@ Instructions meant for every agent (how to use flume, what the workspace is, wha
 
 Why: a project that replaced its workflow also lost every workspace-wide line, so its agents never saw them (the human's work case, fl-apm6). The human, 2026-12-08: "I actually don't like having anything private, basically."
 
+## i-6c44 Choosing a workflow is apart from writing one
+
+A workspace holds several named workflows. Which of them a project follows is configuration, kept separate from the workflow files: a list of names, the first the default, set for the workspace and replaceable by a project.
+
+Why: a project can follow a different workflow without redefining or overlaying one. The human, 2026-12-08: "the workflow defaults have to be in a config that lives separate from the workflow"; and, approving the design (fl-apm6): "yes, build it".
+
 ## i-d9d9 Agents' tools and permissions fit their project and role
 
 The agents of one workspace can work under different constraints, set by their project and role. A capability most agents are kept from can be given to the agents of the one project that needs it, and the instructions for using it are given only to those agents. A constraint can be stated in an agent's instructions (Claude Code's auto mode honours a stated "not allowed"); enforcing tool access is a possibility for later.

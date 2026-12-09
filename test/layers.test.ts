@@ -227,7 +227,9 @@ async function workspace(files: Record<string, string>) {
   return { d, flume };
 }
 
-const shipped = (name: string) => readFileSync(join(SHIPPED_DIR, name), "utf8");
+/** A shipped file as prime gives it: a workflow's front matter is not part of it. */
+const shipped = (name: string) =>
+  readFileSync(join(SHIPPED_DIR, name), "utf8").replace(/^---\n[\s\S]*?\n---\n\n/, "");
 
 const DOCS = `# Flume workflow @replace
 
@@ -251,7 +253,7 @@ describe("layers through the commands", () => {
   it("s-0df4 shipped documents alone come out word for word", async () => {
     const w = await workspace({});
     const out = w.flume("prime", "--name", "a", "--project", "web").stdout;
-    const base = shipped("workflow.md").replaceAll("{name}", "a");
+    const base = shipped("workflows/standard.md").replaceAll("{name}", "a");
     const project = shipped("project.md").replaceAll("{project}", "web");
     expect(out).toContain(
       `<flume_orientation>\n${shipped("orientation.md")}</flume_orientation>\n\n<project>\n${project}</project>\n\n<workflow>\n${base}</workflow>\n`,

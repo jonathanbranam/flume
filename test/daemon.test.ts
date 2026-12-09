@@ -407,7 +407,8 @@ describe("daemon api", () => {
   it("s-3fa0 prime with no files in the flume root", async () => {
     const r = await call("GET", "/api/prime");
     expect(r.status).toBe(200);
-    expect(r.body.parts.workflow).toBe(readFileSync(join(SHIPPED_DIR, "workflow.md"), "utf8"));
+    const standard = readFileSync(join(SHIPPED_DIR, "workflows", "standard.md"), "utf8");
+    expect(r.body.parts.workflow).toBe(standard.slice(standard.indexOf("# Flume workflow")));
     expect([r.body.parts.project, r.body.parts.role]).toEqual(["", ""]);
     expect(r.body.parts.orientation).toBe(
       readFileSync(join(SHIPPED_DIR, "orientation.md"), "utf8"),

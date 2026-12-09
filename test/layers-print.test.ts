@@ -78,7 +78,7 @@ describe("--layers prints a merged document", () => {
     const r = flume(d, "prime", "--layers", "--project", "acme");
     expect(r.status).toBe(0);
     expect(r.stdout).toContain("<!-- from: flume/projects/acme/workflow.md -->\n## Extra");
-    expect(r.stdout).toContain("<!-- from: flume's own base/workflow.md -->");
+    expect(r.stdout).toContain("<!-- from: flume's own base/workflows/standard.md -->");
   });
 
   it("s-abcd layers as JSON with each section's sources", () => {

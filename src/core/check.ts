@@ -14,6 +14,7 @@ import { checkRoadmap } from "./roadmap.ts";
 import { SLUG_MAX, SLUG_PATTERN } from "./slug.ts";
 import { listTaskFiles, OLD_LAYOUT, RESOLUTIONS, type TaskEntry } from "./store.ts";
 import { fields, KINDS, parseTaskYaml } from "./taskfile.ts";
+import { checkWorkflowChoices } from "./workflows.ts";
 
 export interface Problem {
   path: string;
@@ -177,6 +178,7 @@ export function checkProject(root: string, { headings = true } = {}): Problem[] 
     }
   }
   problems.push(...checkProjects(root));
+  problems.push(...checkWorkflowChoices(root));
   problems.push(...checkRoadmap(root));
   for (const project of ["", ...projectNames(root)])
     problems.push(...checkLayerPacks(root, project));

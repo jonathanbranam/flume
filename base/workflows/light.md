@@ -1,4 +1,9 @@
-# Flume workflow @replace
+---
+name: light
+description: a task for each code change, with hardly any steps
+---
+
+# Flume workflow
 
 ## Working a task
 

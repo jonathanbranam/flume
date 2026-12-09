@@ -60,7 +60,7 @@ Whether a blocked task may be started is the workflow's choice.
 
 In a project's folder (its repo in the workspace, a folder in it, or a git worktree of it) every
 command works on that project: `prime`, `guide`, `task new`, `task list`, `task template`, `pack`,
-`workflow install`, `agent` (launch) and `agent list`. Elsewhere in the workspace a flume agent
+`workflow`, `workflow install`, `agent` (launch) and `agent list`. Elsewhere in the workspace a flume agent
 (`$AGENT_NAME`) works on its registered project; anyone else on the workspace.
 
 - `--project <p>` names another project from any folder.
@@ -74,7 +74,7 @@ and `task new` files the task in that project.
 Other task commands: `task show <id> [part]` (fields and parts, or one part's text), `task update
 <id> <field> <value>` (title, kind, parent, blocked-by, related), `task history <id>` (every change, oldest first). Most take `--json`.
 Every list command (`task list`, `task history`, `agent list`, `project list`, `pack list`, `pack
-install` with no path, `guide`, `workflow install --list`, `roadmap show`) prints a header row and
+install` with no path, `guide`, `workflow`, `workflow install --list`, `roadmap show`) prints a header row and
 aligned columns; `--no-header` drops the header. To parse, use `--json` (with `jq`), not the text
 (`pack install` has none). An epic closes
 only when no child is open (`task list --parent <id>

@@ -10,6 +10,8 @@ export interface Layer {
   text: string;
   /** Lines of the file before `text` (front matter), so errors name the file's own lines. */
   lineOffset?: number;
+  /** Why the file could not be read as a layer (bad front matter): reported, and not merged. */
+  error?: string;
 }
 
 /** A section of a merged document. */
@@ -266,6 +268,10 @@ export function mergeLayers(layers: Layer[]): { doc: Section | undefined; errors
   const errors: LayerError[] = [];
   const parsed = layers.map((layer) => {
     const found: { line: number; heading: string; message: Message }[] = [];
+    if (layer.error !== undefined) {
+      found.push({ line: 1, heading: "", message: layer.error });
+      return { file: layer.file, root: undefined, found };
+    }
     const root = parse(layer, (n, message) => {
       found.push({ line: n.line, heading: n.heading, message });
     });
