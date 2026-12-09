@@ -27,6 +27,7 @@ import {
   request,
 } from "../daemon/index.ts";
 import { remoteControlOn } from "../daemon/record.ts";
+import { removeCommands } from "./agent-remove.ts";
 import { handoverCommand } from "./handover.ts";
 import { act, outcome, ScopeError, Usage } from "./program.ts";
 import { currentProject, defaultHelp, notBoth, registeredProjects } from "./project-scope.ts";
@@ -610,7 +611,9 @@ export async function agent(args: string[]): Promise<number> {
 /** The `flume agent` group: Commander routes and prints the help; the launch reads its own words. */
 export function agentCommand(): CommandUnknownOpts {
   const group = new Command("agent")
-    .description("launch Claude as a named agent; list, show, start, stop, restart, handover")
+    .description(
+      "launch Claude as a named agent; list, show, remove, prune, start, stop, restart, handover",
+    )
     .usage(
       "[--name <name>] [--project <p> | --workspace] [--role <r>] [--force] [<prompt>] [-- <claude-arg>...]",
     )
@@ -650,6 +653,7 @@ export function agentCommand(): CommandUnknownOpts {
       return act(this, () => show(name, o.json === true));
     });
   for (const c of sessionCommands()) group.addCommand(c);
+  for (const c of removeCommands()) group.addCommand(c);
   group.addCommand(handoverCommand());
   return group;
 }

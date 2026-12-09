@@ -1,6 +1,8 @@
+import { existsSync, rmdirSync, rmSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { hostname, userInfo } from "node:os";
+import { dirname, join } from "node:path";
 import { gitCommit, packageVersion, version } from "../cli/version.ts";
 import { touchSeen } from "../core/agents.ts";
 import {
@@ -178,8 +180,21 @@ export function startDaemon(opts: {
     if (!AGENT_NAME_RE.test(name)) throw new HttpError(400, `agent name '${name}' is not allowed`);
     if (what !== undefined && what !== "read" && what !== "mark")
       throw new HttpError(404, "no such path");
-    if (what ? method !== "POST" : method !== "PUT" && method !== "GET")
+    if (what ? method !== "POST" : method !== "PUT" && method !== "GET" && method !== "DELETE")
       throw new HttpError(405, `${method} not allowed here`);
+    // DELETE (fl-fcut): remove the note, if any; used by `flume agent remove` and `prune`.
+    if (method === "DELETE") {
+      const path = handoverPath(root, name);
+      const had = existsSync(join(root, path));
+      if (had) {
+        rmSync(join(root, path), { force: true });
+        try {
+          rmdirSync(dirname(join(root, path)));
+        } catch {}
+        commitAs(`agent ${name}: remove handover note`, [path]);
+      }
+      return [200, { removed: had }];
+    }
     const save = (note: Handover, change: string) => {
       writeHandover(root, note);
       commitAs(`agent ${name}: ${change}`, [handoverPath(root, name)]);

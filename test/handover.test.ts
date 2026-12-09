@@ -1,6 +1,7 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -231,7 +232,7 @@ describe("handover notes", () => {
       "# Handover for alpha\n\na\n",
     ]);
     expect(commits(repo)).toBe(before);
-    expect((await call("DELETE", "alpha/handover")).status).toBe(405);
+    expect((await call("PATCH", "alpha/handover")).status).toBe(405);
     const first = await call("POST", "alpha/handover/read", { unread_only: true });
     expect([first.status, first.body.previous_read]).toEqual([200, ""]);
     expect((await call("GET", "alpha/handover")).body.note.read).toMatch(/Z$/);
@@ -239,6 +240,23 @@ describe("handover notes", () => {
     expect((await call("POST", "alpha/handover/read", { unread_only: true })).status).toBe(200);
     expect(commits(repo)).toBe(again);
     expect((await call("PUT", "Bad/handover", { body: "a" })).status).toBe(400);
+  });
+
+  it("s-669d handover note removal over HTTP", async () => {
+    const { repo, url } = await project();
+    const del = async () => {
+      const r = await fetch(`${url}/api/agents/alpha/handover`, { method: "DELETE" });
+      return { status: r.status, body: (await r.json()) as any };
+    };
+    expect(cmd(repo, ["write"], "x\n").status).toBe(0);
+    const before = commits(repo);
+    const first = await del();
+    expect([first.status, first.body.removed]).toEqual([200, true]);
+    expect(commits(repo)).toBe(before + 1);
+    expect(existsSync(file(repo, "alpha"))).toBe(false);
+    const second = await del();
+    expect([second.status, second.body.removed]).toEqual([200, false]);
+    expect(commits(repo)).toBe(before + 1);
   });
 
   it("s-61f0 check reports bad front matter", () => {

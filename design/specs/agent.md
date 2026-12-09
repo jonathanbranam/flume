@@ -959,3 +959,87 @@ When the user launches an agent with flume agent (by hand, or by start or restar
 - **GIVEN** a workspace with "agents: managed"
 - **WHEN** the user runs flume agent --name alpha -- --remote-control mine
 - **THEN** claude is started with exactly one --remote-control, followed by "mine"
+
+### Requirement: Remove an agent  {#r-d83c}
+
+When the user runs "flume agent remove <name>", flume SHALL delete the agent's entry and its handover note and print the name removed, and SHALL refuse with exit code 1, naming --force and changing nothing, when the agent is live or holds an open task (a task assigned to it that is not closed); with --force flume SHALL remove it anyway and SHALL NOT stop a live session; for a name with no entry flume SHALL exit with 1 naming it. Tasks the agent worked keep its name as text. Ticket: fl-fcut.
+
+#### Scenario: Remove an idle agent  {#s-0ace}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, an agent alpha that is not live, holds no task and has a handover note
+- **WHEN** the user runs flume agent remove alpha
+- **THEN** the exit code is 0 and the output says alpha was removed
+- **AND** the entry of alpha and its handover note no longer exist
+
+#### Scenario: Refused when live  {#s-c0c6}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon and a live agent alpha
+- **WHEN** the user runs flume agent remove alpha
+- **THEN** the exit code is 1 and the error says alpha is live and names --force
+- **AND** the entry of alpha still exists
+
+#### Scenario: Refused with an open task  {#s-1ab6}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon and an agent alpha that is not live and is assigned an open task
+- **WHEN** the user runs flume agent remove alpha
+- **THEN** the exit code is 1 and the error says alpha holds an open task and names --force
+- **AND** the entry of alpha still exists
+
+#### Scenario: Forced removal  {#s-c065}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon and a live agent alpha that is assigned an open task
+- **WHEN** the user runs flume agent remove alpha --force
+- **THEN** the exit code is 0 and the entry of alpha no longer exists
+- **AND** the task is still assigned to alpha as text
+
+#### Scenario: Unknown agent  {#s-6857}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon and no agent ghost
+- **WHEN** the user runs flume agent remove ghost
+- **THEN** the exit code is 1 and the error names ghost
+
+### Requirement: Prune agents  {#r-49df}
+
+When the user runs "flume agent prune", flume SHALL remove the entry and handover note of every agent in the project scope that is not live and holds no open task, and print the names removed; with --older-than <duration> (a number and m, h or d) flume SHALL remove only entries last seen before that long ago (the last launch when never seen); with --dry-run flume SHALL print the names it would remove and remove nothing; with --json flume SHALL print one JSON object with dry_run and names. The project scope is that of every agent command: --project, --all-projects, else the current folder's project. Ticket: fl-fcut.
+
+#### Scenario: Prune the idle  {#s-97d2}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, an idle agent old, a live agent busy and an agent tasked that holds an open task
+- **WHEN** the user runs flume agent prune --all-projects
+- **THEN** the output names old only, and only the entry of old is gone
+
+#### Scenario: Prune older than  {#s-85f6}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon and two idle agents, one last seen 10 days ago and one just now
+- **WHEN** the user runs flume agent prune --older-than 7d --all-projects
+- **THEN** only the entry last seen 10 days ago is removed
+
+#### Scenario: Prune dry run  {#s-ff23}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon and an idle agent old
+- **WHEN** the user runs flume agent prune --dry-run --all-projects
+- **THEN** the output names old and every entry still exists
+
+#### Scenario: Prune as JSON  {#s-b851}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon and an idle agent old
+- **WHEN** the user runs flume agent prune --json --all-projects
+- **THEN** standard output is one JSON object with dry_run false and names holding old

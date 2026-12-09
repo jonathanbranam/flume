@@ -318,15 +318,24 @@ The daemon SHALL answer these and commit each change as one commit naming the ta
 
 ### Requirement: Handover note endpoints  {#r-691d}
 
-The daemon SHALL answer these and commit each change as one commit naming the agent: GET /api/agents/{name}/handover (answers note, changes nothing, no commit); PUT /api/agents/{name}/handover (JSON body and optional force; 409 with the refusal text of the agent spec, and no change, for an unread note without force; 400 for an empty body); POST /api/agents/{name}/handover/read (sets read, answers note and previous_read; with unread_only true a note already read is not changed); and POST /api/agents/{name}/handover/mark (JSON read true or false, answers changed and note). Reading (GET, or POST .../read) or marking with no note gets 404, a name that is not an allowed agent name 400, and a note with bad front matter 422.
+The daemon SHALL answer these and commit each change as one commit naming the agent: GET /api/agents/{name}/handover (answers note, changes nothing, no commit); PUT /api/agents/{name}/handover (JSON body and optional force; 409 with the refusal text of the agent spec, and no change, for an unread note without force; 400 for an empty body); POST /api/agents/{name}/handover/read (sets read, answers note and previous_read; with unread_only true a note already read is not changed); and POST /api/agents/{name}/handover/mark (JSON read true or false, answers changed and note). Reading (GET, or POST .../read) or marking with no note gets 404, a name that is not an allowed agent name 400, and a note with bad front matter 422. DELETE /api/agents/{name}/handover removes the note and answers 200 with removed true and one commit naming the agent, or, with no note, 200 with removed false and no commit.
 
 #### Scenario: Handover over HTTP  {#s-212d}
 
 *Verification*: **executable**
 
 - **GIVEN** a running daemon and no note for alpha
-- **WHEN** a note is read, requested with GET, written, written again, requested with GET, read with unread_only twice, read with GET, sent a DELETE, and a note is requested for the name Bad
+- **WHEN** a note is read, requested with GET, written, written again, requested with GET, read with unread_only twice, read with GET, sent a PATCH, and a note is requested for the name Bad
 - **THEN** the answers are 404, 404, 200, 409, 200 with an empty read and no new commit, 200 with an empty previous_read, 200 with no new commit, a GET answer with a read time, 405, and 400; the GETs add no commit
+
+#### Scenario: Handover note removal over HTTP  {#s-669d}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon and a note for alpha
+- **WHEN** a DELETE is sent for alpha, and then again
+- **THEN** the first answers 200 with removed true and adds one commit, and the note file is gone
+- **AND** the second answers 200 with removed false and adds no commit
 
 ### Requirement: Agent session endpoints  {#r-5e40}
 
