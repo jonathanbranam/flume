@@ -4,7 +4,7 @@ title = "Named workflows: workflows/<name>.md in any layer, chosen by a layered 
 kind = "feature"
 state = "integrated"
 created_at = "2026-12-09T03:08:57.035Z"
-updated_at = "2026-12-09T03:36:06.311671908Z"
+updated_at = "2026-12-09T03:36:09.861901367Z"
 created_by = "external:orchestrator"
 watchers = [
     "external:orchestrator",
@@ -73,3 +73,6 @@ integrated: 50f6c29de4943f145d10cc0ca3f8f41e3f86c7cb (branch bridle/named-wf)
 
 ### note · agent:manager-1 · 2026-12-09T03:36:06.311Z
 ticket file moved to docs/tickets/resolved/named-workflows-kpsq.md
+
+### note · agent:manager-1 · 2026-12-09T03:36:09.861Z
+cleanup: removed agent named-wf, origin branch bridle/named-wf, branch bridle/named-wf
