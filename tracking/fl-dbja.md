@@ -4,7 +4,7 @@ title = "flume agent stage: a coordinator pre-registers a new agent's project an
 kind = "feature"
 state = "integrated"
 created_at = "2026-12-09T18:01:26.532Z"
-updated_at = "2026-12-09T21:01:10.833739833Z"
+updated_at = "2026-12-09T21:01:14.765782310Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -49,3 +49,6 @@ integrated: 92420b617009df38dc9e2dbb103f397c85696f0b (branch bridle/stage)
 
 ### note · agent:manager-2 · 2026-12-09T21:01:10.833Z
 ticket file moved to docs/tickets/resolved/flume-agent-stage-dbja.md
+
+### note · agent:manager-2 · 2026-12-09T21:01:14.765Z
+cleanup: removed agent stage, origin branch bridle/stage, branch bridle/stage
