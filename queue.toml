@@ -15,3 +15,6 @@ tasks = [
 
 [[tier]]
 tasks = ["fl-dbja"]
+
+[[tier]]
+tasks = ["fl-xty7"]

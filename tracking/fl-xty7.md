@@ -2,11 +2,14 @@
 id = "fl-xty7"
 title = "pack install with no path: add --json (rule cli-json-output)"
 kind = "fix"
-state = "open"
+state = "claimed"
 created_at = "2026-12-07T22:45:20.547Z"
-updated_at = "2026-12-09T21:03:56.519939388Z"
+updated_at = "2026-12-09T21:10:05.536231991Z"
 created_by = "external:orchestrator"
-watchers = ["external:orchestrator"]
+watchers = [
+    "external:orchestrator",
+    "agent:pack-json",
+]
 ticket = "xty7"
 +++
 
