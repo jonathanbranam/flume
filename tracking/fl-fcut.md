@@ -4,7 +4,7 @@ title = "flume agent remove and prune: clean up finished agents' entries"
 kind = "feature"
 state = "integrated"
 created_at = "2026-12-09T13:57:08.874Z"
-updated_at = "2026-12-09T14:11:09.373906270Z"
+updated_at = "2026-12-09T14:11:13.471929656Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -49,3 +49,6 @@ integrated: 282eb6ca1023b0aaf7443c928bcc9e00805dfa51 (branch bridle/agent-prune)
 
 ### note · agent:manager-1 · 2026-12-09T14:11:09.373Z
 ticket file moved to docs/tickets/resolved/flume-agent-remove-and-fcut.md
+
+### note · agent:manager-1 · 2026-12-09T14:11:13.471Z
+cleanup: removed agent agent-prune, origin branch bridle/agent-prune, branch bridle/agent-prune
