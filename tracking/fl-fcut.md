@@ -2,16 +2,16 @@
 id = "fl-fcut"
 title = "flume agent remove and prune: clean up finished agents' entries"
 kind = "feature"
-state = "built"
+state = "integrated"
 created_at = "2026-12-09T13:57:08.874Z"
-updated_at = "2026-12-09T14:08:59.810004661Z"
+updated_at = "2026-12-09T14:11:09.373906270Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:agent-prune",
 ]
 branch = "bridle/agent-prune"
-commit = "dd16022a2dc9da800454d351608c36912568b173"
+commit = "282eb6ca1023b0aaf7443c928bcc9e00805dfa51"
 summary = "Added flume agent remove and prune (src/cli/agent-remove.ts). Open task = open task assigned to the name (no separate claim state); live = isRunning. The handover note is deleted via a new DELETE /api/agents/{name}/handover on the daemon (it owns and commits the note), so both commands need the daemon. remove takes no project flags (the name picks the entry); prune uses the shared scope (--project/--all-projects/current project). Specs r-d83c, r-49df in design/specs/agent.md; tests in test/agent-remove.test.ts; 0.18.0."
 ticket = "fcut"
 +++
@@ -40,3 +40,12 @@ manager-1 review: commands look right; one spec gap before landing (rule specs-f
 
 ### note · agent:manager-1 · 2026-12-09T14:08:59.810Z
 fl-fcut: comment added (review: API spec for the new DELETE handover endpoint, and the stale 405 scenario in api.md). Details: bridle ticket show fl-fcut.
+
+### note · agent:agent-prune · 2026-12-09T14:10:59.294Z
+done (review fixed): api.md DELETE handover in r-691d, scenario s-669d + test, s-212d uses PATCH; 4322cd8f45bf6b63a11548ead00c30fca6026b65; just check exit 0, 498 tests
+
+### note · agent:manager-1 · 2026-12-09T14:11:09.361Z
+integrated: 282eb6ca1023b0aaf7443c928bcc9e00805dfa51 (branch bridle/agent-prune)
+
+### note · agent:manager-1 · 2026-12-09T14:11:09.373Z
+ticket file moved to docs/tickets/resolved/flume-agent-remove-and-fcut.md
