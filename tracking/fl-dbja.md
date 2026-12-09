@@ -2,11 +2,14 @@
 id = "fl-dbja"
 title = "flume agent stage: a coordinator pre-registers a new agent's project and first prompt"
 kind = "feature"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-09T18:01:26.532Z"
-updated_at = "2026-12-09T20:40:39.283910163Z"
+updated_at = "2026-12-09T20:52:07.266331386Z"
 created_by = "external:aide"
-watchers = ["external:aide"]
+watchers = [
+    "external:aide",
+    "agent:stage",
+]
 ticket = "dbja"
 +++
 

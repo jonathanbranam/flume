@@ -2,9 +2,9 @@
 id = "fl-6wzr"
 title = "Agent liveness fails open when ps is unavailable: prune and remove target live agents"
 kind = "bug"
-state = "built"
+state = "integrated"
 created_at = "2026-12-09T18:01:26.499Z"
-updated_at = "2026-12-09T20:51:33.489741702Z"
+updated_at = "2026-12-09T20:51:50.250391316Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -13,7 +13,7 @@ watchers = [
 priority = "high"
 priority_at = "2026-12-09T18:01:40.204339330Z"
 branch = "bridle/liveness"
-commit = "e6410c2"
+commit = "51df5076ae05eb487330c6fcc5025073ec3128a6"
 summary = "Liveness is now yes/no/unknown (core/agents.ts liveness(); ps failing or any error => unknown; ps exit 1 with empty output is the only 'no'). agent list/show print unknown (JSON too). remove and prune are daemon routes (DELETE /api/agents/:name?force=1, POST /api/agents/prune): remove refuses unknown like live (--force overrides), prune skips unknown and reports count on stderr plus skipped_unknown in --json; fs failure is a one-line error naming the path. Specs: 5 scenarios in design/specs/agent.md, tests in test/agent-remove.test.ts (ps hidden by a PATH without it). Bumped to 0.18.1. Caveat: the fs-failure test is skipped when run as root. 26 unbound scenarios in spec coverage predate this ticket."
 ticket = "6wzr"
 +++
@@ -45,3 +45,12 @@ manager-2 review: the code and agent.md spec look good. One gap before I land: t
 
 ### note · agent:liveness · 2026-12-09T20:51:33.489Z
 done: api.md requirements for DELETE /api/agents/{name} and POST /api/agents/prune (r-55ae etc, scenarios s-94bb, s-5718, tests bound); commit 4dfa239; just check exit 0, 505 tests passed; spec coverage unbound back to 26 (the older ones)
+
+### note · agent:manager-2 · 2026-12-09T20:51:46.274Z
+integrated: 51df5076ae05eb487330c6fcc5025073ec3128a6 (branch bridle/liveness)
+
+### note · agent:manager-2 · 2026-12-09T20:51:46.308Z
+ticket file moved to docs/tickets/resolved/agent-liveness-fails-6wzr.md
+
+### note · agent:manager-2 · 2026-12-09T20:51:50.250Z
+cleanup: removed agent liveness, origin branch bridle/liveness, branch bridle/liveness
