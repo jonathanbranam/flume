@@ -8,45 +8,39 @@ repos: [flume]
 changes: []
 specs: []
 blocked_by: []
-related: [fl-fhay, fl-r868]
+related: [fl-fhay, fl-r868, fl-h8ty, fl-4k35]
 ---
 
 ## The ask
 
-An agent launched for one project can claim another project's task, and flume says nothing. The
-agent then works that task under its own project's workflow and rules, not those of the task's
-project (intent i-b231, draft). Decide what `flume task claim` should do when the task's project is
-not the agent's project.
+An agent can claim another project's task, and flume says nothing. Refuse it: an agent claims only
+its own project's tasks. To work a ticket in another project, the user starts an agent in that
+project.
 
 ## Design
 
-Not agreed yet: to discuss with the human. The proposal:
+- When an agent (`$AGENT_NAME` set) runs `flume task claim` on a task whose `project` is not the
+  agent's project, flume refuses. Exit 1, with a message on stderr naming the task's project and
+  the agent's, and telling the user to start an agent in the task's project
+  (`flume agent --project <p>`).
+- The same goes for `flume task assign` run by an agent with that agent as the assignee.
+- The agent's project is the one it was registered with (`flume agent --project`, its entry; the
+  same as `$AGENT_PROJECT`), not the folder it runs in.
+- A workspace task (no project) can be claimed by any agent. An agent with no project (a
+  workspace agent) can claim only workspace tasks.
+- Assumption (assume-and-record): an agent has no override, and `--force` keeps its meaning (take a
+  task someone else holds). The human (no `$AGENT_NAME`) is never refused and can still assign any
+  task to anyone (P2). Add an agent override only if a real need shows up.
+- Spec and tests for the refusal (rule specs-for-every-surface).
 
-- When an agent (`$AGENT_NAME` set) claims or is assigned a task whose `project` is not the agent's
-  registered project, flume refuses with a message naming both projects and the flag that
-  overrides it. The human (no `$AGENT_NAME`) is never refused.
-- A workspace task (no project) can be claimed by any agent.
-- How to override it: open. `--force` already means "take a task someone else holds". Reuse it, or
-  add its own flag (`--other-project`)?
+### Not in this ticket
 
-### What is built today (checked 2026-12-09, 0.15.0)
-
-- `task claim` / `task assign` (src/cli/task.ts) send only the assignee, `force` and the actor. No
-  one checks the task's project.
-- `task new` and `task list` already pick a project by the order in rule cli-current-project
-  (fl-r868): `--project`, then the folder's project, then the agent's registered project, then the
-  workspace. So the folder wins over the agent's project. An agent launched for project A but
-  sitting in project B's folder files and lists B's tasks. This was part B of the advisor's earlier
-  proposal ("an agent's list and new default to its project"), and it is mostly built that way.
-
-### Open questions
-
-1. Refuse, or warn and go ahead?
-2. Reuse `--force`, or a separate flag?
-3. Which project is "the agent's": the registered one (from `flume agent --project`), or the
-   folder it runs in? Should an agent's registered project win over its folder for `new` and
-   `list` too?
-4. Does this wait for the workspaces intent (fl-fhay, not yet approved), since i-b231 is in it?
+- Which workflow an agent follows. Today prime prints one workflow, chosen by the agent's project
+  (the first of `workflows.default` in flume.yaml). In the end state the workflow belongs to the
+  ticket, chosen by its project and kind (fl-h8ty, fl-4k35), and an agent follows the workflow of
+  the ticket it is working. This ticket doesn't change that, and doesn't depend on it.
+- How `task new` and `task list` pick a project (the folder wins over the agent's project, from
+  fl-r868). Left as it is.
 
 ## Discussion (for reference, not authoritative)
 
@@ -58,3 +52,16 @@ $AGENT_PROJECT).
 
 The human, 2026-12-09 (to the advisor, verbatim): "And then, for cross-project claiming, write a
 ticket for that, and then let's discuss it."
+
+The human, 2026-12-09 (to the advisor, verbatim): "An agent's workflow should not be fixed at
+launch. That is definitely not how the end-state system works. I guess we didn't really fix that
+at all here, did we? I don't know. I don't know which workflow is printed. It's the project-level
+default, which can be overridden. Is that workflow always printed to an agent when it starts?
+
+Really, the workflow is a tickets workflow, not an agent's workflow. In the end state, whatever
+workflow is associated with the ticket, based on project and kind, is the workflow the agent should
+be following, but we're not at that point yet.
+
+I think it's fine. I think at this point we should just refuse an agent trying to claim a ticket
+from another project, and that may be our final decision for that. That's perfectly reasonable, I
+think, to ask the user to start an agent in the correct project in order to work a ticket."
