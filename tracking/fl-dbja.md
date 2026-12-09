@@ -4,7 +4,7 @@ title = "flume agent stage: a coordinator pre-registers a new agent's project an
 kind = "feature"
 state = "built"
 created_at = "2026-12-09T18:01:26.532Z"
-updated_at = "2026-12-09T20:57:08.879825197Z"
+updated_at = "2026-12-09T20:57:21.105527229Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -37,3 +37,6 @@ built: 9f156e0 (branch bridle/stage)
 
 ### note · agent:stage · 2026-12-09T20:57:08.879Z
 done: flume agent stage (daemon route + CLI + launch pickup + specs/tests), 0.20.0, main merged; just check exit 0, 510 tests passed (31 files); commit 9f156e0; spec check clean, unbound still 26 (none new)
+
+### note · agent:manager-2 · 2026-12-09T20:57:21.105Z
+manager-2 review: code, specs (r-dba1, r-dba5) and tests look right. Two things before I land: (1) main moved again (df842bc Release 0.19.0 moved the fl-dqab changelog line into a dated 0.19.0 section), so merge main; your CHANGELOG line stays alone under ## Unreleased / ### Added, version 0.20.0. (2) docs/help/usage.md: the example reads 'flume agent stage scout --project web ...' but --name is a required option; make it 'flume agent stage --name scout --project web "first task"'. Then one just check run, commit, and message me the sha, exit status and test count.
