@@ -2,9 +2,9 @@
 id = "fl-2ht9"
 title = "flume help bug: document the full report lifecycle (drafted to verified or dropped) and how to close a report"
 kind = "docs"
-state = "open"
+state = "planned"
 created_at = "2026-12-10T00:42:57.046Z"
-updated_at = "2026-12-10T00:42:57.122251911Z"
+updated_at = "2026-12-10T00:48:53.325110151Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "2ht9"
