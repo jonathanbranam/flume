@@ -1,1 +1,4 @@
-claim = []
+[[claim]]
+task = "fl-2ht9"
+claimed_by = "agent:help-bug-lifecycle"
+claimed_at = "2026-12-10T00:49:13.292205615Z"

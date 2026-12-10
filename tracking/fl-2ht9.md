@@ -2,11 +2,14 @@
 id = "fl-2ht9"
 title = "flume help bug: document the full report lifecycle (drafted to verified or dropped) and how to close a report"
 kind = "docs"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-10T00:42:57.046Z"
-updated_at = "2026-12-10T00:48:53.325110151Z"
+updated_at = "2026-12-10T00:49:13.292205615Z"
 created_by = "external:aide"
-watchers = ["external:aide"]
+watchers = [
+    "external:aide",
+    "agent:help-bug-lifecycle",
+]
 ticket = "2ht9"
 +++
 
