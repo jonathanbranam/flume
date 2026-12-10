@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Changed
+## 0.20.2 - 2026-12-10
 
 - Changed: `flume help bug` template starts a report as `drafted` and its note names every status (drafted, submitted, accepted, fixed, verified, dropped) with what sets it, and how to close a resolved report (commit the final status, then git rm in a separate commit) (fl-2ht9)
 
