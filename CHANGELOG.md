@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Changed: `flume help bug` template starts a report as `drafted` and its note names every status (drafted, submitted, accepted, fixed, verified, dropped) with what sets it, and how to close a resolved report (commit the final status, then git rm in a separate commit) (fl-2ht9)
+
 ## 0.20.1 - 2026-12-09
 
 - Fixed: `flume pack install <source>` with no path takes `--json` (one JSON array of path, name, version and description, as the list shows them), as every list does (fl-xty7)

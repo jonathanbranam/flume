@@ -86,8 +86,10 @@ Spec: `design/specs/agent.md`.
 
 `flume help bug` prints a template that starts with front matter: `found_in` holds the release that
 produced the bug, and `flume --version` gives the commit too. Fill it in and email it; the project
-that files the issue keeps the file and updates its front matter as flume answers. See
-`design/specs/releases.md`.
+that files the issue keeps the file and updates its front matter as flume answers. Its `status`
+goes drafted, submitted, accepted, fixed, verified (or dropped); the note `flume help bug` prints says
+what sets each, and how to close a resolved report (commit the final status, then `git rm` the file in
+a separate commit). See `design/specs/releases.md`.
 
 ## Deferred
 

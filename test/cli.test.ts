@@ -102,6 +102,26 @@ describe("flume releases specs", () => {
     }
   });
 
+  it("s-74ba bug template starts a report as drafted, with one H1", () => {
+    const out = run("help", "bug");
+    expect(out).toMatch(/^status: drafted\s/m);
+    expect(out.split("\n").filter((l) => /^# /.test(l))).toEqual(["# Flume bug report"]);
+  });
+
+  it("s-288f bug note names every status and its trigger", () => {
+    const out = run("help", "bug");
+    expect(out).toContain("When you send its text to flume, set status to submitted");
+    expect(out).toContain("When flume answers with its ticket ID, set task and status to accepted");
+    expect(out).toContain("set status to dropped and write the reason in the");
+    expect(out).toContain("A human confirms a drop before an agent makes it");
+  });
+
+  it("s-098e bug note says how to close a resolved report", () => {
+    const out = run("help", "bug");
+    expect(out).toContain("commit the file with its final status first, as its own");
+    expect(out).toContain("Then git rm it in a separate commit");
+  });
+
   it("s-7662 version as a command is unknown", () => {
     const dir = mkdtempSync(join(tmpdir(), "flume-unknown-"));
     try {

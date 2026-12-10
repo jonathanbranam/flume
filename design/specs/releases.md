@@ -80,3 +80,37 @@ When the user runs "flume help bug", flume SHALL print a bug-report template to 
 - **GIVEN** any checkout
 - **WHEN** the user runs flume with the arguments help and bug
 - **THEN** the output has the headings Command, Expected and Actual, in that order
+
+### Requirement: bug report lifecycle  {#r-832b}
+
+When the user runs "flume help bug", flume SHALL print a status field whose value is drafted, and the note after the template SHALL name each status with the event that sets it: submitted when the text is sent to flume, accepted with the ticket ID in task, fixed with fixed_in, verified after the filer checks the fix, and dropped when flume declines the report. The note SHALL say that a resolved report is closed by committing its final status in one commit and removing the file with git rm in a separate commit. The template SHALL have the top heading Flume bug report, and its only heading at level one.
+
+#### Scenario: template starts a report as drafted  {#s-74ba}
+
+*Verification*: **executable**
+
+- **GIVEN** any checkout
+- **WHEN** the user runs flume with the arguments help and bug
+- **THEN** the output has the line status: drafted
+- **AND** the output has the line # Flume bug report, and no other line starts with a single number sign
+
+#### Scenario: note names every status and its trigger  {#s-288f}
+
+*Verification*: **executable**
+
+- **GIVEN** any checkout
+- **WHEN** the user runs flume with the arguments help and bug
+- **THEN** the output says to set status to submitted when the text is sent to flume
+- **AND** the output says to set task and status to accepted when flume answers with its ticket ID
+- **AND** the output says to set status to dropped and write the reason in the file
+- **AND** the output says a human confirms a drop before an agent makes it
+
+#### Scenario: note says how to close a resolved report  {#s-098e}
+
+*Verification*: **executable**
+
+- **GIVEN** any checkout
+- **WHEN** the user runs flume with the arguments help and bug
+- **THEN** the output says to commit the file with its final status as its own commit
+- **AND** the output says to remove the file with git rm in a separate commit
+- **AND** the exit code is 0
