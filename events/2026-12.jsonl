@@ -326,3 +326,4 @@
 {"actor":"external:aide","at":"2026-12-10T00:42:57.096506620Z","from":"pending","task":"fl-2ht9","to":"open"}
 {"actor":"external:orchestrator","at":"2026-12-10T00:48:53.325110151Z","from":"open","task":"fl-2ht9","to":"planned"}
 {"actor":"external:orchestrator","at":"2026-12-10T00:48:53.337244902Z","queue":"reprioritized"}
+{"actor":"agent:help-bug-lifecycle","at":"2026-12-10T00:55:37.705364256Z","from":"claimed","task":"fl-2ht9","to":"built"}
