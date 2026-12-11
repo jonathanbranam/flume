@@ -328,3 +328,4 @@
 {"actor":"external:orchestrator","at":"2026-12-10T00:48:53.337244902Z","queue":"reprioritized"}
 {"actor":"agent:help-bug-lifecycle","at":"2026-12-10T00:55:37.705364256Z","from":"claimed","task":"fl-2ht9","to":"built"}
 {"actor":"agent:manager-3","at":"2026-12-10T00:55:51.766576445Z","from":"built","task":"fl-2ht9","to":"integrated"}
+{"actor":"external:advisor","at":"2026-12-11T22:15:29.363912078Z","from":"pending","task":"fl-g8xa","to":"open"}
