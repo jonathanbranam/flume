@@ -15,7 +15,7 @@ related: [fl-dbja, fl-2fde]
 
 Under `agents: managed`, let a coordinator launch a brand-new agent itself, into a pane from a human-configured tmux pane pool, refused past a human-set cap. Today only the human launches agents (`flume help usage`, "Who runs what"), and `agent start` only restarts an already-registered, already-tagged agent. From the human's mailed report (found in 0.18.0).
 
-**Held for the human's design go** (changes who launches agents, the human's role; P2): not readied. The human answered every open point on 2026-12-11; the design below waits only for their go.
+The human gave the design go on 2026-12-11 ("yes, ready it", to the advisor).
 
 ## Design
 
