@@ -4,7 +4,7 @@ title = "A coordinator launches agents under agents: managed, into a tmux pane p
 kind = "feature"
 state = "pending"
 created_at = "2026-12-09T18:01:26.589Z"
-updated_at = "2026-12-10T00:12:12.500139816Z"
+updated_at = "2026-12-11T22:10:33.161267956Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "g8xa"
@@ -19,3 +19,6 @@ aide: held for the human's design go (changes who launches agents; P2). Open poi
 
 ### note · external:advisor · 2026-12-10T00:12:12.500Z
 human via advisor: design partly agreed (flume launches on an agent's request; only with agents: managed; any agent may). Still open: pane source and cap. Words in Discussion.
+
+### note · external:advisor · 2026-12-11T22:10:33.161Z
+human via advisor: answered all open points 2026-12-11 (6-up windows grouped by epic, panes kept and reused, new agent done command, cap 12 on total agents). Design rewritten; words in Discussion. Waiting for the human's go.
