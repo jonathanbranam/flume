@@ -51,3 +51,5 @@ Opus 5.5 | ctx 46% (183k) | 5h 9% | 7d 10% | [folder] bridle | [branch] main | (
 Opus 5.5 | ctx 22% (86.7k) | 5h 11% | 7d 11% | [folder] flume | [branch] main | ($1.72)"
 
 The shorter format in Design, the agent name in front and leaving out the counts are the advisor's proposal.
+
+The human, 2026-12-11 (to the advisor, verbatim), approving the format in Design: "Approve status line". And: "At work it seems I cannot override the status line."
