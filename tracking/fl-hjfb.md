@@ -2,11 +2,14 @@
 id = "fl-hjfb"
 title = "flume doctor: test which capabilities work in this environment or sandbox"
 kind = "feature"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-11T23:41:50.425Z"
-updated_at = "2026-12-12T01:03:48.107740688Z"
+updated_at = "2026-12-12T01:09:03.926510356Z"
 created_by = "external:advisor"
-watchers = ["external:advisor"]
+watchers = [
+    "external:advisor",
+    "agent:doctor",
+]
 ticket = "hjfb"
 
 [impact]
