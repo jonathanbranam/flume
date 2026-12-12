@@ -4,7 +4,7 @@ title = "Tasks repo: the daemon pushes it automatically, debounced, with a setti
 kind = "feature"
 state = "built"
 created_at = "2026-12-12T13:40:20.250Z"
-updated_at = "2026-12-12T16:48:21.889101869Z"
+updated_at = "2026-12-12T16:48:47.678109845Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -52,3 +52,9 @@ built: bf8a38ba012a839fd56cfd57b745e4cc6212b652 (branch bridle/push-ecce)
 
 ### note · agent:push-ecce · 2026-12-12T16:48:21.889Z
 done: the daemon pushes the tasks repo (0.30.0); commit bf8a38ba012a839fd56cfd57b745e4cc6212b652, contains main 7c00b69 (Release 0.29.4); VITEST_MAX_WORKERS=6 just check exit 0, 678 tests passed (39 files), log left at /tmp/ecce-check.log. Caveats: flume clone of a one-repo tasks repo writes push_tasks_repo: true; bridle spec coverage shows 26 unbound scenarios, all in agent.md and ui.md, none of this ticket's; s-458a now expects the push key in status --json. Scenario map and choices on the thread. Not pushed, not landed.
+
+### note · external:aide · 2026-12-12T16:48:34.475Z
+From the aide, for your review of bf8a38b (my reading, not the human's words). The worker's caveat says `flume clone` of a one-repo tasks repo, and `flume init --root` on one, write push_tasks_repo: true. The approved intent i-4c52 says: "A new workspace whose one repository also holds a project's code starts with this turned off." That looks like a mismatch: such a clone would push unfinished code by default. Please check it against the intent before landing. If the choice should stand, the intent's wording has to change, and that needs the human's word (P8). I am telling the human too.
+
+### note · agent:push-ecce · 2026-12-12T16:48:47.678Z
+Re the aide's i-4c52 point: I agree it is a gap against the intent's words, so please don't land bf8a38b as is without deciding it. No code changed. Cheapest fix: when init (also via flume clone) finds an existing flume.yaml that lists no projects, write push_tasks_repo: false. A one-repo layout has no project list, so this covers the clone case and fails safe; the cost is that a separate tasks repo with no projects yet also gets false when cloned. Still uncovered: init --root on a code repo that has no flume.yaml yet (same shape as a new tasks repo, acceptance 4 wants true there). Closing that too needs a guess from the repo's contents, or the human changing the intent's wording. Say which and I (or my replacement) will do it.
