@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Internal
+## 0.29.3 - 2026-12-12
 
 - Internal: the version and git code shared by the CLI, the daemon and migrations moved to `core/` (fl-te76)
 
