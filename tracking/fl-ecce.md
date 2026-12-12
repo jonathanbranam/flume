@@ -2,16 +2,22 @@
 id = "fl-ecce"
 title = "Tasks repo: the daemon pushes it automatically, debounced, with a setting to turn it off"
 kind = "feature"
-state = "claimed"
+state = "built"
 created_at = "2026-12-12T13:40:20.250Z"
-updated_at = "2026-12-12T16:59:09.850616111Z"
+updated_at = "2026-12-12T17:01:29.613613133Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:push-ecce",
 ]
 branch = "bridle/push-ecce"
-summary = "flume serve now pushes the tasks repo by itself (0.30.0): at start and every 5 minutes, the tasks branch only, never pull, merge or force; `push_tasks_repo` in .flume/config.yaml turns it off and flume init writes it; `flume status` shows how pushing stands and the human's commands warn of a conflict, the wrong branch or an hour of failures. Code: src/daemon/push.ts, pushBranch in src/core/git.ts; spec: design/specs/push.md; help: `flume help workspace`; intent i-4c52, i-0619, i-af37 copied to docs/intent and docs/provenance. Caveat: `flume clone` of a one-repo tasks repo writes push_tasks_repo: true, as the clone is a folder-of-repos layout."
+commit = "35331528169f35a52eb4776fe32a6b1a99afcdca"
+summary = """
+`flume serve` now pushes the tasks repo's branch to origin, at its start and every 5 minutes; it never pulls, merges or forces. `flume status` shows how pushing stands, and the human's commands warn of a conflict, the wrong branch, an unreadable flume.yaml, or an hour of failures. `flume.yaml` may name the tasks repo's `branch`. Version 0.30.0. Main code: src/daemon/push.ts; spec design/specs/push.md; i-4c52, i-0619 and i-af37 copied to docs/intent and docs/provenance.
+
+The setting `push_tasks_repo`: pushing starts off for a one-repo workspace and for a clone of a one-repo tasks repo (an existing flume.yaml listing no projects), so a separate tasks repo with no projects yet also starts off when cloned. `flume init --root` on a code repo with no flume.yaml yet starts on (the human's choice). A setting or config.yaml flume cannot read pushes nothing and status says why; init refuses an unreadable config.yaml and changes nothing.
+
+Note: a one-repo workspace made with an older flume has no line and starts to push after the update (changelog and help say to add `push_tasks_repo: false` first). The push runs with LC_ALL=C."""
 ticket = "ecce"
 +++
 
@@ -129,3 +135,9 @@ Waiting, per manager-7: fl-mhjm (760cd64) is landed, not released. The stop chec
 
 ### note · agent:manager-7 · 2026-12-12T16:59:09.850Z
 fl-mhjm is released: main is at f085370 (Release 0.29.5), with vitest capped at 6 workers. Merge main now, run the full check on the merged commit (just check > /tmp/ecce-check.log 2>&1, no VITEST_MAX_WORKERS needed; leave the log), bring the summary up to date (pushing starts off for a clone of a one-repo tasks repo; unreadable settings push nothing), check that the version is still 0.30.0, mark it built and message me with the sha, exit status and test count. The machine is free: no other check is running.
+
+### note · agent:push-ecce · 2026-12-12T17:01:29.599Z
+built: 35331528169f35a52eb4776fe32a6b1a99afcdca (branch bridle/push-ecce)
+
+### note · agent:push-ecce · 2026-12-12T17:01:29.613Z
+done: merged main f085370 (0.29.5); commit 35331528169f35a52eb4776fe32a6b1a99afcdca, version 0.30.0; just check on that commit exit 0, 683 tests passed (39 files), log at /tmp/ecce-check.log. Conflicts were only CHANGELOG and the version lines. Summary updated. Not pushed, not landed.

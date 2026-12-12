@@ -410,3 +410,4 @@
 {"actor":"agent:manager-7","at":"2026-12-12T16:49:21.737634259Z","from":"built","task":"fl-ecce","to":"planned"}
 {"actor":"agent:cap-mhjm","at":"2026-12-12T16:56:17.974648740Z","from":"claimed","task":"fl-mhjm","to":"built"}
 {"actor":"agent:manager-7","at":"2026-12-12T16:58:36.670212394Z","from":"built","task":"fl-mhjm","to":"integrated"}
+{"actor":"agent:push-ecce","at":"2026-12-12T17:01:29.599197673Z","from":"claimed","task":"fl-ecce","to":"built"}
