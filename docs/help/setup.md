@@ -18,8 +18,8 @@ Pick one of two layouts (`flume help workspace` draws both):
 
 `flume init` creates `.flume/` in the workspace folder (git-ignored; it holds the daemon's address
 and the task root). If the tasks repo has no `flume.yaml`, it writes one at its top, naming the
-flume root (`flume` by default; `--dir .` uses the repo's top) and commits it. It never pushes and
-never starts the daemon.
+flume root (`flume` by default; `--dir .` uses the repo's top) and commits it. It writes
+`push_tasks_repo` (`flume help workspace`, "Pushing the tasks repo") and never starts the daemon.
 
 Your own files live in the flume root: `workspace/` and `projects/<project>/` (workspace and
 project text, roles, guides, templates) and `roadmap.md`. Agents receive them through `flume prime`,
@@ -70,7 +70,7 @@ flume project clone [names...]        # clone the named projects (default all)
 ## The daemon
 
 Task commands, `guide`, and `roadmap show` go through a local daemon. It listens on localhost only,
-and commits each change in the tasks repo (never pushing). Only the human runs `flume serve`, in
+commits each change in the tasks repo and pushes that repo. Only the human runs `flume serve`, in
 the workspace folder, in its own pane; agents never do, and flume never starts it for you.
 
 ```sh

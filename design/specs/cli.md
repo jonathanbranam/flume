@@ -2,7 +2,7 @@
 
 The flume command is a thin client of the daemon (see the api spec). It writes no task files itself; only version and check work without the daemon. Ticket: fl-47b8.
 
-Assumptions (recorded on fl-47b8): exit code 0 is success, 1 is a refused or failed request, 2 is wrong usage; errors go to standard error and results to standard output; commands take a bare task ID; the daemon commits each task change in the task root's repository and never pushes (see the api spec); the task root may be a separate task repository. Not yet specified (open questions on fl-47b8): prime, guide, rules, step, workflow, roadmap, task start, projects, tmux and agent commands.
+Assumptions (recorded on fl-47b8): exit code 0 is success, 1 is a refused or failed request, 2 is wrong usage; errors go to standard error and results to standard output; commands take a bare task ID; the daemon commits each task change in the task root's repository and pushes that repository by itself (see the push spec); the task root may be a separate task repository. Not yet specified (open questions on fl-47b8): prime, guide, rules, step, workflow, roadmap, task start, projects, tmux and agent commands.
 
 ## Requirements
 
@@ -355,7 +355,7 @@ When flume serve is run, it SHALL use as the task root, in this order: the root 
 - **THEN** the exit code is 1 and standard error says flume.yaml dir must be . or one folder name
 
 ### Requirement: Init sets up a workspace  {#r-1d11}
-When flume init [--root PATH] [--dir NAME] [--workflow NAME] is run in a folder (the workspace, which need not be a git repository), flume SHALL create .flume in it (if missing) with a .gitignore holding * and, when --root is given, a config.yaml holding root (relative to the workspace folder when inside it; without --root an existing config.yaml is kept); the task root is --root, else the root in config.yaml, else the current folder's git repository (main checkout). When the task root has no flume.yaml, flume SHALL write one there holding dir: NAME (default flume; NAME is . or one plain folder name, else exit with code 2 and create nothing) and commit it as one commit (with the start of the record of migrations for a new tasks repository, see the migrations spec), and when it has one flume SHALL keep it unchanged and exit with code 1, changing nothing, if --dir names a different folder. Without --workflow (see the layers spec) flume SHALL NOT copy any workflow into the task root; flume SHALL NOT push, run git init, start the daemon, create task folders, or write anything else in a project or in .flume. When the task root is not a git repository, or there is none, flume SHALL print a message to standard error saying there is no task root, exit with code 1, and create nothing. flume init SHALL NOT accept --force.
+When flume init [--root PATH] [--dir NAME] [--workflow NAME] is run in a folder (the workspace, which need not be a git repository), flume SHALL create .flume in it (if missing) with a .gitignore holding * and, when --root is given, a config.yaml holding root (relative to the workspace folder when inside it; without --root an existing config.yaml is kept), and writes into config.yaml the line push_tasks_repo (push spec); the task root is --root, else the root in config.yaml, else the current folder's git repository (main checkout). When the task root has no flume.yaml, flume SHALL write one there holding dir: NAME (default flume; NAME is . or one plain folder name, else exit with code 2 and create nothing) and commit it as one commit (with the start of the record of migrations for a new tasks repository, see the migrations spec), and when it has one flume SHALL keep it unchanged and exit with code 1, changing nothing, if --dir names a different folder. Without --workflow (see the layers spec) flume SHALL NOT copy any workflow into the task root; flume SHALL NOT push, run git init, start the daemon, create task folders, or write anything else in a project or in .flume. When the task root is not a git repository, or there is none, flume SHALL print a message to standard error saying there is no task root, exit with code 1, and create nothing. flume init SHALL NOT accept --force.
 
 #### Scenario: Init in a workspace  {#s-1d03}
 *Verification*: **executable**
@@ -457,13 +457,21 @@ When flume project clone [<name>...] [--json] is run in a workspace, flume SHALL
 - **THEN** the exit code is 0 and the record for the project has status skipped
 
 ### Requirement: Clone sets up a workspace from the tasks repository  {#r-1dd4}
-When flume clone <git-url> [<workspace>] is run, flume SHALL use the current folder, or <workspace> when given, as the workspace (making it if missing), clone the tasks repository into it as a folder named after the repository (the last part of the URL without .git), then run flume init there with the clone as the task root, and then flume project clone for every project (not when the tasks repository is in an older form, see the migrations spec). It SHALL NOT start the daemon, and it SHALL end by telling the human to run flume serve in the workspace. When the clone fails, or the folder for the tasks repository already exists, it SHALL print a message to standard error and exit with code 1; with no URL, or an unknown option, it SHALL exit with code 2.
+When flume clone <git-url> [<workspace>] is run, flume SHALL use the current folder, or <workspace> when given, as the workspace (making it if missing), clone the tasks repository into it as a folder named after the repository (the last part of the URL without .git), then check out the tasks branch when flume.yaml names one (exiting with code 1 when it cannot), then run flume init there with the clone as the task root, and then flume project clone for every project (not when the tasks repository is in an older form, see the migrations spec). It SHALL NOT start the daemon, and it SHALL end by telling the human to run flume serve in the workspace. When the clone fails, or the folder for the tasks repository already exists, it SHALL print a message to standard error and exit with code 1; with no URL, or an unknown option, it SHALL exit with code 2.
+
+*Intent*: i-af37
 
 #### Scenario: Clone makes the whole workspace  {#s-2a1f}
 *Verification*: **executable**
 - **GIVEN** a local tasks repository named fluff-flume whose flume.yaml lists a project backend of a local repository
 - **WHEN** flume clone with the repository's path and a workspace path that does not exist yet is run
 - **THEN** the exit code is 0, the workspace holds fluff-flume and backend, and .flume/config.yaml holds root: fluff-flume
+
+#### Scenario: Clone checks out the tasks branch  {#s-ad25}
+*Verification*: **executable**
+- **GIVEN** a tasks repository whose flume.yaml names the branch work
+- **WHEN** flume clone is run with its URL
+- **THEN** the tasks repository is on the branch work
 
 #### Scenario: Clone into the current folder  {#s-bc32}
 *Verification*: **executable**
@@ -541,7 +549,7 @@ When flume serve is run in a workspace folder whose .flume/daemon.json names a r
 - **THEN** the exit code is 1 and standard error names the first daemon's address
 
 ### Requirement: Status reports whether the daemon runs  {#r-4ebf}
-When flume status is run, it SHALL print the daemon's address, the task root and the daemon's version and commit (as a line version <version> (<commit>)) and exit with code 0 if the daemon answers, and otherwise print "not running" and exit with code 1.
+When flume status is run, it SHALL print the daemon's address, the task root and the daemon's version and commit (as a line version <version> (<commit>)) and, when the daemon serves a workspace, the line about pushing (push spec), and exit with code 0 if the daemon answers, and otherwise print "not running" and exit with code 1.
 
 #### Scenario: Status when stopped  {#s-62cc}
 *Verification*: **executable**
@@ -1034,14 +1042,14 @@ When flume check is run, it SHALL also report each guide file (workspace/guides/
 
 ### Requirement: Status takes --json  {#r-9bef}
 
-When flume status is run with --json, flume SHALL print one JSON object on standard output with the keys running (true or false), address, root, version and commit, and exit with the same code as without --json.
+When flume status is run with --json, flume SHALL print one JSON object on standard output with the keys running (true or false), address, root, version and commit (and, when the daemon serves a workspace, push, see the push spec), and exit with the same code as without --json.
 
 #### Scenario: Status as JSON when running  {#s-458a}
 
 *Verification*: **executable**
 - **GIVEN** a daemon running in a workspace
 - **WHEN** flume status --json is run
-- **THEN** standard output is one JSON object with running true, the daemon's address, the task root, and the daemon's version and commit, and the exit code is 0
+- **THEN** standard output is one JSON object with running true, the daemon's address, the task root, the daemon's version and commit, and how pushing stands, and the exit code is 0
 
 #### Scenario: Status shows the daemon version  {#s-7f95}
 

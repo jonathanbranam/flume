@@ -1,5 +1,7 @@
 import { Command, CommanderError, type CommandUnknownOpts } from "@commander-js/extra-typings";
 import { version } from "../core/version.ts";
+import { isAgent } from "../daemon/actor.ts";
+import { findWorkspace, pushWarning } from "../daemon/index.ts";
 import { agentCommand, guideCommand, primeCommand } from "./agent.ts";
 import { bugText } from "./bug.ts";
 import { checkCommand } from "./check.ts";
@@ -11,6 +13,7 @@ import { packCommand } from "./pack.ts";
 import { outcome } from "./program.ts";
 import { cloneCommand, projectCommand } from "./project.ts";
 import { roadmapCommand } from "./roadmap.ts";
+import { taskRootOf } from "./root.ts";
 import { statuslineCommand } from "./statusline.ts";
 import { taskCommand } from "./task.ts";
 import { workflowCommand } from "./workflow.ts";
@@ -21,8 +24,30 @@ function configure(cmd: CommandUnknownOpts): void {
   for (const c of cmd.commands) configure(c);
 }
 
+/**
+ * After a command of the human's (never an agent's), say why the tasks repo is not being pushed
+ * (fl-ecce), on standard error. flume serve says it in its own pane.
+ */
+function warnPush(args: string[]): void {
+  if (isAgent() || args[0] === "serve" || args[0] === "statusline") return;
+  try {
+    const ws = findWorkspace(process.cwd());
+    const root = ws ? taskRootOf(ws) : undefined;
+    const line = ws && root ? pushWarning(ws, root) : undefined;
+    if (line) process.stderr.write(`${line}\n`);
+  } catch {
+    // A workspace too broken to look at: the command has said what it had to.
+  }
+}
+
 /** Run the CLI with the given arguments; returns the exit code. */
 export async function main(args: string[]): Promise<number> {
+  const code = await run(args);
+  warnPush(args);
+  return code;
+}
+
+async function run(args: string[]): Promise<number> {
   outcome.code = 0;
   const [serve, status] = daemonCommands();
   const program = new Command("flume")
@@ -30,7 +55,7 @@ export async function main(args: string[]): Promise<number> {
       [
         "a workflow tool for agents",
         "",
-        "Flume keeps work as tasks: folders of Markdown files in a git repo (the tasks repo). A task has a body and any other parts an agent writes (a plan is a checklist flume can feed one group at a time); the workflow to follow is plain text agents are given, which flume does not enforce. A local daemon, which only the human starts with flume serve, owns the files and commits every change. Agents are Claude Code sessions launched with flume agent; they claim a task and work it with flume task commands.",
+        "Flume keeps work as tasks: folders of Markdown files in a git repo (the tasks repo). A task has a body and any other parts an agent writes (a plan is a checklist flume can feed one group at a time); the workflow to follow is plain text agents are given, which flume does not enforce. A local daemon, which only the human starts with flume serve, owns the files, commits every change and pushes the tasks repo to its remote (push_tasks_repo: false in .flume/config.yaml turns that off). Agents are Claude Code sessions launched with flume agent; they claim a task and work it with flume task commands.",
         "",
         "New here? Run flume help setup. flume help lists every guide; flume help workspace and flume help tasks say how the folders and tasks work.",
       ].join("\n"),

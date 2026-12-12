@@ -31,7 +31,7 @@ The files are the record. Everything else reads and writes them, and can be repl
 |---|---|---|
 | **The files** | hold the tasks, their history and the agents' instructions, as Markdown and YAML in git | need flume to be read |
 | **The CLI** | the only way agents use flume, and the human's main way; sets up the workspace, launches agents, prints their instructions | change a task itself, or start the daemon |
-| **The daemon** | makes every change to a task, commits it, and serves the API to the CLI and the web UI; optionally manages agents' sessions | keep a record of its own, push to a remote, or listen beyond this computer |
+| **The daemon** | makes every change to a task, commits it, pushes the tasks repo, and serves the API to the CLI and the web UI; optionally manages agents' sessions | keep a record of its own, push anything but the tasks repo, pull, merge or force, or listen beyond this computer |
 | **The web UI** (planned) | shows the tasks | read or write the files except through the daemon |
 | **Documents** | what agents are told: the base ones flume ships, packs, the workspace's, the project's | run code |
 | **Migrations** | bring older files to the current form, once, when the daemon starts | leave code for the old form elsewhere |
@@ -48,6 +48,7 @@ Each kind of data has one owner, the only part that changes it.
 | Instructions: workflow, roles, guides, templates; the roadmap | the tasks repo | the human, or an agent the human asks, by editing the file |
 | The form of the files | the tasks repo | migrations |
 | Workspace settings | `.flume/config.yaml` in the workspace folder, not in git | the human; the CLI at set-up |
+| How pushing the tasks repo stands | `.flume/push.json`, not in git | the daemon |
 | The running daemon's address | `.flume/daemon.json`, not in git | the daemon |
 | The agent registry: who exists, where each runs | `~/.flume/agents/`, per computer, not in git | the CLI at launch **and** the daemon |
 | The code | each project's own repo | its agents; flume changes nothing there |
@@ -68,8 +69,9 @@ Exceptions, as built:
 - **Daemon to agent**: by typing into the agent's tmux pane, only when the workspace switches
   management on.
 - **Agent to agent**: flume has no messaging. Agents leave comments, asks and handover notes.
-- **Flume to a remote**: only to clone repositories and fetch packs, when the human runs the
-  command. Flume never pushes.
+- **Flume to a remote**: to clone repositories and fetch packs, when the human runs the command;
+  and the daemon pushes the tasks repo, and only that, by itself (`push_tasks_repo` in the
+  workspace's settings turns it off). Flume never pulls.
 - **Without the daemon**: the set-up and check commands still run, on the files directly; an agent
   still launches, with the base instructions; and a command that needs the daemon says to run
   `flume serve`.
@@ -97,7 +99,7 @@ Intent is the same everywhere; these limits decide how it is met.
 | Daemon on localhost | yes, started by the human outside the sandbox | yes, started by the human |
 | Flume starts agents in tmux | only if the human switches it on | only if the human switches it on |
 | Getting flume | `git pull` from public GitHub; packages from a mirror | `git pull` |
-| Pushing | never from work | by the human |
+| Pushing | the tasks repo, by the daemon, where the remote allows it | the tasks repo by the daemon; the rest by the human |
 
 So everywhere: no hooks, no build step, few dependencies, and nothing that only works with the daemon
 managing agents.

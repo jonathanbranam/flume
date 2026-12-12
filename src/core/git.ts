@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -129,4 +129,147 @@ export function originUrl(dir: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** The branch checked out in `dir`; "" when none is (a detached HEAD). */
+export function currentBranch(dir: string): string {
+  try {
+    return git(dir, ["symbolic-ref", "-q", "--short", "HEAD"]).trim();
+  } catch {
+    return "";
+  }
+}
+
+/** The default branch of `origin`, as the clone on disk knows it (no network); undefined when not known. */
+export function originHead(dir: string): string | undefined {
+  const prefix = "refs/remotes/origin/";
+  try {
+    const ref = git(dir, ["symbolic-ref", "-q", `${prefix}HEAD`]).trim();
+    return ref.startsWith(prefix) ? ref.slice(prefix.length) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * How many commits of `from` the clone does not know `origin`'s `branch` to have (all of them when
+ * it knows no such branch there); 0 when `from` names no commit.
+ */
+export function commitsAhead(dir: string, branch: string, from = `refs/heads/${branch}`): number {
+  const count = (...args: string[]) =>
+    Number(git(dir, ["rev-list", "--count", ...args, "--"]).trim());
+  try {
+    return count(`refs/remotes/origin/${branch}..${from}`);
+  } catch {
+    try {
+      return count(from);
+    } catch {
+      return 0;
+    }
+  }
+}
+
+/** Check out `branch` (one only `origin` has is made to track it); git's error text on failure. */
+export function checkoutBranch(dir: string, branch: string): string | undefined {
+  if (branch.startsWith("-")) return `not a branch name: ${branch}`;
+  try {
+    git(dir, ["checkout", "-q", branch, "--"]);
+    return undefined;
+  } catch (e) {
+    return gitError(e);
+  }
+}
+
+/** The environment in which git and ssh fail instead of asking for a password or passphrase. */
+function unattendedEnv(dir: string): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    GIT_TERMINAL_PROMPT: "0",
+    // What git says is read by flume (a conflict is told at once), so not in the human's language.
+    LC_ALL: "C",
+    GIT_ASKPASS: "",
+    SSH_ASKPASS: "",
+    SSH_ASKPASS_REQUIRE: "never",
+    GCM_INTERACTIVE: "never",
+  };
+  let ssh = process.env.GIT_SSH_COMMAND;
+  if (!ssh) {
+    try {
+      ssh = git(dir, ["config", "--get", "core.sshCommand"]).trim();
+    } catch {}
+  }
+  // GIT_SSH names a program that may not know ssh's options: leave it in charge.
+  if (ssh || !process.env.GIT_SSH) env.GIT_SSH_COMMAND = `${ssh || "ssh"} -o BatchMode=yes`;
+  return env;
+}
+
+export interface PushResult {
+  ok: boolean;
+  /** The remote has commits this computer does not. */
+  conflict?: boolean;
+  /** One line saying why it failed. */
+  reason?: string;
+}
+
+/**
+ * Push `branch` to the branch of the same name on `origin`, and nothing else: never forced, never
+ * asking for anything, and ended after `timeoutMs`. Does not block; `stop` ends it early.
+ */
+export function pushBranch(
+  dir: string,
+  branch: string,
+  timeoutMs: number,
+): { done: Promise<PushResult>; stop: () => void } {
+  const ref = `refs/heads/${branch}`;
+  const args = ["push", "--porcelain", "--no-follow-tags", "origin", `${ref}:${ref}`];
+  // detached: a session of its own, so ssh has no terminal to ask on and all of it can be ended.
+  const child = spawn("git", args, {
+    cwd: dir,
+    env: unattendedEnv(dir),
+    stdio: ["ignore", "pipe", "pipe"],
+    detached: true,
+  });
+  let stdout = "";
+  let stderr = "";
+  child.stdout.on("data", (d) => {
+    stdout += d;
+  });
+  child.stderr.on("data", (d) => {
+    stderr += d;
+  });
+  const stop = () => {
+    try {
+      if (child.pid) process.kill(-child.pid, "SIGKILL");
+    } catch {}
+  };
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    stop();
+  }, timeoutMs);
+  const done = new Promise<PushResult>((resolveDone) => {
+    const end = (r: PushResult) => {
+      clearTimeout(timer);
+      resolveDone(r);
+    };
+    child.once("error", (e) => end({ ok: false, reason: e.message }));
+    child.once("close", (code) => {
+      if (code === 0) return end({ ok: true });
+      if (timedOut) return end({ ok: false, reason: "the push did not finish in time" });
+      if (/\[rejected\] \((fetch first|non-fast-forward)\)/.test(stdout))
+        return end({
+          ok: false,
+          conflict: true,
+          reason: "origin has commits this computer does not",
+        });
+      const lines = `${stderr}\n${stdout}`.split("\n").map((l) => l.trim());
+      const line = lines.find((l) => l.startsWith("!")) ?? lines.find((l) => l !== "");
+      // A URL's user and password are not for the screen.
+      const reason = (line ?? `git push exited ${code}`)
+        .replace(/:\/\/[^/@\s]+@/g, "://")
+        .replace(/\s+/g, " ");
+      end({ ok: false, reason });
+    });
+  });
+  return { done, stop };
 }

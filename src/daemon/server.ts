@@ -67,6 +67,7 @@ import {
 import { gitCommit, packageVersion, version } from "../core/version.ts";
 import { requireCurrentForm } from "../migrations/format.ts";
 import { createContext } from "./context.ts";
+import { pushFacts, startPusher } from "./push.ts";
 import { agentsManaged, agentsMax } from "./record.ts";
 import { doneAgent, restartAgent, SessionError, startAgent, stopAgent } from "./sessions.ts";
 
@@ -489,7 +490,8 @@ export function startDaemon(opts: {
     };
     if (a === "status" && parts.length === 2) {
       allow("GET");
-      return [200, { version: packageVersion(), commit: startCommit, root }];
+      const push = opts.workspace ? pushFacts(opts.workspace, root) : undefined;
+      return [200, { version: packageVersion(), commit: startCommit, root, push }];
     }
     if (a === "environment" && parts.length === 2) {
       // POST /api/environment (fl-hjfb): save and commit one `flume doctor` result.
@@ -963,12 +965,15 @@ export function startDaemon(opts: {
     server.once("error", reject);
     server.listen(opts.port ?? 0, "127.0.0.1", () => {
       const { port } = server.address() as AddressInfo;
+      const say = (line: string) => process.stderr.write(`flume: ${line}\n`);
+      const pusher = commits && opts.workspace ? startPusher(opts.workspace, root, say) : undefined;
       resolveStart({
         server,
         url: `http://127.0.0.1:${port}`,
         close: () =>
           new Promise<void>((done) => {
             context.close();
+            pusher?.close();
             server.close(() => done());
             server.closeAllConnections();
           }),

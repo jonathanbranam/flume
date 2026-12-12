@@ -76,3 +76,30 @@ Where each intent item in [workspaces](../intent/workspaces.md) came from. For r
 ## i-91f1 The documented layout is the tested layout
 
 - 2026-12-07 (fl-87ym): "It leads me to have a lot of doubt about our current testing scenario". The fl-xxrv audit found almost every test fixture put the workspace, the root and the current folder in one folder; fixed by fl-cdea.
+
+## i-4c52 Flume keeps the tasks repo's remote up to date
+
+Ticket fl-ecce.
+
+- The human, 2026-12-12 (to the aide, dictated): "I think the daemon, the Flume serve, should always push that repo, and it could pull as well. It doesn't really matter. I think it could pull. What we need is some default behavior with pushing and pulling that repo, and then some configuration to control that, to turn it off if I need to turn it off for some reason."
+- Same message: "I don't see any reason for the daemon not to push in most cases, because even at work, the daemon should most likely be able to push. There are times when maybe the network's down, or I occasionally have authentication errors, so it needs to be designed intelligently."
+- Same message: "I want that in most cases there should be automatic pushing, and I hate to push for every commit. It seems like a waste of network resources and whatnot. There should be at least some sort of 1-minute or 5-minute debounced pushing".
+- Rejected: a push for each commit (the human, above). Pulling too, for now: the human had no strong view, and it only matters with two computers.
+- The human, 2026-12-12 (to the advisor, verbatim), on the setting: "configuration flags should be set to read from the true sense wherever possible, not be double negatives. Generally, it should say something like: the daemon pushes the flume repo, and it should default to yes or true."
+- The advisor's proposal, not the human's words: a new workspace of one repository, which also holds a project's code, starts with it turned off.
+- The human, 2026-12-12 (to the aide, verbatim), on adding "when flume can tell", so that pushing starts on for `flume init --root` on a code repo new to flume: "I'm having trouble thinking through this problem in my head, so I think I'm fine with your recommendation, which is A." Rejected: starting with pushing off for every `--root` setup, real tasks repos included.
+- Before this, flume never pushed (docs/help/setup.md).
+
+## i-0619 Flume leaves git conflicts to the human
+
+Ticket fl-ecce.
+
+- The human, 2026-12-12 (to the aide, dictated): "That's obviously going to bring up the issue of potential conflicts, which we'll have to handle somehow. At a minimum, I think for those conflicts, we should just try to push, and if there are conflicts, then somehow we notify the human."
+- Rejected: force-pushing, and merging or rebasing automatically (the aide's suggestion, on this ticket).
+
+## i-af37 The tasks repo has one branch, and flume knows which
+
+Ticket fl-ecce.
+
+- The human, 2026-12-12 (to the advisor, verbatim): "we might as well, for the tasks for our other projects in Flume, record the branch, but for the tasks repo, we don't. Let's go ahead and add that to this ticket as well. I forget how the default should be. If you can read the default branch, it's the default branch, or it should just be `main` unless specified as something else."
+- The advisor's proposal, not the human's words: when another branch is checked out, flume keeps working, pushes nothing from it and tells the human.

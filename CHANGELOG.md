@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changed
+
+- Changed: **after this update `flume serve` STARTS TO PUSH THE TASKS REPO** to its remote `origin`, at start and every 5 minutes. **In a one-repo workspace add `push_tasks_repo: false` to `.flume/config.yaml` BEFORE you update**, or unfinished code is published and builds may start (`flume help workspace`) (fl-ecce)
+
+### Added
+
+- Added: the daemon's push never pulls or forces; `flume status` says how pushing stands, your commands warn of a conflict, the wrong branch or an hour of failures, and `flume.yaml` may name the tasks repo's `branch` (fl-ecce)
+
 ## 0.29.5 - 2026-12-12
 
 - Internal: vitest runs at most 6 test workers, so `just check` passes on a busy machine (fl-mhjm)

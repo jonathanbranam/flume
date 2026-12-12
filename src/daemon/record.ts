@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
-import { parseDocument, stringify } from "yaml";
+import { isMap, parseDocument } from "yaml";
 import { flumeHome } from "../core/agents.ts";
 
 export interface DaemonRecord {
@@ -74,6 +74,50 @@ function readConfig(ws: string): Record<string, unknown> {
   }
 }
 
+/** Why `<ws>/.flume/config.yaml` cannot be read as fields; undefined when it can, or there is none. */
+export function configProblem(ws: string): string | undefined {
+  const file = join(ws, DIR, "config.yaml");
+  let text: string;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch (e) {
+    const { code, message } = e as NodeJS.ErrnoException;
+    return code === "ENOENT" ? undefined : `cannot read ${file}: ${message}`;
+  }
+  const doc = parseDocument(text, { schema: "failsafe" });
+  const fields = doc.errors.length === 0 && (doc.contents === null || isMap(doc.contents));
+  return fields ? undefined : `cannot read ${file} as fields`;
+}
+
+/**
+ * Whether the daemon pushes the tasks repo (fl-ecce): only with no `push_tasks_repo` line or a true
+ * one. Anything flume cannot read means no, with `why`: a push publishes and cannot be taken back.
+ */
+export function pushSetting(ws: string): { on: boolean; why?: string } {
+  const problem = configProblem(ws);
+  if (problem) return { on: false, why: problem };
+  const value = readConfig(ws).push_tasks_repo;
+  const word = value === undefined ? "true" : String(value).toLowerCase();
+  if (word === "true" || word === "false") return { on: word === "true" };
+  const file = join(ws, DIR, "config.yaml");
+  return { on: false, why: `push_tasks_repo in ${file} must be true or false, not '${value}'` };
+}
+
+/** Whether `<ws>/.flume/config.yaml` has a `push_tasks_repo` line. */
+export function hasPushSetting(ws: string): boolean {
+  return readConfig(ws).push_tasks_repo !== undefined;
+}
+
+/** Set one key in `<ws>/.flume/config.yaml`, keeping the other lines as they are. */
+export function setConfig(ws: string, key: string, value: string | boolean): void {
+  const file = join(ensureFlumeDir(ws), "config.yaml");
+  const text = existsSync(file) ? readFileSync(file, "utf8") : "";
+  const doc = parseDocument(text);
+  // flume init, the one caller, refuses a file that configProblem cannot read.
+  doc.set(key, value);
+  writeFileSync(file, String(doc));
+}
+
 /** Whether `<ws>/.flume/config.yaml` says `agents: managed` (agent session management is on). */
 export function agentsManaged(ws: string): boolean {
   return readConfig(ws).agents === "managed";
@@ -128,11 +172,8 @@ export function readConfigRoot(ws: string): string | undefined {
 
 /** Save `root` in config.yaml, keeping other keys. A path inside the workspace is stored relative to it. */
 export function saveConfigRoot(ws: string, root: string): void {
-  const file = join(ensureFlumeDir(ws), "config.yaml");
-  const cfg = readConfig(ws);
   const rel = root.startsWith(`${ws}/`) ? root.slice(ws.length + 1) : root;
-  cfg.root = isAbsolute(rel) || rel ? rel : ".";
-  writeFileSync(file, stringify(cfg));
+  setConfig(ws, "root", isAbsolute(rel) || rel ? rel : ".");
 }
 
 export function writeRecord(ws: string, rec: DaemonRecord): void {

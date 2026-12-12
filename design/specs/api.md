@@ -2,7 +2,7 @@
 
 The daemon is the only writer of task files. It serves JSON over HTTP on the local machine. Ticket: fl-47b8.
 
-Assumptions (recorded on fl-47b8): paths start with /api; requests with a body and all responses are JSON (UTF-8); an error response has the status code and a body {"error": "<message>"}; there is no login because the daemon listens on 127.0.0.1 only (a work-sandbox rule: localhost works); one daemon serves one task root, the tasks repository whose flume.yaml names the flume root (a git repository in the workspace or a separate task repository); the daemon commits each change there (advisor note on fl-47b8) and never pushes. A task object has the fields id, title, kind, state (open or resolved), project (null when none), created, resolved (null when open), resolution (done or dropped; null when open), parent (null when none), blocked_by, related, blocked_by_resolved (the blocked_by entries that name a resolved task), assignee (empty when none), owner (empty when none), asked_for (empty when the task is not lent), agent (empty when none), parts (the names of the parts the task has), name (the task folder's name, which a wiki link uses), path (the task folder, relative to the project root), body (body.md as stored), comments (comments.md as stored, empty when none) and fields (task.yaml as stored). A list omits body, comments and fields.
+Assumptions (recorded on fl-47b8): paths start with /api; requests with a body and all responses are JSON (UTF-8); an error response has the status code and a body {"error": "<message>"}; there is no login because the daemon listens on 127.0.0.1 only (a work-sandbox rule: localhost works); one daemon serves one task root, the tasks repository whose flume.yaml names the flume root (a git repository in the workspace or a separate task repository); the daemon commits each change there (advisor note on fl-47b8); it also pushes that repository, and only that one, by itself (push spec); installing a pack pushes nothing. A task object has the fields id, title, kind, state (open or resolved), project (null when none), created, resolved (null when open), resolution (done or dropped; null when open), parent (null when none), blocked_by, related, blocked_by_resolved (the blocked_by entries that name a resolved task), assignee (empty when none), owner (empty when none), asked_for (empty when the task is not lent), agent (empty when none), parts (the names of the parts the task has), name (the task folder's name, which a wiki link uses), path (the task folder, relative to the project root), body (body.md as stored), comments (comments.md as stored, empty when none) and fields (task.yaml as stored). A list omits body, comments and fields.
 
 ## Requirements
 
@@ -46,7 +46,7 @@ When a request's Host header is not 127.0.0.1 or localhost with the daemon's por
 - **THEN** the status is 201
 
 ### Requirement: Status reports project and version  {#r-95db}
-When GET /api/status is requested, the daemon SHALL answer 200 with the fields version (the Flume release number), commit (the git commit, recorded when the daemon started) and root (the absolute path of the project root).
+When GET /api/status is requested, the daemon SHALL answer 200 with the fields version (the Flume release number), commit (the git commit, recorded when the daemon started) and root (the absolute path of the project root). When the daemon serves a workspace, the reply also has push, how pushing the tasks repo stands (push spec).
 
 #### Scenario: Status  {#s-b4ce}
 *Verification*: **executable**
@@ -296,7 +296,7 @@ When several create or update requests arrive at the same time, the daemon SHALL
 - **THEN** all ten answer 201 with different IDs and ten folders exist in open
 
 ### Requirement: Each change is one commit  {#r-a89d}
-When a request creates or changes a task (create, update, comment, assign, write or remove a part, plan done or skip, close, reopen), the daemon SHALL commit the changed files in the git repository of the task root as one commit whose message names the task ID and the change, and SHALL NOT push. A rename is one commit of the old and new folders and the files whose links changed. When the commit of a rename fails, the error SHALL name every changed path that is not committed; flume does not commit them later.
+When a request creates or changes a task (create, update, comment, assign, write or remove a part, plan done or skip, close, reopen), the daemon SHALL commit the changed files in the git repository of the task root as one commit whose message names the task ID and the change, and SHALL NOT push in the request (push spec). A rename is one commit of the old and new folders and the files whose links changed. When the commit of a rename fails, the error SHALL name every changed path that is not committed; flume does not commit them later.
 
 #### Scenario: A create commits  {#s-1c86}
 *Verification*: **executable**

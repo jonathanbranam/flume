@@ -1,5 +1,6 @@
 import { version } from "../core/version.ts";
 import { actorName } from "./actor.ts";
+import type { PushFacts } from "./push.ts";
 import { findWorkspace, NO_WORKSPACE, readRecord } from "./record.ts";
 
 export const NOT_RUNNING =
@@ -81,10 +82,13 @@ export async function request(
 /** The running daemon's address for `cwd`, verified by asking it; undefined when none answers. */
 export async function liveDaemon(
   cwd: string,
-): Promise<{ url: string; root: string; version: string; commit: string } | undefined> {
+): Promise<
+  { url: string; root: string; version: string; commit: string; push?: PushFacts } | undefined
+> {
   const url = daemonUrl(cwd);
   if (!url) return undefined;
   const r = await request(url, "GET", "/api/status");
   if (r?.status !== 200) return undefined;
-  return { url, root: r.body.root, version: r.body.version, commit: r.body.commit };
+  const { root, version, commit, push } = r.body;
+  return { url, root, version, commit, push };
 }

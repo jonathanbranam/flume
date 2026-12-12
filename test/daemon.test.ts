@@ -663,6 +663,7 @@ describe("flume serve, status and stop", () => {
       root: expect.any(String),
       version: expect.any(String),
       commit: expect.any(String),
+      push: expect.objectContaining({ state: "off" }), // one repo: init turns it off
     });
     expect(flume(repo, "serve", "stop").status).toBe(0);
   });

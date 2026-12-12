@@ -10,6 +10,7 @@ import {
   liveDaemon,
   NO_WORKSPACE,
   outsideWorkspace,
+  type PushFacts,
   removeRecord,
   request,
   startDaemon,
@@ -83,6 +84,18 @@ export async function serve(cwd: string, port: number): Promise<number> {
   return 0;
 }
 
+/** The line of `flume status` about pushing the tasks repo. */
+function pushLine(p: PushFacts): string {
+  if (p.state === "off")
+    return `push off${p.reason ? `: ${p.reason}` : " (push_tasks_repo: false in .flume/config.yaml)"}`;
+  if (p.state === "flume_yaml") return `push held: ${p.reason}`;
+  if (p.state === "no_remote") return "push nowhere: the tasks repo has no remote origin";
+  const last = p.last_pushed ? `last pushed ${p.last_pushed}` : "nothing pushed yet";
+  if (p.state === "ok") return `push ${last}, nothing waiting`;
+  const n = `${p.waiting} ${p.waiting === 1 ? "commit" : "commits"} waiting`;
+  return `push ${n}: ${p.reason}${p.since ? ` (since ${p.since})` : ""}; ${last}`;
+}
+
 /** `flume status [--json]`: running or not, the address and the root; exit 1 when not running. */
 export async function status(cwd: string, json: boolean): Promise<number> {
   if (outsideWorkspace(cwd)) {
@@ -92,13 +105,20 @@ export async function status(cwd: string, json: boolean): Promise<number> {
   const d = await liveDaemon(cwd);
   if (json) {
     const j = d
-      ? { running: true, address: d.url, root: d.root, version: d.version, commit: d.commit }
+      ? {
+          running: true,
+          address: d.url,
+          root: d.root,
+          version: d.version,
+          commit: d.commit,
+          push: d.push,
+        }
       : { running: false, address: null, root: null };
     process.stdout.write(`${JSON.stringify(j)}\n`);
   } else if (!d) process.stdout.write("not running\n");
   else
     process.stdout.write(
-      `running at ${d.url}\nroot ${d.root}\nversion ${d.version} (${d.commit})\n`,
+      `running at ${d.url}\nroot ${d.root}\nversion ${d.version} (${d.commit})\n${d.push ? `${pushLine(d.push)}\n` : ""}`,
     );
   return d ? 0 : 1;
 }

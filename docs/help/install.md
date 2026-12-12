@@ -51,7 +51,8 @@ paste into an email).
 ## Updating
 
 Updates arrive only by `git pull` from the public repo; nothing is built or pushed. From the
-checkout:
+checkout (first: `flume serve` now pushes the tasks repo; in a one-repo workspace add
+`push_tasks_repo: false` to `.flume/config.yaml` before you pull, see `flume help workspace`):
 
 ```sh
 git pull                          # or: git fetch --tags && git checkout v<version>

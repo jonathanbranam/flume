@@ -60,6 +60,38 @@ Who writes what:
   renamed, it changes the links to it in `roadmap.md` and commits that file. Run `flume check` after
   changing them.
 
+## Pushing the tasks repo
+
+`flume serve` pushes the tasks repo to its remote `origin` by itself: when it starts and every 5
+minutes, whatever is committed, your own commits included. It pushes only that repo and only the
+tasks branch, and never pulls, merges, rebases or forces. It never pushes your projects' repos.
+
+The setting is in `.flume/config.yaml`, per computer:
+
+```yaml
+push_tasks_repo: true    # false: flume serve pushes nothing
+```
+
+The default is `true`, also when the line is missing. `flume init` writes the line: `false` when the
+tasks repo also holds a project's code (the one-repo layout), where a push would publish unfinished
+code and may start builds. It also writes `false` when the tasks repo already has a `flume.yaml` that
+lists no projects, as after `flume clone` of a one-repo tasks repo; set `true` if it holds no code.
+Flume cannot tell that a repo holds code when you run `flume init --root` on one with no `flume.yaml`
+yet: there it writes `true`, so set `false` yourself.
+Any value but `true` or `false`, or a `config.yaml` flume cannot read, means no push, and
+`flume status` says why. **A one-repo workspace made with an older flume has no line, so it starts
+to push: add `push_tasks_repo: false` before you update.**
+
+The tasks branch is the one `flume.yaml` names (`branch: main`, at its top level, beside `dir`), else
+the remote's default branch as your clone knows it, else `main`. `flume clone` checks out a named
+branch. With another branch checked out, flume commits there but pushes nothing.
+
+A failed push is tried again at the next look. `flume status` says when flume last pushed, or how
+many commits wait and why. Your commands (never an agent's) print a warning when the remote has
+commits your clone lacks (merge them: `git pull --no-rebase origin <tasks branch>` in the tasks
+repo), when another branch is checked out, when `flume.yaml` cannot be read, or when pushing has failed for an hour (network or login). A push never asks for a
+password or passphrase: set up a git credential helper or an ssh agent.
+
 ## After an update
 
 A new flume may keep its files in a new form. `flume serve` brings yours to it when it starts: it

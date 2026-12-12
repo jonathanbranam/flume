@@ -81,3 +81,21 @@ Why: agents work in their project's repository, not in the root, and the human r
 The layout described here is the one flume's specs and tests are written against: each command that finds the root has scenarios run from each kind of folder in a workspace laid out this way.
 
 Why: tests whose fixtures put the current folder at the flume root could never catch fl-87ym; only the layout users have can.
+
+## i-4c52 Flume keeps the tasks repo's remote up to date
+
+What is committed in the tasks repo reaches its remote within minutes, without anyone asking. The human can turn this off. When it cannot be done, work goes on, flume keeps trying, and the human is told if it lasts. A new workspace whose one repository also holds a project's code starts with this turned off, when flume can tell.
+
+Why: the remote is the backup of all the work and its history, and what rebuilds the workspace elsewhere (i-c81d); a push someone must remember gets forgotten. Networks and logins fail now and then, so a failure must be neither an interruption nor a secret.
+
+## i-0619 Flume leaves git conflicts to the human
+
+When the tasks repo and its remote have gone different ways, flume tells the human and changes neither. It never overwrites the remote's history and never combines the two by itself.
+
+Why: the tasks repo is the record of the work (P6). Combining two versions takes judgement, and a wrong automatic choice could lose work without anyone noticing (P2).
+
+## i-af37 The tasks repo has one branch, and flume knows which
+
+The tasks repo's record is kept on one branch. The workspace can say which, as it can for each project; when it does not, it is the repository's own default branch, or main when that is not known.
+
+Why: every project can already name its branch, and the tasks repo could not. Flume must know the branch to push the right one, and to notice work that is being recorded somewhere else.

@@ -2,8 +2,22 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "no
 import { join, resolve } from "node:path";
 import { Command, type CommandUnknownOpts } from "@commander-js/extra-typings";
 import { isMap, parseDocument } from "yaml";
-import { cloneRepo, commitPaths, inRepo, originUrl } from "../core/git.ts";
-import { FLUME_YAML, isGitUrl, readProjects, repoName, validProjectName } from "../core/index.ts";
+import {
+  checkoutBranch,
+  cloneRepo,
+  commitPaths,
+  currentBranch,
+  inRepo,
+  originUrl,
+} from "../core/git.ts";
+import {
+  FLUME_YAML,
+  isGitUrl,
+  readBranch,
+  readProjects,
+  repoName,
+  validProjectName,
+} from "../core/index.ts";
 import { findWorkspace, NO_WORKSPACE } from "../daemon/index.ts";
 import { requireCurrentForm } from "../migrations/format.ts";
 import { init } from "./init.ts";
@@ -231,6 +245,18 @@ export function cloneCmd(cwd: string, url: string, workspace: string | undefined
     return 1;
   }
   out(`cloned the tasks repository into ${dest}`);
+  try {
+    const branch = readBranch(dest);
+    const failed =
+      branch && branch !== currentBranch(dest) ? checkoutBranch(dest, branch) : undefined;
+    if (failed !== undefined) {
+      err(`flume: cannot check out the tasks branch ${branch}: ${failed}`);
+      return 1;
+    }
+  } catch (e) {
+    err(`flume: ${(e as Error).message}`);
+    return 1;
+  }
   const code = init(ws, { root: dest });
   if (code !== 0) return code;
   try {
