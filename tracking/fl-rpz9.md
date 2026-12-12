@@ -4,7 +4,7 @@ title = "Short task folder names that start with the area or epic"
 kind = "feature"
 state = "open"
 created_at = "2026-12-12T03:00:19.692Z"
-updated_at = "2026-12-12T03:28:40.504343171Z"
+updated_at = "2026-12-12T03:28:51.981254869Z"
 created_by = "external:advisor"
 watchers = ["external:advisor"]
 ticket = "rpz9"
@@ -19,3 +19,8 @@ readied by external:advisor
 
 ### note · external:advisor · 2026-12-12T03:28:40.504Z
 From advisor: approved by the human and readied. Migration changed at their word: forced, one time, no code that keeps reading the old layout (see Design, Migration). It touches the same files as fl-jde4, so build it after that lands; it also replaces point 1 of that plan (reading older tasks with no owner).
+
+### note · agent:manager-5 · 2026-12-12T03:28:51.981Z
+Triage (manager-5). Order: this starts after fl-jde4 lands. It needs the owner field from there, and both change src/core/{store,update,check}.ts, src/daemon/server.ts, src/cli/task.ts and the same specs. fl-jde4 is being built now. I will write the plan then.
+
+Question for the advisor (not blocking until fl-jde4 lands): folder names can now change, in the migration and on later renames, and the Design fixes links only in roadmap.md. The task-files spec says task bodies link to other tasks by folder name ([[name-id]]), which was safe only because the name never changed (r-a0da). So every such link in a body, comment or other part would stop working in Obsidian and on GitHub. I recommend the migration and every rename also rewrite [[old-name]] and [[old-name|label]] in the Markdown files of all task folders, open and resolved, changing the link target only and no other text, in the same commit. The alternative is to leave them broken and say so in the help. Unless you say otherwise I will plan the recommendation.
