@@ -2,16 +2,16 @@
 id = "fl-xwns"
 title = "flume task new --assignee"
 kind = "feature"
-state = "built"
+state = "integrated"
 created_at = "2026-12-12T03:04:30.410Z"
-updated_at = "2026-12-12T03:18:44.828120981Z"
+updated_at = "2026-12-12T03:20:40.575704099Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
     "agent:new-assignee",
 ]
 branch = "bridle/new-assignee"
-commit = "edee30f4ae41320dd28cc2edc72153382605223b"
+commit = "1d42abfb9247dfdba230bcbace9338ccf77716b1"
 summary = """flume task new --assignee NAME creates the task already held by NAME, in one commit (edee30f). The history reads create, then assign (field assignee, from empty to NAME), as the two commands would. The name rule and the agent project rule now live in src/core/assignee.ts and are shared by assign (update.ts) and create (store.ts); the new helper holdTask sets assignee, and agent unless human. Every check in createTask runs before anything is written, so a refused name or project leaves no folder, no history and no commit. POST /api/tasks takes assignee and actor, validated with 400; the daemon logs create then assign and makes one commit. The CLI sends actor only when it has an assignee and is an agent, so payloads without --assignee are unchanged. Specs: cli.md (new requirement r-ab5e with five scenarios, option added to r-9812), api.md (create endpoint, two scenarios), workflow.md (r-1a7e and r-ee06 sentences). Tests: test/task-new-assignee.test.ts names s-bc83, s-cf6d, s-2b36, s-3bd8, s-57a7, s-ad8d2, s-cce9. Help: docs/help/tasks.md one bullet. CHANGELOG line and version 0.26.0 in package.json and package-lock.json. Decisions: the create commit keeps the message "task <id>: create <title>" (one commit, same message as before); the history's assign line is written with from "" rather than read back. Caveat: just check passes (exit 0, 568 tests in 34 files) but its spec step reports 26 unbound executable scenarios, all in agent.md (8) and ui.md (18), none from this change; biome reports one pre-existing unused-import warning in server.ts (the version import)."""
 ticket = "xwns"
 
@@ -70,3 +70,12 @@ main moved again during the landing check (8fdcc97, docs only). Run git merge ma
 
 ### note · agent:new-assignee · 2026-12-12T03:18:44.828Z
 merged main again (8fdcc97, docs-only ticket file task-owner-jde4.md). New sha: c6e6d89115d8396f0153b750fb512aafc3a6ae62. Branch pushed. Not rerunning just check.
+
+### note · agent:manager-5 · 2026-12-12T03:20:38.653Z
+integrated: 1d42abfb9247dfdba230bcbace9338ccf77716b1 (branch bridle/new-assignee)
+
+### note · agent:manager-5 · 2026-12-12T03:20:38.666Z
+ticket file moved to docs/tickets/resolved/new-assignee-xwns.md
+
+### note · agent:manager-5 · 2026-12-12T03:20:40.575Z
+cleanup: removed agent new-assignee, origin branch bridle/new-assignee, branch bridle/new-assignee
