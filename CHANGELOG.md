@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Changed
+## 0.29.1 - 2026-12-12
 
 - Changed: `flume check` no longer reports a folder in `tasks/open` or `tasks/resolved` as an old layout; it reports it as a folder that is not a task (fl-5y6b)
 - Changed: a `## Using flume` section in a `workflow.md` overlay is no longer read as part of `orientation.md`; it is now a layer error that stops `flume prime` and `flume agent`. Before updating, run `flume check` on the old version, and if it names such a file, move the section to an `orientation.md` beside it (H1 `# Using flume`, sub-headings one level up) (fl-5y6b)
