@@ -1323,3 +1323,9 @@ from = "fl-878v"
 to = "fl-g8xa"
 kind = "blocks"
 created_at = "2026-12-12T00:28:28.738Z"
+
+[[edge]]
+from = "fl-rpz9"
+to = "fl-c7qa"
+kind = "related"
+created_at = "2026-12-12T03:00:23.707Z"
