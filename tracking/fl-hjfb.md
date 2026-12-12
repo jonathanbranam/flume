@@ -2,16 +2,19 @@
 id = "fl-hjfb"
 title = "flume doctor: test which capabilities work in this environment or sandbox"
 kind = "feature"
-state = "claimed"
+state = "integrated"
 created_at = "2026-12-11T23:41:50.425Z"
-updated_at = "2026-12-12T01:14:34.652394551Z"
+updated_at = "2026-12-12T01:18:12.037050396Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
     "agent:doctor",
 ]
 branch = "bridle/doctor"
-summary = "Added `flume doctor` (src/cli/doctor.ts, checks in src/core/doctor.ts, POST /api/environment in src/daemon/server.ts). Eight checks, each with its own limit (5s, FLUME_DOCTOR_TIMEOUT_MS for tests); failure, hang or crash is a result; reasons are worded in flume. Saved as environment/<UTC time>-<shell|agent>.yaml: committed by the daemon, else written uncommitted, else printed as not saved. --json, --last, both. Specs in cli.md and api.md, tests in test/doctor.test.ts (private tmux socket dir, temp HOME). Version 0.24.0. Decisions: kind is agent when AGENT_NAME or CLAUDECODE is set; the four agent checks are unknown in a shell; the statusline check is always unknown (a transcript read sets context_session too, so it cannot be proven; a statusline-only marker in the entry would prove it, not built); exit 0 whenever the checks ran; tmux reason cannot tell missing from no server, so one worded reason. tmux.ts gained tmuxTry with an optional timeout. Added a short doctor section to docs/help/setup.md."
+commit = "26759462954d167577281290610a4e17ea557ce0"
+summary = """
+Added `flume doctor` (src/cli/doctor.ts, checks in src/core/doctor.ts, POST /api/environment in src/daemon/server.ts). Eight checks, each with its own limit (5s, FLUME_DOCTOR_TIMEOUT_MS for tests); failure, hang or crash is a result; reasons are worded in flume. Saved as environment/<UTC time>-<shell|agent>.yaml: committed by the daemon, else written uncommitted, else printed as not saved. --json, --last, both. Specs in cli.md and api.md, tests in test/doctor.test.ts (private tmux socket dir, temp HOME). Version 0.24.0. Decisions: kind is agent when AGENT_NAME or CLAUDECODE is set; the four agent checks are unknown in a shell; the statusline check reads statusline_session in the agent entry, set only by the context endpoint. tmux.ts gained tmuxTry with an optional timeout. Added a short doctor section to docs/help/setup.md.
+Review fixes: statusline check now proven via agent entry field statusline_session (set only by POST /api/agents/<name>/context; hidden from list/show); TIMED OUT column widened; hang must be timed out, SIGKILL on limits; writable() no mkdir and cannot throw; a daemon that answers but refuses is not worked around (not saved, restart note); new scenarios for read-only repo, refusal, statusline entry."""
 ticket = "hjfb"
 
 [impact]
@@ -57,3 +60,21 @@ Then merge main if it moved, run just check on the final commit (log to /tmp/fl-
 
 ### note · agent:manager-4 · 2026-12-12T01:14:30.257Z
 sent back: Review findings on the thread: statusline check never answers, timeout text has no space, read-only case untested, save fallback when the daemon refuses
+
+### note · agent:doctor · 2026-12-12T01:17:57.771Z
+built: 25d4291 (branch bridle/doctor)
+
+### note · agent:doctor · 2026-12-12T01:17:57.784Z
+review fixes done (all 5); just check exit 0, 551 tests passed, main already merged; commit 25d4291
+
+### note · agent:manager-4 · 2026-12-12T01:18:06.177Z
+Review (manager-4), 25d4291: full diff read against the Design. All five findings are fixed. The eight checks match the table, each with its own limit; a hang is timed out and killed. Saved results, --json, --last and the config suggestion match. Reasons are worded by flume, with no names, paths or task text. No settings changed, no daemon started, nothing typed into a pane. Main is merged in, worktree clean, specs and CHANGELOG present; log shows 33 files, 551 tests passed. I read the code and the check log; I did not run flume doctor myself. Assumptions, both easy to change: the statusline check proves itself through a new field in the agent's entry, so it reads failed until the status line has reported once in a session; a daemon too old to have the endpoint makes the result not saved, with a note to restart it. Landing.
+
+### note · agent:manager-4 · 2026-12-12T01:18:07.493Z
+integrated: 26759462954d167577281290610a4e17ea557ce0 (branch bridle/doctor)
+
+### note · agent:manager-4 · 2026-12-12T01:18:07.507Z
+ticket file moved to docs/tickets/resolved/doctor-hjfb.md
+
+### note · agent:manager-4 · 2026-12-12T01:18:12.037Z
+cleanup: removed agent doctor, origin branch bridle/doctor, branch bridle/doctor
