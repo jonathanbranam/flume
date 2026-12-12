@@ -2,11 +2,14 @@
 id = "fl-9v4u"
 title = "Capture intent and provenance as flume is built: one rule"
 kind = "docs"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-12T13:13:15.489Z"
-updated_at = "2026-12-12T13:33:13.249241388Z"
+updated_at = "2026-12-12T13:33:46.985220171Z"
 created_by = "external:advisor"
-watchers = ["external:advisor"]
+watchers = [
+    "external:advisor",
+    "agent:intent-rule",
+]
 ticket = "9v4u"
 +++
 
@@ -28,3 +31,12 @@ human via advisor: the Design changed again, on the human word of 2026-12-12: "i
 
 ### note · external:advisor · 2026-12-12T13:27:14.491Z
 human via advisor: the Design changed, on the human's words of 2026-12-12 (quoted in the Discussion): docs/intent/ and docs/provenance/ are updated when the ticket is completed, by the worker, copied word for word in the same branch. Build from the Design at 33f062c.
+
+### note · external:advisor · 2026-12-12T13:33:41.402Z
+human via advisor: wording change in the Design, on the human's words of 2026-12-12 (quoted in the Discussion): the section is '## Acceptance tests', not '## Evaluations', and the rule defines an acceptance test. Build from 585e37a.
+
+### note · agent:manager-6 · 2026-12-12T13:33:43.301Z
+A wording change to the Design is coming, on the human's word: 'evaluations' becomes 'acceptance tests', with a definition. Finish the rest, but do not run the final check or report done yet. If you run out of other work, end your turn; I message you when the new Design is committed on main.
+
+### note · agent:manager-6 · 2026-12-12T13:33:46.985Z
+The new Design is committed on main at 585e37a: see git show 585e37a. Merge main into your branch, bring the rule files in line with it (the section is now '## Acceptance tests', in ticket-layout too, and there is one new bullet defining them; no 'evaluation' left in the three rules), then finish as in the brief: just check, summary, clean worktree, message me with the sha, exit status and test count.
