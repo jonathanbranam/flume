@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Internal
+
+- Internal: rule `settings-read-true`: a configuration setting reads in the true sense (`push_tasks_repo: true`, never a `no_` or `disable_` name), defaults to the behaviour most people want, and a number's name carries its unit (fl-fj2c)
+
 ## 0.29.3 - 2026-12-12
 
 - Internal: the version and git code shared by the CLI, the daemon and migrations moved to `core/` (fl-te76)
