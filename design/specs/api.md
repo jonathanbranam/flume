@@ -2,9 +2,18 @@
 
 The daemon is the only writer of task files. It serves JSON over HTTP on the local machine. Ticket: fl-47b8.
 
-Assumptions (recorded on fl-47b8): paths start with /api; requests with a body and all responses are JSON (UTF-8); an error response has the status code and a body {"error": "<message>"}; there is no login because the daemon listens on 127.0.0.1 only (a work-sandbox rule: localhost works); one daemon serves one task root, the tasks repository whose flume.yaml names the flume root (a git repository in the workspace or a separate task repository); the daemon commits each change there (advisor note on fl-47b8) and never pushes. A task object has the fields id, title, kind, state (open or resolved), project (null when none), created, resolved (null when open), resolution (done or dropped; null when open), parent (null when none), blocked_by, related, blocked_by_resolved (the blocked_by entries that name a resolved task), assignee (empty when none), agent (empty when none), parts (the names of the parts the task has), name (the task folder's name, which a wiki link uses), path (the task folder, relative to the project root), body (body.md as stored), comments (comments.md as stored, empty when none) and fields (task.yaml as stored). A list omits body, comments and fields.
+Assumptions (recorded on fl-47b8): paths start with /api; requests with a body and all responses are JSON (UTF-8); an error response has the status code and a body {"error": "<message>"}; there is no login because the daemon listens on 127.0.0.1 only (a work-sandbox rule: localhost works); one daemon serves one task root, the tasks repository whose flume.yaml names the flume root (a git repository in the workspace or a separate task repository); the daemon commits each change there (advisor note on fl-47b8) and never pushes. A task object has the fields id, title, kind, state (open or resolved), project (null when none), created, resolved (null when open), resolution (done or dropped; null when open), parent (null when none), blocked_by, related, blocked_by_resolved (the blocked_by entries that name a resolved task), assignee (empty when none), owner (empty when none), asked_for (empty when the task is not lent), agent (empty when none), parts (the names of the parts the task has), name (the task folder's name, which a wiki link uses), path (the task folder, relative to the project root), body (body.md as stored), comments (comments.md as stored, empty when none) and fields (task.yaml as stored). A list omits body, comments and fields.
 
 ## Requirements
+
+### Requirement: Ask and return are POST requests  {#r-bc93}
+When POST /api/tasks/{id}/ask is requested with assignee and for (required), details (optional) and actor (optional, the agent making the request), and when POST /api/tasks/{id}/return is requested with result (required) and actor (optional), the daemon SHALL apply the rules of the workflow spec (r-6400 and r-da49), answer 200 with the task object and make the change, the comment and the history lines one commit; a request the rules refuse, or that lacks a required field, SHALL answer 400 and change nothing; an unknown task SHALL answer 404. Ticket: fl-jde4.
+
+#### Scenario: Ask and return over the API  {#s-7531}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task owned by scout
+- **WHEN** POST ask is requested with actor scout, assignee rook and for review, then POST ask with actor rook again, then POST return with actor rook and no result, then with result done, and POST ask for an unknown task
+- **THEN** the statuses are 200, 400, 400, 200 and 404, the task ends with assignee scout and no asked_for, and the git history gained exactly two commits
 
 ### Requirement: The daemon listens on the local machine only  {#r-ac1d}
 The daemon SHALL accept connections only on the loopback address 127.0.0.1.

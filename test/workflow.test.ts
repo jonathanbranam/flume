@@ -480,9 +480,15 @@ describe("prime text", () => {
       "flume task done",
       "flume task skip",
       "flume task close",
-      "flume task assign ID human",
+      "flume task ask",
+      "flume task return",
       "flume task comment",
       "flume guide",
+      "`input`",
+      "`decision`",
+      "`review`",
+      "`validation`",
+      "`action`",
     ])
       expect(base).toContain(c);
     for (const p of ["Proposal", "Design", "Specs", "Plan", "Implement"])

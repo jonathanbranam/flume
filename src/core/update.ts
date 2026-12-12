@@ -1,6 +1,13 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkAssigneeName, holdTask, refuseOtherProject } from "./assignee.ts";
+import {
+  askedForOf,
+  checkAskedFor,
+  checkAssigneeName,
+  holdTask,
+  ownerOf,
+  refuseOtherProject,
+} from "./assignee.ts";
 import { checkProject } from "./check.ts";
 import {
   COMMENTS_MD,
@@ -117,13 +124,24 @@ function projectOf(e: TaskEntry): string {
   return typeof f.project === "string" ? f.project : "";
 }
 
+/** Who owns the task (see ownerOf): "" when nobody. */
+export function ownerName(e: TaskEntry): string {
+  return ownerOf(fields(parseOrThrow(e)));
+}
+
+/** What the assignee is asked for: "" when the task is not lent. */
+export function askedForName(e: TaskEntry): string {
+  return askedForOf(fields(parseOrThrow(e)));
+}
+
 /**
- * Set assignee (and agent, when the assignee is an agent). `actor` is the agent running the
- * command, or undefined for the human. An agent taking a task that someone else holds needs
- * `force`; an agent handing on a task it holds itself does not, and assigning to the current
- * holder changes nothing.
+ * The checks of assignTask, with no write: throws when the assignment is refused, else says
+ * whether it would change anything. `actor` is the agent running the command, or undefined for
+ * the human. An agent taking a task that someone else holds, or any agent on a lent task (also the
+ * one who has it), needs `force`; an agent handing on a task it holds itself does not, and
+ * assigning to the current holder of a task that is not lent changes nothing.
  */
-export function assignTask(
+export function planAssign(
   root: string,
   ref: string,
   assignee: string,
@@ -135,11 +153,96 @@ export function assignTask(
   if (actor !== undefined && assignee === actor)
     refuseOtherProject(projectOf(e), `task ${e.nameId}`, actor);
   const holder = assigneeOf(e);
-  if (holder === assignee) return { entry: e, changed: false };
+  const lent = askedForName(e) !== "";
+  if (actor !== undefined && lent && !force) {
+    const owner = ownerName(e);
+    throw new Error(
+      `task ${e.nameId} is lent${owner === "" ? "" : ` by ${owner}`} to ${holder} for ${askedForName(e)}; the one who has it gives it back with flume task return ${e.nameId} "<result>"; --force takes it from its owner`,
+    );
+  }
+  if (!lent && holder === assignee) return { entry: e, changed: false };
   if (actor !== undefined && holder !== "" && holder !== actor && !force)
     throw new Error(`task ${e.nameId} is held by ${holder}; use --force to take it over`);
+  return { entry: e, changed: true };
+}
+
+/**
+ * Set owner and assignee (and agent, when the assignee is an agent) and clear asked_for; the
+ * rules are planAssign's.
+ */
+export function assignTask(
+  root: string,
+  ref: string,
+  assignee: string,
+  actor: string | undefined,
+  force: boolean,
+): { entry: TaskEntry; changed: boolean } {
+  const p = planAssign(root, ref, assignee, actor, force);
+  if (!p.changed) return p;
   const entry = editYaml(root, ref, (file) => holdTask(file, assignee));
   return { entry, changed: true };
+}
+
+/**
+ * Lend the task (fl-jde4): the assignee becomes `to`, the owner stays, asked_for is set. Every
+ * check runs before anything is written. An agent may lend only a task it owns that is not lent,
+ * or a task with no owner; it cannot ask the owner or itself. The human is never refused.
+ */
+export function askTask(
+  root: string,
+  ref: string,
+  to: string,
+  askedFor: string,
+  actor: string | undefined,
+): { entry: TaskEntry; from: string; askedFor: string } {
+  checkAssigneeName(to);
+  const what = checkAskedFor(askedFor);
+  const e = load(root, ref);
+  const owner = ownerName(e);
+  const from = assigneeOf(e);
+  if (actor !== undefined) {
+    if (askedForName(e) !== "")
+      throw new Error(
+        `task ${e.nameId} is lent to ${from}: whoever has a lent task cannot lend it on. Give it back with flume task return ${e.nameId} "<result>" and its owner asks the next one`,
+      );
+    if (owner !== "" && owner !== actor)
+      throw new Error(`task ${e.nameId} is owned by ${owner}: only its owner can lend it`);
+    if (to === actor) throw new Error(`you cannot ask yourself: use flume task claim ${e.nameId}`);
+  }
+  const entry = editYaml(root, ref, (file) => {
+    if (owner !== "") setField(file, "owner", owner);
+    setField(file, "assignee", to);
+    setField(file, "asked_for", what);
+  });
+  return { entry, from, askedFor: what };
+}
+
+/**
+ * Give a lent task back to its owner (the assignee is removed when it has none) and clear
+ * asked_for. An agent may return only a task lent to it. The result text is a comment, added by
+ * the caller in the same change.
+ */
+export function returnTask(
+  root: string,
+  ref: string,
+  result: unknown,
+  actor: string | undefined,
+): { entry: TaskEntry; from: string; to: string } {
+  if (typeof result !== "string" || result.trim() === "")
+    throw new Error("the result must not be empty: say what you are giving back");
+  const e = load(root, ref);
+  const from = assigneeOf(e);
+  if (askedForName(e) === "")
+    throw new Error(`task ${e.nameId} is not lent: there is nothing to return`);
+  if (actor !== undefined && from !== actor)
+    throw new Error(`task ${e.nameId} is lent to ${from}: only ${from} can return it`);
+  const owner = ownerName(e);
+  const entry = editYaml(root, ref, (file) => {
+    if (owner !== "") setField(file, "assignee", owner);
+    else deleteField(file, "assignee");
+    deleteField(file, "asked_for");
+  });
+  return { entry, from, to: owner };
 }
 
 /** Local time with its UTC offset, minutes precision: 2026-11-17 14:05 -05:00. */
@@ -180,6 +283,8 @@ export function taskObject(e: TaskEntry) {
     resolved: typeof f.resolved === "string" ? f.resolved : null,
     resolution: typeof f.resolution === "string" ? f.resolution : null,
     assignee: typeof f.assignee === "string" ? f.assignee : "",
+    owner: ownerOf(f),
+    asked_for: askedForOf(f),
     agent: typeof f.agent === "string" ? f.agent : "",
     parent: typeof f.parent === "string" ? f.parent : null,
     blocked_by: list("blocked_by"),

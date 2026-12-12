@@ -996,6 +996,34 @@ When the user runs flume agent done (with --name, else the calling agent's tag, 
 - **WHEN** the user runs flume agent done --name alpha
 - **THEN** the exit code is 1, nothing is typed, and the first line of standard error is "Sorry, agent session management is not enabled in this workspace."
 
+### Requirement: Start with a task assigns it  {#r-d737}
+
+When the user runs flume agent start --name N --task ID and the agent starts, flume SHALL then make N the owner and assignee of the task and clear asked_for, as flume task assign ID N would, as one commit with an assign line in the task's history; before starting anything flume SHALL apply the rules of flume task assign for the caller (an agent caller is refused, with exit code 1 and nothing started, written or committed, when the task is held by someone else or is lent; the human is never refused), and an agent N that already owns the task SHALL change nothing (a task it has lent stays lent). Ticket: fl-jde4.
+
+#### Scenario: Start with a task assigns it  {#s-ff7d}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon with agents managed, a staged agent alpha and an open task with no assignee
+- **WHEN** the user runs flume agent start --name alpha --task with the task's ID
+- **THEN** the exit code is 0, the task's owner and assignee are alpha and the git history gained one commit
+
+#### Scenario: A refused assignment starts nothing  {#s-1c49}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon with agents managed, a staged agent alpha, and a task held by scout
+- **WHEN** the agent rook runs flume agent start --name alpha --task with the task's ID
+- **THEN** the exit code is 1, nothing was typed into any pane or window, and the task is still held by scout
+
+#### Scenario: An owner that lent the task keeps the loan  {#s-0f60}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon with agents managed, a staged agent alpha that owns a task lent to human for decision
+- **WHEN** the agent alpha is started with --task and that task
+- **THEN** the exit code is 0 and the task is still lent to human for decision with owner alpha
+
 ### Requirement: Restart and the handover note  {#r-5e20}
 
 When the agent is running and has no unread handover note, flume agent restart SHALL reply at once, saying it asked the agent for a handover note and restarts it once the note is written, and then, once the agent's current turn has ended, type "Write your handover note now with `flume agent handover write`, then end your turn. You will be restarted." into its pane; it SHALL restart the agent (as the previous requirement says) once an unread note exists, and SHALL NOT restart it when none appears within ten minutes of the request (FLUME_SESSION_IDLE_TIMEOUT_MS), leaving it running and reporting that on the daemon's standard error. When an unread note already exists, restart SHALL type no request and restart as before. flume agent restart --no-handover SHALL type no request and restart without a note, with no warning. The automatic restart at the final context threshold SHALL follow the same rules. A restart SHALL NOT write a handover note, and writing one SHALL NOT restart the agent unless a restart is waiting for it.
@@ -1244,7 +1272,7 @@ When the user launches an agent with flume agent (by hand, or by start or restar
 
 ### Requirement: Remove an agent  {#r-d83c}
 
-When the user runs "flume agent remove <name>", flume SHALL do it through the daemon (so it works from a process that cannot write the agent entries itself), delete the agent's entry and its handover note and print the name removed, and SHALL refuse with exit code 1, naming --force and changing nothing, when the agent is live, may be live (its liveness is unknown) or holds an open task (a task assigned to it that is not closed); with --force flume SHALL remove it anyway and SHALL NOT stop a live session; for a name with no entry flume SHALL exit with 1 naming it. Tasks the agent worked keep its name as text. A filesystem error SHALL be one line on standard error naming the path, with exit code 1, never a stack trace. Ticket: fl-fcut, fl-6wzr.
+When the user runs "flume agent remove <name>", flume SHALL do it through the daemon (so it works from a process that cannot write the agent entries itself), delete the agent's entry and its handover note and print the name removed, and SHALL refuse with exit code 1, naming --force and changing nothing, when the agent is live, may be live (its liveness is unknown) or holds an open task (a task assigned to it, or owned by it and lent to someone else, that is not closed); with --force flume SHALL remove it anyway and SHALL NOT stop a live session; for a name with no entry flume SHALL exit with 1 naming it. Tasks the agent worked keep its name as text. A filesystem error SHALL be one line on standard error naming the path, with exit code 1, never a stack trace. Ticket: fl-fcut, fl-6wzr.
 
 #### Scenario: Remove an idle agent  {#s-0ace}
 
@@ -1269,6 +1297,15 @@ When the user runs "flume agent remove <name>", flume SHALL do it through the da
 *Verification*: **executable**
 
 - **GIVEN** a running daemon and an agent alpha that is not live and is assigned an open task
+- **WHEN** the user runs flume agent remove alpha
+- **THEN** the exit code is 1 and the error says alpha holds an open task and names --force
+- **AND** the entry of alpha still exists
+
+#### Scenario: Refused for an owner who lent its task  {#s-f886}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon and an agent alpha that is not live, owns an open task and has lent it to human
 - **WHEN** the user runs flume agent remove alpha
 - **THEN** the exit code is 1 and the error says alpha holds an open task and names --force
 - **AND** the entry of alpha still exists

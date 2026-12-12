@@ -27,7 +27,9 @@ and the human relays anything a worker must hear from you. Read `flume help usag
 4. List the tasks in order in `roadmap.md` in the flume root, linking task folder names, not IDs (see
    `flume help usage`). Run `flume check` and `flume roadmap check`, then commit the change.
 5. Ask the human only about real decisions (scope, targets, policy). Give a recommendation with each
-   question.
+   question, and lend the human the task so it shows as waiting on them: `flume task ask ID human
+   --for decision "the question"` (`--for` takes `input`, `decision`, `review`, `validation` or
+   `action`, or other short text). They give it back with `flume task return ID "answer"`.
 
 ## Starting workers
 

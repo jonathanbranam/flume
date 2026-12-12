@@ -1,6 +1,6 @@
 # Workflow
 
-A task records who holds it and is made of parts, one of which may be a plan that flume feeds to an agent one group at a time. This spec covers the task fields assignee and agent and the commands that change them, the parts and their templates, the plan and the guides its groups name, and the history of changes. flume does not know the steps of a workflow: that is text given to agents. Tickets: fl-fu3v, fl-eg2q, fl-4tx8, fl-94yx.
+A task records who holds it and is made of parts, one of which may be a plan that flume feeds to an agent one group at a time. This spec covers the task fields owner, assignee, asked_for and agent and the commands that change them (assign, claim, ask, return), the parts and their templates, the plan and the guides its groups name, and the history of changes. flume does not know the steps of a workflow: that is text given to agents. Tickets: fl-fu3v, fl-eg2q, fl-4tx8, fl-94yx, fl-jde4.
 
 Assumptions (recorded on fl-fu3v, widened by fl-6hkt): an agent is a command run with AGENT_NAME set, or run under Claude Code (CLAUDECODE set) without it; the human is a command run with neither; flume task assign with no name and no AGENT_NAME is a usage error (exit 2). (Recorded on fl-94yx): a part name is a plain name; templates are asked for by part name alone; a task made by an earlier version keeps the fields flume no longer uses.
 
@@ -16,7 +16,7 @@ A task's task.yaml MAY hold assignee (an agent name or human) and agent (an agen
 - **THEN** its task.yaml has no assignee, no agent and no phase
 
 ### Requirement: Assign sets the assignee and the agent  {#r-fe5b}
-When flume task assign ID NAME is run, flume SHALL set assignee to NAME, and agent to NAME as well unless NAME is human; when NAME is left out it SHALL use the value of AGENT_NAME, and when that is not set either it SHALL exit with code 2 with a message saying AGENT_NAME is not set and that the agent should be launched with flume agent (also when CLAUDECODE is set).
+When flume task assign ID NAME is run, flume SHALL set owner and assignee to NAME, clear asked_for, and set agent to NAME as well unless NAME is human; when NAME is left out it SHALL use the value of AGENT_NAME, and when that is not set either it SHALL exit with code 2 with a message saying AGENT_NAME is not set and that the agent should be launched with flume agent (also when CLAUDECODE is set).
 
 #### Scenario: Assign to an agent, then to the human  {#s-8367}
 *Verification*: **executable**
@@ -37,7 +37,7 @@ When flume task assign ID NAME is run, flume SHALL set assignee to NAME, and age
 - **THEN** the exit code is 2 and the task is unchanged
 
 ### Requirement: An agent needs force to take a held task  {#r-02d4}
-When an agent (AGENT_NAME set, or CLAUDECODE set without it) assigns a task whose assignee is someone else, flume SHALL, without --force, change nothing, exit with code 1 and say who holds the task and that --force takes it over; with --force it SHALL assign it. Assigning a task to its current holder SHALL succeed and change nothing. The human (neither set) SHALL never need --force.
+When an agent (AGENT_NAME set, or CLAUDECODE set without it) assigns a task whose assignee is someone else, flume SHALL, without --force, change nothing, exit with code 1 and say who holds the task and that --force takes it over; with --force it SHALL assign it. Assigning a task that is not lent to its current holder SHALL succeed and change nothing (a lent task: r-54bb). The human (neither set) SHALL never need --force.
 
 #### Scenario: Refused without force  {#s-55e0}
 *Verification*: **executable**
@@ -80,6 +80,93 @@ When flume task claim ID [--force] is run, flume SHALL behave exactly as flume t
 - **GIVEN** a running daemon and a new task, and an agent scout (AGENT_NAME set)
 - **WHEN** scout runs flume task claim
 - **THEN** the exit code is 0, nothing is printed and the history gains one assign line only
+
+### Requirement: A task has an owner and can be lent  {#r-7af4}
+A task SHALL have an owner (who is responsible for it) and an assignee (who has it now), usually the same name: assign, claim, task new --assignee and agent start --task SHALL make the name both and clear asked_for; ask SHALL lend the task, so that the assignee is the one asked and the owner stays, and asked_for (what the assignee is asked to give) is set; a task is lent exactly when asked_for is set; a task made by an earlier version with an assignee, no owner and no asked_for SHALL read as owned by its assignee, with nothing rewritten; and a task lent while it has no owner SHALL stay without one. Ticket: fl-jde4.
+
+#### Scenario: Assign and claim make the name owner and assignee  {#s-d99e}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a new task, and an agent scout (AGENT_NAME set)
+- **WHEN** scout runs flume task claim, and then the human assigns the task to human
+- **THEN** after the claim owner, assignee and agent are scout, after the assign owner and assignee are human and agent is still scout, and asked_for is empty both times
+
+#### Scenario: An older task reads as owned by its assignee  {#s-9f51}
+*Verification*: **executable**
+- **GIVEN** a task whose task.yaml holds assignee scout and agent scout and no owner and no asked_for
+- **WHEN** flume task show with --json is run, and then scout asks the human for a decision on it
+- **THEN** the JSON has owner scout and no asked_for, and the ask succeeds with owner scout, assignee human and asked_for decision
+
+### Requirement: Ask lends a task  {#r-6400}
+When flume task ask ID NAME --for WHAT [DETAILS] is run, flume SHALL make NAME the assignee, keep the owner, set asked_for to WHAT, add DETAILS (when given) as a comment, append an ask line and then, for DETAILS, a comment line to the task's history, and make all of it one commit; an agent SHALL be refused, with exit code 1, a message naming the reason and no change at all (no task file, history line or commit), when the task is lent (whoever has it cannot lend it on: the message names flume task return), when the task has an owner who is not that agent, or when NAME is the agent itself (the owner asking itself included; the message names flume task claim); an agent MAY ask for a task that has no owner; the human SHALL never be refused for who holds the task, and may lend a lent task again, which keeps the owner. A name SHALL follow the name rule of assign. WHAT SHALL be required, trimmed, on one line and at most 40 characters; the help and the agents' text list the common words input, decision, review, validation and action, and say that any other short text is accepted. Ticket: fl-jde4.
+
+#### Scenario: An agent lends a task to another agent and gets it back  {#s-479f}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task owned by scout
+- **WHEN** scout asks rook for review with the details "the plan, please", and then rook returns it with the result "two findings"
+- **THEN** after the ask the assignee is rook, the owner is scout, asked_for is review, the comments hold the details, and the git history gained one commit; after the return the assignee is scout, asked_for is empty, the comments hold the result, and the git history gained one more commit; and the history lines are ask, comment, return and comment in that order
+
+#### Scenario: An agent lends a task to the human and gets it back  {#s-353a}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task owned by scout
+- **WHEN** scout asks human for decision with no details, and the human runs flume task return with the result "go"
+- **THEN** after the ask the assignee is human, the owner is scout, and flume task list says "human, for decision"; after the return the assignee is scout, and each step was one commit
+
+#### Scenario: A task with no owner is lent to the human  {#s-aabd}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task with no assignee
+- **WHEN** scout asks human for decision, and the human returns it with the result "go"
+- **THEN** after the ask the assignee is human and the owner is empty, after the return the task has no assignee and no owner, and scout can then claim it without --force
+
+#### Scenario: Ask refusals change nothing  {#s-0b97}
+*Verification*: **executable**
+- **GIVEN** a running daemon, a task A owned by scout, a task B owned by scout and lent to rook for review, and a task C owned by rook
+- **WHEN** these seven commands are run, each by an agent: (1) rook asks human for input on A, (2) scout asks scout for input on A, (3) scout asks human for review on B, (4) rook asks human for review on B, (5) scout asks the name "two words" for input on A, (6) scout asks rook for input on C, (7) rook asks rook for input on C
+- **THEN** every command exits with code 1 and its message names the reason (1: A is owned by scout, 2: flume task claim, 3 and 4: flume task return, 5: the assignee name rule, 6: C is owned by rook, 7: flume task claim), and no task file, history line or commit changes
+
+#### Scenario: The human may lend a lent task again  {#s-5c0c}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task owned by scout and lent to rook for review
+- **WHEN** the human asks human for decision on it
+- **THEN** the exit code is 0, the assignee is human, the owner is still scout and asked_for is decision
+
+#### Scenario: The asked-for text has limits  {#s-efc5}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task owned by scout
+- **WHEN** scout asks human for a text of 41 characters, an empty text, a text on two lines, and then a text of 40 characters
+- **THEN** the first three exit with code 1 and change nothing, and the last exits with code 0
+
+### Requirement: Return gives a lent task back to its owner  {#r-da49}
+When flume task return ID RESULT is run, flume SHALL make the owner the assignee (and remove the assignee when the task has no owner), clear asked_for, add RESULT as a comment, append a return line and then a comment line to the task's history, and make all of it one commit; the caller does not name the owner. RESULT SHALL be required and not empty. An agent SHALL be refused, with exit code 1 and no change at all, when the task is not lent to it, and any task that is not lent SHALL be refused, for the human too. Ticket: fl-jde4.
+
+#### Scenario: Return refusals change nothing  {#s-32a8}
+*Verification*: **executable**
+- **GIVEN** a running daemon, a task owned by scout and lent to rook, and a task owned by scout that is not lent
+- **WHEN** scout returns the lent task, rook returns it with an empty result, and the human and scout each return the task that is not lent
+- **THEN** every command exits with code 1, standard error gives the reason, and no task file, history line or commit changes
+
+### Requirement: A lent task is not taken by accident  {#r-54bb}
+When an agent runs flume task assign or claim on a lent task, also when it is the one who has it, flume SHALL, without --force, change nothing, exit with code 1 and say who lent the task, to whom, and that flume task return gives it back; with --force the assignment SHALL make the agent owner and assignee and clear asked_for; the human SHALL never need --force. Closing a lent task SHALL end the loan: the assignee goes back to the owner (none without an owner) and asked_for is cleared. Ticket: fl-jde4.
+
+#### Scenario: Claim on a lent task needs force  {#s-d1d9}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task owned by scout and lent to rook for review
+- **WHEN** rook runs flume task claim, then flume task claim --force, and on another such task the human assigns it to human
+- **THEN** the first exits with code 1 naming scout, rook, flume task return and changing nothing, the second exits with code 0 and rook is owner and assignee with no asked_for, and the human's assign needs no --force
+
+#### Scenario: Closing a lent task ends the loan  {#s-04d6}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task owned by scout and lent to human for decision
+- **WHEN** the task is closed
+- **THEN** the closed task has assignee scout and no asked_for
+
+### Requirement: Task list and show say who a task waits on  {#r-c779e}
+When a task is lent, flume task list SHALL show its assignee as "NAME, for WHAT" (for example "human, for decision") and add, only when a listed task is lent, a column OWNER before ASSIGNEE; flume task show SHALL add the line "waiting-on: NAME, for WHAT (owner: OWNER)" ("owner: none" without an owner); and the task object (also in the JSON of task list and task show) SHALL have the keys owner and asked_for, each an empty string when there is none. Ticket: fl-jde4.
+
+#### Scenario: List and show of a lent task  {#s-010e}
+*Verification*: **executable**
+- **GIVEN** a running daemon, a task owned by scout and lent to human for decision, and a task owned by rook that is not lent
+- **WHEN** flume task list, flume task show for the lent task and flume task list --json are run
+- **THEN** the list has the column OWNER, the lent task's line says "human, for decision" and has owner scout, the other line has owner rook, the show output holds "waiting-on: human, for decision (owner: scout)", and the JSON has owner and asked_for for every task; and a list of only tasks that are not lent has no OWNER column
 
 ### Requirement: flume ignores task fields it does not use  {#r-6f4f}
 When a task.yaml holds a field flume does not use (such as phase or guides, written by earlier versions), flume SHALL keep it when it changes the task and otherwise ignore it.
@@ -226,16 +313,16 @@ When flume task list is run, each task's line SHALL hold the ID, kind, project (
 - **THEN** they list the first task and then the second, each line of a task with no project holds the ID, kind, state, assignee and title, the JSON list has the keys assignee and agent and no key phase, and the last exits with code 2
 
 ### Requirement: The prime text teaches the workflow  {#r-745b}
-The built-in workflow document SHALL tell the agent to use only flume commands for tasks, say that the human is in control and that flume does not enforce the workflow, describe in order the phases proposal, design, specs, plan and implement, and name the commands flume task claim, flume task show, flume task template, flume task write, flume task next, flume task done, flume task skip, flume task close, flume task assign ID human, flume task comment and flume guide; and it SHALL NOT name any path in the tasks repository.
+The built-in workflow document SHALL tell the agent to use only flume commands for tasks, say that the human is in control and that flume does not enforce the workflow, describe in order the phases proposal, design, specs, plan and implement, and name the commands flume task claim, flume task show, flume task template, flume task write, flume task next, flume task done, flume task skip, flume task close, flume task ask, flume task return, flume task comment and flume guide, and explain the common asked-for words input, decision, review, validation and action; and it SHALL NOT name any path in the tasks repository.
 
 #### Scenario: Prime names the workflow commands and phases  {#s-0865}
 *Verification*: **executable**
 - **GIVEN** any project with no daemon running
 - **WHEN** flume prime is run for the agent scout
-- **THEN** the prime text holds the line You are agent scout, stored in $AGENT_NAME., the workflow element holds each of the commands above and a heading for each of the five phases, and it holds none of flume task instructions, flume task phase, flume task guide and the file names body.md, design.md, spec.md, plan.md, task.yaml
+- **THEN** the prime text holds the line You are agent scout, stored in $AGENT_NAME., the workflow element holds each of the commands above and the five common words, and a heading for each of the five phases, and it holds none of flume task instructions, flume task phase, flume task guide and the file names body.md, design.md, spec.md, plan.md, task.yaml
 
 ### Requirement: Every change to a task is appended to its history  {#r-1a7e}
-When a command changes a task (create, update of a field, assign or claim, comment, plan done or skip, close, reopen, write or remove of a part), flume SHALL append one line to the file history.jsonl in the task's folder and never rewrite an earlier line; each line is a JSON object with time (UTC, ISO 8601 ending in Z), by (the actor of the command per the actor requirement: the name in AGENT_NAME, else agent-<first 8 characters of CLAUDE_CODE_SESSION_ID> (agent-unknown without it) when CLAUDECODE is set, else human) and action, plus field, from and to for a field change (update, and assign with field assignee, which a create that holds the task also appends after its create line with from empty), part (the name only, not the text) for write and remove, items (and reason for a skip) for plan_done and plan_skip, title and kind for create, and resolution (done or dropped) for close; a command that changes nothing or is refused SHALL append nothing; and the file SHALL move with the folder on close and reopen.
+When a command changes a task (create, update of a field, assign or claim, ask or return, comment, plan done or skip, close, reopen, write or remove of a part), flume SHALL append one line to the file history.jsonl in the task's folder and never rewrite an earlier line; each line is a JSON object with time (UTC, ISO 8601 ending in Z), by (the actor of the command per the actor requirement: the name in AGENT_NAME, else agent-<first 8 characters of CLAUDE_CODE_SESSION_ID> (agent-unknown without it) when CLAUDECODE is set, else human) and action, plus field, from and to for a field change (update, and assign, ask and return with field assignee, ask also with asked_for, which a create that holds the task also appends after its create line with from empty), part (the name only, not the text) for write and remove, items (and reason for a skip) for plan_done and plan_skip, title and kind for create, and resolution (done or dropped) for close; a command that changes nothing or is refused SHALL append nothing; and the file SHALL move with the folder on close and reopen.
 
 #### Scenario: Each change is recorded with who and what  {#s-054e}
 *Verification*: **executable**

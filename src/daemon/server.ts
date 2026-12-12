@@ -19,6 +19,7 @@ import {
   AGENT_NAME_RE,
   addComment,
   appendHistory,
+  askTask,
   assignTask,
   BrokenLayers,
   checkProject,
@@ -36,7 +37,9 @@ import {
   nextGroup,
   openChildren,
   openDependents,
+  ownerName,
   PATCH_FIELDS,
+  planAssign,
   primeDocuments,
   readGuide,
   readHandover,
@@ -48,6 +51,7 @@ import {
   resolvedAmong,
   resolveRef,
   resolveTask,
+  returnTask,
   roadmapPath,
   roadmapView,
   SEGMENT_RE,
@@ -148,6 +152,7 @@ export function startDaemon(opts: {
     name: string,
     what: "start" | "stop" | "restart" | "done",
     body: Json,
+    by: string,
   ): [number, unknown] => {
     const newWindow = body.new_window === true;
     const noHandover = body.no_handover === true;
@@ -168,6 +173,9 @@ export function startDaemon(opts: {
         if (task !== undefined && epicRef !== undefined)
           throw new HttpError(400, "give task or epic, not both");
         let epic = "";
+        // fl-jde4: the task's assignment is checked before launch (a refusal starts nothing) and
+        // made after it succeeds. An agent that already owns the task changes nothing.
+        let assignTo: TaskEntry | undefined;
         if (epicRef !== undefined || task !== undefined) {
           const entries = listTaskFiles(root);
           const t = resolveRef(entries, (epicRef ?? task) as string);
@@ -176,20 +184,38 @@ export function startDaemon(opts: {
           if (epicRef !== undefined) {
             if (obj.kind !== "epic") throw new HttpError(400, `${epicRef} is not an epic`);
             epic = obj.id;
-          } else if (obj.parent) {
+          } else {
+            const actor = by === "human" ? undefined : by;
+            if (ownerName(t) !== name) {
+              bad(() => planAssign(root, obj.id, name, actor, false));
+              assignTo = t;
+            }
+          }
+          if (epicRef === undefined && obj.parent) {
             const par = resolveRef(entries, obj.parent);
             epic = par ? taskObject(par).id : "";
           }
         }
-        return [
-          200,
-          startAgent(name, ws, {
-            newWindow,
-            epic,
-            askPane: askPane as string | undefined,
-            max: agentsMax(ws),
-          }),
-        ];
+        const started = startAgent(name, ws, {
+          newWindow,
+          epic,
+          askPane: askPane as string | undefined,
+          max: agentsMax(ws),
+        });
+        if (assignTo) {
+          const t = assignTo;
+          const from = taskObject(t).assignee;
+          const r = assignTask(root, t.stem, name, by === "human" ? undefined : by, false);
+          if (r.changed) {
+            appendHistory(root, r.entry.path, by, "assign", {
+              field: "assignee",
+              from,
+              to: name,
+            });
+            commit(t.nameId, `assign to ${name}`, [t.path]);
+          }
+        }
+        return [200, started];
       }
       if (what === "stop") return [200, stopAgent(name)];
       if (what === "done") return [200, doneAgent(name)];
@@ -200,12 +226,15 @@ export function startDaemon(opts: {
     }
   };
 
-  /** Names of agents holding an open task (assignee, task not resolved). */
+  /** Names of agents holding or owning an open task (assignee or owner, task not resolved). */
   const busyNames = (): Set<string> =>
     new Set(
       listTaskFiles(root)
         .filter((e) => e.state === "open")
-        .map((e) => taskObject(e).assignee ?? ""),
+        .flatMap((e) => {
+          const t = taskObject(e);
+          return [t.assignee ?? "", t.owner ?? ""];
+        }),
     );
 
   /** Delete an agent's entry and handover note; any failure is an HttpError naming the path. */
@@ -507,7 +536,7 @@ export function startDaemon(opts: {
       parts.length === 4
     ) {
       allow("POST");
-      return session(id as string, c, body);
+      return session(id as string, c, body, by);
     }
     if (a === "stop" && parts.length === 2) {
       allow("POST");
@@ -710,6 +739,49 @@ export function startDaemon(opts: {
           commit(e.nameId, `assign to ${assignee}`, [e.path]);
         }
         return [200, view(r.entry)];
+      }
+      if (c === "ask" || c === "return") {
+        allow("POST");
+        const e = find(ref);
+        const { actor, details, result } = body;
+        if (actor !== undefined && typeof actor !== "string")
+          throw new HttpError(400, "actor must be a string");
+        const who = actor === undefined ? undefined : (actor as string);
+        const author = who ?? userInfo().username;
+        const was = taskObject(e);
+        let text: string | undefined;
+        let change: string;
+        let u: TaskEntry;
+        if (c === "ask") {
+          const { assignee, for: forWhat } = body;
+          if (typeof assignee !== "string") throw new HttpError(400, "assignee is required");
+          if (typeof forWhat !== "string") throw new HttpError(400, "for is required");
+          if (details !== undefined && typeof details !== "string")
+            throw new HttpError(400, "details must be a string");
+          text = typeof details === "string" && details.trim() !== "" ? details : undefined;
+          const r = bad(() => askTask(root, ref, assignee, forWhat, who));
+          u = r.entry;
+          log(u, "ask", {
+            field: "assignee",
+            from: was.assignee,
+            to: assignee,
+            asked_for: r.askedFor,
+          });
+          change = `ask ${assignee} for ${r.askedFor}`;
+        } else {
+          if (typeof result !== "string") throw new HttpError(400, "result is required");
+          text = result;
+          const r = bad(() => returnTask(root, ref, result, who));
+          u = r.entry;
+          log(u, "return", { field: "assignee", from: r.from, to: r.to });
+          change = `return to ${r.to === "" ? "nobody" : r.to}`;
+        }
+        if (text !== undefined) {
+          u = bad(() => addComment(root, ref, text as string, author));
+          log(u, "comment");
+        }
+        commit(e.nameId, change, [u.path]);
+        return [200, view(u)];
       }
       if (c === "close" || c === "reopen") {
         allow("POST");

@@ -113,7 +113,10 @@ export function sessionCommands(): Command[] {
         "open a new tmux window when the registered pane is gone or busy (never done otherwise)",
       );
     if (what === "start")
-      c.option("--task <id>", "the task the agent works on: its parent epic picks the tmux window")
+      c.option(
+        "--task <id>",
+        "the task the agent works on: it becomes the agent's (owner and assignee) once it has started, and its parent epic picks the tmux window",
+      )
         .option("--epic <id>", "the epic the agent works under: it picks the tmux window")
         .addHelpText(
           "after",
@@ -124,7 +127,9 @@ panes: flume splits it and tiles it. 3. A new window for that epic. With neither
 task with no parent epic) the windows are the asking pane's own, then the windows flume opened for
 epic-less agents (named agents); the new window is named agents. New windows open in the asking pane's tmux
 session. An agent that already has a pane keeps it. An unknown task, or an --epic that is not an epic, is
-refused and nothing is started.
+refused and nothing is started, and so is a task that task assign would refuse to this caller (held by
+someone else, or lent) for an agent; the human is never refused. An agent that already owns the task
+changes nothing.
 At most agents_max agents (a flat key in .flume/config.yaml, default 12) may be registered and not done: past
 that, start refuses and names the count and the ways out, flume agent done and flume agent prune. restart is
 not capped.`,

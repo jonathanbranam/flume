@@ -59,6 +59,7 @@ interface Opts {
   assignee?: string;
   text?: string;
   force?: boolean;
+  for?: string;
   unblock?: boolean;
   layers?: boolean;
   json?: boolean;
@@ -83,6 +84,7 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       throw new Usage("use --file or --remove, not both");
     if (sub === "comment" && o.text === undefined && o.bodyFile === undefined)
       throw new Usage("comment needs --text or --body-file");
+    if (sub === "ask" && o.for === undefined) throw new Usage("ask needs --for WHAT");
     if (sub === "new" && (pos[0] as string).trim() === "") throw new Usage("the title is empty");
 
     // Read any input before talking to the daemon.
@@ -137,6 +139,7 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       else {
         process.stdout.write(`${t.fields}\nparts: ${t.parts.join(", ")}\n`);
         if (t.blocked_by_resolved?.length > 0) out(`blocked-by: ${blockedByText(t)}`);
+        if (t.asked_for) out(`waiting-on: ${waitingText(t)} (owner: ${t.owner || "none"})`);
       }
     } else if (sub === "write") {
       const base = `/api/tasks/${enc(pos[0] as string)}/parts/${enc(pos[1] as string)}`;
@@ -185,12 +188,15 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       else {
         // The column is there only when a listed task has a blocker.
         const blocked = list.some((t) => t.blocked_by.length > 0);
+        // The OWNER column is there only when a listed task is lent (fl-jde4).
+        const lent = list.some((t) => t.asked_for);
         printTable(
           [
             "ID",
             "KIND",
             "PROJECT",
             "STATE",
+            ...(lent ? ["OWNER"] : []),
             "ASSIGNEE",
             "TITLE",
             ...(blocked ? ["BLOCKED-BY"] : []),
@@ -200,7 +206,8 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
             t.kind,
             t.project ?? "",
             t.state,
-            t.assignee,
+            ...(lent ? [t.owner] : []),
+            waitingText(t),
             t.title,
             ...(blocked ? [blockedByText(t)] : []),
           ]),
@@ -220,6 +227,20 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       const t = await call("POST", `/api/tasks/${enc(pos[0] as string)}/assign`, {
         assignee: who,
         force: o.force,
+        ...(isAgent() ? { actor: actorName() } : {}),
+      });
+      if (json) out(JSON.stringify(t));
+    } else if (sub === "ask") {
+      const t = await call("POST", `/api/tasks/${enc(pos[0] as string)}/ask`, {
+        assignee: pos[1],
+        for: o.for,
+        ...(pos[2] !== undefined ? { details: pos[2] } : {}),
+        ...(isAgent() ? { actor: actorName() } : {}),
+      });
+      if (json) out(JSON.stringify(t));
+    } else if (sub === "return") {
+      const t = await call("POST", `/api/tasks/${enc(pos[0] as string)}/return`, {
+        result: pos[1],
         ...(isAgent() ? { actor: actorName() } : {}),
       });
       if (json) out(JSON.stringify(t));
@@ -272,6 +293,10 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
 
 class Failure extends Error {}
 
+/** Who has the task, and what they are asked for when it is lent: "human, for decision". */
+const waitingText = (t: Task): string =>
+  t.asked_for ? `${t.assignee}, for ${t.asked_for}` : t.assignee;
+
 /** A task's blockers for people: each ID, marked when that task is resolved. */
 const blockedByText = (t: Task): string =>
   (t.blocked_by as string[])
@@ -281,10 +306,24 @@ const blockedByText = (t: Task): string =>
 const RELATIONS =
   "\nblocked-by and related are plain records. flume does not stop anyone claiming or closing a\nblocked task, and does not clear blocked-by when the blocker resolves (unless it is closed\nwith: task close <id> --unblock).";
 
+const ASK_HELP = `
+A task has an owner (responsible for it) and an assignee (who has it now), usually the same
+name. ask lends it: the assignee becomes NAME, the owner stays, and the task is waiting on NAME
+until NAME runs: flume task return ID "<result>". Never more than two: a task that is lent
+cannot be lent on; it is returned and its owner asks the next one. A task with no owner can be
+lent too (to human: "needs the human's go"). An agent can lend only a task it owns, and cannot
+ask itself. The human is never refused.
+
+--for common words: input (a fact or thoughts), decision (a go or no-go, or a pick between
+options), review (findings; the comment says on what), validation (does it do what was asked),
+action (a step only they can do: a login, a permission, a command outside the sandbox). Any other
+short text is accepted: use review, or <kind>-review (security-review) when the kind matters.
+Anything longer than 40 characters, or on more than one line, goes in [details].`;
+
 /** The `flume task` group: every subcommand declares its arguments and options here. */
 export function taskCommand(): Command {
   const group = new Command("task").description(
-    "new, show, list, update, comment, assign, claim, write, ...",
+    "new, show, list, update, comment, assign, claim, ask, return, write, ...",
   );
   group.addHelpText("after", "\nPaths for --body-file and --file: a dash means standard input.");
   // Each subcommand's action hands its parsed values to task(); a refused combination is a usage error.
@@ -413,7 +452,7 @@ export function taskCommand(): Command {
     )
     .argument("<id>")
     .argument("[name]", "a name, or human")
-    .option("--force", "take it even when someone holds it")
+    .option("--force", "take it even when someone holds it (or has it lent)")
     .option(J, JD)
     .action(function (id, name, o) {
       return run(this, "assign", name === undefined ? [id] : [id, name], o);
@@ -428,6 +467,27 @@ export function taskCommand(): Command {
     .option(J, JD)
     .action(function (id, o) {
       return run(this, "claim", [id], o);
+    });
+  sub("ask", "lend the task to NAME, asking for something (the owner stays)")
+    .argument("<id>")
+    .argument("<name>", "an agent name, or human")
+    .argument("[details]", "more about the ask, added as a comment")
+    .requiredOption("--for <what>", "what you ask for: one line, 40 characters at most")
+    .option(J, JD)
+    .addHelpText("after", ASK_HELP)
+    .action(function (id, name, details, o) {
+      return run(this, "ask", details === undefined ? [id, name] : [id, name, details], o);
+    });
+  sub("return", "give a lent task back to its owner, with the result as a comment")
+    .argument("<id>")
+    .argument("<result>", "what you are giving back; added as a comment")
+    .option(J, JD)
+    .addHelpText(
+      "after",
+      "\nYou need not know who the owner is. Only the one the task is lent to can return it (the human can always). Without an owner the task is left with no holder.",
+    )
+    .action(function (id, result, o) {
+      return run(this, "return", [id, result], o);
     });
   sub("close", "resolve the task as done, or as dropped with --dropped REASON")
     .argument("<id>")

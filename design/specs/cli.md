@@ -666,8 +666,23 @@ Flume SHALL print every list of records as text as a header row naming each colu
 - **WHEN** flume task list is run
 - **THEN** the output is a header line ID, KIND, PROJECT, STATE, ASSIGNEE, TITLE and two task lines, with each column starting at the same position on all three lines and no line ending in a space
 
+### Requirement: Task ask and return are commands  {#r-24a9}
+Flume SHALL provide flume task ask ID NAME --for WHAT [DETAILS] and flume task return ID RESULT (behaviour: the workflow spec, r-6400 and r-da49), each also taking --json to print the task object as one JSON document and nothing else, and print nothing else on success without it; ask without --for SHALL be a usage error (exit 2) and change nothing; flume task ask --help SHALL list the common words input, decision, review, validation and action with a short meaning of each, say that any other text of one line and at most 40 characters is accepted and that review, or the kind followed by -review, is the one to use when the kind matters, and say that the task's owner stays and that flume task return gives it back; flume task return --help SHALL say that the caller need not know the owner. Ticket: fl-jde4.
+
+#### Scenario: Ask help lists the words  {#s-e58c}
+*Verification*: **executable**
+- **GIVEN** any folder
+- **WHEN** flume task ask --help is run, and flume task ask with a task and a name but no --for
+- **THEN** the help lists input, decision, review, validation and action, says 40 characters and names flume task return, and the second command exits with code 2
+
+#### Scenario: Ask and return print the task as JSON  {#s-7898}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task owned by scout
+- **WHEN** scout runs flume task ask with --json, and then rook, asked, runs flume task return with --json
+- **THEN** each prints one JSON object, the first with assignee rook, owner scout and asked_for review, the second with assignee scout and asked_for empty, and nothing else on standard output
+
 ### Requirement: Task list prints one line per task  {#r-1a8b}
-When flume task list is run, it SHALL print a list with the columns ID, KIND, PROJECT, STATE, ASSIGNEE and TITLE, one line per task, ordered by created date and then ID, holding the ID, kind, project (empty when none), state (open or resolved), assignee (empty when none) and title, followed, only when a listed task has a blocked_by entry, by a column BLOCKED-BY holding the task's blocked_by IDs separated by a comma and a space, each naming a resolved task followed by " (resolved)"; it SHALL list open tasks unless --closed (resolved only) or --all (both) is given, and --kind K, --parent ID and --blocked-by ID (the tasks that list ID in blocked_by) SHALL keep only matching tasks, together with each other (more filters: the workflow spec; which projects are listed: r-741f).
+When flume task list is run, it SHALL print a list with the columns ID, KIND, PROJECT, STATE, ASSIGNEE and TITLE, one line per task, ordered by created date and then ID, holding the ID, kind, project (empty when none), state (open or resolved), assignee (empty when none) and title, with a column OWNER before ASSIGNEE when a listed task is lent (the workflow spec, r-c779e), followed, only when a listed task has a blocked_by entry, by a column BLOCKED-BY holding the task's blocked_by IDs separated by a comma and a space, each naming a resolved task followed by " (resolved)"; it SHALL list open tasks unless --closed (resolved only) or --all (both) is given, and --kind K, --parent ID and --blocked-by ID (the tasks that list ID in blocked_by) SHALL keep only matching tasks, together with each other (more filters: the workflow spec; which projects are listed: r-741f).
 
 #### Scenario: Default is open only  {#s-9e76}
 *Verification*: **executable**

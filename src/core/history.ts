@@ -15,6 +15,7 @@ export interface HistoryEntry {
   part?: string;
   items?: string[];
   reason?: string;
+  asked_for?: string;
   title?: string;
   kind?: string;
   resolution?: string;

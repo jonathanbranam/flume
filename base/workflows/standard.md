@@ -19,8 +19,13 @@ implement"). Do what they ask.
    phase comes next. Follow that phase's steps below.
 2. One agent will likely not do the whole workflow: another may take the next
    phase, or finish the plan. Leave a comment saying where things stand. If you
-   are waiting on the human, assign the task back to them
-   (`flume task assign ID human`).
+   are waiting on the human, lend them the task: `flume task ask ID human --for
+   WHAT "details"` (you stay its owner). WHAT is one of `input` (a fact or
+   thoughts), `decision` (a go or no-go, or a pick), `review` (findings),
+   `validation` (does it do what was asked) or `action` (a step only they can
+   do); any other short text works, or `<kind>-review` when the kind matters.
+   When you are the one asked, give it back with `flume task return ID
+   "result"`.
 3. In every phase, record important conversations with the human as comments
    (`flume task comment ID`), quoting the human verbatim.
 
@@ -35,8 +40,8 @@ write one with `flume task write ID PART`, starting from its template
 Check that the task has a clear proposal, goal and scope.
 
 - Read the task: `flume task show ID body`.
-- If the proposal, goal or scope is unclear, ask the human (assign the task to
-  them: `flume task assign ID human`).
+- If the proposal, goal or scope is unclear, ask the human (lend them the task:
+  `flume task ask ID human --for input "the question"`).
 - Write them in the body: `flume task write ID body`, starting from the
   template (or the existing text).
 

@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { checkAssigneeName, holdTask, refuseOtherProject } from "./assignee.ts";
+import { checkAssigneeName, endLoan, holdTask, refuseOtherProject } from "./assignee.ts";
 import { checkProject } from "./check.ts";
 import { retitled, withTitle } from "./headings.ts";
 import { isValidId, mintId } from "./ids.ts";
@@ -254,6 +254,7 @@ export function resolveTask(
   const file = parseOrThrow(e);
   setField(file, "resolution", resolution);
   setField(file, "resolved", `${now.toISOString().slice(0, 19)}Z`);
+  endLoan(file);
   return move(root, e, file, "resolved");
 }
 
