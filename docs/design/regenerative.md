@@ -11,7 +11,7 @@ the words we use for them. His concepts in his own terms are in
 | Fowler's term | Our term | Now? | Where it lives |
 |---|---|---|---|
 | Intent | intent | yes | `docs/intent/` |
-| Compilation | **architecture** | next | `docs/architecture.md`, to be written |
+| Compilation | **architecture** | yes | `docs/architecture.md` |
 | Evaluations | **acceptance tests** | yes | the ticket; then scenarios in `design/specs/` and their tests |
 | Provenance | provenance | yes | `docs/provenance/` |
 | Deletion | deletion test | later | one trial on one small part |
@@ -36,15 +36,13 @@ flume an acceptance test starts as plain text in the ticket and becomes a scenar
 `design/specs/` with a test bound to it (rules specs-for-every-surface and
 specs-implementation-agnostic).
 
-## Adopted next
-
 **Architecture.** Intent says what flume must do and why; the architecture says what shape any
 implementation must have. Without it, each worker infers the shape from the code it happens to
 read.
 
 - **The word**: we say architecture, not compilation. Compilation is an analogy that has to be
   explained each time.
-- **One short page**, `docs/architecture.md`, which holds:
+- **One short page**, [architecture.md](../architecture.md), which holds:
   - the parts of flume and what each one owns;
   - how the parts communicate;
   - which parts are meant to stay fixed and which are free to change;
@@ -58,8 +56,7 @@ read.
 ## Later
 
 **Deletion test.** The specs already say only what can be seen from outside, so that a second
-implementation could be checked against them (P7). We have not tested that. Once the architecture
-page exists: give a fresh agent the specs, intent and architecture for one small part, have it
+implementation could be checked against them (P7). We have not tested that. The trial: give a fresh agent the specs, intent and architecture for one small part, have it
 rebuild that part without the old code, and treat each failure as a gap in what we wrote down.
 
 ## How this was decided

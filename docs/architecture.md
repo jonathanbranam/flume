@@ -1,0 +1,118 @@
+# Flume's architecture
+
+Status: first version, 2026-12-12, for the human's review. It describes flume 0.29.2 as built.
+
+The shape any implementation of flume must have: its parts, what each one owns, how they
+communicate, what is meant to stay fixed, and what its environments allow. What flume is:
+[flume.md](flume.md). Why it must do what it does: [intent/](intent/). What exactly it does:
+`design/specs/`. Why there is an architecture page: [design/regenerative.md](design/regenerative.md).
+
+A change to what this page says is the human's decision.
+
+## The picture
+
+```
+ human            agents (Claude Code)          web UI (planned)
+   |                     |                           |
+   +-------- CLI --------+                           |
+       |          |                                  |
+       |          +------ HTTP on localhost ---------+
+       |                          |
+       |                       daemon ----- types into tmux panes (off by default)
+       |                          |
+       +---- plain files in git: the tasks repo ----+
+```
+
+The files are the record. Everything else reads and writes them, and can be replaced.
+
+## The parts
+
+| Part | What it does | What it must not do |
+|---|---|---|
+| **The files** | hold the tasks, their history and the agents' instructions, as Markdown and YAML in git | need flume to be read |
+| **The CLI** | the only way agents use flume, and the human's main way; sets up the workspace, launches agents, prints their instructions | change a task itself, or start the daemon |
+| **The daemon** | makes every change to a task, commits it, and serves the API to the CLI and the web UI; optionally manages agents' sessions | keep a record of its own, push to a remote, or listen beyond this computer |
+| **The web UI** (planned) | shows the tasks | read or write the files except through the daemon |
+| **Documents** | what agents are told: the base ones flume ships, packs, the workspace's, the project's | run code |
+| **Migrations** | bring older files to the current form, once, when the daemon starts | leave code for the old form elsewhere |
+
+## Who owns what
+
+Each kind of data has one owner, the only part that changes it.
+
+| Data | Where | Changed by |
+|---|---|---|
+| Tasks: fields, parts, comments, history | the tasks repo | the daemon |
+| Handover notes | the tasks repo | the daemon |
+| The project list, installed packs, installed workflows | the tasks repo | the CLI, when the human runs a setup command |
+| Instructions: workflow, roles, guides, templates; the roadmap | the tasks repo | the human, or an agent the human asks, by editing the file |
+| The form of the files | the tasks repo | migrations |
+| Workspace settings | `.flume/config.yaml` in the workspace folder, not in git | the human; the CLI at set-up |
+| The running daemon's address | `.flume/daemon.json`, not in git | the daemon |
+| The agent registry: who exists, where each runs | `~/.flume/agents/`, per computer, not in git | the CLI at launch **and** the daemon |
+| The code | each project's own repo | its agents; flume changes nothing there |
+
+Exceptions, as built:
+
+- **The agent registry has two owners.** The CLI writes it at launch, so that an agent can start with
+  no daemon; the daemon writes the rest.
+- **Renaming a task folder** makes the daemon change the links to it in the files that name it, the
+  roadmap included.
+
+## How the parts communicate
+
+- **CLI to daemon**: HTTP with JSON on 127.0.0.1. One request is one complete change and, when it
+  changes the tasks repo, one commit.
+- **Agent to flume**: only by running the CLI. Flume's text reaches an agent in its prompt at launch
+  and in command output, never through Claude Code hooks.
+- **Daemon to agent**: by typing into the agent's tmux pane, only when the workspace switches
+  management on.
+- **Agent to agent**: flume has no messaging. Agents leave comments, asks and handover notes.
+- **Flume to a remote**: only to clone repositories and fetch packs, when the human runs the
+  command. Flume never pushes.
+- **Without the daemon**: the set-up and check commands still run, on the files directly; an agent
+  still launches, with the base instructions; and a command that needs the daemon says to run
+  `flume serve`.
+
+## What stays fixed, what is free to change
+
+From slowest to fastest. The higher a part is, the more depends on it and the more care a change takes.
+
+1. **The task files and their layout.** Other tools and people read them, and years of history are in
+   them. A change needs a migration.
+2. **The CLI's commands and `--json` output.** Agents' instructions and scripts use them.
+3. **The daemon's API.** Only flume's own CLI and web UI use it, and they ship together.
+4. **The layering of documents**: base, workspace packs, workspace, project packs, project. The
+   users' own files depend on the order.
+5. **The base documents' words, and the CLI's text for humans.** Free to change.
+6. **The code inside each part.** Free to change or replace, as long as the specs hold.
+
+## What the environments allow
+
+Intent is the same everywhere; these limits decide how it is met.
+
+| | Sandbox (work) | No sandbox (home) |
+|---|---|---|
+| Claude Code hooks | not available | not used either |
+| Daemon on localhost | yes, started by the human outside the sandbox | yes, started by the human |
+| Flume starts agents in tmux | only if the human switches it on | only if the human switches it on |
+| Getting flume | `git pull` from public GitHub; packages from a mirror | `git pull` |
+| Pushing | never from work | by the human |
+
+So everywhere: no hooks, no build step, few dependencies, and nothing that only works with the daemon
+managing agents.
+
+## The implementation today
+
+TypeScript on Node, run from source with no build step. Why, and when to revisit:
+[design/stack.md](design/stack.md). In `src/`:
+
+- `core/`: the files and the rules about them. Imports nothing from the other folders.
+- `daemon/`: the HTTP server, git and agents' sessions. Uses `core/`.
+- `cli/`: the commands. Uses `core/` and the daemon's client.
+- `migrations/`: one file for each change of form.
+
+`base/` holds the documents flume ships and `packs/` its built-in packs.
+
+Not as it should be: `daemon/` and `migrations/` import flume's version from `cli/`, and
+`migrations/` and `cli/` take their git functions from `daemon/`. Both belong in `core/`.
