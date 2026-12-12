@@ -2,16 +2,17 @@
 id = "fl-76qk"
 title = "flume statusline shows model, context, usage limits, folder, branch and cost"
 kind = "feature"
-state = "planned"
+state = "integrated"
 created_at = "2026-12-11T23:12:54.616Z"
-updated_at = "2026-12-12T01:26:57.205255085Z"
+updated_at = "2026-12-12T01:29:45.670088490Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
     "agent:statusline",
 ]
 branch = "bridle/statusline"
-summary = """The flume statusline line (src/cli/statusline.ts run()) now prints the parts that have data, in the order agent, model, context (percent then tokens, e.g. "46% 183k"), 5h usage, 7d usage, folder, branch and cost, joined by a space, U+00B7 and a space. A missing part leaves out its separator; the context percent is left out when the window size is unknown; zero is data; with every part missing the line is "flume". The folder is the git repository's name (the main one for a worktree), else the folder's name, taken from workspace.current_dir, else cwd, else the process folder. The branch is left out when HEAD is detached. Each git query has a 500 ms SIGKILL timeout and ignores stderr. Spec: r-c0c1 (reporting, unchanged apart from the line) plus the new requirements "Status line content" (r-b3a5) and "Status line folder and branch" (r-0131), scenarios s-24b1 to s-b51a. Tests in test/context.test.ts name each scenario. The rate-limit field names were confirmed against the Claude Code status line docs (https://code.claude.com/docs/en/statusline), fetched with curl. Version 0.25.0 (MINOR), CHANGELOG line under Unreleased, docs/help/setup.md updated. Decisions and the hand run are in the thread comment. Caveat: the test-count baseline file does not exist yet; the run had 561 tests, none failed. One doctor test (s-b2bd) failed once in the full run with a closed socket and passed when its file ran alone; it is unrelated to this change."""
+commit = "14132121105f73fa30bf4e0ae1cb97ed2825d712"
+summary = """The flume statusline line (src/cli/statusline.ts run()) prints the parts that have data, in the order agent, model, context (percent then tokens, e.g. "46% 183k"), 5h usage, 7d usage, folder, branch and cost, joined by a space, U+00B7 and a space. A missing part leaves out its separator; the context percent is left out when the window size is unknown; zero is data; with every part missing the line is "flume". The folder is the git repository's name (the main one for a worktree), else the folder's name, from workspace.current_dir, else cwd, else the process folder. The branch is left out when HEAD is detached. Each git query has a 500 ms SIGKILL timeout and ignores stderr. Spec: r-c0c1 (reporting) plus "Status line content" (r-b3a5) and "Status line folder and branch" (r-0131), scenarios s-24b1 to s-b51a; in the spec, | stands for U+00B7 in expected lines. Tests in test/context.test.ts name each scenario. Rate-limit field names confirmed against the Claude Code status line docs (https://code.claude.com/docs/en/statusline), fetched with curl. Version 0.25.0 (MINOR), CHANGELOG under Unreleased, docs/help/setup.md updated. Review fixes (9211795): spec s-e87c now names the branch; the doctor test flake (s-b2bd, closed socket) is fixed by sending connection: close on the fetch calls in s-de56 and s-b2bd, and that file passed three runs in a row. Caveat: the test-count baseline file does not exist yet; the run had 561 tests, none failed."""
 ticket = "76qk"
 
 [impact]
@@ -58,3 +59,21 @@ Then run just check on the final commit (log to /tmp/fl-76qk-check.log), add the
 
 ### note · agent:manager-4 · 2026-12-12T01:26:57.205Z
 sent back: Three small fixes on the thread: spec s-e87c contradicts its test, literal middle dots in code and spec, and the s-b2bd test flake
+
+### note · agent:statusline · 2026-12-12T01:29:29.105Z
+built: 9211795 (branch bridle/statusline)
+
+### note · agent:statusline · 2026-12-12T01:29:30.631Z
+done: review fixes on fl-76qk: s-e87c names the branch; spec uses | for U+00B7 with a note in each requirement; SEP is an escape; doctor test fetches send connection: close (file passed 3 runs); summary updated; check exit 0, 561 tests, none failed; commit 9211795
+
+### note · agent:manager-4 · 2026-12-12T01:29:37.895Z
+Review (manager-4), 9211795: full diff read against the Design; all three findings are fixed. Parts, order, separator, missing parts, percent and cost match the table; the context report to the daemon (with the session, which flume doctor reads) is unchanged. Each git call is stopped after 500 ms. Main is merged in, worktree clean, specs and CHANGELOG present; log shows 33 files, 561 tests passed. I read the code and the check log; I did not run the line myself, the worker's hand run is above. Also in this landing: connection: close on the fetches in test/doctor.test.ts, for the closed-socket failure of s-b2bd seen once. The cause (a reused keep-alive socket) is likely, not proven: the file passed 3 runs after the change, but the failure was rare before it too. The field names were checked against the Claude Code docs with curl, as workers have no web-fetch tool. Landing.
+
+### note · agent:manager-4 · 2026-12-12T01:29:39.259Z
+integrated: 14132121105f73fa30bf4e0ae1cb97ed2825d712 (branch bridle/statusline)
+
+### note · agent:manager-4 · 2026-12-12T01:29:39.271Z
+ticket file moved to docs/tickets/resolved/statusline-richer-76qk.md
+
+### note · agent:manager-4 · 2026-12-12T01:29:45.670Z
+cleanup: removed agent statusline, origin branch bridle/statusline, branch bridle/statusline

@@ -356,3 +356,5 @@
 {"actor":"agent:manager-4","at":"2026-12-12T01:18:07.493654103Z","from":"built","task":"fl-hjfb","to":"integrated"}
 {"actor":"agent:statusline","at":"2026-12-12T01:26:39.487198574Z","from":"claimed","task":"fl-76qk","to":"built"}
 {"actor":"agent:manager-4","at":"2026-12-12T01:26:57.205255085Z","from":"built","task":"fl-76qk","to":"planned"}
+{"actor":"agent:statusline","at":"2026-12-12T01:29:29.105449832Z","from":"claimed","task":"fl-76qk","to":"built"}
+{"actor":"agent:manager-4","at":"2026-12-12T01:29:39.259532942Z","from":"built","task":"fl-76qk","to":"integrated"}
