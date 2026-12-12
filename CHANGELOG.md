@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Added
+## 0.26.0 - 2026-12-12
 
 - Added: `flume task new "<title>" --assignee <name>` creates the task already held by that name (an agent, or `human`), in one commit with its history reading create then assign; the same name rule and project rule as `task assign`, and a refused name creates nothing (fl-xwns)
 
