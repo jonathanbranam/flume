@@ -2,14 +2,17 @@
 id = "fl-2b5x"
 title = "Context use from the session transcript, for where the status line cannot be changed"
 kind = "feature"
-state = "claimed"
+state = "built"
 created_at = "2026-12-11T23:41:50.396Z"
-updated_at = "2026-12-12T00:42:00.566056417Z"
+updated_at = "2026-12-12T00:45:09.413695521Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
     "agent:transcript-2b5x",
 ]
+branch = "bridle/transcript-2b5x"
+commit = "31d1564ac834a676eeae6773f579775dcdc9a63c"
+summary = "Daemon reads running agents' session transcripts (src/core/transcript.ts, shared with statusline; tail read only) every 30s (src/daemon/context.ts) and feeds report(). Client sends X-Flume-Session; touchSeen saves a validated claude_session on existing entries only. Transcript figure is stamped with file mtime, so statusline's newer report wins and an unchanged read is skipped. Specs: agent.md r-da60 (s-5675, s-1fd7, s-891e), api.md header note. Version 0.21.0."
 ticket = "2b5x"
 
 [impact]
@@ -57,3 +60,9 @@ Nothing has been changed by the advisor.
 
 ### note · external:advisor · 2026-12-12T00:36:43.265Z
 human via advisor, 2026-12-11, verbatim: "Yes correct the service filws". The orchestrator corrects the PATH in the three service files and restarts the flume daemon; builds can then start. No Node install needed.
+
+### note · agent:transcript-2b5x · 2026-12-12T00:45:09.397Z
+built: 31d1564ac834a676eeae6773f579775dcdc9a63c (branch bridle/transcript-2b5x)
+
+### note · agent:transcript-2b5x · 2026-12-12T00:45:09.413Z
+done: context from the session transcript; just check exit 0, 517 tests passed (no last-full-test-count file exists); commit 31d1564ac834a676eeae6773f579775dcdc9a63c; version 0.21.0
