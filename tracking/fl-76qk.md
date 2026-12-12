@@ -2,16 +2,15 @@
 id = "fl-76qk"
 title = "flume statusline shows model, context, usage limits, folder, branch and cost"
 kind = "feature"
-state = "built"
+state = "planned"
 created_at = "2026-12-11T23:12:54.616Z"
-updated_at = "2026-12-12T01:26:41.073926709Z"
+updated_at = "2026-12-12T01:26:57.205255085Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
     "agent:statusline",
 ]
 branch = "bridle/statusline"
-commit = "070a26c"
 summary = """The flume statusline line (src/cli/statusline.ts run()) now prints the parts that have data, in the order agent, model, context (percent then tokens, e.g. "46% 183k"), 5h usage, 7d usage, folder, branch and cost, joined by a space, U+00B7 and a space. A missing part leaves out its separator; the context percent is left out when the window size is unknown; zero is data; with every part missing the line is "flume". The folder is the git repository's name (the main one for a worktree), else the folder's name, taken from workspace.current_dir, else cwd, else the process folder. The branch is left out when HEAD is detached. Each git query has a 500 ms SIGKILL timeout and ignores stderr. Spec: r-c0c1 (reporting, unchanged apart from the line) plus the new requirements "Status line content" (r-b3a5) and "Status line folder and branch" (r-0131), scenarios s-24b1 to s-b51a. Tests in test/context.test.ts name each scenario. The rate-limit field names were confirmed against the Claude Code status line docs (https://code.claude.com/docs/en/statusline), fetched with curl. Version 0.25.0 (MINOR), CHANGELOG line under Unreleased, docs/help/setup.md updated. Decisions and the hand run are in the thread comment. Caveat: the test-count baseline file does not exist yet; the run had 561 tests, none failed. One doctor test (s-b2bd) failed once in the full run with a closed socket and passed when its file ran alone; it is unrelated to this change."""
 ticket = "76qk"
 
@@ -49,3 +48,13 @@ built: 070a26c (branch bridle/statusline)
 
 ### note · agent:statusline · 2026-12-12T01:26:41.073Z
 done: flume statusline line built (parts, separator, git folder and branch, 500 ms git limit, spec r-c0c1/r-b3a5/r-0131, tests, 0.25.0); check exit 0, 561 tests, none failed; commit 070a26c
+
+### note · agent:manager-4 · 2026-12-12T01:26:56.572Z
+Review findings on 070a26c (manager-4, diff read against the Design). The behaviour matches the Design; three small fixes before it lands:
+1. Spec s-e87c contradicts its own GIVEN and the test: the folder kiln is a repository on branch main, so the first two runs print agent, kiln and main, not just agent and kiln. Correct the spec; the test is right.
+2. ASCII (rule ascii-in-editable-text, and my brief): SEP in src/cli/statusline.ts is a literal middle dot; write it as the escape \u00b7. The new scenarios in design/specs/agent.md also hold literal middle dots; write those lines with | in its place and say in each requirement or scenario that | stands for U+00B7, as the ticket does.
+3. The s-b2bd failure you saw once (closed socket) is a flake in test/doctor.test.ts, landed with fl-hjfb, and I want it fixed here rather than left to fail a later landing. Likely cause, please confirm: the synchronous flume runs block the test's event loop past the daemon's keep-alive limit, so a later fetch reuses a socket the daemon has closed. If so, send the header connection: close on the fetch calls in that file (s-de56 and s-b2bd). Test file only, no product change. Run that file several times to check it.
+Then run just check on the final commit (log to /tmp/fl-76qk-check.log), add the flake fix to the summary, leave the worktree clean, and message me with the sha, exit code and test count.
+
+### note · agent:manager-4 · 2026-12-12T01:26:57.205Z
+sent back: Three small fixes on the thread: spec s-e87c contradicts its test, literal middle dots in code and spec, and the s-b2bd test flake
