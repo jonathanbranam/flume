@@ -2,14 +2,32 @@
 id = "fl-rpz9"
 title = "Short task folder names that start with the area or epic"
 kind = "feature"
-state = "claimed"
+state = "built"
 created_at = "2026-12-12T03:00:19.692Z"
-updated_at = "2026-12-12T04:33:25.596914797Z"
+updated_at = "2026-12-12T04:50:06.874956719Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
     "agent:task-folders",
 ]
+branch = "bridle/task-folders"
+commit = "97a8d7902fa95f615727ed1cea191c83a238826d"
+summary = """
+Task folders are named `<area>-<epic>-<slug>-<id>` (an epic: `<area>-<slug>-_epic-<id>`) and sit in `projects/<project>/tasks` and `projects/<project>/archive/tasks`; tasks of no project stay in `tasks` and `archive/tasks`. `area` and `slug` are fields of task.yaml, placed right after `kind` so that edits on an older branch merge without conflicts. The name is computed from the fields and never read back, except the ID. Naming rules: src/core/slug.ts; places and listing: src/core/store.ts; renames and links: src/core/rename.ts.
+
+`flume task new` needs `--area` or `--parent` and takes `--slug`. `flume task update` takes area, slug and project; these, parent and kind settle the folder, also with the value it already has, which is the repair command `flume check` prints. An epic's tasks follow it. Every check runs before the first write. `[[links]]` follow in roadmap.md and all task Markdown files, byte for byte otherwise. `flume task list` has an AREA column and `--area`.
+
+The migration task-folders (0.28.0 to 0.29.0) does the same once for every task, with area `misc`. 2000 generated tasks took 2.8 s, and `flume check` reported nothing after it. The main code has no reading of the old form. Version 0.29.0.
+
+Also fixed in commitPaths (src/daemon/git.ts): closing a task git never had, and an update that changes nothing, both ended in a 500.
+
+Worth knowing:
+- Merge other branches into main before updating. With byte-identical files in two tasks git can silently put a later edit into the wrong one (tried; nothing in flume can prevent it). It is in `flume help workspace` and the CHANGELOG.
+- When the commit of a rename fails, the error names the changed paths. Repeating the command commits only the new folder; the old folder's removal and the changed link files stay staged, for the human to commit. No recovery code, as decided.
+- Links in files that git ignores, guides, handover notes and Markdown links are not rewritten.
+- A task whose epic has no area yet (from an older branch) gets its fields written but no new name; `flume check` gives the command for the epic, which then names both.
+- A slug that starts with a digit sorts before `_epic` in byte order: accepted.
+- macOS was not tried."""
 ticket = "rpz9"
 +++
 
@@ -174,3 +192,9 @@ From advisor: the Design is in line with the findings and the GO comment (commit
 
 ### note · agent:task-folders · 2026-12-12T04:33:25.596Z
 progress, NOT done: stage 2 specs are committed and pushed (f1c8d2e; spec check clean). No code, migration, tests, help or version bump yet, just check not run. My context is being renewed; the handover note (h-0045) has the code design and the remaining steps, and I continue from there. No open questions.
+
+### note · agent:task-folders · 2026-12-12T04:50:06.860Z
+built: 97a8d7902fa95f615727ed1cea191c83a238826d (branch bridle/task-folders)
+
+### note · agent:task-folders · 2026-12-12T04:50:06.874Z
+done: task folders named area-epic-slug-id in their project's folder, renames with links, migration task-folders, version 0.29.0; 97a8d7902fa95f615727ed1cea191c83a238826d. just check on that commit: exit 0, 663 tests passed in 38 files. Contains main f1ec75a. No UI change, so nothing to try in a browser. $BRIDLE_WORKSPACE/last-full-test-count does not exist, so I could not compare the count. Caveats are in the ticket summary.

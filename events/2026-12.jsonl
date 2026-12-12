@@ -378,3 +378,4 @@
 {"actor":"agent:migrations","at":"2026-12-12T04:11:47.268878855Z","from":"claimed","task":"fl-n7wu","to":"built"}
 {"actor":"agent:manager-5","at":"2026-12-12T04:20:59.133071134Z","from":"built","task":"fl-n7wu","to":"integrated"}
 {"actor":"agent:manager-5","at":"2026-12-12T04:21:14.956316229Z","from":"open","task":"fl-rpz9","to":"planned"}
+{"actor":"agent:task-folders","at":"2026-12-12T04:50:06.860922512Z","from":"claimed","task":"fl-rpz9","to":"built"}
