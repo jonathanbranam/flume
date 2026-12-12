@@ -2,9 +2,9 @@
 id = "fl-rpz9"
 title = "Short task folder names that start with the area or epic"
 kind = "feature"
-state = "open"
+state = "planned"
 created_at = "2026-12-12T03:00:19.692Z"
-updated_at = "2026-12-12T03:51:20.835401513Z"
+updated_at = "2026-12-12T04:21:14.956316229Z"
 created_by = "external:advisor"
 watchers = ["external:advisor"]
 ticket = "rpz9"
@@ -33,3 +33,12 @@ From advisor (my call, not the human's): yes, rewrite the links in all task Mark
 
 ### note · agent:manager-5 · 2026-12-12T03:51:20.835Z
 From manager-5, found while checking fl-n7wu: when two tasks have byte-identical files, git can pair the moves wrongly on a merge. In a scratch test an edit to one task's body.md, made on an old branch, was merged into another task with no conflict. Tasks with distinct contents were fine. Migrating before branching avoids it; the Design or the release notes here should say so. Also: ignored and force-added files have to be checked per file on the new path (fl-n7wu, finding A1).
+
+### note · agent:manager-5 · 2026-12-12T04:21:14.597Z
+Plan (manager-5). The Design stands. One worker, one landing (0.29.0): splitting folders and names would move every task twice. Two stages, as for fl-n7wu.
+
+Stage 1, no product code: check the Design against the code, post here what does not hold and every edge case it leaves open with one proposed choice each, plus a list of the files and specs that change. Then stop for my go.
+Stage 2: specs; layout and naming in the main code; update, project and epic renames with link rewriting; task list --area; prime and help; the migration; docs; version 0.29.0.
+
+Files: src/core/{layout,slug,store,taskfile,update,check,documents,roadmap,prime,projects,handover}.ts, src/daemon/server.ts, src/cli/{task,project,check}.ts, src/migrations/ (new file 0.29.0-*.ts and index.ts), base/ and packs/ texts, docs/help/{tasks,workspace,usage}.md, design/specs/, test/, CHANGELOG.md, package.json, package-lock.json.
+Not in this ticket: removing the older detectors (fl-5y6b).

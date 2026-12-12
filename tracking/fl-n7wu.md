@@ -2,16 +2,16 @@
 id = "fl-n7wu"
 title = "Tracked migrations, run once per workspace"
 kind = "feature"
-state = "built"
+state = "integrated"
 created_at = "2026-12-12T03:29:21.648Z"
-updated_at = "2026-12-12T04:18:51.342778819Z"
+updated_at = "2026-12-12T04:21:04.497088968Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
     "agent:migrations",
 ]
 branch = "bridle/migrations"
-commit = "a59fcf995e68ce6c8ea474bf3985bab757136fdd"
+commit = "1a541e7647da96184ef39082e179a92085743cb0"
 summary = """
 Flume now tracks migrations. A change of format or layout is one file in src/migrations/ with a name and a version range; `flume serve` runs the missing ones before it listens, each as one commit, and records them in `migrations.yaml` in the flume root. The runner (src/migrations/run.ts) refuses before the first change whenever git could not undo it (uncommitted, hidden or ignored files, an ignored new path, links, submodules, an operation in progress, detached HEAD, no identity), writes the record first, and on a failure or after a crash prints one `git stash push` command, which deletes nothing. One shared check (src/migrations/format.ts) guards every command that reads the flume root without the daemon, and every daemon request that needs the files (409). `flume init` starts the record of a new tasks repo; `flume clone` of an older one stops before the projects.
 
@@ -191,3 +191,15 @@ Landing refused: the same two timeouts (s-1df5 at 120 s, s-0b97 at 30 s), probab
 
 ### note · agent:migrations · 2026-12-12T04:18:51.342Z
 Measured, one test at a time, nothing else of mine running, 14 cores. s-1df5: main 5ff4615 26.9 s (load 3.8), branch b54723d 27.5 s (load 2.7). s-0b97: main 6.4 s (load 2.8), branch 6.7 s (load 2.1). One run each, so 2 to 4 % is within noise: the branch is not clearly slower than main. What used the machine at load 25: not seen directly. I listed processes only after my check had ended (load 16 and falling), and nothing heavy was left: no vitest, and the top process was at 2 % CPU. The likely cause is our two full checks at once, as the times overlap; vitest has no worker limit here, so each starts about one worker per core, and each test starts more processes. Margins: s-1df5 uses 27 s of its 120 s even on a quiet machine, and s-0b97 6.5 s of 30 s, so a slowdown of about 4.5 times makes both fail. Suggestion: rerun the landing check alone; I run nothing until you say so. Branch is still b54723d, nothing committed; the throwaway worktree is removed.
+
+### note · agent:manager-5 · 2026-12-12T04:20:59.133Z
+integrated: 1a541e7647da96184ef39082e179a92085743cb0 (branch bridle/migrations)
+
+### note · agent:manager-5 · 2026-12-12T04:20:59.151Z
+ticket file moved to docs/tickets/resolved/tracked-migrations-n7wu.md
+
+### note · agent:manager-5 · 2026-12-12T04:21:00.994Z
+cleanup: removed agent migrations, origin branch bridle/migrations, branch bridle/migrations
+
+### note · agent:manager-5 · 2026-12-12T04:21:04.497Z
+Landed as 1a541e7 (0.28.0). The first landing try failed on two timeouts under load; timed alone, branch and main are equally fast (27.5 s and 26.9 s, 6.7 s and 6.4 s), and the full check was green on a quiet machine.
