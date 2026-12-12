@@ -2,16 +2,16 @@
 id = "fl-jde4"
 title = "A task has an owner, and can be lent to a reviewer or the human who returns it"
 kind = "feature"
-state = "built"
+state = "integrated"
 created_at = "2026-12-12T03:04:49.682Z"
-updated_at = "2026-12-12T03:42:46.983845178Z"
+updated_at = "2026-12-12T03:44:49.979415086Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
     "agent:task-owner",
 ]
 branch = "bridle/task-owner"
-commit = "de4f8f3"
+commit = "39550762242486593f6b2ea7211496d9716dd120"
 summary = """A task now has an owner and an assignee. claim, assign, task new --assignee and agent start --task set both and clear asked_for (holdTask in src/core/assignee.ts). New flume task ask <id> <name> --for <what> ["details"] lends it (assignee changes, owner stays, asked_for set; checkAskedFor: one line, 40 chars) and flume task return <id> "<result>" gives it back to the owner; both are one commit each with history lines ask/return (+comment), via POST /api/tasks/{id}/ask and /return (src/daemon/server.ts, askTask/returnTask/planAssign in src/core/update.ts). Agents are refused per plan points 3-6 with nothing changed; the human is never refused. Closing a lent task ends the loan (endLoan in resolveTask). agent start --task checks planAssign before launch and assigns after; agent rm counts owners as busy. task list shows "human, for decision" and an OWNER column only when a task is lent; show adds a waiting-on line; JSON has owner and asked_for. Specs: workflow (r-7af4, r-6400, r-da49, r-54bb, r-c779e), cli, api, agent, task-files; agents' text (standard/light workflows, coordinator and worker roles) and docs/help/tasks.md updated; version 0.27.0. Assumptions: agent start has no --force (an agent caller refused on a held or lent task can run task assign --force first); the pack has no version field so no pack bump; ask does not apply the project rule; the loan end on close writes no history line."""
 ticket = "jde4"
 
@@ -113,3 +113,12 @@ you were right: with the 4 GIT_* vars removed task-start.test.ts failed 3/3 (dae
 
 ### note · agent:manager-5 · 2026-12-12T03:42:46.983Z
 Review (manager-5) of 9aa98ff: accepted. Cause proven (3/3 failed without a git identity in the environment); only the test setup changed, assertions untouched. Landing with the full just check.
+
+### note · agent:manager-5 · 2026-12-12T03:44:45.904Z
+integrated: 39550762242486593f6b2ea7211496d9716dd120 (branch bridle/task-owner)
+
+### note · agent:manager-5 · 2026-12-12T03:44:45.920Z
+ticket file moved to docs/tickets/resolved/task-owner-jde4.md
+
+### note · agent:manager-5 · 2026-12-12T03:44:49.979Z
+cleanup: removed agent task-owner, origin branch bridle/task-owner, branch bridle/task-owner
