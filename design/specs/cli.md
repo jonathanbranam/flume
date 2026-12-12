@@ -93,6 +93,15 @@ Wherever the help shows how to launch an agent, flume SHALL first say that agent
 - **WHEN** flume help setup, flume help usage, flume help workspace and flume agent --help are run
 - **THEN** each holds "launched from the workspace folder" and "best practice", and the exit code is 0
 
+### Requirement: Agent help names the model option  {#r-29ef}
+flume agent --help and flume agent stage --help SHALL each list --model and say that flume saves the model and uses it on every launch. Ticket: fl-878v.
+
+#### Scenario: The model option is in the help  {#s-74e3}
+*Verification*: **executable**
+- **GIVEN** any folder
+- **WHEN** flume agent --help and flume agent stage --help are run
+- **THEN** each holds "--model" and "saved", and the exit code is 0
+
 ### Requirement: Command help names the current rules  {#r-9ff2}
 flume check --help SHALL say that it validates the task files, workflow files, guides, roadmap and packs; flume guide --help SHALL say that it needs the daemon except with --layers; flume task new --help SHALL list the six task kinds; flume task update --help SHALL say that the project cannot be changed; and the top-level help SHALL name flume help tasks and flume help workspace.
 

@@ -13,6 +13,7 @@ interface Options {
   project?: string;
   workspace?: boolean;
   role?: string;
+  model?: string;
   file?: string;
   clear?: boolean;
 }
@@ -47,6 +48,7 @@ async function stage(text: string | undefined, o: Options): Promise<number> {
     ? await request(url, "POST", `/api/agents/${o.name}/stage`, {
         ...(project === undefined ? {} : { project }),
         ...(o.role === undefined ? {} : { role: o.role }),
+        ...(o.model === undefined ? {} : { model: o.model }),
         ...(o.clear ? { clear: true } : { prompt }),
       })
     : undefined;
@@ -71,16 +73,20 @@ export function stageCommand(): CommandUnknownOpts {
     .option("--project <p>", "the agent's project, from any folder")
     .option(...WORKSPACE_OPTION)
     .option("--role <r>", "the agent's role")
+    .option(
+      "--model <m>",
+      "the Claude model the agent launches with (not checked; default is claude's own)",
+    )
     .option("--file <path>", "read the prompt from a file; - is standard input")
     .option("--clear", "remove the staged prompt")
     .addHelpText(
       "after",
       `${defaultHelp("the workspace", true)}
-An agent already staged or launched keeps its project and role unless you give them.
+An agent already staged or launched keeps its project, role and model unless you give them.
 
 Creates the agent's entry as a launch would, without starting Claude, and stores the prompt as its
 staged prompt (apart from handover notes). Run again, it replaces the staged prompt; --clear
-removes it. The next "flume agent --name <name>" with no prompt uses the staged prompt, before any
+removes it. --model is saved on the agent and used on every launch. The next "flume agent --name <name>" with no prompt uses the staged prompt, before any
 handover note and the default prompt, and then clears it: it is used once. A prompt given on that
 command line wins and leaves the staged one in place. flume agent show says whether one waits.
 Refused (exit 1) when the agent is live or may be live (its process could not be checked).`,

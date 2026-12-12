@@ -356,6 +356,18 @@ describe("flume help guides", () => {
       expect(text, args.join(" ")).toContain("best practice");
     }
   });
+  it("s-74e3 the help names the model option", () => {
+    for (const args of [
+      ["agent", "--help"],
+      ["agent", "stage", "--help"],
+    ]) {
+      const r = go(...args);
+      const text = r.stdout.replace(/\s+/g, " ");
+      expect(text, args.join(" ")).toContain("--model");
+      expect(text, args.join(" ")).toContain("saved");
+      expect(r.status).toBe(0);
+    }
+  });
   it("s-9e63 command help names the current rules", () => {
     const norm = (t: string) => t.replace(/\s+/g, " ");
     const check = norm(go("check", "--help").stdout);

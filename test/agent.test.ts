@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parse, stringify } from "yaml";
 import { processStart } from "../src/core/agents.ts";
+import { launchCommand } from "../src/daemon/sessions.ts";
 import { fakeProcess, killAllFakes } from "./fake-process.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
@@ -279,6 +280,73 @@ describe("flume agent specs", () => {
     expect(flume(["agent", "show", "alpha"]).out).toContain("role: worker");
     flume(["agent", "--name", "beta"]);
     expect(entry("beta").role).toBe("");
+  });
+
+  const models = () =>
+    args(claudeRuns().at(-1) as string[]).flatMap((x, i, a) =>
+      x === "--model" ? [a[i + 1]] : x.startsWith("--model=") ? [x.slice(8)] : [],
+    );
+
+  it("s-ed69 model is saved and reused", () => {
+    flume(["agent", "--name", "alpha", "--model", "opus"]);
+    flume(["agent", "--name", "alpha"]);
+    expect(models()).toEqual(["opus"]);
+    flume(["agent", "--name", "alpha", "--model", "sonnet"]);
+    expect(models()).toEqual(["sonnet"]);
+    expect(entry("alpha").model).toBe("sonnet");
+    expect(flume(["agent", "show", "alpha"]).out).toContain("model: sonnet");
+    expect(JSON.parse(flume(["agent", "show", "alpha", "--json"]).out).model).toBe("sonnet");
+    flume(["agent", "--name", "beta"]);
+    expect(models()).toEqual([]);
+    expect(JSON.parse(flume(["agent", "show", "beta", "--json"]).out).model).toBeNull();
+  });
+
+  it("s-b5d9 model forms and where it is given", () => {
+    const forms: [string, string[]][] = [
+      ["a", ["--model", "opus"]],
+      ["b", ["--model=opus"]],
+      ["c", ["--", "--model", "opus"]],
+      ["d", ["--", "--model=opus"]],
+    ];
+    for (const [n, f] of forms) {
+      flume(["agent", "--name", n, ...f]);
+      expect(models()).toEqual(["opus"]);
+      expect(entry(n).model).toBe("opus");
+    }
+    flume(["agent", "--name", "e"]);
+    expect(models()).toEqual([]);
+    expect(entry("e").model).toBeUndefined();
+    flume(["agent", "--name", "f", "--model", "default"]);
+    expect(models()).toEqual(["default"]);
+    expect(entry("f").model).toBe("default");
+    const runs = claudeRuns().length;
+    const g = flume(["agent", "--name", "g", "--model", "opus", "--", "--model", "sonnet"]);
+    expect(g.code).toBe(2);
+    expect(g.err).toContain("--model given twice");
+    expect(claudeRuns().length).toBe(runs);
+  });
+
+  it("s-b891 start and restart keep the model", () => {
+    writeEntry("alpha", {
+      name: "alpha",
+      project: "",
+      role: "worker",
+      model: "opus",
+      pane: "",
+      created: "x",
+      last_launch: "x",
+    });
+    const old = process.env.HOME;
+    process.env.HOME = join(dir, "home");
+    let cmd: string;
+    try {
+      cmd = launchCommand("alpha");
+    } finally {
+      process.env.HOME = old;
+    }
+    expect(cmd).toBe("flume agent --name alpha --workspace --role worker");
+    flume(["agent", "--name", "alpha", "--workspace", "--role", "worker"]);
+    expect(models()).toEqual(["opus"]);
   });
 
   it("s-a7c1 default first prompt", () => {

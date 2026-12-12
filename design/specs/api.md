@@ -373,7 +373,7 @@ The daemon SHALL answer DELETE /api/agents/{name} by deleting the agent's entry 
 
 ### Requirement: Agent stage endpoint  {#r-dba5}
 
-The daemon SHALL answer POST /api/agents/{name}/stage, with a JSON body holding optional project and role (strings) and either prompt (a non-empty string) or clear true, by creating the agent's entry when it has none (empty pane, created and last_launch now), setting project and role when given, and storing the prompt as the entry's staged prompt or, with clear, removing it, and answering 200 with name, project, role and staged (true when a prompt was stored). It answers 409 with a one-line error when the agent is live or its liveness is unknown, 400 for a name that is not an allowed agent name or a bad body (neither prompt nor clear, both, a field of the wrong type, an empty prompt), 405 for any other method, and 500 with a one-line error naming the path when the entry cannot be written. Ticket: fl-dbja.
+The daemon SHALL answer POST /api/agents/{name}/stage, with a JSON body holding optional project, role and model (strings) and either prompt (a non-empty string) or clear true, by creating the agent's entry when it has none (empty pane, created and last_launch now), setting project, role and model when given (an entry keeps the model it has otherwise), and storing the prompt as the entry's staged prompt or, with clear, removing it, and answering 200 with name, project, role and staged (true when a prompt was stored). It answers 409 with a one-line error when the agent is live or its liveness is unknown, 400 for a name that is not an allowed agent name or a bad body (neither prompt nor clear, both, a field of the wrong type, an empty prompt), 405 for any other method, and 500 with a one-line error naming the path when the entry cannot be written. Ticket: fl-dbja.
 
 #### Scenario: Stage over HTTP  {#s-dba6}
 
@@ -381,7 +381,7 @@ The daemon SHALL answer POST /api/agents/{name}/stage, with a JSON body holding 
 
 - **GIVEN** a running daemon and an agent alpha with a live launcher
 - **WHEN** POST /api/agents/beta/stage is requested with prompt "p" and project "web", with clear true, with an empty body, and POST /api/agents/alpha/stage with prompt "p", POST /api/agents/Bad/stage with prompt "p" and GET /api/agents/beta/stage are requested
-- **THEN** the answers are 200 (staged true), 200 (staged false), 400, 409, 400 and 405, and beta's entry holds project web
+- **THEN** the answers are 200 (staged true), 200 (staged false), 400, 409, 400 and 405, and beta's entry holds project web; a request with prompt "p" and model "opus" for beta, then one with prompt "q" and no model, leaves beta's entry holding model opus, and a model that is not a string answers 400
 
 ### Requirement: Agent prune endpoint  {#r-55ae}
 

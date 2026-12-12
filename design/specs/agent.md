@@ -32,7 +32,7 @@ When the user runs "flume agent --name <name>", flume SHALL record the agent in 
 
 ### Requirement: Argument parsing  {#r-a2c0}
 
-Before "--", flume SHALL accept only the options --name <n>, --name=<n>, --project <p>, --workspace, --role <r>, --force, -h and --help and one bare argument, the prompt, in any order, and SHALL treat a bare argument as the prompt and never as the agent name; flume SHALL pass every argument after "--" to claude unchanged and in order.
+Before "--", flume SHALL accept only the options --name <n>, --name=<n>, --project <p>, --workspace, --role <r>, --model <m>, --model=<m>, --force, -h and --help and one bare argument, the prompt, in any order, and SHALL treat a bare argument as the prompt and never as the agent name; flume SHALL pass every argument after "--" to claude unchanged and in order, and SHALL also save a --model given there as the requirement "Model is saved and reused" says.
 
 #### Scenario: Options before the prompt  {#s-a2c1}
 
@@ -107,9 +107,29 @@ flume SHALL parse the arguments for claude by claude's own option rules: an opti
 - **WHEN** the user runs flume agent with the arguments --name alpha --resume --model opus
 - **THEN** claude receives --resume followed by --model and opus
 
+### Requirement: Model is saved and reused  {#r-53ad}
+
+When the user gives --model <m> or --model=<m> to flume agent, before "--" or after it, flume SHALL save m as the model on the agent's entry, replacing any saved one, and SHALL pass claude --model m exactly once; when no model is given and the entry holds one, flume SHALL pass claude that saved model, so every launch, including those of agent start and agent restart, uses it. flume SHALL NOT check the value, and SHALL save and pass "default" like any other value. With no model given and none saved, flume SHALL NOT pass --model. A model given both before and after "--" SHALL be refused with exit code 2 and the message that --model was given twice, as for any claude option that takes one value, and claude SHALL NOT run. flume agent show and flume agent list --json SHALL hold model, the saved value or null. Ticket: fl-878v.
+
+#### Scenario: Model forms and where it is given  {#s-b5d9}
+
+*Verification*: **executable**
+
+- **GIVEN** a home folder and claude on the path
+- **WHEN** the user runs flume agent for agents a, b, c and d with --model opus, --model=opus, -- --model opus and -- --model=opus, for e with no model, for f with --model default, and for g with --model opus -- --model sonnet
+- **THEN** claude receives --model opus exactly once for a, b, c and d, no --model for e, --model default for f, each entry holds model opus (f holds default, e none), and g exits 2 with --model given twice on standard error and claude does not run
+
+#### Scenario: Start and restart keep the model  {#s-b891}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent alpha with the saved model opus
+- **WHEN** the launch command that agent start and agent restart type is built for alpha
+- **THEN** it is flume agent --name alpha with its project and role, and running it gives claude --model opus
+
 ### Requirement: Registry entry  {#r-a3c0}
 
-flume SHALL store one YAML file per agent name at .flume/agents/<name>.yaml in the home folder, a flat mapping of string values holding name, project (empty when none), role (empty when none), pane, folder (the folder flume agent was last launched in, as a full path), created and last_launch (and last_seen once the daemon has set it), and when neither "--project" nor "--workspace" is given SHALL use the project of the current folder, else the project saved on the entry (cli spec, the current project), and likewise when "--role" is not given SHALL use the role saved on the entry. flume SHALL accept only a name of lowercase letters, digits and dashes that starts with a letter or digit, and SHALL refuse any other name with exit code 2, naming the name and the allowed pattern on standard error, before it reads or writes the registry or runs claude.
+flume SHALL store one YAML file per agent name at .flume/agents/<name>.yaml in the home folder, a flat mapping of string values holding name, project (empty when none), role (empty when none), model (only when one was given; the requirement "Model is saved and reused"), pane, folder (the folder flume agent was last launched in, as a full path), created and last_launch (and last_seen once the daemon has set it), and when neither "--project" nor "--workspace" is given SHALL use the project of the current folder, else the project saved on the entry (cli spec, the current project), and likewise when "--role" is not given SHALL use the role saved on the entry. flume SHALL accept only a name of lowercase letters, digits and dashes that starts with a letter or digit, and SHALL refuse any other name with exit code 2, naming the name and the allowed pattern on standard error, before it reads or writes the registry or runs claude.
 
 #### Scenario: Project is saved and reused  {#s-a3c1}
 
@@ -126,6 +146,14 @@ flume SHALL store one YAML file per agent name at .flume/agents/<name>.yaml in t
 - **GIVEN** an agent alpha launched once with --role worker
 - **WHEN** the user runs flume agent alpha again without --role
 - **THEN** the entry still holds the role worker, and flume agent show alpha prints role: worker
+
+#### Scenario: Model is saved and reused  {#s-ed69}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent alpha launched once with --model opus
+- **WHEN** the user runs flume agent --name alpha again without --model, then with --model sonnet, then flume agent show alpha
+- **THEN** the first claude run and the second each receive --model opus exactly once, the third receives --model sonnet exactly once, the entry holds the model sonnet, and show prints model: sonnet and, with --json, the model "sonnet"
 
 #### Scenario: The launch folder is saved  {#s-3e24}
 
@@ -438,7 +466,7 @@ When the user runs "flume agent list", flume SHALL list the entries of the curre
 
 ### Requirement: stage  {#r-dba1}
 
-When the user runs "flume agent stage --name <name>" with a prompt (as the argument, or read with --file <path>, where - is standard input), flume SHALL create the agent's entry as a launch would, without starting claude, holding the project (--project, or --workspace for none, else the current project as the cli spec says, else the project already in the entry), the role (--role, else the role already in the entry) and the prompt as its staged prompt, and exit with code 0. Run again it SHALL replace the staged prompt, and the project and role when given; with --clear it SHALL remove the staged prompt and change no other field. It SHALL refuse with exit code 1, changing nothing, when the agent is live or its liveness is unknown (the requirement "Running means the launcher is alive"), exit with code 2 for a name that is not an allowed agent name, for no prompt and no --clear, and for a prompt together with --clear, and exit with code 1 with a message when no daemon answers. The staged prompt SHALL be kept apart from the agent's handover note. When the user runs "flume agent --name <name>" with no prompt and the entry holds a staged prompt, flume SHALL give claude the staged prompt as the first prompt, use the entry's project (as for any launch), and remove the staged prompt from the entry, so it is used once; this comes before the handover note, which stays unread, and before the default prompt. With a prompt from the user flume SHALL use that prompt and leave the staged prompt in place. "flume agent show" and "flume agent list --json" SHALL hold staged_prompt, the text or null, and show prints it as YAML. Ticket: fl-dbja.
+When the user runs "flume agent stage --name <name>" with a prompt (as the argument, or read with --file <path>, where - is standard input), flume SHALL create the agent's entry as a launch would, without starting claude, holding the project (--project, or --workspace for none, else the current project as the cli spec says, else the project already in the entry), the role (--role, else the role already in the entry), the model (--model, else the model already in the entry, none if none; flume does not check it) and the prompt as its staged prompt, and exit with code 0. Run again it SHALL replace the staged prompt, and the project, role and model when given; with --clear it SHALL remove the staged prompt and change no other field; a run without --model SHALL keep the saved model. It SHALL refuse with exit code 1, changing nothing, when the agent is live or its liveness is unknown (the requirement "Running means the launcher is alive"), exit with code 2 for a name that is not an allowed agent name, for no prompt and no --clear, and for a prompt together with --clear, and exit with code 1 with a message when no daemon answers. The staged prompt SHALL be kept apart from the agent's handover note. When the user runs "flume agent --name <name>" with no prompt and the entry holds a staged prompt, flume SHALL give claude the staged prompt as the first prompt, use the entry's project (as for any launch), and remove the staged prompt from the entry, so it is used once; this comes before the handover note, which stays unread, and before the default prompt. With a prompt from the user flume SHALL use that prompt and leave the staged prompt in place. "flume agent show" and "flume agent list --json" SHALL hold staged_prompt, the text or null, and show prints it as YAML. Ticket: fl-dbja.
 
 #### Scenario: Stage and launch  {#s-dba2}
 
@@ -458,6 +486,14 @@ When the user runs "flume agent stage --name <name>" with a prompt (as the argum
 - **WHEN** the user stages alpha again with "two" and no project, runs flume agent --name alpha "mine", then stages "three" and runs flume agent stage --name alpha --clear
 - **THEN** the project is unchanged, the launch with "mine" gives "mine" and leaves staged_prompt "two", and after the clear staged_prompt is null and the launch gives the default prompt
 
+#### Scenario: Stage saves the model  {#s-5124}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon
+- **WHEN** the user runs flume agent stage --name alpha --model opus "one", then flume agent stage --name alpha "two", then flume agent --name alpha
+- **THEN** show holds model opus after each stage, and the launch gives claude --model opus exactly once
+
 #### Scenario: Refusals  {#s-dba4}
 
 *Verification*: **executable**
@@ -468,7 +504,7 @@ When the user runs "flume agent stage --name <name>" with a prompt (as the argum
 
 ### Requirement: show  {#r-b2c0}
 
-When the user runs "flume agent show <name>", flume SHALL print the entry, with its context_tokens (a number, or null when none was reported) and context_updated (the time of the report, or null), as YAML and exit with code 0, with live (yes or no, as the list shows it) added; with --json it SHALL print that as one JSON object instead; and for an unknown name SHALL print an error to standard error and exit with code 1.
+When the user runs "flume agent show <name>", flume SHALL print the entry, with its model (the saved value, or null) and its context_tokens (a number, or null when none was reported) and context_updated (the time of the report, or null), as YAML and exit with code 0, with live (yes or no, as the list shows it) added; with --json it SHALL print that as one JSON object instead; and for an unknown name SHALL print an error to standard error and exit with code 1.
 
 #### Scenario: Show  {#s-b2c1}
 

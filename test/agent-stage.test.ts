@@ -172,6 +172,21 @@ describe("flume agent stage", () => {
     expect(launched().prompt).not.toBe("");
   }, 40000);
 
+  it("s-5124 stage saves the model", async () => {
+    const { repo } = await project();
+    flume(repo, ["agent", "stage", "--name", "alpha", "--model", "opus", "one"]);
+    expect(show(repo, "alpha").model).toBe("opus");
+    flume(repo, ["agent", "stage", "--name", "alpha", "two"]);
+    expect(show(repo, "alpha").model).toBe("opus");
+    const bin2 = join(home, "claude");
+    writeFileSync(
+      bin2,
+      `#!/bin/sh\nprintf '%s\\n' "$@" | grep -c '^--model$' > "${log}.m"\nprintf '%s\\n' "$@" | grep -A1 '^--model$' | tail -1 >> "${log}.m"\n`,
+    );
+    flume(repo, ["agent", "--name", "alpha"]);
+    expect(readFileSync(`${log}.m`, "utf8")).toBe("1\nopus\n");
+  }, 40000);
+
   it("s-dba4 refusals", async () => {
     const { repo } = await project();
     live("alpha");
@@ -193,6 +208,10 @@ describe("flume agent stage", () => {
     const b = await post(url, "/api/agents/beta/stage", { clear: true });
     expect([b.status, (await b.json()).staged]).toEqual([200, false]);
     expect((await post(url, "/api/agents/beta/stage", {})).status).toBe(400);
+    await post(url, "/api/agents/beta/stage", { prompt: "p", model: "opus" });
+    await post(url, "/api/agents/beta/stage", { prompt: "q" });
+    expect(parse(readFileSync(entryPath("beta"), "utf8")).model).toBe("opus");
+    expect((await post(url, "/api/agents/beta/stage", { prompt: "q", model: 3 })).status).toBe(400);
     expect((await post(url, "/api/agents/alpha/stage", { prompt: "p" })).status).toBe(409);
     expect((await post(url, "/api/agents/Bad/stage", { prompt: "p" })).status).toBe(400);
     expect((await fetch(`${url}/api/agents/beta/stage`)).status).toBe(405);

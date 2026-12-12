@@ -41,7 +41,7 @@ import { NO_HEADER, printTable } from "./table.ts";
 
 const NOTE = `Launch Claude Code as a named agent. Agents are expected to be launched from the workspace folder:
 best practice, not a requirement (launched there, Claude sees the whole workspace). The name comes only from --name, else from the tmux pane option @flume_agent. One bare argument is the prompt sent to the agent (quote it); with
-none, flume sends a short default. Before "--" flume accepts only --name, --project, --role,
+none, flume sends a short default. Before "--" flume accepts only --name, --project, --role, --model,
 --workspace, --force, -h/--help and the prompt; any other option is an error (exit 2). Claude's options go
 after "--", which flume passes to claude in order and checks only for conflicts (a second
 prompt, -n/--name, --append-system-prompt[-file], a repeated single-value option, an option
@@ -53,12 +53,19 @@ remote_control: true in .flume/config.yaml; remote_control: false turns it off) 
 The agent's project is --project, else the project whose folder you are in (its repository, a
 folder in it, or a git worktree of it), else the project saved for the agent, else none (the
 workspace). --workspace launches it with no project, from inside a project's folder too.
+
+The model is --model <m> (before "--") or --model <m> after "--"; it is saved on the agent and passed
+to claude on every launch, including start and restart, until another is given. It does not check the
+value: claude does. --model default goes back to claude's default model.
 `;
 
 interface Parsed {
   name?: string;
   project?: string;
   role?: string;
+  model?: string;
+  /** The model came after "--", so it is already among the passthrough arguments. */
+  modelAfterDash?: boolean;
   workspace: boolean;
   force: boolean;
   prompt?: string;
@@ -138,16 +145,35 @@ function parse(args: string[]): Parsed | string {
       p.workspace = true;
       continue;
     }
-    if (!afterDash && (a === "--project" || a === "--name" || a === "--role")) {
+    if (!afterDash && (a === "--project" || a === "--name" || a === "--role" || a === "--model")) {
       const v = args[++i];
       if (v === undefined) return `${a} needs a value`;
-      if (a === "--project") p.project = v;
+      if (a === "--model") {
+        if (p.model !== undefined) return "--model given twice; claude keeps only the last";
+        p.model = v;
+      } else if (a === "--project") p.project = v;
       else if (a === "--role") p.role = v;
       else p.name = v;
       continue;
     }
     if (!afterDash && a.startsWith("--name=")) {
       p.name = a.slice(7);
+      continue;
+    }
+    if (!afterDash && a.startsWith("--model=")) {
+      if (p.model !== undefined) return "--model given twice; claude keeps only the last";
+      p.model = a.slice(8);
+      continue;
+    }
+    if (afterDash && (a === "--model" || a.startsWith("--model="))) {
+      // Stays in the passthrough where the human put it; flume saves it too (fl-878v).
+      if (p.model !== undefined) return "--model given twice; claude keeps only the last";
+      const v = a === "--model" ? args[i + 1] : a.slice(8);
+      if (v === undefined || (a === "--model" && v.startsWith("-"))) return "--model needs a value";
+      p.model = v;
+      p.modelAfterDash = true;
+      p.passthrough.push(a);
+      if (a === "--model") p.passthrough.push(args[++i] as string);
       continue;
     }
     if (!a.startsWith("-")) {
@@ -541,6 +567,7 @@ export async function agent(args: string[]): Promise<number> {
     return e instanceof Usage ? 2 : 1;
   }
   const role = p.role ?? old?.role ?? "";
+  const model = p.model ?? old?.model;
   const pane = process.env.TMUX_PANE ?? "";
   // Only a real conflict refuses: the agent's recorded launcher is alive (and is not this process).
   if (isRunning(old) && Number(old?.launcher_pid) !== process.pid && !p.force) {
@@ -556,6 +583,7 @@ export async function agent(args: string[]): Promise<number> {
     name,
     project,
     role,
+    ...(model ? { model } : {}),
     pane,
     folder: process.cwd(),
     created: old?.created ?? now,
@@ -599,6 +627,7 @@ export async function agent(args: string[]): Promise<number> {
     "--name",
     name,
     ...rc,
+    ...(model === undefined || model === "" || p.modelAfterDash ? [] : ["--model", model]),
     ...p.passthrough,
     "--",
     prompt,
@@ -625,7 +654,7 @@ export function agentCommand(): CommandUnknownOpts {
       "launch Claude as a named agent; list, show, stage, remove, prune, start, stop, restart, handover",
     )
     .usage(
-      "[--name <name>] [--project <p> | --workspace] [--role <r>] [--force] [<prompt>] [-- <claude-arg>...]",
+      "[--name <name>] [--project <p> | --workspace] [--role <r>] [--model <m>] [--force] [<prompt>] [-- <claude-arg>...]",
     )
     .addHelpText("after", `\n${NOTE}`)
     .helpOption(false)

@@ -207,10 +207,11 @@ export function startDaemon(opts: {
   const agentStage = (method: string, name: string, body: Json): [number, unknown] => {
     if (!AGENT_NAME_RE.test(name)) throw new HttpError(400, `agent name '${name}' is not allowed`);
     if (method !== "POST") throw new HttpError(405, `${method} not allowed here`);
-    const { project, role, prompt, clear } = body;
+    const { project, role, model, prompt, clear } = body;
     for (const [k, v] of [
       ["project", project],
       ["role", role],
+      ["model", model],
       ["prompt", prompt],
     ] as const)
       if (v !== undefined && typeof v !== "string")
@@ -241,6 +242,8 @@ export function startDaemon(opts: {
       created: old?.created ?? now,
       last_launch: old?.last_launch ?? now,
     };
+    const m = (model as string | undefined) ?? old?.model;
+    if (m) entry.model = m;
     if (clear !== true) entry.staged_prompt = prompt as string;
     try {
       writeEntry(entry);
