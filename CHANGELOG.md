@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Added
+## 0.21.0 - 2026-12-12
 
 - Added: where `flume statusline` cannot be installed, the daemon learns a running agent's context from its Claude Code session transcript (the session ID comes with its flume commands), so the handover notices and restart work there too (fl-2b5x)
 
