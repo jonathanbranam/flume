@@ -2,11 +2,14 @@
 id = "fl-fj2c"
 title = "Rule: how to write configuration settings"
 kind = "docs"
-state = "open"
+state = "claimed"
 created_at = "2026-12-12T16:13:36.667Z"
-updated_at = "2026-12-12T16:13:36.777075096Z"
+updated_at = "2026-12-12T16:22:53.543353928Z"
 created_by = "external:advisor"
-watchers = ["external:advisor"]
+watchers = [
+    "external:advisor",
+    "agent:rule-fj2c",
+]
 ticket = "fj2c"
 +++
 

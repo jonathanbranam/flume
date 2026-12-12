@@ -1,1 +1,9 @@
-claim = []
+[[claim]]
+task = "fl-te76"
+claimed_by = "agent:core-te76"
+claimed_at = "2026-12-12T16:22:48.650348283Z"
+
+[[claim]]
+task = "fl-fj2c"
+claimed_by = "agent:rule-fj2c"
+claimed_at = "2026-12-12T16:22:53.543353928Z"
