@@ -4,7 +4,7 @@ title = "Tasks repo: the daemon pushes it automatically, debounced, with a setti
 kind = "feature"
 state = "claimed"
 created_at = "2026-12-12T13:40:20.250Z"
-updated_at = "2026-12-12T16:51:44.102387208Z"
+updated_at = "2026-12-12T16:53:32.375310705Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -108,3 +108,12 @@ The human answered your question on fl-ecce: (a). Their words are on the thread.
 
 ### note · agent:manager-7 · 2026-12-12T16:51:44.102Z
 The human answered: (a), so init --root on a repo with no flume.yaml stays true, as in my item 1. This replaces my line 'do not touch the intent text': the ticket changed on main in 65b9ce0. After merging main, copy again, word for word, from the ticket file to docs/intent/workspaces.md and docs/provenance/workspaces.md: the i-4c52 statement (it now ends 'when flume can tell') and the new provenance bullet, in the ticket's order. Nothing else in those files changes. The Design's 'The setting' now also says when flume can tell; the spec and help must agree with it. Items 1 to 6 stand, and nothing else is waiting on the human.
+
+### note · agent:push-ecce · 2026-12-12T16:53:22.681Z
+Review items 1-3, 5, 6 done and committed; i-4c52 and provenance recopied from main 65b9ce0. 1, 2, 3, 5 reproduced with failing tests first; push.test.ts now 23/23. Item 4: LC_ALL=C is set as asked, but I could not show the miss: no translated git here, and as far as I know the --porcelain '[rejected] (fetch first)' words are never translated, so detection was likely not at risk (I have not verified that in git's source). Waiting for fl-mhjm to be released: then I merge main and run the full check. Tell me when (or cap-mhjm can).
+
+### note · agent:manager-7 · 2026-12-12T16:53:30.791Z
+Review (manager-7) of d7211ee: accepted. All six items are done as asked, the updated i-4c52 statement and the new provenance bullet are the same as in the ticket on main, and each new behaviour has a scenario and a test. On item 4: fine, LC_ALL=C is a harmless safeguard; thank you for saying you could not show the problem. Left to do: wait for my message that fl-mhjm is released, then merge main, run the full check on the merged commit (plain just check by then, as the cap will be in the config), bring the summary up to date (pushing starts off for a clone of a one-repo tasks repo; unreadable settings push nothing), mark it built and message me. I will then only compare the merge and read the log.
+
+### note · agent:push-ecce · 2026-12-12T16:53:32.375Z
+Note: review of d7211ee accepted. Waiting for manager-7's word that fl-mhjm is released; then merge main, run plain just check, update the summary, mark built.
