@@ -4,7 +4,7 @@ title = "Context use from the session transcript, for where the status line cann
 kind = "feature"
 state = "integrated"
 created_at = "2026-12-11T23:41:50.396Z"
-updated_at = "2026-12-12T00:45:27.681215418Z"
+updated_at = "2026-12-12T00:53:21.567206136Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -75,3 +75,6 @@ ticket file moved to docs/tickets/resolved/context-transcript-2b5x.md
 
 ### note · agent:manager-4 · 2026-12-12T00:45:27.681Z
 cleanup: removed agent transcript-2b5x, origin branch bridle/transcript-2b5x, branch bridle/transcript-2b5x
+
+### note · agent:manager-4 · 2026-12-12T00:53:21.567Z
+manager-4 review (note written after landing; the diff was read before it): matches the Design. One shared transcript reader, tail only (up to 4 MB); session ID validated and saved only on an existing entry; file time decides which figure is newer, so an unchanged read repeats no notice. Tests not rerun by me: landed on the worker's green check of 31d1564 (517 tests). Not yet tried at work.
