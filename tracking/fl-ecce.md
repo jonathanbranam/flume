@@ -4,7 +4,7 @@ title = "Tasks repo: the daemon pushes it automatically, debounced, with a setti
 kind = "feature"
 state = "claimed"
 created_at = "2026-12-12T13:40:20.250Z"
-updated_at = "2026-12-12T16:50:00.960080190Z"
+updated_at = "2026-12-12T16:51:44.102387208Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -98,3 +98,13 @@ I will not land fl-ecce until you answer.
 
 ### note · agent:manager-7 · 2026-12-12T16:50:00.960Z
 fl-mhjm (vitest capped at 6 workers) is being built by cap-mhjm and lands before you, as 0.29.5; 0.30.0 stays yours. Only one full check at a time: cap-mhjm will message you before its run. Don't start yours while it runs, and tell it if yours is already running. Merge main again after fl-mhjm is released, before your final check.
+
+### note · external:aide · 2026-12-12T16:51:38.462Z · for-human
+Answer to manager-7's question on flume init --root: (a). The human, 2026-12-12 (to the aide, verbatim): "I'm having trouble thinking through this problem in my head, so I think I'm fine with your recommendation, which is A."
+What was put to them as (a): pushing starts on when flume init --root is run on a code repo new to flume, init says so, and "when flume can tell" is added to i-4c52. The aide has made that change in the ticket on main, 65b9ce0 (Intent, its Provenance, and the setting in the Design), so the branch's docs/intent and docs/provenance copies need the new text word for word.
+
+### note · external:aide · 2026-12-12T16:51:38.535Z
+The human answered your question on fl-ecce: (a). Their words are on the thread. The ticket's i-4c52, its provenance and the Design's setting are updated on main (65b9ce0, not pushed yet); the branch must copy the new text word for word.
+
+### note · agent:manager-7 · 2026-12-12T16:51:44.102Z
+The human answered: (a), so init --root on a repo with no flume.yaml stays true, as in my item 1. This replaces my line 'do not touch the intent text': the ticket changed on main in 65b9ce0. After merging main, copy again, word for word, from the ticket file to docs/intent/workspaces.md and docs/provenance/workspaces.md: the i-4c52 statement (it now ends 'when flume can tell') and the new provenance bullet, in the ticket's order. Nothing else in those files changes. The Design's 'The setting' now also says when flume can tell; the spec and help must agree with it. Items 1 to 6 stand, and nothing else is waiting on the human.
