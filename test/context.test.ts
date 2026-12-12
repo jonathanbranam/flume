@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { stringify } from "yaml";
 import { processStart } from "../src/core/agents.ts";
@@ -55,11 +55,18 @@ const start = async (contextPollMs?: number) => {
 
 function flume(
   args: string[],
-  o: { as?: string; input?: string; url?: boolean; cwd?: string; session?: string } = {},
+  o: {
+    as?: string;
+    input?: string;
+    url?: boolean;
+    cwd?: string;
+    session?: string;
+    path?: string;
+  } = {},
 ): Promise<{ out: string; err: string; code: number | null }> {
   return new Promise((res) => {
     const env: Record<string, string> = {
-      PATH: process.env.PATH ?? "",
+      PATH: o.path ?? process.env.PATH ?? "",
       HOME: process.env.HOME ?? "",
       FLUME_URL: o.url === false ? "" : (d?.url ?? ""),
     };
@@ -106,7 +113,7 @@ describe("context reporting specs", () => {
     expect(r.code).toBe(0);
     expect(r.out.trim().split("\n")).toHaveLength(1);
     expect(r.out).toContain("alpha");
-    expect(r.out).toContain("6k");
+    expect(r.out).toContain("1% 6k");
     expect((await show("alpha")).context_tokens).toBe(6000);
   });
 
@@ -398,4 +405,152 @@ describe("context from the transcript", () => {
     await new Promise((r) => setTimeout(r, 200));
     expect((await show("alpha")).context_tokens).toBeNull();
   });
+});
+
+// The status line content (fl-76qk): the parts, their separators, git's part in a folder.
+const git = (cwd: string, args: string[]) => {
+  const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args], {
+    cwd,
+    encoding: "utf8",
+  });
+  if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
+  return r.stdout;
+};
+const repo = (p: string) => {
+  mkdirSync(p, { recursive: true });
+  git(p, ["init", "-q", "-b", "main"]);
+  return p;
+};
+const commit = (p: string) => git(p, ["commit", "-q", "--allow-empty", "-m", "init"]);
+const kiln = () => repo(join(dir, "kiln"));
+/** Runs flume statusline in `cwd` (a folder with no daemon) with the JSON or text as input. */
+const statusline = (input: unknown, o: { as?: string; cwd?: string; path?: string } = {}) =>
+  flume(["statusline"], {
+    url: false,
+    cwd: o.cwd ?? dir,
+    as: o.as,
+    path: o.path,
+    input: typeof input === "string" ? input : JSON.stringify(input),
+  });
+
+describe("status line content specs", () => {
+  it("s-24b1 the full status line", async () => {
+    const k = kiln();
+    const r = await statusline(
+      {
+        model: { display_name: "Opus 5.5" },
+        context_window: { context_window_size: 400000, current_usage: { input_tokens: 183000 } },
+        rate_limits: { five_hour: { used_percentage: 9.4 }, seven_day: { used_percentage: 10 } },
+        workspace: { current_dir: k },
+        cost: { total_cost_usd: 24.068 },
+      },
+      { as: "alpha" },
+    );
+    expect(r.code).toBe(0);
+    expect(r.out).toBe(
+      "alpha \u00b7 Opus 5.5 \u00b7 46% 183k \u00b7 5h 9% \u00b7 7d 10% \u00b7 kiln \u00b7 main \u00b7 $24.07\n",
+    );
+  });
+
+  it("s-f9bf each missing part leaves out its separator", async () => {
+    const k = kiln();
+    const r = await statusline({
+      context_window: { context_window_size: 400000, current_usage: { input_tokens: 183000 } },
+      workspace: { current_dir: k },
+    });
+    expect(r.out).toBe("46% 183k \u00b7 kiln \u00b7 main\n");
+    const alone = await statusline({ workspace: { current_dir: k } }, { as: "alpha" });
+    expect(alone.out).toBe("alpha \u00b7 kiln \u00b7 main\n");
+  });
+
+  it("s-5c59 an unknown window size leaves out the percent", async () => {
+    const k = kiln();
+    const r = await statusline(
+      {
+        context_window: { current_usage: { input_tokens: 183000 } },
+        workspace: { current_dir: k },
+      },
+      { as: "alpha" },
+    );
+    expect(r.out).toBe("alpha \u00b7 183k \u00b7 kiln \u00b7 main\n");
+  });
+
+  it("s-e87c empty and invalid JSON still print a line", async () => {
+    const k = kiln();
+    for (const input of ["", "not json"]) {
+      const r = await statusline(input, { as: "alpha", cwd: k });
+      expect(r.code).toBe(0);
+      expect(r.out).toBe("alpha \u00b7 kiln \u00b7 main\n");
+    }
+    // No name, no JSON, and a folder with no name ("/") leaves every part out.
+    const none = await statusline("", { cwd: "/" });
+    expect(none.code).toBe(0);
+    expect(none.out).toBe("flume\n");
+  });
+
+  it("s-4a7b zero is data and a wrong type is missing", async () => {
+    const k = kiln();
+    const r = await statusline(
+      {
+        rate_limits: { five_hour: { used_percentage: 0 } },
+        cost: { total_cost_usd: 0 },
+        model: { display_name: 7 },
+        context_window: { context_window_size: "big" },
+        workspace: { current_dir: k },
+      },
+      { as: "alpha" },
+    );
+    expect(r.code).toBe(0);
+    expect(r.out).toBe("alpha \u00b7 5h 0% \u00b7 kiln \u00b7 main \u00b7 $0.00\n");
+  });
+
+  it("s-b6f7 control characters become spaces", async () => {
+    const k = kiln();
+    const r = await statusline(
+      { model: { display_name: "Opus\n5.5" }, workspace: { current_dir: k } },
+      { as: "alpha" },
+    );
+    expect(r.out.split("\n")).toHaveLength(2);
+    expect(r.out).toBe("alpha \u00b7 Opus 5.5 \u00b7 kiln \u00b7 main\n");
+  });
+
+  it("s-7657 a worktree shows the repository's name", async () => {
+    const k = kiln();
+    commit(k);
+    const wt = join(dir, "kiln-feature");
+    git(k, ["worktree", "add", "-q", "-b", "feature", wt]);
+    const r = await statusline({ workspace: { current_dir: wt } });
+    expect(r.out).toBe("kiln \u00b7 feature\n");
+  });
+
+  it("s-a6bf a folder that is not a repository shows its own name", async () => {
+    const notes = join(dir, "notes");
+    mkdirSync(notes);
+    const r = await statusline({ workspace: { current_dir: notes } });
+    expect(r.out).toBe("notes\n");
+  });
+
+  it("s-e909 a detached HEAD leaves out the branch", async () => {
+    const k = kiln();
+    commit(k);
+    git(k, ["checkout", "-q", "--detach"]);
+    const r = await statusline({ workspace: { current_dir: k } });
+    expect(r.out).toBe("kiln\n");
+  });
+
+  it("s-b51a a hanging git is stopped", async () => {
+    const k = kiln();
+    const bin = join(dir, "bin");
+    mkdirSync(bin);
+    // A git that never ends: exec replaces the shell, so the kill reaches the one process.
+    writeFileSync(join(bin, "git"), "#!/bin/sh\nexec sleep 30\n", { mode: 0o755 });
+    const started = Date.now();
+    const r = await statusline(
+      { workspace: { current_dir: k } },
+      { as: "alpha", path: `${bin}:${process.env.PATH ?? ""}` },
+    );
+    expect(r.code).toBe(0);
+    expect(r.out).toBe(`alpha \u00b7 ${basename(k)}\n`);
+    expect(Date.now() - started).toBeLessThan(5000);
+  }, 15000);
 });

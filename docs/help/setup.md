@@ -97,8 +97,9 @@ line; flume never edits either file):
 }
 ```
 
-The status line shows the agent's name and context, and sends the context to the daemon (which
-must be running; with none, the line still prints). `flume agent list` and `flume agent show` then
+The status line shows the agent's name, model, context, 5-hour and 7-day usage, folder, branch and
+cost, leaving out any part with no data; the parts are joined by a middle dot (U+00B7) with a space
+on each side. It sends the context to the daemon (which must be running; with none, the line still prints). `flume agent list` and `flume agent show` then
 show it. Thresholds are optional keys in `.flume/config.yaml`; the defaults are:
 
 ```yaml

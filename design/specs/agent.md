@@ -1050,13 +1050,13 @@ flume SHALL NOT type into a pane while the last few lines of claude's screen sho
 
 ### Requirement: Context reporting  {#r-c0c1}
 
-When the user runs "flume statusline" with a Claude Code status line JSON on standard input, flume SHALL print one short line, the agent's name and its context in use in thousands of tokens, and exit with code 0; and when the agent's name is known (AGENT_NAME, else the tmux pane's @flume_agent), a daemon is running and the context in use is known, flume SHALL send it to the daemon, which records it in the agent's entry. The context in use is the sum of input_tokens, cache_creation_input_tokens and cache_read_input_tokens of context_window.current_usage in the JSON; when the JSON has none, it is that sum for the last assistant message with usage in the session transcript the JSON names in transcript_path. With no daemon, no name, unreadable input or no context found, flume SHALL still print a line and exit with code 0, and SHALL not start a daemon.
+When the user runs "flume statusline" with a Claude Code status line JSON on standard input, flume SHALL print one line made of the status line parts that have data (Status line content requirement), and exit with code 0; and when the agent's name is known (AGENT_NAME, else the tmux pane's @flume_agent), a daemon is running and the context in use is known, flume SHALL send it to the daemon, which records it in the agent's entry. The context in use is the sum of input_tokens, cache_creation_input_tokens and cache_read_input_tokens of context_window.current_usage in the JSON; when the JSON has none, it is that sum for the last assistant message with usage in the session transcript the JSON names in transcript_path. With no daemon, no name, unreadable input or no context found, flume SHALL still print a line and exit with code 0, and SHALL not start a daemon.
 
 #### Scenario: Statusline reports the context  {#s-c0c2}
 *Verification*: **executable**
 - **GIVEN** a running daemon and an entry for alpha
-- **WHEN** flume statusline is run as agent alpha with a JSON on standard input whose context_window.current_usage has input_tokens 1000, cache_creation_input_tokens 2000 and cache_read_input_tokens 3000
-- **THEN** standard output is one line holding alpha and 6k, the exit code is 0, and flume agent show alpha --json holds context_tokens 6000
+- **WHEN** flume statusline is run as agent alpha with a JSON on standard input whose context_window.current_usage has input_tokens 1000, cache_creation_input_tokens 2000 and cache_read_input_tokens 3000 and whose context_window.context_window_size is 1000000
+- **THEN** standard output is one line holding alpha and "1% 6k", the exit code is 0, and flume agent show alpha --json holds context_tokens 6000
 
 #### Scenario: Statusline falls back to the transcript  {#s-c0c3}
 *Verification*: **executable**
@@ -1075,6 +1075,74 @@ When the user runs "flume statusline" with a Claude Code status line JSON on sta
 - **GIVEN** entries for alpha with a reported context of 123456 tokens and for beta with none
 - **WHEN** the user runs flume agent list and flume agent list --json
 - **THEN** the CONTEXT column shows 123k for alpha and - for beta, and the JSON holds context_tokens 123456 for alpha and null for beta
+
+### Requirement: Status line content  {#r-b3a5}
+
+When the user runs "flume statusline", flume SHALL print the parts that have data, in this order, joined by a space, the middle dot character (U+00B7) and a space (in this spec, | stands for U+00B7 in the expected lines): the agent's name; the model's display name; the context in use as a percentage of the context window rounded to a whole number, then the context in use in thousands of tokens rounded to a whole thousand with a k after it (for example "46% 183k"); the five-hour usage percentage as "5h" and a whole number (for example "5h 9%"); the seven-day usage percentage as "7d" and a whole number (for example "7d 10%"); the folder; the branch; and the session cost in US dollars with two decimals (for example "$24.07"). A part whose data is missing SHALL be left out together with its separator, and the context percentage alone SHALL be left out when the context window size is unknown. A value of the wrong type SHALL count as missing, and a value of zero SHALL show as data. Every control character in a text part, newlines included, SHALL be replaced by a space, so that the line is always one line. When every part is missing, the line SHALL be the word flume.
+
+#### Scenario: Full status line  {#s-24b1}
+*Verification*: **executable**
+- **GIVEN** a folder named kiln that is a git repository on branch main
+- **WHEN** flume statusline is run as agent alpha with a JSON on standard input whose model.display_name is "Opus 5.5", whose context_window has context_window_size 400000 and current_usage input_tokens 183000, whose rate_limits five_hour used_percentage is 9.4 and seven_day used_percentage is 10, whose workspace.current_dir is the kiln folder and whose cost.total_cost_usd is 24.068
+- **THEN** standard output is exactly the line "alpha | Opus 5.5 | 46% 183k | 5h 9% | 7d 10% | kiln | main | $24.07" with | standing for the middle dot U+00B7 as the separator, and the exit code is 0
+
+#### Scenario: Missing parts leave out their separators  {#s-f9bf}
+*Verification*: **executable**
+- **GIVEN** a folder named kiln that is a git repository on branch main
+- **WHEN** flume statusline is run with no agent name, with a JSON on standard input that has context_window current_usage input_tokens 183000 and context_window_size 400000, no model, no rate_limits and no cost, and workspace.current_dir set to the kiln folder
+- **THEN** standard output is exactly the line "46% 183k | kiln | main"
+
+#### Scenario: Unknown window size  {#s-5c59}
+*Verification*: **executable**
+- **GIVEN** a folder named kiln that is a git repository on branch main
+- **WHEN** flume statusline is run as agent alpha with a JSON on standard input whose context_window has current_usage input_tokens 183000 and no context_window_size, and workspace.current_dir set to the kiln folder
+- **THEN** standard output is exactly the line "alpha | 183k | kiln | main"
+
+#### Scenario: Empty and invalid JSON  {#s-e87c}
+*Verification*: **executable**
+- **GIVEN** a folder named kiln that is a git repository on branch main
+- **WHEN** flume statusline is run as agent alpha in the folder kiln with empty standard input; then as agent alpha in the folder kiln with the text not json on standard input; then with no agent name in the folder "/" with empty standard input
+- **THEN** the first two runs each print exactly the line "alpha | kiln | main", the third prints exactly the line "flume", and the exit code is 0 for every run
+
+#### Scenario: Zero is data and wrong types are missing  {#s-4a7b}
+*Verification*: **executable**
+- **GIVEN** a folder named kiln that is a git repository on branch main
+- **WHEN** flume statusline is run as agent alpha with a JSON on standard input whose rate_limits five_hour used_percentage is 0, whose cost.total_cost_usd is 0, whose model.display_name is 7 and whose context_window_size is "big", and workspace.current_dir set to the kiln folder
+- **THEN** standard output is exactly the line "alpha | 5h 0% | kiln | main | $0.00" with no context part and no model part, and the exit code is 0
+
+#### Scenario: Control characters become spaces  {#s-b6f7}
+*Verification*: **executable**
+- **GIVEN** a folder named kiln that is a git repository on branch main
+- **WHEN** flume statusline is run as agent alpha with a JSON on standard input whose model.display_name is "Opus\n5.5", and workspace.current_dir set to the kiln folder
+- **THEN** standard output is exactly one line, "alpha | Opus 5.5 | kiln | main"
+
+### Requirement: Status line folder and branch  {#r-0131}
+
+In the expected lines below, | stands for the middle dot U+00B7. When the user runs "flume statusline", flume SHALL take the folder part as the name of the git repository the current folder belongs to, or else the name of the current folder itself, where the current folder is workspace.current_dir from the JSON, else cwd from the JSON, else the folder the command is run in. In a git worktree the name SHALL be the name of the repository the worktree belongs to, not of the worktree's own folder. The branch part SHALL be the name of the branch checked out in the current folder's repository, and SHALL be left out when HEAD is detached or the folder is not a repository. A new repository with no commits still has a branch. A git query that takes longer than about half a second SHALL be stopped and counts as having no answer, so the line never waits on git, and git being missing or failing SHALL have the same effect.
+
+#### Scenario: Worktree shows the repository's name  {#s-7657}
+*Verification*: **executable**
+- **GIVEN** a git repository named kiln with a commit, and a worktree of it in a folder named kiln-feature on branch feature
+- **WHEN** flume statusline is run with a JSON on standard input whose workspace.current_dir is the worktree folder and no agent name
+- **THEN** standard output is exactly the line "kiln | feature"
+
+#### Scenario: Folder that is not a repository  {#s-a6bf}
+*Verification*: **executable**
+- **GIVEN** a folder named notes that is not in any git repository
+- **WHEN** flume statusline is run with a JSON on standard input whose workspace.current_dir is the notes folder and no agent name
+- **THEN** standard output is exactly the line "notes"
+
+#### Scenario: Detached HEAD leaves out the branch  {#s-e909}
+*Verification*: **executable**
+- **GIVEN** a git repository named kiln with a commit whose HEAD is detached
+- **WHEN** flume statusline is run with a JSON on standard input whose workspace.current_dir is the kiln folder and no agent name
+- **THEN** standard output is exactly the line "kiln"
+
+#### Scenario: A hanging git is stopped  {#s-b51a}
+*Verification*: **executable**
+- **GIVEN** a folder named kiln and a git program on the search path that never ends
+- **WHEN** flume statusline is run as agent alpha with a JSON on standard input whose workspace.current_dir is the kiln folder
+- **THEN** standard output is exactly the line "alpha | kiln", the exit code is 0, and the command finishes within a few seconds
 
 ### Requirement: Context notices  {#r-c0c6}
 

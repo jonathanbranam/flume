@@ -177,7 +177,7 @@ describe("flume doctor (fl-hjfb)", () => {
     expect(first.statusline?.reason).toContain("brand-new");
     const post = await fetch(`${url}/api/agents/alpha/context`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", connection: "close" },
       body: JSON.stringify({ tokens: 9, session: "sess-1" }),
     });
     expect(post.status).toBe(200);
@@ -318,7 +318,7 @@ describe("flume doctor (fl-hjfb)", () => {
     const post = (b: unknown) =>
       fetch(`${url}/api/environment`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", connection: "close" },
         body: JSON.stringify(b),
       });
     const ok = await post(result);
@@ -330,7 +330,9 @@ describe("flume doctor (fl-hjfb)", () => {
     expect(
       (await post({ ...result, checks: [{ ...result.checks[0], status: "great" }] })).status,
     ).toBe(400);
-    expect((await fetch(`${url}/api/environment`)).status).toBe(405);
+    expect(
+      (await fetch(`${url}/api/environment`, { headers: { connection: "close" } })).status,
+    ).toBe(405);
     expect(dirname(file)).toBe("environment");
   });
 });

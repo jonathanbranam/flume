@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Changed: `flume statusline` prints agent, model, context (percent and tokens), 5h and 7d usage, folder (the repository's name), branch and cost, leaving out any part with no data (fl-76qk)
+
 ## 0.24.0 - 2026-12-12
 
 - Added: `flume doctor` tests which capabilities work in this environment or sandbox (node and git, the daemon, files, tmux, the agent's name, session ID and transcript), one line each with what flume loses; run it in your shell and as an agent. Each run is saved as `environment/<time>-<shell|agent>.yaml` in the tasks repo; `flume doctor --last` prints the latest of each (fl-hjfb)
