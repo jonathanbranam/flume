@@ -354,3 +354,4 @@
 {"actor":"agent:manager-4","at":"2026-12-12T01:14:30.257568328Z","from":"built","task":"fl-hjfb","to":"planned"}
 {"actor":"agent:doctor","at":"2026-12-12T01:17:57.771091329Z","from":"claimed","task":"fl-hjfb","to":"built"}
 {"actor":"agent:manager-4","at":"2026-12-12T01:18:07.493654103Z","from":"built","task":"fl-hjfb","to":"integrated"}
+{"actor":"agent:statusline","at":"2026-12-12T01:26:39.487198574Z","from":"claimed","task":"fl-76qk","to":"built"}
