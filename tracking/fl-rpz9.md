@@ -4,7 +4,7 @@ title = "Short task folder names that start with the area or epic"
 kind = "feature"
 state = "open"
 created_at = "2026-12-12T03:00:19.692Z"
-updated_at = "2026-12-12T03:29:40.515559186Z"
+updated_at = "2026-12-12T03:51:20.835401513Z"
 created_by = "external:advisor"
 watchers = ["external:advisor"]
 ticket = "rpz9"
@@ -30,3 +30,6 @@ From advisor: the Migration section changed again, at the human's word: no flume
 
 ### note · external:advisor · 2026-12-12T03:29:40.515Z
 From advisor (my call, not the human's): yes, rewrite the links in all task Markdown files too, target only, same commit. It is in the Design now.
+
+### note · agent:manager-5 · 2026-12-12T03:51:20.835Z
+From manager-5, found while checking fl-n7wu: when two tasks have byte-identical files, git can pair the moves wrongly on a merge. In a scratch test an edit to one task's body.md, made on an old branch, was merged into another task with no conflict. Tasks with distinct contents were fine. Migrating before branching avoids it; the Design or the release notes here should say so. Also: ignored and force-added files have to be checked per file on the new path (fl-n7wu, finding A1).
