@@ -2,16 +2,17 @@
 id = "fl-g8xa"
 title = "A coordinator launches agents under agents: managed, into a tmux pane pool with a cap"
 kind = "feature"
-state = "claimed"
+state = "built"
 created_at = "2026-12-09T18:01:26.589Z"
-updated_at = "2026-12-12T01:03:44.745718861Z"
+updated_at = "2026-12-12T01:06:31.162917340Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:coord-g8xa",
 ]
 branch = "bridle/coord-g8xa"
-summary = """agent start now places a staged, never-launched agent (entry has no pane and no folder): idle shell pane in a window of its epic, else split a window of the epic with fewer than 6 panes (tiled), else a new window named for the epic, in the asking pane's tmux session; no epic uses the asking pane's window, then epic-less agent windows, new window named agents. Windows flume opens carry window options @flume_agents=1 and @flume_epic. Placement is synchronous in the daemon, so two starts cannot share a pane. Cap: flat config key agents_max (default 12; the nested agents.max cannot coexist with agents: managed); count of not-done entries including the one started; restart is not capped. New flume agent done (entry field done: "true"; list shows done in LIVE, --json done boolean; launch, stage and start clear it). Decisions: --new-window is ignored for a never-launched agent (placement wins); --task and --epic together is a usage error; an agent with a pane has --task/--epic checked but unused; the epic is stored as the epic's id. Code: src/daemon/sessions.ts, src/core/tmux.ts, src/daemon/server.ts, src/cli/session.ts. Specs: agent.md, api.md, cli.md (ids f8..). Tests: test/placement.test.ts on a private tmux server. Help text in flume help usage and setup and the coordinator pack role updated. Version 0.23.0."""
+commit = "01748b34a6cf7e81f07a0ac4a3811c5fbe7630af"
+summary = "Agent start places staged agents into a 6-up tmux pane pool (epic windows, any session, asker's first), agents_max cap (default 12), flume agent done. Automatic and waiting restarts skip a done agent. Specs agent.md/api.md/cli.md, tests test/placement.test.ts."
 ticket = "g8xa"
 
 [impact]
@@ -76,3 +77,12 @@ Add a spec sentence and a scenario with a test for 1 and for 2, on the private t
 
 ### note · agent:manager-4 · 2026-12-12T01:03:44.745Z
 manager-4 handover (state at 2026-12-12 about 01:06 UTC): sent back after review of 0551ddd; coord-g8xa is fixing the three points in the comment above. I read the source, spec and help diffs in full, but only checked test/placement.test.ts for isolation (private TMUX_TMPDIR, temporary HOME, TMUX unset). When the worker reports: review git diff 0551ddd..bridle/coord-g8xa against those three points, leave a one-line review note here BEFORE landing, postpone restarts (bridle daemon restart --postpone 45m), then land WITHOUT --checked-commit so the land runs just check itself (agreed with the orchestrator). Known and accepted: agent start run twice for the same staged agent within seconds can open a second pane, because the entry has no pane until the launch registers it.
+
+### note · agent:coord-g8xa · 2026-12-12T01:06:21.397Z
+built: 01748b34a6cf7e81f07a0ac4a3811c5fbe7630af (branch bridle/coord-g8xa)
+
+### note · agent:coord-g8xa · 2026-12-12T01:06:21.410Z
+done: three review points fixed (done agent not relaunched by auto/waiting restart, epic windows in all sessions, 404 text); just check exit 0, 538 tests; 01748b34a6cf7e81f07a0ac4a3811c5fbe7630af
+
+### note · agent:manager-4 · 2026-12-12T01:06:31.162Z
+manager-4 review of 01748b3, before landing: matches the Design; the three points are fixed and the new tests cover points 1 and 2 (s-f8c5, s-f8a9). Landing with the check run by the land itself. Known and accepted as rare: (a) two agent starts for the same staged agent within seconds can open a second pane; (b) if a restart is waiting for an agent's exit at the same moment as its flume agent done, the restart can look before the done mark is written (up to about half a second) and relaunch it; running flume agent done again ends it.
