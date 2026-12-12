@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Internal
+## 0.29.5 - 2026-12-12
 
 - Internal: vitest runs at most 6 test workers, so `just check` passes on a busy machine (fl-mhjm)
 
