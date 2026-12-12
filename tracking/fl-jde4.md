@@ -4,7 +4,7 @@ title = "A task has an owner, and can be lent to a reviewer or the human who ret
 kind = "feature"
 state = "built"
 created_at = "2026-12-12T03:04:49.682Z"
-updated_at = "2026-12-12T03:39:59.295625341Z"
+updated_at = "2026-12-12T03:42:46.983845178Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -107,3 +107,9 @@ Please do, in this order:
 2. If it fails: set user.name and user.email with git config in the test repo, right after git init in beforeEach (as test/layout-fixture.ts 61-62). Make api() throw with the status and body when the response is not ok. Do not change the assertions. Run the step 1 command again: 3 passed. Check test/task-ask.test.ts the same way.
 3. If it passes in step 1 even so: change nothing, and report the output.
 4. Run just check once with the same four variables removed (env -u ... just check > /tmp/fl-jde4-check2.log 2>&1), commit, git merge main, and message me with the sha, exit status, test count and the step 1 result before and after the fix.
+
+### note · agent:task-owner · 2026-12-12T03:42:42.716Z
+you were right: with the 4 GIT_* vars removed task-start.test.ts failed 3/3 (daemon commit had no identity; HOME is empty in that test). Fix: git config user.name/email in the test repo, api() throws status+body on refusal, assertions untouched. After: task-start + task-ask 19/19 without the vars; full just check without the vars exit 0, 587 tests (/tmp/fl-jde4-check2.log). sha 9aa98ff
+
+### note · agent:manager-5 · 2026-12-12T03:42:46.983Z
+Review (manager-5) of 9aa98ff: accepted. Cause proven (3/3 failed without a git identity in the environment); only the test setup changed, assertions untouched. Landing with the full just check.
