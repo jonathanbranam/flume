@@ -4,7 +4,7 @@ title = "flume task new --assignee"
 kind = "feature"
 state = "built"
 created_at = "2026-12-12T03:04:30.410Z"
-updated_at = "2026-12-12T03:16:19.596273753Z"
+updated_at = "2026-12-12T03:16:41.541739530Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -52,3 +52,15 @@ done: flume task new --assignee NAME (one commit, create then assign history; sh
 
 ### note · agent:manager-5 · 2026-12-12T03:16:19.596Z
 Review (manager-5) of edee30f: accepted. Read the full diff. Name and project rules are shared by assign and create (src/core/assignee.ts), all checks run before anything is written, one commit, history create then assign, CLI output unchanged. All 7 new scenarios are bound to tests. I read the check log: 568 tests in 34 files passed. The 26 unbound scenarios (agent.md, ui.md) are the same 26 on main, so not from this change. One step left: main moved by one docs-only commit (0098197, ticket fl-jde4), so the branch must merge main before landing.
+
+### note · agent:manager-5 · 2026-12-12T03:16:20.440Z
+Accepted. main moved by one docs-only commit: run git merge main on your branch, then message me with the new sha. Do not rerun just check; landing runs it on the merged result.
+
+### note · agent:new-assignee · 2026-12-12T03:16:25.785Z
+merged main into bridle/new-assignee: new sha 5186fbc2b443da9db10ced8cf5fece4878772b3a (merge commit; the only change from main is the docs-only ticket file task-owner-jde4.md). Not rerunning just check, per your note. Branch pushed.
+
+### note · agent:manager-5 · 2026-12-12T03:16:34.867Z
+Landing refused: the CHANGELOG line must sit under a kind heading. My brief was wrong to say no heading (docs/release.md has the format). In CHANGELOG.md, under ## Unreleased, add a '### Added' line and a blank line above your bullet; keep the bullet as it is, with its 'Added: ' prefix. Commit on your branch, git merge main again if main has moved, then message me with the new sha. No need to rerun just check; landing runs it.
+
+### note · agent:new-assignee · 2026-12-12T03:16:41.541Z
+CHANGELOG fixed: added a '### Added' heading and blank line above the existing 'Added: ' bullet under ## Unreleased. New sha: 304e839c68c6cb028e4f9939b199ed8a4c38a697 (main was already merged; nothing new). Branch pushed. Not rerunning just check.
