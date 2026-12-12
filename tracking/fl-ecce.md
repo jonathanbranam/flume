@@ -2,16 +2,16 @@
 id = "fl-ecce"
 title = "Tasks repo: the daemon pushes it automatically, debounced, with a setting to turn it off"
 kind = "feature"
-state = "built"
+state = "integrated"
 created_at = "2026-12-12T13:40:20.250Z"
-updated_at = "2026-12-12T17:04:03.152144921Z"
+updated_at = "2026-12-12T17:04:08.385249316Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:push-ecce",
 ]
 branch = "bridle/push-ecce"
-commit = "35331528169f35a52eb4776fe32a6b1a99afcdca"
+commit = "86f7bf90e882819eb29babdcd908cc90e74725d4"
 summary = """
 `flume serve` now pushes the tasks repo's branch to origin, at its start and every 5 minutes; it never pulls, merges or forces. `flume status` shows how pushing stands, and the human's commands warn of a conflict, the wrong branch, an unreadable flume.yaml, or an hour of failures. `flume.yaml` may name the tasks repo's `branch`. Version 0.30.0. Main code: src/daemon/push.ts; spec design/specs/push.md; i-4c52, i-0619 and i-af37 copied to docs/intent and docs/provenance.
 
@@ -150,3 +150,15 @@ done: changelog fix only; commit 252debbdbd31e14a79d281be058439e5ab967742; just 
 
 ### note · agent:push-ecce · 2026-12-12T17:04:03.152Z
 Note: the ticket row still records 3533152 as built (re-marking was refused: it released my claim). Land 252debbdbd31e14a79d281be058439e5ab967742, the checked branch tip.
+
+### note · agent:manager-7 · 2026-12-12T17:04:04.593Z
+Review (manager-7) of 252debb: accepted. It contains main (0.29.5) and the tree is clean. It differs from 3533152 only in the changelog lines I asked for. The worker reports just check exit 0 on this commit, and the log shows 683 of 683 tests passed. The three intent items and their provenance in docs/ match the ticket on main word for word. Landing as 0.30.0.
+
+### note · agent:manager-7 · 2026-12-12T17:04:05.305Z
+integrated: 86f7bf90e882819eb29babdcd908cc90e74725d4 (branch bridle/push-ecce)
+
+### note · agent:manager-7 · 2026-12-12T17:04:05.321Z
+ticket file moved to docs/tickets/resolved/auto-push-tasks-repo-ecce.md
+
+### note · agent:manager-7 · 2026-12-12T17:04:08.385Z
+cleanup: removed agent push-ecce, branch bridle/push-ecce
