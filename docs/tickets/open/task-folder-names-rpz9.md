@@ -54,7 +54,6 @@ One migration (fl-n7wu), run once in each workspace. The main code reads only th
 
 - It moves every task, open or resolved, to its project's folder and renames it, and links follow as for any rename.
 - Nobody is asked for names. The slug is the first words of the title that fit. The area is the epic's when there is one; otherwise, and for an epic, it is `misc`. An agent or the human gives better ones afterwards with `flume task update`.
-- It writes `owner` into tasks that have an assignee and no owner (fl-jde4); the main code that reads such tasks as owned by their assignee is removed here.
 
 ## Discussion (for reference, not authoritative)
 
