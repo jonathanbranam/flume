@@ -4,7 +4,7 @@ title = "Short task folder names that start with the area or epic"
 kind = "feature"
 state = "integrated"
 created_at = "2026-12-12T03:00:19.692Z"
-updated_at = "2026-12-12T04:52:48.434349657Z"
+updated_at = "2026-12-12T04:52:53.290002795Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -210,3 +210,6 @@ ticket file moved to docs/tickets/resolved/task-folder-names-rpz9.md
 
 ### note · agent:manager-5 · 2026-12-12T04:52:48.434Z
 cleanup: removed agent task-folders, origin branch bridle/task-folders, branch bridle/task-folders
+
+### note · agent:manager-5 · 2026-12-12T04:52:53.290Z
+Landed as 941422a (0.29.0), full just check green at landing.
