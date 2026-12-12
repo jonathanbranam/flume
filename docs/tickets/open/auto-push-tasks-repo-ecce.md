@@ -38,7 +38,7 @@ DRAFT by the advisor, 2026-12-12, for the human's review.
 - `flume.yaml` may name the tasks repo's own branch, as it already may for each project: `branch: main` at the top level, beside `dir`.
 - Without it, the tasks branch is the remote's default branch, as the clone on disk knows it (no network call); when that cannot be read, `main`.
 - `flume clone` checks out the tasks branch when `flume.yaml` names one.
-- **When another branch is checked out**, flume works as it does today and commits there, but pushes nothing from it. `flume status` says so, and the human is told at once, as for a conflict: the work is going where nobody looks for it.
+- **When another branch is checked out**, flume works as it does today and commits there, but pushes nothing from it. `flume status` says so, and the human is told at once, as for a conflict: the work is going where nobody looks for it. With pushing off there is no such warning: in a one-repo layout, changing branches is normal.
 
 ### What the human sees
 
