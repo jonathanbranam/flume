@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Internal
+
+- Internal: vitest runs at most 6 test workers, so `just check` passes on a busy machine (fl-mhjm)
+
 ## 0.29.4 - 2026-12-12
 
 - Internal: rule `settings-read-true`: a configuration setting reads in the true sense (`push_tasks_repo: true`, never a `no_` or `disable_` name), defaults to the behaviour most people want, and a number's name carries its unit (fl-fj2c)
