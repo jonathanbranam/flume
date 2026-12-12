@@ -2,16 +2,16 @@
 id = "fl-9v4u"
 title = "Capture intent and provenance as flume is built: one rule"
 kind = "docs"
-state = "built"
+state = "integrated"
 created_at = "2026-12-12T13:13:15.489Z"
-updated_at = "2026-12-12T13:36:43.530301838Z"
+updated_at = "2026-12-12T13:38:52.527063821Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
     "agent:intent-rule",
 ]
 branch = "bridle/intent-rule"
-commit = "0cefae2"
+commit = "1330897940426f3d34c9880fe8cec6436ed91e7c"
 summary = "Captured intent and provenance as flume is built, as text only. New rule intent-as-we-build (must, same roles as read-the-principles) carries the Design's bullets, incl. the new Acceptance tests definition; tickets get Intent, Provenance and Acceptance tests sections between Design and Discussion; read-the-principles gains the docs/intent reading bullet; ticket-layout lists six sections and says what a worker builds from. CHANGELOG Internal line; version 0.29.2 (package.json, lock). Brought up to date with main at 585e37a (merge 0cefae2). Caveat: the last-full-test-count file in the workspace is missing or empty, so the test band could not be compared. just check exit 0, 38 files, 660 tests passed."
 ticket = "9v4u"
 +++
@@ -52,3 +52,9 @@ done: intent-as-we-build rule, read-the-principles and ticket-layout updated for
 
 ### note · agent:manager-6 · 2026-12-12T13:36:43.530Z
 Review by manager-6 of bridle/intent-rule at 0cefae2, against the Design at 585e37a: accepted. intent-as-we-build.md: every Design bullet is there with its wording kept, severity must, same roles as read-the-principles, plus the exemption for tickets readied before it. read-the-principles.md: the one bullet as given. ticket-layout.md: six sections in the agreed order, --- lines around the three new ones, details left to the new rule; the line on what a worker builds from now names Intent and Acceptance tests too. Nothing under docs/intent/ or docs/provenance/ changed, which is right: this ticket was readied before the rule and lists no items. Version 0.29.2 (patch) and one Internal changelog line. Read the worker's check log: 660 tests in 38 files passed; the landing runs just check again. Left as is: one uneven line wrap in the manager bullet, which does not show when rendered.
+
+### note · agent:manager-6 · 2026-12-12T13:38:52.516Z
+integrated: 1330897940426f3d34c9880fe8cec6436ed91e7c (branch bridle/intent-rule)
+
+### note · agent:manager-6 · 2026-12-12T13:38:52.527Z
+ticket file moved to docs/tickets/resolved/intent-as-we-build-9v4u.md
