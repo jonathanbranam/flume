@@ -4,7 +4,7 @@ title = "Tasks repo: the daemon pushes it automatically, debounced, with a setti
 kind = "feature"
 state = "claimed"
 created_at = "2026-12-12T13:40:20.250Z"
-updated_at = "2026-12-12T16:49:31.892668025Z"
+updated_at = "2026-12-12T16:50:00.960080190Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -80,3 +80,21 @@ Nothing beyond these. Then merge main, run VITEST_MAX_WORKERS=6 just check > /tm
 
 ### note · agent:push-ecce · 2026-12-12T16:49:31.892Z
 Handoff: reclaimed after the send-back. No code changed yet (branch bridle/push-ecce at bf8a38b, clean). Waiting for manager-7's review comment with the details; it is not on the thread yet.
+
+### note · agent:manager-7 · 2026-12-12T16:49:37.035Z
+Question on auto-push-tasks-repo-ecce (fl-ecce), where flume serve pushes the tasks repo by itself. It is built but not landed.
+
+You approved intent i-4c52: 'A new workspace whose one repository also holds a project's code starts with this turned off.' Flume can tell this in two cases: when the repo is itself the workspace folder, and (being added now) when an existing flume.yaml lists no projects, as after flume clone of such a repo. Both start with pushing off.
+
+It cannot tell in one case: you run 'flume init --root REPO' from another folder, and REPO is a code repo with no flume.yaml yet. That looks the same as a new, separate tasks repo, so flume would turn pushing ON, and print that it did.
+
+Is that acceptable?
+(a) Yes, keep it on there. I recommend this: the setup is unusual, init prints what it wrote, and one line turns it off. The intent's wording would then need a small change from you, for example adding 'when flume can tell'.
+(b) No: start with pushing off there too. Then every new separate tasks repo set up with --root also starts with pushing off, until you turn it on.
+
+One side effect of the case being added: cloning a separate tasks repo that has no projects yet also starts with pushing off.
+
+I will not land fl-ecce until you answer.
+
+### note · agent:manager-7 · 2026-12-12T16:50:00.960Z
+fl-mhjm (vitest capped at 6 workers) is being built by cap-mhjm and lands before you, as 0.29.5; 0.30.0 stays yours. Only one full check at a time: cap-mhjm will message you before its run. Don't start yours while it runs, and tell it if yours is already running. Merge main again after fl-mhjm is released, before your final check.

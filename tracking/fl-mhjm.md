@@ -2,11 +2,14 @@
 id = "fl-mhjm"
 title = "just check times out under load: s-1df5 and s-0b97"
 kind = "fix"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-12T16:36:28.463Z"
-updated_at = "2026-12-12T16:42:16.941919817Z"
+updated_at = "2026-12-12T16:50:02.361394019Z"
 created_by = "external:orchestrator"
-watchers = ["external:orchestrator"]
+watchers = [
+    "external:orchestrator",
+    "agent:cap-mhjm",
+]
 ticket = "mhjm"
 +++
 
