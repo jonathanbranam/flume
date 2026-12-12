@@ -62,9 +62,6 @@ export const taskPlace = (root: string, state: State, project = ""): string =>
     ...(state === "open" ? ["tasks"] : ["archive", "tasks"]),
   );
 
-/** Old-layout subfolders of tasks/: never read as tasks (flume check reports them). */
-export const OLD_LAYOUT = ["open", "resolved"] as const;
-
 const readOr = <T>(file: string, fallback: T): string | T =>
   existsSync(file) ? readFileSync(file, "utf8") : fallback;
 
@@ -84,8 +81,6 @@ export function listTaskFiles(root: string): TaskEntry[] {
     const dir = join(root, base);
     if (!existsSync(dir)) continue;
     for (const name of readdirSync(dir).sort()) {
-      if (state === "open" && project === "" && (OLD_LAYOUT as readonly string[]).includes(name))
-        continue;
       const folder = join(dir, name);
       // The folder may have been renamed since the listing, when another process reads.
       if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) continue;

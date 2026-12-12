@@ -1,19 +1,18 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { askedForOf, ownerOf } from "./assignee.ts";
-import { checkDocuments, movedSections, projectNames } from "./documents.ts";
+import { checkDocuments, projectNames } from "./documents.ts";
 import { checkGuides } from "./guides.ts";
 import { checkHandovers } from "./handover.ts";
 import { headingProblems } from "./headings.ts";
 import { isValidId } from "./ids.ts";
 import { formatLayerError } from "./layers.ts";
 import { rel } from "./layout.ts";
-import { MOVED_MESSAGE } from "./moved.ts";
 import { checkLayerPacks } from "./packs.ts";
 import { checkProjects } from "./projects.ts";
 import { hasFolderId, nameProblem, type Row } from "./rename.ts";
 import { checkRoadmap } from "./roadmap.ts";
-import { listTaskFiles, OLD_LAYOUT, RESOLUTIONS, type TaskEntry } from "./store.ts";
+import { listTaskFiles, RESOLUTIONS, type TaskEntry } from "./store.ts";
 import { fields, KINDS, parseTaskYaml } from "./taskfile.ts";
 import { checkWorkflowChoices } from "./workflows.ts";
 
@@ -168,20 +167,6 @@ export function checkProject(root: string, { headings = true, names = true } = {
       stack.push(...(edges.get(n) ?? []));
     }
   }
-  // The old layout: flume never reads these, and never moves them.
-  for (const old of OLD_LAYOUT) {
-    const base = rel(root, "tasks", old);
-    const dir = join(root, base);
-    if (!existsSync(dir)) continue;
-    const to = old === "open" ? rel(root, "tasks") : rel(root, "archive", "tasks");
-    for (const name of readdirSync(dir).sort()) {
-      if (!statSync(join(dir, name)).isDirectory()) continue;
-      problems.push({
-        path: `${base}/${name}`,
-        message: `old layout: move this folder to ${to}/ (flume does not read tasks in ${base}/)`,
-      });
-    }
-  }
   problems.push(...checkProjects(root));
   problems.push(...checkWorkflowChoices(root));
   problems.push(...checkRoadmap(root));
@@ -189,7 +174,6 @@ export function checkProject(root: string, { headings = true, names = true } = {
     problems.push(...checkLayerPacks(root, project));
   for (const { file, errors } of checkDocuments(root))
     problems.push(...errors.map((e) => ({ path: file, message: formatLayerError(e) })));
-  problems.push(...movedSections(root).map((path) => ({ path, message: MOVED_MESSAGE })));
   problems.push(...checkGuides(root));
   problems.push(...checkHandovers(root));
   return problems;

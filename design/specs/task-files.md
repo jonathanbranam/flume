@@ -302,7 +302,7 @@ flume SHALL NOT check what a wiki link in any file of a task folder names, so su
 - **THEN** it prints no problems and exits with code 0
 
 ### Requirement: Check reports every problem in the task files  {#r-9fcb}
-When flume check runs, it SHALL examine every task folder, of every project and of none, and report each problem as a line holding the folder path and a message, covering: task.yaml or body.md missing or task.yaml not parsable; a required field (id, title, kind, created) missing; an ID not well formed; an ID in task.yaml that differs from the ID in the folder name; an area or slug that is missing or breaks the rules; an area other than the epic's; a folder whose name or place is not what its fields give (for these the message holds the flume task update command that corrects it); a project that is not a plain folder name; two folders with the same ID; a kind not in the list; a resolved or resolution field on an open task; a resolved task with no resolved field or no resolution field; a resolution other than done or dropped; any folder in the old locations tasks/open or tasks/resolved (the message says to move it to tasks or archive/tasks; flume never reads or moves it); a parent, blocked_by or related ID that names no task; a parent that is not an epic; and a task with an assignee, no owner and no asked_for (an older form, such as one a merge of an older branch brought in; the message says to add the owner).
+When flume check runs, it SHALL examine every task folder, of every project and of none, and report each problem as a line holding the folder path and a message, covering: task.yaml or body.md missing or task.yaml not parsable; a required field (id, title, kind, created) missing; an ID not well formed; an ID in task.yaml that differs from the ID in the folder name; an area or slug that is missing or breaks the rules; an area other than the epic's; a folder whose name or place is not what its fields give (for these the message holds the flume task update command that corrects it); a project that is not a plain folder name; two folders with the same ID; a kind not in the list; a resolved or resolution field on an open task; a resolved task with no resolved field or no resolution field; a resolution other than done or dropped; a parent, blocked_by or related ID that names no task; a parent that is not an epic; and a task with an assignee, no owner and no asked_for (an older form, such as one a merge of an older branch brought in; the message says to add the owner).
 
 #### Scenario: A clean project  {#s-5496}
 *Verification*: **executable**
@@ -351,12 +351,6 @@ When flume check runs, it SHALL examine every task folder, of every project and 
 - **GIVEN** a task with project web, no area and no slug in flume/tasks under the name an-old-long-name- and its ID, and a task in the right form whose folder was renamed by hand
 - **WHEN** flume check runs, the command that each problem names is run with the area web, and flume check runs again
 - **THEN** the first check prints one problem for each of the two folders, and after the commands the second prints none, with the first folder in flume/projects/web/tasks
-
-#### Scenario: Old layout folder  {#s-7035}
-*Verification*: **executable**
-- **GIVEN** a task folder in flume/tasks/open and one in flume/tasks/resolved
-- **WHEN** flume check runs
-- **THEN** it exits with code 1 and prints a problem for each saying to move it, and flume task list does not list them
 
 ### Requirement: Check also reports file names and dependency cycles  {#r-43e7}
 When flume check runs, it SHALL report a folder name that does not end in a hyphen and a well formed 4 character ID, and each task that is blocked, directly or through other tasks, by itself.

@@ -11,7 +11,6 @@ import {
   sectionBody,
 } from "./layers.ts";
 import { flumeRoot, rel } from "./layout.ts";
-import { splitMoved } from "./moved.ts";
 import { chainFolders, ownLayerFolders } from "./packs.ts";
 import { SEGMENT_RE } from "./prime.ts";
 import { chosenWorkflow, STANDARD, workflowDoc } from "./workflows.ts";
@@ -70,49 +69,23 @@ function workflowLayers(root: string | undefined, project: string, name: string)
   if (name !== STANDARD || root === undefined) return files.map((f) => workflowLayer(name, f));
 
   const old = documentFiles(root, project, "workflow.md");
-  const split = splitMoved(old.map(readLayer));
   const out = files
     .filter((f) => f.path === join(SHIPPED_DIR, doc))
     .map((f) => workflowLayer(name, f));
   for (const folder of chainFolders(root, project)) {
     const dir = join(flumeRoot(root), folder);
-    const workflow = split[old.findIndex((f) => f.path === join(dir, "workflow.md"))]?.workflow;
-    if (workflow) out.push(workflow);
+    const workflow = old.find((f) => f.path === join(dir, "workflow.md"));
+    if (workflow) out.push(readLayer(workflow));
     out.push(...files.filter((f) => f.path === join(dir, doc)).map((f) => workflowLayer(name, f)));
   }
   return out;
 }
 
-/**
- * The layers of a document as they are merged: a workflow's as above, and orientation.md's with
- * any old "## Using flume" overlay moved to it from workflow.md (moved.ts).
- */
+/** The layers of a document as they are merged: a workflow's as above, the others as written. */
 export function layersOf(root: string | undefined, project: string, doc: string): Layer[] {
   const workflow = /^workflows\/(.+)\.md$/.exec(doc);
   if (workflow) return workflowLayers(root, project, workflow[1] as string);
-  if (doc !== "orientation.md" || root === undefined) return readLayers(root, project, doc);
-
-  const files = documentFiles(root, project, doc);
-  const workflows = documentFiles(root, project, "workflow.md");
-  const split = splitMoved(readLayers(root, project, "workflow.md"));
-  let out = files.filter((f) => f.path === join(SHIPPED_DIR, doc)).map(readLayer);
-  // Folder by folder, a moved section first, so the folder's own orientation.md wins.
-  for (const folder of chainFolders(root, project)) {
-    const dir = join(flumeRoot(root), folder);
-    const s = split[workflows.findIndex((f) => f.path === join(dir, "workflow.md"))];
-    if (s?.removes) out = [{ file: s.moved?.file as string, text: "# Using flume\n" }];
-    else if (s?.moved) out.push(s.moved);
-    out.push(...files.filter((f) => f.path === join(dir, doc)).map(readLayer));
-  }
-  return out;
-}
-
-/** The overlay files whose "## Using flume" is read from workflow.md. */
-export function movedSections(root: string): string[] {
-  const files = ["", ...projectNames(root)].flatMap((project) =>
-    splitMoved(readLayers(root, project, "workflow.md")).flatMap((s) => s.moved?.file ?? []),
-  );
-  return [...new Set(files)];
+  return readLayers(root, project, doc);
 }
 
 /** The merged document, or undefined when no layer has it. Throws BrokenLayers. */

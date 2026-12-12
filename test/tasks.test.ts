@@ -330,7 +330,7 @@ describe("flume check", () => {
     expect(r.out.every((l) => l.includes("resolution"))).toBe(true);
   });
 
-  it("s-7035 old layout folders are reported and never read", () => {
+  it("a folder tasks/open or tasks/resolved is an ordinary folder that is not a task", () => {
     for (const old of ["open", "resolved"]) {
       const d = join(root, "flume/tasks", old, "x-k7tm");
       mkdirSync(d, { recursive: true });
@@ -339,13 +339,12 @@ describe("flume check", () => {
     }
     const r = runCheck();
     expect(r.code).toBe(1);
-    expect(r.out).toHaveLength(2);
-    expect(r.out[0]).toContain(
-      "flume/tasks/open/x-k7tm: old layout: move this folder to flume/tasks/",
-    );
-    expect(r.out[1]).toContain("move this folder to flume/archive/tasks/");
-    expect(listTaskFiles(root)).toEqual([]);
-    expect(existsSync(join(root, "flume/tasks/open/x-k7tm/task.yaml"))).toBe(true);
+    expect(r.out.some((l) => l.startsWith("flume/tasks/open: task.yaml missing"))).toBe(true);
+    expect(r.out.some((l) => l.startsWith("flume/tasks/resolved: task.yaml missing"))).toBe(true);
+    expect(listTaskFiles(root).map((e) => e.path)).toEqual([
+      "flume/tasks/open",
+      "flume/tasks/resolved",
+    ]);
   });
 
   it("reports missing files, kind, parent and field problems", () => {

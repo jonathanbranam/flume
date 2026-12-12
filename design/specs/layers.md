@@ -79,21 +79,6 @@ When a project's files override the base documents, flume SHALL show the project
 - **WHEN** flume prime is run for docs and for web, flume agent for web with no prompt, and flume check
 - **THEN** the docs prime holds only its own workflow text (and the project text), the web prime holds the built-in workflow with its Guides section and then its Review section, claude's prompt is the project's first prompt with {name} and {project} filled, and check passes
 
-### Requirement: An old Using flume overlay still applies  {#r-61bd}
-The built-in section Using flume moved from workflow.md to orientation.md in version 0.14.0. When a layer's workflow.md whose H1 is not tagged replace has a section Using flume, tagged append, replace, remove or not at all, and the workflow below it has no such section of its own, flume SHALL merge that section into orientation.md instead, as if the same layer's orientation.md held it (its heading as the H1, its sub-headings one level up, before that layer's own orientation.md), SHALL leave it out of the workflow, and flume check SHALL report, once for each such file, the file followed by: ## Using flume moved to orientation.md in 0.14.0; move this section there.
-
-#### Scenario: An old overlay is read as orientation  {#s-7e82}
-*Verification*: **executable**
-- **GIVEN** a workspace workflow.md that holds only the section Using flume appending FILEBUGS, and a project web whose workflow.md replaces the whole workflow
-- **WHEN** flume prime is run for web and for no project, and flume check
-- **THEN** both primes hold FILEBUGS in the flume_orientation element after the built-in text and not in the workflow element, and check names the workspace workflow.md once with the moved message and exits with code 1
-
-#### Scenario: A workflow with its own section keeps it  {#s-922b}
-*Verification*: **executable**
-- **GIVEN** a workspace workflow.md that replaces the whole workflow and has a section Using flume, and a project workflow.md appending MORE to that section
-- **WHEN** flume prime is run for the project, and flume check
-- **THEN** the workflow element holds the section and MORE, the flume_orientation element holds neither, and check passes
-
 ### Requirement: A broken layer stops the command  {#r-fe99}
 When a layered file that flume prime, flume agent, flume task template or flume guide needs has an error, flume SHALL print the errors (file, line and heading) to standard error, print nothing on standard output and exit with code 1.
 

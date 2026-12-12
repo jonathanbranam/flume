@@ -49,11 +49,6 @@ Flume is an early release here: report bugs in it to the human.
 The built-in `workspace.md` has no sections, so add yours as text under the H1, or as
 `## Name @add` sections.
 
-The `## Using flume` section was part of `workflow.md` before 0.14.0. A `workflow.md` overlay of
-it still works: flume reads that section as part of `orientation.md`. `flume check` names each
-such file until you move the section to an `orientation.md` beside it (H1 `# Using flume`, with
-any sub-headings one level up).
-
 ## Merging by heading
 
 Every such file has exactly one `# H1`, and it must match the H1 of the file below it (a guide's
