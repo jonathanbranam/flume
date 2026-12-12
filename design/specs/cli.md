@@ -102,6 +102,15 @@ flume agent --help and flume agent stage --help SHALL each list --model and say 
 - **WHEN** flume agent --help and flume agent stage --help are run
 - **THEN** each holds "--model" and "saved", and the exit code is 0
 
+### Requirement: Agent start and done help  {#r-f8e1}
+flume agent start --help SHALL list --task and --epic and say that flume picks a pane for a staged agent that was never launched, and name the cap (agents_max, 12) and the ways out (flume agent done, flume agent prune); flume agent done --help SHALL say that the agent is finished, its pane stays open, and it stops counting toward the cap; flume agent --help SHALL list done among the commands. Ticket: fl-g8xa.
+
+#### Scenario: The help names start placement and done  {#s-f8e2}
+*Verification*: **executable**
+- **GIVEN** any folder
+- **WHEN** flume agent start --help, flume agent done --help and flume agent --help are run
+- **THEN** the first holds "--task", "--epic", "agents_max" and "flume agent prune", the second holds "stays open" and "cap", the third holds "done", and each exits 0
+
 ### Requirement: Command help names the current rules  {#r-9ff2}
 flume check --help SHALL say that it validates the task files, workflow files, guides, roadmap and packs; flume guide --help SHALL say that it needs the daemon except with --layers; flume task new --help SHALL list the six task kinds; flume task update --help SHALL say that the project cannot be changed; and the top-level help SHALL name flume help tasks and flume help workspace.
 
@@ -127,7 +136,7 @@ When a command needs the daemon, flume SHALL use the address in the FLUME_URL en
 - **THEN** it prints the daemon's address and exits with code 0
 
 ### Requirement: Every command finds the same workspace  {#r-dd10}
-The workspace of a folder is the nearest folder at or above it that holds a .flume folder, where the home folder's own .flume (the agent registry) never counts. Every command and the daemon SHALL use that workspace; its task root is the root in its .flume/config.yaml, else the main checkout of the git repository it is in, and the flume root is the folder that the dir of the task root's flume.yaml names. When a command that needs a workspace (flume check, roadmap check and show, prime, guide and task template with --layers, guide, task, project, pack, workflow, status, serve, serve stop, agent start, stop, restart and handover) is run outside one, with FLUME_URL unset for a command that asks the daemon, flume SHALL print "flume: no flume workspace here: run flume init first" to standard error, nothing to standard output, exit with code 1, and read no files of the current folder in its place. When flume init is run in the home folder, flume SHALL change nothing, say so on standard error and exit with code 1.
+The workspace of a folder is the nearest folder at or above it that holds a .flume folder, where the home folder's own .flume (the agent registry) never counts. Every command and the daemon SHALL use that workspace; its task root is the root in its .flume/config.yaml, else the main checkout of the git repository it is in, and the flume root is the folder that the dir of the task root's flume.yaml names. When a command that needs a workspace (flume check, roadmap check and show, prime, guide and task template with --layers, guide, task, project, pack, workflow, status, serve, serve stop, agent start, stop, restart, done and handover) is run outside one, with FLUME_URL unset for a command that asks the daemon, flume SHALL print "flume: no flume workspace here: run flume init first" to standard error, nothing to standard output, exit with code 1, and read no files of the current folder in its place. When flume init is run in the home folder, flume SHALL change nothing, say so on standard error and exit with code 1.
 
 #### Scenario: Outside a workspace  {#s-8c42}
 *Verification*: **executable**
@@ -193,7 +202,7 @@ When a command reads the flume root's files itself (flume prime --layers, flume 
 - **THEN** each prints a message naming that folder to standard error, nothing to standard output, and exits with code 1
 
 ### Requirement: Every command group finds the workspace from a sibling repo and the workspace folder  {#r-4222}
-When a command of any group (task, pack, workflow install, project, status, agent handover, agent start and restart, init and serve) is run in a sibling project repository or in the workspace folder, flume SHALL find the same workspace and flume root as it does from the tasks repository, and give the same result for the same change.
+When a command of any group (task, pack, workflow install, project, status, agent handover, agent start, restart and done, init and serve) is run in a sibling project repository or in the workspace folder, flume SHALL find the same workspace and flume root as it does from the tasks repository, and give the same result for the same change.
 
 #### Scenario: Task commands from the sibling repo and the workspace folder  {#s-caf1}
 *Verification*: **executable**

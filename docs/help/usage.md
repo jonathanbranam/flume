@@ -14,6 +14,10 @@ only that. The other topics answer the rest:
 
 - **The human** runs `flume init`, `clone`, `project`, `serve` and `serve stop`, decides which step
   of the workflow comes next, reads the task parts, and launches agents with `flume agent`.
+  Only when the workspace says `agents: managed` (`.flume/config.yaml`) may any agent also launch
+  an agent it staged (`flume agent stage`, then `flume agent start --name <n> --task <id>`), at
+  most `agents_max` (default 12) agents at a time, and end an agent that is finished with
+  `flume agent done`.
 - **Agents** run the `flume task ...` commands on the task they hold, `flume prime`, `flume guide`,
   `flume agent handover`, `flume check`, and `flume roadmap show` and `roadmap check`. Agents never
   run `flume serve`.

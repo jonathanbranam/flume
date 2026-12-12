@@ -61,8 +61,8 @@ import {
 } from "../core/index.ts";
 import { createContext } from "./context.ts";
 import { commitPaths, inRepo } from "./git.ts";
-import { agentsManaged } from "./record.ts";
-import { restartAgent, SessionError, startAgent, stopAgent } from "./sessions.ts";
+import { agentsManaged, agentsMax } from "./record.ts";
+import { doneAgent, restartAgent, SessionError, startAgent, stopAgent } from "./sessions.ts";
 
 /**
  * Who made a request, for the task history: the X-Flume-Agent header every command sends from
@@ -142,17 +142,53 @@ export function startDaemon(opts: {
   /** start, stop and restart (fl-kwv4); only when the workspace says agents are managed. */
   const session = (
     name: string,
-    what: "start" | "stop" | "restart",
-    newWindow: boolean,
-    noHandover = false,
+    what: "start" | "stop" | "restart" | "done",
+    body: Json,
   ): [number, unknown] => {
+    const newWindow = body.new_window === true;
+    const noHandover = body.no_handover === true;
     if (!AGENT_NAME_RE.test(name)) throw new HttpError(400, `agent name '${name}' is not allowed`);
     const ws = opts.workspace;
     if (!ws || !agentsManaged(ws))
       throw new HttpError(409, "agent session management is not enabled in this workspace");
     try {
-      if (what === "start") return [200, startAgent(name, ws, newWindow)];
+      if (what === "start") {
+        const { task, epic: epicRef, ask_pane: askPane } = body;
+        for (const [k, v] of [
+          ["task", task],
+          ["epic", epicRef],
+          ["ask_pane", askPane],
+        ] as const)
+          if (v !== undefined && typeof v !== "string")
+            throw new HttpError(400, `${k} must be a string`);
+        if (task !== undefined && epicRef !== undefined)
+          throw new HttpError(400, "give task or epic, not both");
+        let epic = "";
+        if (epicRef !== undefined || task !== undefined) {
+          const entries = listTaskFiles(root);
+          const t = resolveRef(entries, (epicRef ?? task) as string);
+          if (!t) throw new HttpError(404, `no task ${epicRef ?? task}`);
+          const obj = taskObject(t);
+          if (epicRef !== undefined) {
+            if (obj.kind !== "epic") throw new HttpError(400, `${epicRef} is not an epic`);
+            epic = obj.id;
+          } else if (obj.parent) {
+            const par = resolveRef(entries, obj.parent);
+            epic = par ? taskObject(par).id : "";
+          }
+        }
+        return [
+          200,
+          startAgent(name, ws, {
+            newWindow,
+            epic,
+            askPane: askPane as string | undefined,
+            max: agentsMax(ws),
+          }),
+        ];
+      }
       if (what === "stop") return [200, stopAgent(name)];
+      if (what === "done") return [200, doneAgent(name)];
       return [200, restartAgent(name, ws, root, { newWindow, noHandover })];
     } catch (e) {
       if (e instanceof SessionError) throw new HttpError(e.status, e.message);
@@ -232,7 +268,7 @@ export function startDaemon(opts: {
         `agent '${name}' ${live === "yes" ? "is live" : "may be live (its process could not be checked)"}; it cannot be staged while it runs`,
       );
     const now = new Date().toISOString();
-    const { staged_prompt: _gone, ...rest } = old ?? ({} as Partial<Entry>);
+    const { staged_prompt: _gone, done: _done, ...rest } = old ?? ({} as Partial<Entry>);
     const entry: Entry = {
       pane: "",
       ...rest,
@@ -454,11 +490,11 @@ export function startDaemon(opts: {
       return contextReport(method, id as string, body);
     if (
       a === "agents" &&
-      (c === "start" || c === "stop" || c === "restart") &&
+      (c === "start" || c === "stop" || c === "restart" || c === "done") &&
       parts.length === 4
     ) {
       allow("POST");
-      return session(id as string, c, body.new_window === true, body.no_handover === true);
+      return session(id as string, c, body);
     }
     if (a === "stop" && parts.length === 2) {
       allow("POST");

@@ -119,6 +119,21 @@ name, plus `-<project>` when it has one), so you can reach it from another devic
 on without management. A `--remote-control` you pass after `--` wins. Remote Control may be blocked
 by enterprise policy; turn it off there. Agents are expected to be launched from the workspace folder, as above.
 
+## Agents launching agents
+
+With `agents: managed`, any agent may launch an agent it staged: `flume agent stage --name N ...`, then
+`flume agent start --name N --task <id>` (or `--epic <id>`). Flume picks the pane: an idle shell pane in
+a tmux window of the task's epic, else a split of such a window (6 panes at most, tiled), else a new
+window named for the epic. At most `agents_max` agents (default 12) may be registered and not done:
+
+```yaml
+agents: managed
+agents_max: 12
+```
+
+Past that, `start` refuses and names `flume agent done` (an agent that has finished; its pane stays
+open) and `flume agent prune`.
+
 ## Next
 
 `flume help workspace` says where the files are. `flume help usage` says what to run where and

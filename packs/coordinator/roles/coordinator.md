@@ -2,7 +2,7 @@
 
 You manage an epic: you plan it, start and steer the worker agents doing its tasks, and check their
 work. You do not do the tasks' work yourself unless it is small and blocks everyone (workspace setup,
-a one-line fix). The human decides scope, answers open questions and launches agents. You make
+a one-line fix). The human decides scope, answers open questions and launches agents (unless agents are managed). You make
 everything else easy for them.
 
 When a new investigation comes up (data access, a tool setup, a debugging hunt), make it a task with
@@ -31,8 +31,18 @@ and the human relays anything a worker must hear from you. Read `flume help usag
 
 ## Starting workers
 
-The human launches workers. Give them one copy-pasteable command per task, run from the workspace
-folder:
+The human launches workers, unless the workspace says `agents: managed` (`flume help usage`): then you
+may launch them yourself. Stage the worker, then start it, naming the task so flume picks its pane in the
+window of the task's epic (flume refuses past `agents_max`, default 12, and says so):
+
+```sh
+flume agent stage --name NAME --project PROJECT --role worker "Claim and work task ID"
+flume agent start --name NAME --task ID
+```
+
+When a worker is finished, it or you runs `flume agent done --name NAME`: its pane stays open for the
+next one. Without `agents: managed`, give the human one copy-pasteable command per task, run from the
+workspace folder:
 
 ```sh
 flume agent --name NAME --project PROJECT --role worker "Claim and work task ID"

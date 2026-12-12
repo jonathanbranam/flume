@@ -369,7 +369,7 @@ function list(o: {
       e.name,
       e.pane || "-",
       e.project || "-",
-      e.live ?? "",
+      e.done ? "done" : (e.live ?? ""),
       e.last_launch,
       e.last_seen || "-",
       tokensText(e.context_tokens),
@@ -591,6 +591,7 @@ export async function agent(args: string[]): Promise<number> {
   };
   delete entry.launcher_pid;
   delete entry.launcher_start;
+  delete entry.done;
   writeEntry(entry);
   if (old?.pane && old.pane !== pane)
     process.stderr.write(`flume: agent '${name}' was tied to pane ${old.pane}; taking it over\n`);
@@ -651,7 +652,7 @@ export async function agent(args: string[]): Promise<number> {
 export function agentCommand(): CommandUnknownOpts {
   const group = new Command("agent")
     .description(
-      "launch Claude as a named agent; list, show, stage, remove, prune, start, stop, restart, handover",
+      "launch Claude as a named agent; list, show, stage, remove, prune, start, stop, restart, done, handover",
     )
     .usage(
       "[--name <name>] [--project <p> | --workspace] [--role <r>] [--model <m>] [--force] [<prompt>] [-- <claude-arg>...]",

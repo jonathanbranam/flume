@@ -349,6 +349,18 @@ The daemon SHALL answer POST /api/agents/{name}/start, /stop and /restart (the a
 - **WHEN** POST /api/agents/alpha/stop is requested with management off, and then with management on, and POST /api/agents/Bad/stop and GET /api/agents/alpha/stop are requested
 - **THEN** the answers are 409, 200, 400 and 405
 
+### Requirement: Agent start places and caps; done  {#r-f8d1}
+
+The daemon SHALL accept in the POST /api/agents/{name}/start body the optional strings task and epic (not both: 400), the task or epic's reference, and ask_pane, the tmux pane of whoever asked, and SHALL place a staged, never-launched agent as the agent spec's requirement "Start places a staged agent in a pane" says: 404 for a task that does not exist, 400 for an epic that is not an epic, each before anything is opened or typed; 409 with an error naming the cap, the count and the ways out when the cap of the agent spec's requirement "A cap on agents" is exceeded. The daemon SHALL answer POST /api/agents/{name}/done as that spec's requirement "An agent is done" says: 409 without "agents: managed", 404 for an agent with no entry, 400 for a name that is not allowed, 200 at once with name, pane and scheduled (false when the agent was not running and was marked at once), 405 for any other method.
+
+#### Scenario: Start and done over HTTP  {#s-f8d2}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, a staged agent alpha and an epic
+- **WHEN** POST /api/agents/alpha/start is requested with task nope, with epic naming a task that is not an epic, and with both task and epic; POST /api/agents/alpha/done and POST /api/agents/Bad/done and GET /api/agents/alpha/done are requested; and POST /api/agents/nobody/done
+- **THEN** the answers are 404, 400, 400, 200, 400, 405 and 404
+
 ### Requirement: Agent context endpoint  {#r-c0d1}
 
 The daemon SHALL answer POST /api/agents/{name}/context with a JSON body holding tokens (a non-negative integer) and optional session (a string) by recording them in the agent's entry (context_tokens, context_updated) and answering 200 with name and tokens. It answers 404 for an agent with no entry, 400 for a name that is not an allowed agent name or a bad body, and 405 for any other method. A response to any other request that carries the header X-Flume-Agent naming an agent with a notice waiting (the agent spec's Context notices requirement) SHALL carry the notice, as one line of text, in the response header X-Flume-Notice, once. A request that carries X-Flume-Agent naming an existing agent and X-Flume-Session with a value of only letters, digits, hyphens and underscores SHALL also save that value in the agent's entry as its Claude session (the agent spec's Context from the session transcript requirement); any other value is ignored.

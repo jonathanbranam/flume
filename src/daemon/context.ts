@@ -65,7 +65,7 @@ export function createContext(workspace: string | undefined, root: string, pollM
         const ws = workspace;
         s.timer = setTimeout(() => {
           try {
-            restartAgent(name, ws, root);
+            restartAgent(name, ws, root, { auto: true });
           } catch (err) {
             process.stderr.write(`flume: restart of ${name} failed: ${(err as Error).message}\n`);
           }

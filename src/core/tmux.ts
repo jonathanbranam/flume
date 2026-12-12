@@ -12,17 +12,35 @@ export interface Pane {
   pid: number;
   /** The @flume_agent pane option, "" when unset. */
   tag: string;
+  /** The window's id, its tmux session's id, its @flume_epic option and whether flume opened it for agents (@flume_agents). "" when unknown. */
+  window: string;
+  session: string;
+  epic: string;
+  agentWindow: boolean;
 }
 
 /** pane id -> its process and agent tag, from one tmux call; undefined when tmux fails. */
 export function tmuxPanes(): Map<string, Pane> | undefined {
-  const out = tmux(["list-panes", "-a", "-F", "#{pane_id} #{pane_pid} #{@flume_agent}"]);
+  const out = tmux([
+    "list-panes",
+    "-a",
+    "-F",
+    "#{pane_id} #{pane_pid} #{@flume_agent} #{window_id} #{session_id} #{@flume_agents} #{@flume_epic}",
+  ]);
   if (out === undefined) return undefined;
   const panes = new Map<string, Pane>();
   for (const line of out.split("\n")) {
-    // The id, the pid and the tag (a name, or empty) hold no spaces.
-    const [id, pid, tag] = line.split(" ");
-    if (id) panes.set(id, { pid: Number(pid), tag: tag ?? "" });
+    // Each field holds no spaces (an empty one leaves two spaces).
+    const [id, pid, tag, window, session, agents, epic] = line.split(" ");
+    if (id)
+      panes.set(id, {
+        pid: Number(pid),
+        tag: tag ?? "",
+        window: window ?? "",
+        session: session ?? "",
+        epic: epic ?? "",
+        agentWindow: agents === "1",
+      });
   }
   return panes;
 }

@@ -870,6 +870,132 @@ When management is on, flume agent start --name N SHALL launch the agent by typi
 - **WHEN** the user runs flume agent start --name nobody
 - **THEN** the exit code is 1 and standard error says there is no agent nobody
 
+### Requirement: Start places a staged agent in a pane  {#r-f8a1}
+
+When management is on and the user runs flume agent start --name N for an agent that was staged (flume agent stage) and never launched, so that its entry holds no pane, flume SHALL choose the pane itself, in this order: (1) an idle shell pane (it has no agent tag and its shell has no child processes, and its last line is an empty prompt) in a tmux window of the agent's epic, in any tmux session, the asking pane's session first; (2) otherwise a window of that epic with fewer than 6 panes, which flume splits and lays out tiled; (3) otherwise a new window for that epic, opened in the tmux session of the pane that asked (else the current session) and named with the epic's ID. flume SHALL mark each window it opens for agents as one (the window option @flume_agents set to 1) and with its epic (the window option @flume_epic, set to the epic's ID); flume SHALL tag the chosen pane with the agent's name (@flume_agent) and type the launch command into it. The agent's epic is the epic named by --epic, or the parent epic of the task named by --task; flume SHALL refuse --task and --epic together as a usage error. With no epic (neither option given, or a task with no parent epic) the windows to look in, in order, are the window of the pane that asked (the caller's TMUX_PANE, which the command sends) and then the windows flume opened for agents with no epic (in any session, the asking pane's first), and the new window in step (3) is named agents and has no epic; when the caller is not in a tmux pane only the windows of the second kind are looked in. flume SHALL NOT open a window when an idle shell pane or a window with room exists. A pane chosen for one start SHALL NOT be chosen by another start made at the same time. An agent that already has a registered pane SHALL keep today's behaviour (the requirement "Start, stop and restart"), including --new-window and its refusals, and --task and --epic SHALL then be checked but not used. flume SHALL refuse a task that does not exist, and an --epic that is not an epic, with exit code 1 and an error saying so, before opening a window, splitting a pane or typing, so that a refused start leaves nothing behind.
+
+#### Scenario: An idle shell pane in the epic's window is reused  {#s-f8a2}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, an epic with a task, a tmux window of the epic holding a busy pane (an agent) and an idle shell pane, and a staged agent alpha
+- **WHEN** the user runs flume agent start --name alpha --task <the task>
+- **THEN** the exit code is 0, the launch command for alpha is typed into the idle shell pane, which is tagged alpha, and no window is opened and no pane is added
+
+#### Scenario: A window of the epic with room is split  {#s-f8a3}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, an epic, a tmux window of the epic holding one busy pane, and a staged agent alpha
+- **WHEN** the user runs flume agent start --name alpha --epic <the epic>
+- **THEN** the window holds two panes, the new one tagged alpha with the launch command typed into it, and no window is opened
+
+#### Scenario: An epic's window in another session is used before a new window  {#s-f8a9}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, an epic whose window is in tmux session main with one busy pane and one idle shell pane, a pane of session two that asks, and a staged agent alpha
+- **WHEN** flume agent start --name alpha --epic <the epic> is run from the pane of session two
+- **THEN** it exits 0, alpha is tagged on the idle pane in session main, the launch command is typed there, and no pane or window is added
+
+#### Scenario: A full window gets a new window for the epic  {#s-f8a4}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, an epic whose only window holds 6 busy panes, a staged agent alpha, and the start asked from a pane in a second tmux session
+- **WHEN** the user runs flume agent start --name alpha --epic <the epic>
+- **THEN** a new window named with the epic's ID opens in the second session, marked for agents and with the epic, its pane is tagged alpha, the launch command is typed into it, and the full window still holds 6 panes
+
+#### Scenario: No epic uses the asking agent's window, then a new agents window  {#s-f8a5}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, a coordinator's pane in a window with room, and staged agents alpha and beta
+- **WHEN** the start of alpha is asked from the coordinator's pane, and then 4 more panes are filled and the start of beta is asked from it again
+- **THEN** alpha's pane is a new pane in the coordinator's window, and beta, started once that window holds 6 panes, gets a new window named agents with no epic
+
+#### Scenario: Two starts at once choose different panes  {#s-f8a6}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, an epic whose window holds one busy pane and one idle shell pane, and staged agents alpha and beta
+- **WHEN** flume agent start is run for alpha and for beta at the same time, both with that epic
+- **THEN** both exit 0, alpha and beta are tagged on two different panes, and each launch command is typed once
+
+#### Scenario: A refused start leaves nothing behind  {#s-f8a7}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, a staged agent alpha, an epic and a task that is not an epic
+- **WHEN** the user runs flume agent start --name alpha with --task nope, with --epic naming the task that is not an epic, and with --task and --epic together
+- **THEN** the first two exit 1 and the third exits 2, each with an error on standard error, and no window or pane was added and nothing was typed
+
+#### Scenario: An agent with a pane keeps it  {#s-f8a8}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, an epic, and agent beta not running with a saved pane at its shell
+- **WHEN** the user runs flume agent start --name beta --epic <the epic>
+- **THEN** the launch command is typed into its saved pane and no window or pane is added
+
+### Requirement: A cap on agents  {#r-f8b1}
+
+When the user runs flume agent start for an agent that is not running, and the number of registered agents that are not done, counting that agent whether or not it is done, is above the cap, flume SHALL start nothing, open no window and exit with code 1, saying on standard error the cap, the count, and the ways out (flume agent done, and flume agent prune). The cap is the key agents_max in the workspace's .flume/config.yaml, a whole number of at least 1, and 12 when the key is missing or not such a number. Agents that are running, idle and waiting for the human all count. flume agent restart SHALL NOT be capped.
+
+#### Scenario: Past the cap nothing starts  {#s-f8b2}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, agents_max 2 in the config, agents a and b registered and not done, and a staged agent c
+- **WHEN** the user runs flume agent start --name c, then flume agent restart --name a (a is not running), then flume agent done --name a, then flume agent start --name c again
+- **THEN** the first exits 1 with an error that says the cap is 2 and the count is 3, and names flume agent done and flume agent prune, and nothing is typed and no window is opened
+- **AND** the restart is not refused for the cap, and after a is done the last start exits 0
+
+#### Scenario: The default cap is 12  {#s-f8b3}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, no agents_max in the config, 12 agents registered and not done, and a 13th staged agent
+- **WHEN** the user runs flume agent start for the 13th
+- **THEN** it exits 1 and the error says the cap is 12 and the count is 13
+
+### Requirement: An agent is done  {#r-f8c1}
+
+When the user runs flume agent done (with --name, else the calling agent's tag, else AGENT_NAME) and management is on, flume SHALL reply at once and exit 0, and then, once the agent's current turn has ended, end its session as flume agent stop does (type /exit), then, when its launcher has exited, clear the @flume_agent tag of its pane (only while the tag is still that agent's), leave the pane open at its shell, and mark the entry done. An agent that is not running is marked done at once, and its pane's tag cleared. A done agent SHALL show done in the LIVE column of flume agent list (--json: done true, and live as usual), SHALL NOT count toward the cap, and SHALL stay in the registry until flume agent prune removes it. Launching it (flume agent), staging it or starting it again SHALL make it not done. The automatic restart at the final context threshold, and any restart still waiting for a note or an exit, SHALL NOT launch a done agent; an explicit flume agent start or restart SHALL. With management off the command SHALL behave as the requirement "Session management is off by default" says for stop: nothing typed, the Sorry message on standard error, exit 1. An agent with no entry is refused with exit 1.
+
+#### Scenario: Done ends the session and frees the pane  {#s-f8c2}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, agent alpha running (live launcher) in a pane tagged alpha at a shell prompt
+- **WHEN** the user runs flume agent done --name alpha, and alpha's launcher then exits
+- **THEN** it exits 0, "/exit" is typed into the pane, the pane is then no longer tagged, still exists, and the entry of alpha is done
+- **AND** flume agent list shows alpha as done, and --json has done true
+
+#### Scenario: Done again makes a launch not done  {#s-f8c3}
+
+*Verification*: **executable**
+
+- **GIVEN** a done agent alpha, not running, whose pane still exists at its shell
+- **WHEN** the user runs flume agent start --name alpha, and another agent is staged and done is run for a never-launched one
+- **THEN** alpha is not done after the start, and the done agent that was never launched is marked done at once without typing anything
+
+#### Scenario: An automatic restart leaves a done agent alone  {#s-f8c5}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, a done agent alpha that is not running, and agent beta running whose restart is waiting to launch it
+- **WHEN** the automatic restart at the final context threshold fires for alpha, and beta becomes done and its launcher exits while its restart waits
+- **THEN** nothing is typed into either pane and both entries stay done
+
+#### Scenario: Done with management off  {#s-f8c4}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace with no agents line in its config
+- **WHEN** the user runs flume agent done --name alpha
+- **THEN** the exit code is 1, nothing is typed, and the first line of standard error is "Sorry, agent session management is not enabled in this workspace."
+
 ### Requirement: Restart and the handover note  {#r-5e20}
 
 When the agent is running and has no unread handover note, flume agent restart SHALL reply at once, saying it asked the agent for a handover note and restarts it once the note is written, and then, once the agent's current turn has ended, type "Write your handover note now with `flume agent handover write`, then end your turn. You will be restarted." into its pane; it SHALL restart the agent (as the previous requirement says) once an unread note exists, and SHALL NOT restart it when none appears within ten minutes of the request (FLUME_SESSION_IDLE_TIMEOUT_MS), leaving it running and reporting that on the daemon's standard error. When an unread note already exists, restart SHALL type no request and restart as before. flume agent restart --no-handover SHALL type no request and restart without a note, with no warning. The automatic restart at the final context threshold SHALL follow the same rules. A restart SHALL NOT write a handover note, and writing one SHALL NOT restart the agent unless a restart is waiting for it.

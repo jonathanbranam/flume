@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- Added: `flume agent done` ends a finished agent (its pane stays open) and it stops counting toward the new cap `agents_max` (default 12) on `agent start` (fl-g8xa)
+- Added: under `agents: managed`, `flume agent start --name N --task <id>` (or `--epic`) launches a staged agent into a tmux pane flume picks: an idle shell pane or room in a window of the task's epic (6-up, tiled), else a new window (fl-g8xa)
+
 ## 0.22.0 - 2026-12-12
 
 - Added: flume saves the Claude model an agent is launched with (`--model` on `flume agent` and `flume agent stage`, before or after `--`) and uses it again on every launch, including `agent start` and `agent restart`; `agent show` and `agent list --json` hold `model` (fl-878v)

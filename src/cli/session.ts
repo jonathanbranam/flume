@@ -13,7 +13,7 @@ import {
 } from "../daemon/index.ts";
 import { act, Usage } from "./program.ts";
 
-type What = "start" | "stop" | "restart";
+type What = "start" | "stop" | "restart" | "done";
 
 const notEnabled = (what: What, name: string) =>
   `Sorry, agent session management is not enabled in this workspace.
@@ -28,8 +28,17 @@ Please ask the human to ${
 
 async function run(
   what: What,
-  o: { name?: string; json?: boolean; newWindow?: boolean; handover?: boolean },
+  o: {
+    name?: string;
+    json?: boolean;
+    newWindow?: boolean;
+    handover?: boolean;
+    task?: string;
+    epic?: string;
+  },
 ): Promise<number> {
+  if (o.task !== undefined && o.epic !== undefined)
+    throw new Usage("use --task or --epic, not both");
   const name = o.name ?? paneName() ?? process.env.AGENT_NAME;
   if (!name) throw new Usage("no agent name given (use --name <name>) and none in the tmux pane");
   if (!AGENT_NAME_RE.test(name))
@@ -47,6 +56,13 @@ async function run(
   const r = url
     ? await request(url, "POST", `/api/agents/${name}/${what}`, {
         ...(o.newWindow ? { new_window: true } : {}),
+        ...(what === "start"
+          ? {
+              ...(o.task === undefined ? {} : { task: o.task }),
+              ...(o.epic === undefined ? {} : { epic: o.epic }),
+              ...(process.env.TMUX_PANE ? { ask_pane: process.env.TMUX_PANE } : {}),
+            }
+          : {}),
         ...(what === "restart" && o.handover === false ? { no_handover: true } : {}),
       })
     : undefined;
@@ -68,6 +84,8 @@ async function run(
       process.stdout.write(
         `${name}: ${what} scheduled in pane ${r.body.pane}; it happens after the agent's current turn ends (an agent doing this to itself should end its turn now)\n`,
       );
+    else if (what === "done" && !r.body.scheduled)
+      process.stdout.write(`${name}: marked done; its pane ${r.body.pane || "-"} stays open\n`);
     else process.stdout.write(`${name}: ${what} in pane ${r.body.pane}\n`);
   }
   return 0;
@@ -75,23 +93,42 @@ async function run(
 
 const TEXT: Record<What, string> = {
   start:
-    "launch the agent in its registered pane, at its shell (needs agents: managed in .flume/config.yaml)",
+    "launch the agent in its registered pane, at its shell; an agent staged with flume agent stage and never launched gets a pane picked by flume (needs agents: managed in .flume/config.yaml)",
   stop: "type /exit into the agent's pane once its current turn ends (needs agents: managed)",
+  done: "the agent's work is finished and it is not expected to restart: once its current turn ends (an agent doing this to itself should end its turn now) flume ends its session as stop does, clears its pane's tag, its pane stays open at its shell; it marks the agent done, so it no longer counts toward the cap (needs agents: managed). Defaults to the calling agent",
   restart:
     "with no unread handover note, ask the agent to write one first (--no-handover skips this); once its turn ends (an agent restarting itself should end its turn now) type /exit, then launch again, which picks up the note (needs agents: managed)",
 };
 
 export function sessionCommands(): Command[] {
-  return (["start", "stop", "restart"] as const).map((what) => {
+  return (["start", "stop", "restart", "done"] as const).map((what) => {
     const c = new Command(what)
       .helpOption("-h, --help")
       .description(TEXT[what])
       .option("--name <name>", "the agent (else the tmux pane's, else AGENT_NAME)")
-      .option("--json", "print JSON")
-      .option(
+      .option("--json", "print JSON");
+    if (what !== "done")
+      c.option(
         "--new-window",
         "open a new tmux window when the registered pane is gone or busy (never done otherwise)",
       );
+    if (what === "start")
+      c.option("--task <id>", "the task the agent works on: its parent epic picks the tmux window")
+        .option("--epic <id>", "the epic the agent works under: it picks the tmux window")
+        .addHelpText(
+          "after",
+          `
+A staged agent that was never launched has no pane: flume picks one, in this order. 1. An idle shell pane
+(no agent tag, nothing running) in a window of the agent's epic. 2. A window of that epic with fewer than 6
+panes: flume splits it and tiles it. 3. A new window for that epic. With neither --task nor --epic (or a
+task with no parent epic) the windows are the asking pane's own, then the windows flume opened for
+epic-less agents (named agents); the new window is named agents. New windows open in the asking pane's tmux
+session. An agent that already has a pane keeps it. An unknown task, or an --epic that is not an epic, is
+refused and nothing is started.
+At most agents_max agents (a flat key in .flume/config.yaml, default 12) may be registered and not done: past
+that, start refuses and names the count and the ways out, flume agent done and flume agent prune. restart is
+not capped.`,
+        );
     if (what === "restart")
       c.option("--no-handover", "restart without asking the agent for a handover note first");
     return c.action(function (o) {

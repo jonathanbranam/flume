@@ -28,13 +28,16 @@ export interface Entry {
   model?: string;
   /** The first prompt a coordinator staged with `flume agent stage` (fl-dbja); used once by a launch. */
   staged_prompt?: string;
+  /** "true" once the agent ran `flume agent done` (fl-g8xa): it no longer counts toward the cap; any launch or stage clears it. */
+  done?: string;
 }
 
 /** The entry with its context as JSON-friendly fields: context_tokens a number, or null when none reported. */
 export function withContext(e: Entry): Omit<
   Entry,
-  "context_tokens" | "context_updated" | "staged_prompt" | "model"
+  "context_tokens" | "context_updated" | "staged_prompt" | "model" | "done"
 > & {
+  done: boolean;
   model: string | null;
   context_tokens: number | null;
   context_updated: string | null;
@@ -47,6 +50,7 @@ export function withContext(e: Entry): Omit<
     context_tokens: Number.isFinite(n) ? n : null,
     context_updated: e.context_updated ?? null,
     staged_prompt: e.staged_prompt ?? null,
+    done: e.done === "true",
     model: e.model ?? null,
   };
 }

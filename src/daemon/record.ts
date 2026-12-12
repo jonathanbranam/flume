@@ -79,6 +79,13 @@ export function agentsManaged(ws: string): boolean {
   return readConfig(ws).agents === "managed";
 }
 
+/** The most agents that are not done (fl-g8xa): `agents_max` in config.yaml, default 12; an invalid value is the default. */
+export function agentsMax(ws: string | undefined): number {
+  const v = ws ? readConfig(ws).agents_max : undefined;
+  const n = typeof v === "string" && /^\d+$/.test(v) ? Number(v) : Number.NaN;
+  return Number.isInteger(n) && n >= 1 ? n : 12;
+}
+
 /**
  * Whether agents launch with `--remote-control` (fl-x95s): `remote_control: true|false` in
  * `<ws>/.flume/config.yaml`; unset means on exactly when agents are managed.

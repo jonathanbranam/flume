@@ -1,7 +1,7 @@
 // Agent session management (fl-kwv4): start, stop and restart agents in tmux panes by typing into
 // them. Only when the workspace's .flume/config.yaml says `agents: managed`.
 import { existsSync } from "node:fs";
-import { type Entry, isRunning, readEntry } from "../core/agents.ts";
+import { type Entry, isRunning, listEntries, readEntry, writeEntry } from "../core/agents.ts";
 import { readHandover } from "../core/handover.ts";
 import { hasChildren, shq, tmux, tmuxPanes } from "../core/tmux.ts";
 
@@ -67,7 +67,7 @@ function known(name: string): Entry {
   if (!e)
     throw new SessionError(
       404,
-      `no agent '${name}'; launch it once by hand first: flume agent --name ${name}`,
+      `no agent '${name}'; stage it with flume agent stage, or launch it once by hand: flume agent --name ${name}`,
     );
   return e;
 }
@@ -78,14 +78,105 @@ function panesNow() {
   return panes;
 }
 
+/** Most panes in one agent window (6-up, fl-g8xa). */
+const PER_WINDOW = 6;
+
+/**
+ * Where a staged, never-launched agent goes (fl-g8xa), in order: an idle shell pane in a window of
+ * its epic; a window of the epic with room (split, then tiled); a new window for the epic. With no
+ * epic the windows are the asking pane's own, then the epic-less agent windows. All of it is
+ * synchronous and the pane is tagged before the daemon takes another request, so two starts
+ * cannot choose the same pane. Returns the pane, already tagged.
+ */
+function place(name: string, cwd: string, epic: string, askPane: string | undefined): string {
+  const panes = panesNow();
+  const asker = askPane ? panes.get(askPane) : undefined;
+  const session = asker?.session ?? "";
+  const byWindow = new Map<string, string[]>();
+  for (const [id, p] of panes)
+    if (p.window) byWindow.set(p.window, [...(byWindow.get(p.window) ?? []), id]);
+  // The asker's session is looked at first; other sessions' windows still count (no new window
+  // while one has room), so the order of the windows is by session.
+  const sessionOf = (w: string) => panes.get(byWindow.get(w)?.[0] ?? "")?.session;
+  const mine = (w: string) => (sessionOf(w) === session ? 0 : 1);
+  const own = (w: string) => (epic ? panes.get(byWindow.get(w)?.[0] ?? "")?.epic === epic : false);
+  const windows: string[] = [];
+  if (epic) windows.push(...[...byWindow.keys()].filter(own).sort((a, b) => mine(a) - mine(b)));
+  else {
+    if (asker?.window && byWindow.has(asker.window)) windows.push(asker.window);
+    for (const w of [...byWindow.keys()].sort((a, b) => mine(a) - mine(b))) {
+      const p = panes.get(byWindow.get(w)?.[0] ?? "");
+      if (p?.agentWindow && p.epic === "" && !windows.includes(w)) windows.push(w);
+    }
+  }
+  let pane: string | undefined;
+  for (const w of windows) {
+    pane = byWindow
+      .get(w)
+      ?.find(
+        (id) =>
+          id !== askPane &&
+          panes.get(id)?.tag === "" &&
+          !hasChildren(panes.get(id)?.pid ?? 0) &&
+          typingRefusal(id, "shell") === undefined,
+      );
+    if (pane) break;
+  }
+  if (!pane) {
+    const w = windows.find((x) => (byWindow.get(x)?.length ?? 0) < PER_WINDOW);
+    const first = w ? byWindow.get(w)?.[0] : undefined;
+    if (w && first) {
+      pane = tmux(["split-window", "-d", "-P", "-F", "#{pane_id}", "-t", first, "-c", cwd])?.trim();
+      if (!pane) throw new SessionError(500, "tmux could not split a pane");
+      tmux(["select-layout", "-t", w, "tiled"]);
+    }
+  }
+  if (!pane) {
+    // A new window is ours alone, so there is no line to clobber; its shell buffers what we type.
+    const target = session ? ["-t", `${session}:`] : [];
+    pane = tmux([
+      "new-window",
+      "-d",
+      "-P",
+      "-F",
+      "#{pane_id}",
+      ...target,
+      "-n",
+      epic || "agents",
+      "-c",
+      cwd,
+    ])?.trim();
+    if (!pane) throw new SessionError(500, "tmux could not open a window");
+    tmux(["set-option", "-w", "-t", pane, "@flume_agents", "1"]);
+    if (epic) tmux(["set-option", "-w", "-t", pane, "@flume_epic", epic]);
+  }
+  tmux(["set-option", "-p", "-t", pane, "@flume_agent", name]);
+  return pane;
+}
+
+interface Where {
+  newWindow?: boolean;
+  /** The epic the agent works under (its id), "" for none. */
+  epic?: string;
+  /** The pane of whoever asked (their TMUX_PANE). */
+  askPane?: string;
+}
+
 /**
  * The pane to launch in (fl-jhcr): the agent's registered pane, when it is there and at its
  * shell (its own process has no children, so nothing is typed into vim or a dev server). A new
  * window opens only with `newWindow`; otherwise a pane that is gone or busy is explained. The
  * window opens in the folder the agent was launched in, else the workspace folder (fl-dsny).
+ * An agent that was staged and never launched has no pane to reuse: `place` picks one (fl-g8xa).
  */
-function launch(name: string, workspace: string, newWindow: boolean): string {
+function launch(name: string, workspace: string, where: Where): string {
   const { pane: saved, folder } = known(name);
+  const { newWindow = false } = where;
+  if (!saved && !folder) {
+    const pane = place(name, workspace, where.epic ?? "", where.askPane);
+    typeLine(pane, launchCommand(name));
+    return pane;
+  }
   const p = saved ? panesNow().get(saved) : undefined;
   let pane = saved;
   let problem: string | undefined;
@@ -170,18 +261,72 @@ export async function typeWhenIdle(name: string, text: string): Promise<boolean>
   }
 }
 
-export function startAgent(
-  name: string,
-  cwd: string,
-  newWindow = false,
-): { name: string; pane: string } {
+/** Launch a not-running agent with no cap check, and mark it not done. */
+function begin(name: string, cwd: string, where: Where): { name: string; pane: string } {
   const e = known(name);
   if (isRunning(e))
     throw new SessionError(
       409,
       `agent '${name}' is already running${e.pane ? ` in pane ${e.pane}` : " (launched outside tmux)"}`,
     );
-  return { name, pane: launch(name, cwd, newWindow) };
+  const pane = launch(name, cwd, where);
+  const now = readEntry(name);
+  if (now?.done) {
+    const { done: _d, ...rest } = now;
+    writeEntry(rest);
+  }
+  return { name, pane };
+}
+
+/**
+ * Start an agent (fl-g8xa: capped). The cap counts every registered agent that is not done, the
+ * one being started included; past `max` nothing is started.
+ */
+export function startAgent(
+  name: string,
+  cwd: string,
+  where: Where & { max?: number } = {},
+): { name: string; pane: string } {
+  const e = known(name);
+  const count = listEntries().filter((x) => x.done !== "true" && x.name !== name).length + 1;
+  const max = where.max ?? 12;
+  if (!isRunning(e) && count > max)
+    throw new SessionError(
+      409,
+      `the cap of ${max} agents (agents_max in .flume/config.yaml) is reached: ${count} agents are registered and not done, counting ${name}. Nothing was started. Make room with flume agent done (an agent that has finished) or flume agent prune (removes agents that are not running)`,
+    );
+  return begin(name, cwd, where);
+}
+
+/**
+ * `flume agent done` (fl-g8xa): end the agent's session as stop does, then clear its pane's tag
+ * (the pane stays open at its shell) and mark it done. An agent that is not running is marked at
+ * once. Replies at once; the rest follows the end of the agent's turn.
+ */
+export function doneAgent(name: string): { name: string; pane: string; scheduled: boolean } {
+  const e = known(name);
+  const pane = runningPane(name);
+  const finish = () => {
+    const p = e.pane ? tmuxPanes()?.get(e.pane) : undefined;
+    if (e.pane && p?.tag === name) tmux(["set-option", "-p", "-u", "-t", e.pane, "@flume_agent"]);
+    const now = readEntry(name);
+    if (now) writeEntry({ ...now, done: "true" });
+  };
+  if (!pane) {
+    finish();
+    return { name, pane: e.pane, scheduled: false };
+  }
+  void (async () => {
+    if (!(await exitWhenIdle(name, pane))) return;
+    for (let i = 0; i < 120; i++) {
+      await sleep(pollMs());
+      if (!isRunning(readEntry(name))) break;
+    }
+    if (isRunning(readEntry(name)))
+      process.stderr.write(`flume: ${name} did not exit; not marked done\n`);
+    else finish();
+  })();
+  return { name, pane, scheduled: true };
 }
 
 /** Schedule /exit for after the agent's current turn; replies at once. */
@@ -215,12 +360,15 @@ export function restartAgent(
   name: string,
   cwd: string,
   root: string,
-  opts: { newWindow?: boolean; noHandover?: boolean } = {},
+  opts: { newWindow?: boolean; noHandover?: boolean; auto?: boolean } = {},
 ): { name: string; pane: string; started: boolean; scheduled: boolean; asked: boolean } {
   const newWindow = opts.newWindow ?? false;
   const pane = runningPane(name);
+  // A done agent is not expected to restart: the automatic restart leaves it alone (fl-g8xa).
+  if (!pane && opts.auto && readEntry(name)?.done === "true")
+    return { name, pane: "", started: false, scheduled: false, asked: false };
   if (!pane)
-    return { ...startAgent(name, cwd, newWindow), started: true, scheduled: false, asked: false };
+    return { ...begin(name, cwd, { newWindow }), started: true, scheduled: false, asked: false };
   const ask = !opts.noHandover && !hasUnreadNote(root, name);
   void (async () => {
     if (ask) {
@@ -243,11 +391,13 @@ export function restartAgent(
     }
     try {
       if (isRunning(readEntry(name))) throw new SessionError(500, "the agent did not exit");
+      // It may have become done while we waited: do not launch it again.
+      if (readEntry(name)?.done === "true") return;
       // The launcher is gone; the pane's shell may take a moment to be at its prompt.
       const shell = tmuxPanes()?.get(pane)?.pid;
       for (let i = 0; i < 40 && shell !== undefined && hasChildren(shell); i++)
         await sleep(pollMs());
-      launch(name, cwd, newWindow);
+      launch(name, cwd, { newWindow });
     } catch (e) {
       process.stderr.write(`flume: restart of ${name} failed: ${(e as Error).message}\n`);
     }
