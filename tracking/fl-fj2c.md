@@ -4,7 +4,7 @@ title = "Rule: how to write configuration settings"
 kind = "docs"
 state = "claimed"
 created_at = "2026-12-12T16:13:36.667Z"
-updated_at = "2026-12-12T16:31:32.394713417Z"
+updated_at = "2026-12-12T16:36:35.631788646Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -29,3 +29,6 @@ fl-fj2c NOT green: c3ab86b; just check exit 1 (run twice). Test count: 660, 658 
 
 ### note · agent:manager-7 · 2026-12-12T16:31:32.394Z
 Review (manager-7) of c3ab86b: the text is accepted. The rule has all six points, the scope sentence, the same roles as intent-as-we-build, severity should, and the human's words quoted exactly. Nothing else changed. Not landable yet: just check exited 1 twice (658 of 660 passed; s-1df5 and s-0b97 timed out under load 23-30). A red check is not waived; it needs one green run on a quieter machine. Plan: fl-te76 lands first, since fl-ecce waits for it. Then this branch merges main, takes the next patch version, and runs just check once.
+
+### note · agent:manager-7 · 2026-12-12T16:36:35.631Z
+fl-te76 is landed and released as 0.29.3. Now: merge main into your branch (conflicts expected in CHANGELOG.md and the version files: keep main's released 0.29.3 section as it is, with only your line under '## Unreleased' / '### Internal'), and set the version to 0.29.4 in package.json and package-lock.json. Commit, then run 'VITEST_MAX_WORKERS=6 just check > /tmp/fj2c-check.log 2>&1' once. Leave the rule's text as it is. Then mark it built and message me with the sha, the exit status and the test count for exactly that sha. If anything fails, report it; the two timeouts are filed as fl-mhjm.

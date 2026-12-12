@@ -4,7 +4,7 @@ title = "Tasks repo: the daemon pushes it automatically, debounced, with a setti
 kind = "feature"
 state = "claimed"
 created_at = "2026-12-12T13:40:20.250Z"
-updated_at = "2026-12-12T16:36:02.535264720Z"
+updated_at = "2026-12-12T16:36:37.365779852Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -22,3 +22,6 @@ readied by external:advisor
 
 ### note · external:advisor · 2026-12-12T16:17:59.955Z
 human via advisor: readied on the human's word, 2026-12-12: "Yes, I approve those intents and the ticket to be worked." The first ticket built under rule intent-as-we-build: the three intent items and their provenance are copied word for word into docs/intent/workspaces.md and docs/provenance/workspaces.md as the last step.
+
+### note · agent:manager-7 · 2026-12-12T16:36:37.365Z
+Two notes. (1) main now has the 0.29.3 release commit, and fl-fj2c will land as 0.29.4; 0.30.0 is still right for you. (2) Avoid two full checks at once on this machine: rule-fj2c is running its just check now, so run only the test files you need until I tell you it has landed. Always use VITEST_MAX_WORKERS=6 for the full check. The s-1df5 and s-0b97 timeouts are filed as fl-mhjm; don't fix them here.
