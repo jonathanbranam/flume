@@ -28,16 +28,23 @@ DRAFT by the advisor, 2026-12-12, for the human's review.
 ### What flume does
 
 - **Every 5 minutes, and once when it starts, the daemon looks whether the tasks repo has commits its remote lacks, and pushes them if so.** All commits of those minutes go in one push. It pushes whatever is committed, the human's own commits included; it never commits anything for the sake of pushing.
-- It pushes the branch that is checked out, to the branch it tracks. With no remote, or a branch that tracks nothing, it pushes nothing, and that is not an error.
+- It pushes the tasks branch (below) to the branch of the same name on `origin`, and no other branch. With no remote it pushes nothing, and that is not an error.
 - **Every failure is handled the same way**: the commits stay local, nothing else is affected, and the next look tries again. So a network that comes back, or a conflict the human has resolved, needs no restart and no command.
 - **It never pulls, merges, rebases or force-pushes.**
 - A push never asks for a password or passphrase, and one that hangs is ended after a minute. Other requests to the daemon are served while a push runs.
+
+### The tasks branch
+
+- `flume.yaml` may name the tasks repo's own branch, as it already may for each project: `branch: main` at the top level, beside `dir`.
+- Without it, the tasks branch is the remote's default branch, as the clone on disk knows it (no network call); when that cannot be read, `main`.
+- `flume clone` checks out the tasks branch when `flume.yaml` names one.
+- **When another branch is checked out**, flume works as it does today and commits there, but pushes nothing from it. `flume status` says so, and the human is told at once, as for a conflict: the work is going where nobody looks for it.
 
 ### What the human sees
 
 - `flume status` has a line for pushing: when it last pushed; or how many commits wait and why; or that it is off, or that there is nowhere to push. `--json` has the same facts.
 - A problem is also printed in the `flume serve` pane once when it starts and once when it is over, not at each try.
-- **A conflict** (the remote has commits this computer does not) is told at once. **A network or authentication failure** is told only after an hour, as those usually pass.
+- **A conflict** (the remote has commits this computer does not) and **the wrong branch** are told at once. **A network or authentication failure** is told only after an hour, as those usually pass.
 - Being told means: a one-line warning on every flume command the human runs until it is resolved, with the reason and what to do. Agents do not get the warning: git conflicts in the tasks repo are the human's.
 
 ### The setting
@@ -79,6 +86,12 @@ When the tasks repo and its remote have gone different ways, flume tells the hum
 
 Why: the tasks repo is the record of the work (P6). Combining two versions takes judgement, and a wrong automatic choice could lose work without anyone noticing (P2).
 
+### New: i-af37 The tasks repo has one branch, and flume knows which
+
+The tasks repo's record is kept on one branch. The workspace can say which, as it can for each project; when it does not, it is the repository's own default branch, or main when that is not known.
+
+Why: every project can already name its branch, and the tasks repo could not. Flume must know the branch to push the right one, and to notice work that is being recorded somewhere else.
+
 ---
 
 ## Provenance
@@ -98,6 +111,11 @@ Why: the tasks repo is the record of the work (P6). Combining two versions takes
 - The human, 2026-12-12 (to the aide, dictated): "That's obviously going to bring up the issue of potential conflicts, which we'll have to handle somehow. At a minimum, I think for those conflicts, we should just try to push, and if there are conflicts, then somehow we notify the human."
 - Rejected: force-pushing, and merging or rebasing automatically (the aide's suggestion, on this ticket).
 
+### i-af37
+
+- The human, 2026-12-12 (to the advisor, verbatim): "we might as well, for the tasks for our other projects in Flume, record the branch, but for the tasks repo, we don't. Let's go ahead and add that to this ticket as well. I forget how the default should be. If you can read the default branch, it's the default branch, or it should just be `main` unless specified as something else."
+- The advisor's proposal, not the human's words: when another branch is checked out, flume keeps working, pushes nothing from it and tells the human.
+
 ---
 
 ## Acceptance tests
@@ -116,6 +134,14 @@ i-0619:
 
 8. Given the remote has a commit this computer lacks, when the daemon tries to push, then neither the remote nor the local branch changes, and the next command the human runs prints a warning that says so and what to do.
 9. Given that conflict, when the human has merged the remote's commits, then the daemon pushes the result by itself and the warning is gone.
+
+i-af37:
+
+10. Given flume.yaml names the branch work, when that branch is checked out and a task is created, then the remote's branch work gets the commit and its other branches do not change.
+11. Given flume.yaml names no branch and the remote's default branch is trunk, when a task is created on trunk, then the remote's trunk gets the commit.
+12. Given neither a named branch nor a known default, when a task is created on main, then the remote's main gets the commit.
+13. Given a branch other than the tasks branch is checked out, when a task is created, then the command succeeds, nothing on the remote changes, and the next command the human runs prints a warning naming both branches.
+14. Given a tasks repo whose flume.yaml names the branch work, when flume clone is run with its URL, then the tasks repo is on the branch work.
 
 ---
 
