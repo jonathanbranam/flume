@@ -100,6 +100,8 @@ export function startDaemon(opts: {
   /** The workspace folder (its .flume/config.yaml says whether agents are managed). */
   workspace?: string;
   port?: number;
+  /** How often to read running agents' transcripts, in ms (default 30000; fl-2b5x). */
+  contextPollMs?: number;
   onStop?: () => void;
 }): Promise<Daemon> {
   const { root } = opts;
@@ -121,7 +123,7 @@ export function startDaemon(opts: {
     }
   };
 
-  const context = createContext(opts.workspace, root);
+  const context = createContext(opts.workspace, root, opts.contextPollMs);
 
   /** POST /api/agents/{name}/context (fl-22rj): the agent's context use, from `flume statusline`. */
   const contextReport = (method: string, name: string, body: Json): [number, unknown] => {
@@ -734,7 +736,8 @@ export function startDaemon(opts: {
         const who = req.headers["x-flume-agent"];
         if (typeof who === "string" && who) {
           try {
-            touchSeen(who);
+            const sess = req.headers["x-flume-session"];
+            touchSeen(who, typeof sess === "string" ? sess : undefined);
           } catch {}
         }
         const url = new URL(req.url ?? "/", "http://127.0.0.1");

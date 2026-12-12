@@ -22,6 +22,8 @@ export interface Entry {
   context_tokens?: string;
   context_updated?: string;
   context_session?: string;
+  /** The agent's Claude Code session ID, sent with its commands (fl-2b5x); the daemon reads that transcript. */
+  claude_session?: string;
   /** The first prompt a coordinator staged with `flume agent stage` (fl-dbja); used once by a launch. */
   staged_prompt?: string;
 }
@@ -36,7 +38,7 @@ export function withContext(e: Entry): Omit<
   staged_prompt: string | null;
 } {
   const n = e.context_tokens === undefined ? Number.NaN : Number(e.context_tokens);
-  const { context_session: _s, ...rest } = e;
+  const { context_session: _s, claude_session: _c, ...rest } = e;
   return {
     ...rest,
     context_tokens: Number.isFinite(n) ? n : null,
@@ -69,10 +71,14 @@ export function writeEntry(entry: Entry): void {
 }
 
 /** Set last_seen to now on an existing entry, keeping its other fields; never creates one. */
-export function touchSeen(name: string): void {
+export function touchSeen(name: string, session?: string): void {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) return;
   const e = readEntry(name);
-  if (e) writeEntry({ ...e, last_seen: new Date().toISOString() });
+  if (!e) return;
+  const next: Entry = { ...e, last_seen: new Date().toISOString() };
+  // Only a session ID that is safe in a file name is kept (fl-2b5x).
+  if (session && /^[A-Za-z0-9_-]{1,100}$/.test(session)) next.claude_session = session;
+  writeEntry(next);
 }
 
 /** What the process check found: a start time, none (no such process), or unknown (it could not run). */

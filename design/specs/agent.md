@@ -942,6 +942,28 @@ When an agent's reported context first reaches the notice threshold (200000 toke
 - **WHEN** alpha's context is reported as 199000 tokens, then as 200000, then flume task list is run as alpha
 - **THEN** the notice about a handover note appears only on that run
 
+### Requirement: Context from the session transcript  {#r-da60}
+
+When an agent runs a flume command with CLAUDE_CODE_SESSION_ID in its environment, flume SHALL send that value to the daemon in the header X-Flume-Session, and the daemon SHALL save it in the agent's entry, only when the entry exists and the value holds nothing but letters, digits, hyphens and underscores. While the daemon runs, at least every 30 seconds, for each agent that is running and has a saved session, the daemon SHALL look for the file named SESSION.jsonl in a folder of projects under $CLAUDE_CONFIG_DIR (else under .claude in the home folder), and SHALL take as the agent's context in use the sum of input_tokens, cache_creation_input_tokens and cache_read_input_tokens of the usage in the last assistant message in it that has usage and is not a subagent message (isSidechain true), reading only the end of the file. The figure then acts as one reported by flume statusline (the Context notices requirement), with the file's last modification time as the time it was reported. A figure for the same session is ignored when the entry's context time is not older than that time, so the newer of a statusline report and the transcript wins, and a figure read again unchanged repeats no notice and does not restart a restart timer. With no saved session, no such file, an unreadable file or no usage found, the context SHALL stay as it was (unknown when none was reported) and nothing SHALL fail.
+
+#### Scenario: Context read from the transcript  {#s-5675}
+*Verification*: **executable**
+- **GIVEN** a running daemon, a config with context_notice_tokens 1000 and context_final_tokens 2000, a running agent alpha, and a transcript SESSION.jsonl in a projects folder of the Claude config folder whose last assistant message has usage input_tokens 100, cache_creation_input_tokens 200 and cache_read_input_tokens 1300
+- **WHEN** alpha runs flume task list with CLAUDE_CODE_SESSION_ID set to that session, and the daemon then reads the transcripts
+- **THEN** flume agent show alpha --json holds context_tokens 1600, and the next flume task list run as alpha prints a line on standard error holding "may be time to write a handover note"
+
+#### Scenario: Newer figure wins, unchanged figure repeats nothing  {#s-1fd7}
+*Verification*: **executable**
+- **GIVEN** the setup of the previous scenario, with the transcript read once
+- **WHEN** flume statusline reports 5000 tokens for the same session after the transcript's last change, the daemon reads the transcripts again, and the transcript is then changed to a larger figure and read again
+- **THEN** after the second read context_tokens is still 5000, after the third it is the transcript's new figure, and no notice is given twice
+
+#### Scenario: Unsafe, missing or unreadable  {#s-891e}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a running agent alpha
+- **WHEN** a request with X-Flume-Agent alpha and X-Flume-Session ../x is made, then one for an agent with no entry, and the daemon reads the transcripts with a saved session that has no file, and with a file that is not a transcript
+- **THEN** alpha's entry holds no session, no entry is created, alpha's context stays unknown, and nothing fails
+
 ## Remote Control
 
 Ticket fl-x95s. With management on, every agent flume launches is registered with Claude Code's Remote Control, so the human can reach it from another device. The setting is remote_control: true or false in the workspace's .flume/config.yaml.

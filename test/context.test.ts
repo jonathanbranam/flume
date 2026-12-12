@@ -1,5 +1,14 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -9,6 +18,7 @@ import { type Daemon, startDaemon } from "../src/daemon/index.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
 const savedHome = process.env.HOME;
+const savedConfig = process.env.CLAUDE_CONFIG_DIR;
 let dir: string;
 let ws: string;
 let d: Daemon | undefined;
@@ -19,11 +29,14 @@ beforeEach(() => {
   ws = join(dir, "ws");
   mkdirSync(join(ws, ".flume"), { recursive: true });
   process.env.HOME = join(dir, "home");
+  process.env.CLAUDE_CONFIG_DIR = join(dir, "claude");
 });
 afterEach(async () => {
   await d?.close();
   d = undefined;
   process.env.HOME = savedHome;
+  if (savedConfig === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+  else process.env.CLAUDE_CONFIG_DIR = savedConfig;
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -36,13 +49,13 @@ const entry = (name: string) => {
     stringify({ name, project: "", role: "", pane: "", created: "x", last_launch: "x" }),
   );
 };
-const start = async () => {
-  d = await startDaemon({ root: ws, workspace: ws });
+const start = async (contextPollMs?: number) => {
+  d = await startDaemon({ root: ws, workspace: ws, contextPollMs });
 };
 
 function flume(
   args: string[],
-  o: { as?: string; input?: string; url?: boolean; cwd?: string } = {},
+  o: { as?: string; input?: string; url?: boolean; cwd?: string; session?: string } = {},
 ): Promise<{ out: string; err: string; code: number | null }> {
   return new Promise((res) => {
     const env: Record<string, string> = {
@@ -51,6 +64,7 @@ function flume(
       FLUME_URL: o.url === false ? "" : (d?.url ?? ""),
     };
     if (o.as) env.AGENT_NAME = o.as;
+    if (o.session) env.CLAUDE_CODE_SESSION_ID = o.session;
     const c = spawn("node", [bin, ...args], { cwd: o.cwd ?? ws, env });
     let out = "";
     let err = "";
@@ -283,5 +297,105 @@ describe("context reporting specs", () => {
     expect(r.code).toBe(0);
     expect(r.out).toContain("flume statusline");
     expect(r.out).toContain("statusLine");
+  });
+});
+
+describe("context from the transcript", () => {
+  const runningEntry = (name: string) => {
+    mkdirSync(join(dir, "home", ".flume", "agents"), { recursive: true });
+    writeFileSync(
+      join(dir, "home", ".flume", "agents", `${name}.yaml`),
+      stringify({
+        name,
+        project: "",
+        role: "",
+        pane: "",
+        created: "x",
+        last_launch: "x",
+        launcher_pid: String(process.pid),
+        launcher_start: processStart(process.pid),
+      }),
+    );
+  };
+  const transcript = (session: string, n: number, mtime?: Date) => {
+    const folder = join(dir, "claude", "projects", "-some-project");
+    mkdirSync(folder, { recursive: true });
+    const f = join(folder, `${session}.jsonl`);
+    const usage = {
+      input_tokens: n,
+      cache_creation_input_tokens: 2 * n,
+      cache_read_input_tokens: 13 * n,
+    };
+    writeFileSync(
+      f,
+      `${JSON.stringify({ type: "assistant", message: { usage } })}\n${JSON.stringify({ type: "assistant", isSidechain: true, message: { usage: { input_tokens: 99999 } } })}\n`,
+    );
+    if (mtime) utimesSync(f, mtime, mtime);
+  };
+  const until = async (f: () => Promise<boolean>) => {
+    for (let i = 0; i < 100; i++) {
+      if (await f()) return true;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    return false;
+  };
+  const cfg = () => config({ context_notice_tokens: "1000", context_final_tokens: "2000" });
+
+  it("s-5675 context read from the transcript", async () => {
+    runningEntry("alpha");
+    cfg();
+    transcript("sess-1", 100);
+    await start(50);
+    await flume(["task", "list"], { as: "alpha", session: "sess-1" });
+    expect(await until(async () => (await show("alpha")).context_tokens === 1600)).toBe(true);
+    const r = await flume(["task", "list"], { as: "alpha" });
+    expect(r.err).toContain("may be time to write a handover note");
+  });
+
+  it("s-1fd7 newer figure wins, unchanged figure repeats nothing", async () => {
+    runningEntry("alpha");
+    cfg();
+    transcript("sess-1", 100, new Date(Date.now() - 60_000));
+    await start(50);
+    await flume(["task", "list"], { as: "alpha", session: "sess-1" });
+    expect(await until(async () => (await show("alpha")).context_tokens === 1600)).toBe(true);
+    expect((await flume(["task", "list"], { as: "alpha" })).err).toContain("handover");
+    // statusline reports after the transcript's last change: it stays
+    await report("alpha", 5000, "sess-1");
+    await new Promise((r) => setTimeout(r, 300));
+    expect((await show("alpha")).context_tokens).toBe(5000);
+    // the transcript changes to a figure above the final threshold: it wins, and notices once
+    transcript("sess-1", 200, new Date(Date.now() + 60_000));
+    expect(await until(async () => (await show("alpha")).context_tokens === 3200)).toBe(true);
+    const a = await flume(["task", "list"], { as: "alpha" });
+    await new Promise((r) => setTimeout(r, 300));
+    const b = await flume(["task", "list"], { as: "alpha" });
+    expect(a.err).toContain("Write a handover note now");
+    expect(b.err).not.toContain("handover");
+  });
+
+  it("s-891e unsafe, missing or unreadable", async () => {
+    runningEntry("alpha");
+    mkdirSync(join(dir, "claude", "projects", "p"), { recursive: true });
+    writeFileSync(join(dir, "claude", "projects", "p", "junk-1.jsonl"), "not a transcript\n");
+    await start(50);
+    const hit = (agent: string, session: string) =>
+      fetch(`${d?.url}/api/status`, {
+        headers: { "x-flume-agent": agent, "x-flume-session": session },
+      });
+    await hit("alpha", "../x");
+    await hit("ghost", "sess-2");
+    expect(existsSync(join(dir, "home", ".flume", "agents", "ghost.yaml"))).toBe(false);
+    const saved = () =>
+      readFileSync(join(dir, "home", ".flume", "agents", "alpha.yaml"), "utf8").includes(
+        "claude_session",
+      );
+    expect(saved()).toBe(false);
+    await hit("alpha", "no-file-1");
+    expect(saved()).toBe(true);
+    await new Promise((r) => setTimeout(r, 200));
+    await hit("alpha", "junk-1");
+    await new Promise((r) => setTimeout(r, 200));
+    expect((await show("alpha")).context_tokens).toBeNull();
   });
 });

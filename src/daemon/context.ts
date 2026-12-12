@@ -1,6 +1,8 @@
 // Context tracking (fl-22rj): what each agent reports through `flume statusline`, the notices it
 // is owed at the thresholds, and the restart after the final notice.
-import { type Entry, readEntry, writeEntry } from "../core/agents.ts";
+import { statSync } from "node:fs";
+import { type Entry, isRunning, listEntries, readEntry, writeEntry } from "../core/agents.ts";
+import { findTranscript, transcriptTokens } from "../core/transcript.ts";
 import { agentsManaged, contextSettings } from "./record.ts";
 import { restartAgent, typeWhenIdle } from "./sessions.ts";
 
@@ -13,7 +15,7 @@ interface State {
 
 const k = (n: number) => `${Math.round(n / 1000)}k`;
 
-export function createContext(workspace: string | undefined, root: string) {
+export function createContext(workspace: string | undefined, root: string, pollMs = 30_000) {
   const states = new Map<string, State>();
 
   const reset = (s: State) => {
@@ -23,14 +25,17 @@ export function createContext(workspace: string | undefined, root: string) {
     s.pending = [];
   };
 
-  /** Record a report; false when the agent has no entry. May queue a notice or arm the restart. */
-  const report = (name: string, session: string, tokens: number): boolean => {
+  /**
+   * Record a report; false when the agent has no entry. May queue a notice or arm the restart.
+   * `at` is when the figure was true (now, unless it came from a transcript, fl-2b5x).
+   */
+  const report = (name: string, session: string, tokens: number, at = new Date()): boolean => {
     const e: Entry | undefined = readEntry(name);
     if (!e) return false;
     writeEntry({
       ...e,
       context_tokens: String(tokens),
-      context_updated: new Date().toISOString(),
+      context_updated: at.toISOString(),
       context_session: session,
     });
     const cfg = contextSettings(workspace);
@@ -74,8 +79,37 @@ export function createContext(workspace: string | undefined, root: string) {
     return true;
   };
 
+  /**
+   * Read the transcript of each running agent that has a session on record (fl-2b5x) and report
+   * its figure. A figure no newer than the entry's own for the same session (a statusline report,
+   * or this figure read before) is left alone, so it repeats no notice and resets no timer.
+   */
+  const poll = () => {
+    for (const e of listEntries()) {
+      try {
+        const session = e.claude_session;
+        if (!session || !isRunning(e)) continue;
+        const path = findTranscript(session);
+        if (!path) continue;
+        const at = statSync(path).mtime;
+        if (
+          e.context_session === session &&
+          e.context_updated &&
+          e.context_updated >= at.toISOString()
+        )
+          continue;
+        const tokens = transcriptTokens(path);
+        if (tokens === undefined) continue;
+        report(e.name, session, tokens, at);
+      } catch {}
+    }
+  };
+  const poller = setInterval(poll, pollMs);
+  poller.unref();
+
   return {
     report,
+    poll,
     /** The notices waiting for `name`, as one line; they are handed over once. */
     takeNotice(name: string): string | undefined {
       const s = states.get(name);
@@ -85,6 +119,7 @@ export function createContext(workspace: string | undefined, root: string) {
       return text;
     },
     close() {
+      clearInterval(poller);
       for (const s of states.values()) if (s.timer) clearTimeout(s.timer);
     },
   };

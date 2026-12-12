@@ -1,10 +1,10 @@
 // `flume statusline` (fl-22rj): a Claude Code status line command. Reads the session JSON on
 // standard input, reports the agent's context use to the daemon, prints one short line. It never
 // fails and never blocks: whatever goes wrong, it still prints a line and exits 0.
-import { readFileSync } from "node:fs";
 import { Command } from "@commander-js/extra-typings";
 import { AGENT_NAME_RE } from "../core/handover.ts";
 import { paneName } from "../core/tmux.ts";
+import { transcriptTokens, usageTokens } from "../core/transcript.ts";
 import { daemonUrl, request } from "../daemon/index.ts";
 import { act } from "./program.ts";
 import { readStdin } from "./stdin.ts";
@@ -12,10 +12,6 @@ import { readStdin } from "./stdin.ts";
 type J = Record<string, unknown>;
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 const obj = (v: unknown): J => (v && typeof v === "object" ? (v as J) : {});
-
-/** Tokens in the context from a usage object: input plus cache reads and writes. */
-const usageTokens = (u: J): number =>
-  num(u.input_tokens) + num(u.cache_creation_input_tokens) + num(u.cache_read_input_tokens);
 
 /**
  * The context in use: Claude Code's context_window.current_usage when the JSON has it, else the
@@ -27,20 +23,7 @@ export function contextTokens(input: J): number | undefined {
   if (fromJson > 0) return fromJson;
   const path = input.transcript_path;
   if (typeof path !== "string") return undefined;
-  try {
-    const lines = readFileSync(path, "utf8").split("\n");
-    for (let i = lines.length - 1; i >= 0; i--) {
-      const line = lines[i] as string;
-      if (!line.includes('"usage"')) continue;
-      try {
-        const rec = obj(JSON.parse(line));
-        if (rec.isSidechain === true) continue;
-        const n = usageTokens(obj(obj(rec.message).usage));
-        if (n > 0) return n;
-      } catch {}
-    }
-  } catch {}
-  return undefined;
+  return transcriptTokens(path);
 }
 
 async function run(): Promise<number> {

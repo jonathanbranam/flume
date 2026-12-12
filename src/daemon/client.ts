@@ -60,6 +60,10 @@ export async function request(
       headers: {
         ...(body === undefined ? {} : { "content-type": "application/json" }),
         "x-flume-agent": actorName(),
+        // The Claude session (fl-2b5x), so the daemon can find the transcript.
+        ...(process.env.CLAUDE_CODE_SESSION_ID
+          ? { "x-flume-session": process.env.CLAUDE_CODE_SESSION_ID }
+          : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(5000),

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Added: where `flume statusline` cannot be installed, the daemon learns a running agent's context from its Claude Code session transcript (the session ID comes with its flume commands), so the handover notices and restart work there too (fl-2b5x)
+
 ## 0.20.2 - 2026-12-10
 
 - Changed: `flume help bug` template starts a report as `drafted` and its note names every status (drafted, submitted, accepted, fixed, verified, dropped) with what sets it, and how to close a resolved report (commit the final status, then git rm in a separate commit) (fl-2ht9)
