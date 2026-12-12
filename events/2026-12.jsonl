@@ -343,3 +343,4 @@
 {"actor":"agent:manager-4","at":"2026-12-12T00:28:26.781535610Z","from":"open","task":"fl-hjfb","to":"planned"}
 {"actor":"agent:manager-4","at":"2026-12-12T00:28:27.101720484Z","from":"open","task":"fl-76qk","to":"planned"}
 {"actor":"agent:transcript-2b5x","at":"2026-12-12T00:45:09.397707894Z","from":"claimed","task":"fl-2b5x","to":"built"}
+{"actor":"agent:manager-4","at":"2026-12-12T00:45:23.293789825Z","from":"built","task":"fl-2b5x","to":"integrated"}

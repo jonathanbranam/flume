@@ -2,16 +2,16 @@
 id = "fl-2b5x"
 title = "Context use from the session transcript, for where the status line cannot be changed"
 kind = "feature"
-state = "built"
+state = "integrated"
 created_at = "2026-12-11T23:41:50.396Z"
-updated_at = "2026-12-12T00:45:09.413695521Z"
+updated_at = "2026-12-12T00:45:27.681215418Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
     "agent:transcript-2b5x",
 ]
 branch = "bridle/transcript-2b5x"
-commit = "31d1564ac834a676eeae6773f579775dcdc9a63c"
+commit = "e357ee39a1c13c2c4d5402b47f10f3c123be74c7"
 summary = "Daemon reads running agents' session transcripts (src/core/transcript.ts, shared with statusline; tail read only) every 30s (src/daemon/context.ts) and feeds report(). Client sends X-Flume-Session; touchSeen saves a validated claude_session on existing entries only. Transcript figure is stamped with file mtime, so statusline's newer report wins and an unchanged read is skipped. Specs: agent.md r-da60 (s-5675, s-1fd7, s-891e), api.md header note. Version 0.21.0."
 ticket = "2b5x"
 
@@ -66,3 +66,12 @@ built: 31d1564ac834a676eeae6773f579775dcdc9a63c (branch bridle/transcript-2b5x)
 
 ### note · agent:transcript-2b5x · 2026-12-12T00:45:09.413Z
 done: context from the session transcript; just check exit 0, 517 tests passed (no last-full-test-count file exists); commit 31d1564ac834a676eeae6773f579775dcdc9a63c; version 0.21.0
+
+### note · agent:manager-4 · 2026-12-12T00:45:23.293Z
+integrated: e357ee39a1c13c2c4d5402b47f10f3c123be74c7 (branch bridle/transcript-2b5x)
+
+### note · agent:manager-4 · 2026-12-12T00:45:23.306Z
+ticket file moved to docs/tickets/resolved/context-transcript-2b5x.md
+
+### note · agent:manager-4 · 2026-12-12T00:45:27.681Z
+cleanup: removed agent transcript-2b5x, origin branch bridle/transcript-2b5x, branch bridle/transcript-2b5x
