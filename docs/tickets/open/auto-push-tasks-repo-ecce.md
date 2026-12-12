@@ -42,8 +42,10 @@ DRAFT by the advisor, 2026-12-12, for the human's review.
 
 ### The setting
 
-- `push: true` or `push: false` in the workspace's `.flume/config.yaml`, beside the daemon's other settings. It is per computer.
-- Unset means on when the tasks repo is a repository of its own, and off when it is also a project's code repo (the one-repo layout): there a push would publish unfinished code and may start builds.
+- `push_tasks_repo: true` in the workspace's `.flume/config.yaml`, beside the daemon's other settings: the daemon pushes the tasks repo. `false` turns it off. It is per computer.
+- **The default is true**, in every layout, when the line is missing.
+- `flume init` writes the line, so that the setting is seen without reading the help: `true`, or `false` when the tasks repo is also a project's code repo (the one-repo layout), where a push would publish unfinished code and may start builds. Init says which it wrote.
+- A one-repo workspace made before this has no line, so it starts to push after the update. The changelog and the help say to add `push_tasks_repo: false` there first.
 
 ### Also changes
 
@@ -67,7 +69,7 @@ Touches: i-7685 (the flume root is a repository the workspace names), i-c81d (th
 
 ### New: i-4c52 Flume keeps the tasks repo's remote up to date
 
-What is committed in the tasks repo reaches its remote within minutes, without anyone asking. The human can turn this off. When it cannot be done, work goes on, flume keeps trying, and the human is told if it lasts. A repository that also holds a project's code is not pushed unless the human says so.
+What is committed in the tasks repo reaches its remote within minutes, without anyone asking. The human can turn this off. When it cannot be done, work goes on, flume keeps trying, and the human is told if it lasts. A new workspace whose one repository also holds a project's code starts with this turned off.
 
 Why: the remote is the backup of all the work and its history, and what rebuilds the workspace elsewhere (i-c81d); a push someone must remember gets forgotten. Networks and logins fail now and then, so a failure must be neither an interruption nor a secret.
 
@@ -87,7 +89,8 @@ Why: the tasks repo is the record of the work (P6). Combining two versions takes
 - Same message: "I don't see any reason for the daemon not to push in most cases, because even at work, the daemon should most likely be able to push. There are times when maybe the network's down, or I occasionally have authentication errors, so it needs to be designed intelligently."
 - Same message: "I want that in most cases there should be automatic pushing, and I hate to push for every commit. It seems like a waste of network resources and whatnot. There should be at least some sort of 1-minute or 5-minute debounced pushing".
 - Rejected: a push for each commit (the human, above). Pulling too, for now: the human had no strong view, and it only matters with two computers.
-- The advisor's proposal, not the human's words: not pushing a repository that also holds a project's code.
+- The human, 2026-12-12 (to the advisor, verbatim), on the setting: "configuration flags should be set to read from the true sense wherever possible, not be double negatives. Generally, it should say something like: the daemon pushes the flume repo, and it should default to yes or true."
+- The advisor's proposal, not the human's words: a new workspace of one repository, which also holds a project's code, starts with it turned off.
 - Before this, flume never pushed (docs/help/setup.md).
 
 ### i-0619
@@ -103,8 +106,8 @@ i-4c52:
 
 1. Given a tasks repo with a remote and a running daemon, when several tasks are created, then within the interval the remote has all those commits, and it received them in one push.
 2. Given commits made by hand in the tasks repo while the daemon was stopped, when the daemon starts, then the remote gets them.
-3. Given push is set to false, when a task is created, then the remote does not change, and flume status says pushing is off.
-4. Given the tasks repo is also the project's code repo and push is not set, when a task is created, then the remote does not change; with push set to true, it does.
+3. Given push_tasks_repo is false, when a task is created, then the remote does not change, and flume status says pushing is off.
+4. Given a workspace with no push_tasks_repo line, when a task is created, then the remote gets the commit. Given a new workspace, when flume init is run, then the line is there: true for a tasks repo of its own, false when it is also a project's code repo.
 5. Given a tasks repo with no remote, when a task is created, then the command succeeds, with no warning.
 6. Given a remote that cannot be reached, when a task is created, then the command succeeds at its usual speed, and flume status says how many commits wait and why; when the remote can be reached again, they arrive without anyone doing anything.
 7. Given a remote that has been out of reach for over an hour, when the human runs a flume command, then it prints one warning line; when an agent runs it, it does not.
