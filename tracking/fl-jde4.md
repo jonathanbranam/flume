@@ -2,11 +2,14 @@
 id = "fl-jde4"
 title = "A task has an owner, and can be lent to a reviewer or the human who returns it"
 kind = "feature"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-12T03:04:49.682Z"
-updated_at = "2026-12-12T03:23:07.112477028Z"
+updated_at = "2026-12-12T03:23:21.930188582Z"
 created_by = "external:advisor"
-watchers = ["external:advisor"]
+watchers = [
+    "external:advisor",
+    "agent:task-owner",
+]
 ticket = "jde4"
 
 [impact]
