@@ -111,6 +111,13 @@ Without `agents: managed` the final notice asks the agent to write the note and 
 it. Notices reach an agent on its next flume command (standard error), and with management on the
 daemon also types them into its pane when idle.
 
+## What works here (doctor)
+
+`flume doctor` tries each capability flume relies on (node and git, the daemon, files, tmux, the agent's
+name, session ID and transcript) and prints ok, failed, timed out or unknown for each, with what flume
+loses. Run it once in your shell and once as an agent: the answers differ in a sandbox. Each run is saved
+in the tasks repo (`environment/`); `flume doctor --last` prints the latest of each. It only suggests config.
+
 ## Remote Control
 
 With `agents: managed`, `flume agent` starts every agent with `--remote-control <name>` (the agent's

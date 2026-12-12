@@ -3,6 +3,7 @@ import { agentCommand, guideCommand, primeCommand } from "./agent.ts";
 import { bugText } from "./bug.ts";
 import { checkCommand } from "./check.ts";
 import { daemonCommands } from "./daemon.ts";
+import { doctorCommand } from "./doctor.ts";
 import { guideText, helpCommand, isCommandPath, topicList } from "./help.ts";
 import { initCommand } from "./init.ts";
 import { packCommand } from "./pack.ts";
@@ -50,6 +51,7 @@ export async function main(args: string[]): Promise<number> {
     .addCommand(packCommand())
     .addCommand(roadmapCommand())
     .addCommand(checkCommand())
+    .addCommand(doctorCommand())
     .addCommand(agentCommand())
     .addCommand(primeCommand())
     .addCommand(guideCommand())

@@ -14,6 +14,7 @@ import {
   touchSeen,
   writeEntry,
 } from "../core/agents.ts";
+import { cleanResult, saveResult } from "../core/doctor.ts";
 import {
   AGENT_NAME_RE,
   addComment,
@@ -136,6 +137,9 @@ export function startDaemon(opts: {
       throw new HttpError(400, "session must be a string");
     if (!context.report(name, session ?? "", tokens))
       throw new HttpError(404, `no agent '${name}'`);
+    // Only flume statusline calls this endpoint: record that it has run for this session (fl-hjfb).
+    const e = readEntry(name);
+    if (e && session) writeEntry({ ...e, statusline_session: session });
     return [200, { name, tokens }];
   };
 
@@ -430,6 +434,15 @@ export function startDaemon(opts: {
     if (a === "status" && parts.length === 2) {
       allow("GET");
       return [200, { version: packageVersion(), commit: startCommit, root }];
+    }
+    if (a === "environment" && parts.length === 2) {
+      // POST /api/environment (fl-hjfb): save and commit one `flume doctor` result.
+      allow("POST");
+      const r = cleanResult(body);
+      if (!r) throw new HttpError(400, "the body is not a flume doctor result");
+      const file = saveResult(root, r);
+      commitAs(`environment: ${r.kind} result`, [file]);
+      return [200, { file }];
     }
     if (a === "check" && parts.length === 2) {
       allow("GET");

@@ -407,6 +407,18 @@ The daemon SHALL answer POST /api/agents/prune, with an optional JSON body holdi
 - **WHEN** POST /api/agents/prune is requested with dry_run true, with older_than_ms -1, with an empty body, and GET /api/agents/prune is requested
 - **THEN** the answers are 200 with names holding beta only and the entry kept, 400, 200 with names holding beta and the entry gone, and 405
 
+### Requirement: Environment result endpoint  {#r-4462}
+
+The daemon SHALL answer POST /api/environment, with a flume doctor result as its JSON body (kind shell or agent, ran_at, flume, claude_code, node, os and checks, each with id, name, status, reason and loses), by writing it as environment/<UTC timestamp>-<kind>.yaml in the tasks repo, committing that file alone, and answering 200 with file. It answers 400 for a body that is not such a result and 405 for any other method. Ticket: fl-hjfb.
+
+#### Scenario: Environment over HTTP  {#s-b2bd}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon
+- **WHEN** POST /api/environment is requested with a valid agent result, with a body whose checks have a status other than ok, failed, timed out or unknown, and GET /api/environment is requested
+- **THEN** the answers are 200 with file naming an environment file that holds the result and is committed, 400 and 405
+
 ### Requirement: Every reply names the daemon's version  {#r-23e4}
 
 The daemon SHALL send the header x-flume-version on every reply, holding "<version> (<commit>)" as flume --version prints it, as recorded when the daemon started.

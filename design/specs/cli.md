@@ -736,7 +736,7 @@ When flume task list is run in the folder of a project named in flume.yaml (the 
 - **THEN** the output names --project and --all-projects and says that in a project's folder only that project's tasks are listed
 
 ### Requirement: Every command with a project scope has the same current project  {#r-d6e3}
-The current project of a command is, in this order: the one that --project names (or none, with --workspace); else the project of the current folder, which is a project named in flume.yaml whose repository of that name in the workspace folder, a folder inside it, or a git worktree of that repository the command is run in; else, for a flume agent, the project saved on its registry entry (the agent that AGENT_NAME names, or for flume prime and guide the one --name names, and for flume agent the agent being launched); else none, which is the workspace. The name of the tmux pane SHALL NOT choose a project. flume SHALL use the current project in: prime (also with --layers and --first-prompt), guide (the list, a guide's text and --layers), task new, task list, task template (also with --layers), pack list, install, update, remove, enable and disable, workflow, workflow install, agent (the launch) and agent list. Where the current project is none, task list and agent list SHALL show every record, task new SHALL create a task with no project, and the others SHALL use the workspace's files only. Commands that name a task, an agent or a project themselves, and check, roadmap, project, init, clone, serve, status and statusline, have no project scope.
+The current project of a command is, in this order: the one that --project names (or none, with --workspace); else the project of the current folder, which is a project named in flume.yaml whose repository of that name in the workspace folder, a folder inside it, or a git worktree of that repository the command is run in; else, for a flume agent, the project saved on its registry entry (the agent that AGENT_NAME names, or for flume prime and guide the one --name names, and for flume agent the agent being launched); else none, which is the workspace. The name of the tmux pane SHALL NOT choose a project. flume SHALL use the current project in: prime (also with --layers and --first-prompt), guide (the list, a guide's text and --layers), task new, task list, task template (also with --layers), pack list, install, update, remove, enable and disable, workflow, workflow install, agent (the launch) and agent list. Where the current project is none, task list and agent list SHALL show every record, task new SHALL create a task with no project, and the others SHALL use the workspace's files only. Commands that name a task, an agent or a project themselves, and check, doctor, roadmap, project, init, clone, serve, status and statusline, have no project scope.
 
 #### Scenario: The project's files from its folder  {#s-c494}
 *Verification*: **executable**
@@ -1174,3 +1174,84 @@ When a flume command talks to the daemon and the daemon's version or commit diff
 - **GIVEN** a daemon running, and a flume whose version differs from the daemon's
 - **WHEN** flume prime --name alpha is run
 - **THEN** standard output holds a daemon_version_mismatch element with the warning line
+
+### Requirement: doctor runs the capability checks  {#r-9271}
+When the user runs "flume doctor", flume SHALL try each capability it relies on, each on its own with its own time limit, and print one line for each with its status (ok, failed, timed out or unknown) and the reason; for a status other than ok it SHALL also print what flume loses without the capability. The checks are: node and git are found with their versions; the daemon answers on localhost; the workspace and the tasks repo can be read and written; tmux answers and panes and their tags can be read; the agent's name (AGENT_NAME) reaches its commands; the Claude Code session ID reaches its commands; the session's transcript can be found and read; and flume statusline has run for this agent. A check that fails, hangs past its limit or crashes SHALL be a result (failed, timed out or failed), and the other checks SHALL still run. The first line SHALL say whether the run was by the human in a shell or by an agent (the actor of the command, as for task history), with the flume, Claude Code and operating system versions; the four checks that need an agent SHALL be unknown when run in a shell. The statusline check SHALL be ok when the agent's saved entry records that flume statusline reported for this session (a context figure read from the transcript does not count), failed, with a reason saying a brand-new session may not have reported yet, when the entry can be read and records no such report, and unknown when there is no agent name or session ID or the entry cannot be read. Where a config key fits a failed check, the line SHALL name it as a suggestion (for tmux: leave agents: managed off). The command SHALL change no setting, start no daemon, type nothing into a pane and remove its own test files, and its output SHALL hold no names, paths or task text. With --json it SHALL print one JSON object with the same data plus saved and file, and nothing else on standard output. The exit code is 0 when the checks ran. flume doctor has no project scope. Ticket: fl-hjfb.
+
+#### Scenario: Every check prints a line  {#s-ede3}
+*Verification*: **executable**
+- **GIVEN** a workspace with a running daemon and the human's shell (no agent name set)
+- **WHEN** the user runs flume doctor
+- **THEN** standard output has a line for each of the eight checks, the first line says shell run, the four agent checks say unknown, the daemon check says ok, and the exit code is 0
+
+#### Scenario: Without a daemon the check fails and the rest run  {#s-11b5}
+*Verification*: **executable**
+- **GIVEN** a workspace with no daemon running
+- **WHEN** the user runs flume doctor --json
+- **THEN** the daemon check is failed with what flume loses, the files check is ok, and no path of the workspace appears anywhere in the output
+
+#### Scenario: A hanging check is a result  {#s-937d}
+*Verification*: **executable**
+- **GIVEN** a workspace and a tmux that does not answer within the limit
+- **WHEN** the user runs flume doctor --json with a short limit
+- **THEN** the tmux check is timed out, the text output shows TIMED OUT, a space and the check's name, the other checks all have a status, and the exit code is 0
+
+#### Scenario: An agent run says agent and reads its identity  {#s-cae5}
+*Verification*: **executable**
+- **GIVEN** a workspace with a running daemon, AGENT_NAME alpha and a Claude Code session ID in the environment, and a transcript file of that session with a usage figure
+- **WHEN** the agent runs flume doctor --json
+- **THEN** the kind is agent, the agent name, session ID and transcript checks are ok, and the statusline check is unknown because there is no saved entry
+
+#### Scenario: The statusline check reads the agent's entry  {#s-de56}
+*Verification*: **executable**
+- **GIVEN** a workspace with a running daemon, a saved entry for agent alpha whose context was recorded for session sess-1 from a transcript read only, and AGENT_NAME alpha and session ID sess-1 in the environment
+- **WHEN** the agent runs flume doctor --json, then flume statusline reports for session sess-1 through the daemon, then the agent runs flume doctor --json again
+- **THEN** the statusline check is failed the first time and ok the second
+
+#### Scenario: A failed tmux check suggests a config key  {#s-16d1}
+*Verification*: **executable**
+- **GIVEN** a workspace and a tmux that is not found
+- **WHEN** the user runs flume doctor
+- **THEN** the tmux line is failed, names agents: managed as a suggestion, and the config file is unchanged
+
+### Requirement: doctor saves its result  {#r-ecc8}
+When flume doctor has run its checks, flume SHALL save the result as one YAML file environment/<UTC timestamp>-<shell|agent>.yaml in the tasks repo, holding the time, the kind of run, the flume, Claude Code, node and operating system versions and every check's result, and keep earlier files. With a daemon reachable the daemon SHALL write and commit the file and flume SHALL say it is saved and committed; with none answering flume SHALL write the file itself, uncommitted, and say so; when a daemon answers but refuses the result (for example an older daemon without the endpoint) flume SHALL NOT write the file, and SHALL say it was not saved because the daemon refused it and an older daemon needs a restart by the human; when it cannot write either, flume SHALL print the result and say it was not saved. Ticket: fl-hjfb.
+
+#### Scenario: Saved and committed through the daemon  {#s-7a3a}
+*Verification*: **executable**
+- **GIVEN** a workspace with a running daemon
+- **WHEN** the user runs flume doctor twice
+- **THEN** the tasks repo holds two files in environment named with a UTC timestamp and shell, each valid YAML with the checks, each committed alone, and the output names the file
+
+#### Scenario: Written uncommitted without a daemon  {#s-ad22}
+*Verification*: **executable**
+- **GIVEN** a workspace with no daemon
+- **WHEN** the user runs flume doctor
+- **THEN** the file exists in environment, git shows it as untracked, and the output says uncommitted
+
+#### Scenario: A daemon that refuses is not worked around  {#s-736b}
+*Verification*: **executable**
+- **GIVEN** a workspace and a daemon address that answers every request with 404
+- **WHEN** the user runs flume doctor
+- **THEN** the output says not saved and that the daemon refused it, the tasks repo has no environment file, and the exit code is 0
+
+#### Scenario: A read-only tasks repo  {#s-af05}
+*Verification*: **executable**
+- **GIVEN** a workspace with no daemon whose tasks repo can be read but not written
+- **WHEN** the user runs flume doctor
+- **THEN** the files check is failed with a reason saying it can be read but not written, the result is printed, the output says not saved, and the exit code is 0
+
+#### Scenario: Not saved when nothing can be written  {#s-fe18}
+*Verification*: **executable**
+- **GIVEN** a folder that is not in a workspace and no daemon
+- **WHEN** the user runs flume doctor
+- **THEN** the checks are printed, the output says the result was not saved, and the exit code is 0
+
+### Requirement: doctor --last prints the saved results  {#r-872b}
+When the user runs "flume doctor --last", flume SHALL print the latest saved result of each kind (shell, agent) from the tasks repo without running any check, saying "no saved <kind> result" for a kind with none; with --json it SHALL print one object with the keys shell and agent, each a result or null. Outside a workspace it SHALL print an error and exit 1. Ticket: fl-hjfb.
+
+#### Scenario: The latest of each kind  {#s-1b0e}
+*Verification*: **executable**
+- **GIVEN** a workspace with a saved shell result, then a later one, and no agent result
+- **WHEN** the user runs flume doctor --last, and flume doctor --last --json
+- **THEN** the text holds the later result's time and "no saved agent result", the object has the later shell result and agent null, and no check ran (no new file)

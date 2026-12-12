@@ -3,8 +3,18 @@ import { spawnSync } from "node:child_process";
 
 /** Run tmux; its standard output, or undefined when it fails or is missing. */
 export function tmux(args: string[]): string | undefined {
-  const r = spawnSync("tmux", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-  return r.status === 0 ? r.stdout : undefined;
+  return tmuxTry(args).out;
+}
+
+/** Like tmux, with an optional time limit (fl-hjfb); `timedOut` when tmux was killed for exceeding it. */
+export function tmuxTry(args: string[], timeoutMs?: number): { out?: string; timedOut: boolean } {
+  const r = spawnSync("tmux", args, {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+    ...(timeoutMs ? { timeout: timeoutMs, killSignal: "SIGKILL" as const } : {}),
+  });
+  const timedOut = (r.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT";
+  return { out: r.status === 0 ? r.stdout : undefined, timedOut };
 }
 
 export interface Pane {

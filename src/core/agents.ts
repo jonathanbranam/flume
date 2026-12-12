@@ -24,6 +24,8 @@ export interface Entry {
   context_session?: string;
   /** The agent's Claude Code session ID, sent with its commands (fl-2b5x); the daemon reads that transcript. */
   claude_session?: string;
+  /** The session `flume statusline` last reported for (fl-hjfb); unlike context_session, a transcript read never sets it. */
+  statusline_session?: string;
   /** The Claude model the agent was launched with (fl-878v); used again by every launch; not checked by flume. */
   model?: string;
   /** The first prompt a coordinator staged with `flume agent stage` (fl-dbja); used once by a launch. */
@@ -44,7 +46,7 @@ export function withContext(e: Entry): Omit<
   staged_prompt: string | null;
 } {
   const n = e.context_tokens === undefined ? Number.NaN : Number(e.context_tokens);
-  const { context_session: _s, claude_session: _c, ...rest } = e;
+  const { context_session: _s, claude_session: _c, statusline_session: _l, ...rest } = e;
   return {
     ...rest,
     context_tokens: Number.isFinite(n) ? n : null,
