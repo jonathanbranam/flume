@@ -1,0 +1,46 @@
+---
+id: fl-jde4
+title: A task has an owner, and can be lent to a reviewer or the human who returns it
+kind: feature
+created: 2026-12-12
+created_by: external:advisor
+repos: [flume]
+changes: []
+specs: []
+blocked_by: []
+related: []
+---
+
+## The ask
+
+A task has an owner, and can be lent to one other party (an agent or the human) who hands it back, so it is always clear who the task is waiting on and who gets it back.
+
+## Design
+
+Draft (advisor, 2026-12-11), for the human's review. Not agreed yet.
+
+- A task has an **owner** (responsible for it) and an **assignee** (who has it now). Usually they are the same.
+- `flume task claim` and `flume task assign <id> <name>` make that name both. `agent start --task` does the same for the agent it launches.
+- `flume task ask <id> <name> "<what is needed>"` lends the task: the assignee changes, the owner stays. The request is recorded as a comment.
+- `flume task return <id> "<result>"` gives it back to the owner, whoever that is. The caller does not need to know the name. The result is a comment.
+- Never more than two. While a task is lent, whoever has it cannot lend it on; they return it and the owner asks the next one. The human can override.
+- "Waiting on" is not a mark of its own: it is the assignee, when that is not the owner. `task list` and `task show` say it, with what was asked.
+- A task with no owner can be lent to the human too: that is "needs the human's go". Returned, it has no holder and an agent can take it.
+- An external event (a deploy, a vendor) is not an assignee. The owner keeps the task and says so in a comment; a blocker that is a task uses `blocked-by`.
+
+### Open for the human
+
+- Is this the owner and assignee model they had in mind?
+- Two commands (`ask`, `return`) or options on `task assign`?
+
+## Discussion (for reference, not authoritative)
+
+From the kiln onboarding report, 2026-12-11, finding F6: no way to mark a task as waiting for the human's go; assigning it to `human` also means "yours to do". The advisor first proposed a "waiting" mark with a reason.
+
+The human, 2026-12-11 (to the advisor, verbatim): "Does waiting always mean "on the human"? Or some external event? If not it should say who it is waiting on.
+
+I'm not really sure about waiting. I was thinking it might be the right choice, but I thought we had talked about a task having an owner and then being assigned to a different person. I was thinking that would be the waiting-on thing.
+
+I think if a task needs a security review, is it assigned to the security reviewer? But then how does the security reviewer know exactly the right agent to assign the task back to? That's the thing I was thinking about: I think we have this pattern where a task will bounce between two agents or the agent and a human, and we should know who gets the task back. I don't think it should be more than one person, or two between two different principles in the system."
+
+The advisor searched flume's tickets and docs for an earlier owner and assignee discussion and found none written down.
