@@ -49,15 +49,11 @@ In the flume root:
 
 ### Migration
 
-Every workspace is migrated once, at the update. No command reads the old layout except the migration.
+One migration (fl-n7wu), run once in each workspace. The main code reads only the new layout, from this release on.
 
-- While any task, open or resolved, is in the old layout, every command that reads or writes tasks refuses, says why and names `flume migrate`. So does `flume serve`.
-- `flume migrate --plan` writes a file listing every task with its ID, title, project and epic, and a proposed slug, and an empty area. An agent or the human fills in the areas and changes slugs they do not like.
-- `flume migrate <file>` checks the whole file first (every task listed, every area given, all names valid) and changes nothing if anything is wrong. Then it moves and renames every folder and fixes the links in the roadmap, in one commit. It works without the daemon, and refuses while one is running.
-- It also writes `owner` into tasks that have an assignee and no owner (fl-jde4), and the code that reads such tasks as owned by their assignee is removed here.
-- The release notes say to migrate, with the steps.
-- The migration code is temporary: a follow-up ticket removes it once the human says every workspace is migrated.
-- Add a project rule, `.bridle/rules/migrate-at-once.md`, with the human's words below: a change of format or layout ships with a forced one-time migration, no code keeps reading the old form, and the migration itself is removed as soon as every workspace has run it.
+- It moves every task, open or resolved, to its project's folder and renames it, and fixes the links in the roadmap.
+- Nobody is asked for names. The slug is the first words of the title that fit. The area is the epic's when there is one; otherwise, and for an epic, it is `misc`. An agent or the human gives better ones afterwards with `flume task update`.
+- It writes `owner` into tasks that have an assignee and no owner (fl-jde4); the main code that reads such tasks as owned by their assignee is removed here.
 
 ## Discussion (for reference, not authoritative)
 
@@ -74,3 +70,5 @@ Not sure if epic is a shortened epic slug or just the epic ID"
 The advisor recommended projects/<project>/tasks, the epic's slug and not its ID, and the length limits. The human (verbatim): "Considering calling an epic "<area>-<epic>-_epic-<id>" so it sorta first. Otherwise all agreed. Is that distracting? Also would take up any room for the actual epic slug which then wouldn't be used". Checked: `_epic` sorts first in ls here and in the ordering Obsidian uses.
 
 The advisor's draft let old tasks stay where they were until given an area. The human, 2026-12-11 (verbatim): "Approve but unsure about migration. I'd like to force migrations asap and drop the code asap for older features and layouts". The migration section was rewritten by the advisor to match; its details (the plan file, refusing until migrated) are the advisor's.
+
+The human then chose tracked migrations over a temporary command (verbatim, on fl-n7wu): "I'd rather see the repo tracking and running migrations so we can delete the mainline code asap". The migration section was rewritten to match.

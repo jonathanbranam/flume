@@ -13,12 +13,9 @@ related: [fl-rpz9]
 
 ## The ask
 
-Remove the code that exists only for older layouts and features, once every workspace is migrated.
+Remove the code that exists only for older layouts and features. Changes of format from now on are migrations (fl-n7wu), so nothing here needs to wait for a workspace.
 
-- `flume migrate` and the checks that make other commands refuse an unmigrated workspace (fl-rpz9).
 - The older detectors: the old layout of one file per task and the `open` and `resolved` folders in `tasks` (`OLD_LAYOUT` in `src/core/store.ts`, its use in `src/core/check.ts`), and the moved sections message (`src/core/moved.ts`, `movedSections` in `src/core/documents.ts`).
 - Anything else found that reads or reports a form flume no longer writes.
-
-Wait to ready this: the human says when every workspace is migrated (kiln and the one at work).
 
 The human, 2026-12-11 (to the advisor, verbatim): "I'd like to force migrations asap and drop the code asap for older features and layouts".
