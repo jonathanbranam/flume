@@ -82,19 +82,13 @@ When flume task claim ID [--force] is run, flume SHALL behave exactly as flume t
 - **THEN** the exit code is 0, nothing is printed and the history gains one assign line only
 
 ### Requirement: A task has an owner and can be lent  {#r-7af4}
-A task SHALL have an owner (who is responsible for it) and an assignee (who has it now), usually the same name: assign, claim, task new --assignee and agent start --task SHALL make the name both and clear asked_for; ask SHALL lend the task, so that the assignee is the one asked and the owner stays, and asked_for (what the assignee is asked to give) is set; a task is lent exactly when asked_for is set; a task made by an earlier version with an assignee, no owner and no asked_for SHALL read as owned by its assignee, with nothing rewritten; and a task lent while it has no owner SHALL stay without one. Ticket: fl-jde4.
+A task SHALL have an owner (who is responsible for it) and an assignee (who has it now), usually the same name: assign, claim, task new --assignee and agent start --task SHALL make the name both and clear asked_for; ask SHALL lend the task, so that the assignee is the one asked and the owner stays, and asked_for (what the assignee is asked to give) is set; a task is lent exactly when asked_for is set; owner SHALL be only what the owner field says (an assignee with no owner and no asked_for is an older form, which the migration task-owner brings up to date); and a task lent while it has no owner SHALL stay without one. Ticket: fl-jde4.
 
 #### Scenario: Assign and claim make the name owner and assignee  {#s-d99e}
 *Verification*: **executable**
 - **GIVEN** a running daemon and a new task, and an agent scout (AGENT_NAME set)
 - **WHEN** scout runs flume task claim, and then the human assigns the task to human
 - **THEN** after the claim owner, assignee and agent are scout, after the assign owner and assignee are human and agent is still scout, and asked_for is empty both times
-
-#### Scenario: An older task reads as owned by its assignee  {#s-9f51}
-*Verification*: **executable**
-- **GIVEN** a task whose task.yaml holds assignee scout and agent scout and no owner and no asked_for
-- **WHEN** flume task show with --json is run, and then scout asks the human for a decision on it
-- **THEN** the JSON has owner scout and no asked_for, and the ask succeeds with owner scout, assignee human and asked_for decision
 
 ### Requirement: Ask lends a task  {#r-6400}
 When flume task ask ID NAME --for WHAT [DETAILS] is run, flume SHALL make NAME the assignee, keep the owner, set asked_for to WHAT, add DETAILS (when given) as a comment, append an ask line and then, for DETAILS, a comment line to the task's history, and make all of it one commit; an agent SHALL be refused, with exit code 1, a message naming the reason and no change at all (no task file, history line or commit), when the task is lent (whoever has it cannot lend it on: the message names flume task return), when the task has an owner who is not that agent, or when NAME is the agent itself (the owner asking itself included; the message names flume task claim); an agent MAY ask for a task that has no owner; the human SHALL never be refused for who holds the task, and may lend a lent task again, which keeps the owner. A name SHALL follow the name rule of assign. WHAT SHALL be required, trimmed, on one line and at most 40 characters; the help and the agents' text list the common words input, decision, review, validation and action, and say that any other short text is accepted. Ticket: fl-jde4.

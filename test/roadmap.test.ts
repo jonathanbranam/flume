@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { currentForm } from "./layout-fixture.ts";
 import { serveAddress } from "./serve-ready.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
@@ -41,6 +42,7 @@ function project(roadmap?: string): string {
   mkdirSync(join(d, ".flume"));
   writeFileSync(join(d, ".flume", "config.yaml"), "root: .\n");
   execFileSync("git", ["init", "-q", "-b", "main"], { cwd: d, env });
+  currentForm(d);
   for (const [state, stem, title, extra] of [
     ["open", FIX, "Fix redirect", ""],
     ["resolved", SETUP, "Setup", "resolved: 2026-11-16T10:00:00Z\nresolution: done\n"],

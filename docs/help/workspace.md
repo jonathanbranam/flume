@@ -46,6 +46,7 @@ In `todo-work/todo-flume/flume/` (or `todo-api/flume/`):
 - `projects/<project>/`: the same kinds of files for one project.
 - `agents/<agent>/handover.md`: an agent's handover note.
 - `roadmap.md`: the roadmap, edited by hand.
+- `migrations.yaml`: the form these files are in (see "After an update"). Flume writes it.
 
 Who writes what:
 
@@ -54,6 +55,26 @@ Who writes what:
   `flume workflow install`.
 - **You write and commit**: the text in `workspace/` and `projects/`, roles, guides, templates and
   `roadmap.md`. Flume does not commit them for you. Run `flume check` after changing them.
+
+## After an update
+
+A new flume may keep its files in a new form. `flume serve` brings yours to it when it starts: it
+runs each missing migration once, as one commit, and adds it to `migrations.yaml`. Until then every
+other command says to restart `flume serve`. Before you start it after an update:
+
+1. Stop every `flume serve` on the tasks repo, from each workspace that uses it.
+2. Commit open changes in the flume root and `flume.yaml`. It refuses to start otherwise, and names
+   the files.
+3. Be on the main branch. The migration is a commit on the branch that is checked out: merge it into
+   the other branches before you use flume on them. A task that an older branch brings in later may
+   be in the old form: `flume check` names it, and you correct it by hand.
+
+If a migration fails or is interrupted, nothing is committed and `flume serve` prints the one command
+that puts the files back. It deletes nothing.
+
+To undo a migration, stop `flume serve` and run `git revert` on its commit (the newest first), then use
+the older flume: the newer one migrates again. This works only while it is the latest commit on the
+flume root; the first task change after it ends that.
 
 ## Finding your project
 
@@ -67,7 +88,8 @@ Who writes what:
 ## Getting a workspace back
 
 - `flume clone <git-url> [workspace]` clones the tasks repo, runs `init`, and clones each project
-  its `flume.yaml` lists. Use it on a new machine.
+  its `flume.yaml` lists. Use it on a new machine. If the files are in an older form it stops before
+  the projects: run `flume serve`, then `flume project clone`.
 - `flume project clone [names...]` clones the listed projects that are not here yet.
 
 ## Words used in these guides

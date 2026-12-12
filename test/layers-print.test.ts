@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { register } from "./layout-fixture.ts";
+import { currentForm, register } from "./layout-fixture.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
 const env = { ...process.env, FLUME_URL: "" };
@@ -19,6 +19,7 @@ function repo(files: Record<string, string>): string {
   mkdirSync(join(d, ".flume"));
   writeFileSync(join(d, ".flume", "config.yaml"), "root: .\n");
   execFileSync("git", ["init", "-q", "-b", "main"], { cwd: d, env });
+  currentForm(d);
   for (const [rel, text] of Object.entries(files)) {
     const f = join(d, "flume", rel);
     mkdirSync(join(f, ".."), { recursive: true });

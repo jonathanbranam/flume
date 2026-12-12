@@ -64,6 +64,7 @@ import {
   writeHandover,
   writePart,
 } from "../core/index.ts";
+import { requireCurrentForm } from "../migrations/format.ts";
 import { createContext } from "./context.ts";
 import { commitPaths, inRepo } from "./git.ts";
 import { agentsManaged, agentsMax } from "./record.ts";
@@ -451,7 +452,20 @@ export function startDaemon(opts: {
     return [200, { changed: true, note }];
   };
 
+  /**
+   * Requests that neither read nor write the task files are answered in every form (fl-n7wu). For
+   * the others each request asks, as a branch switch can change the files under a running daemon.
+   */
+  const ANY_FORM = /^\/api\/(status|stop|environment|agents\/[^/]+\/context)\/?$/;
+
   const handle = (method: string, url: URL, body: Json, by: string): [number, unknown] => {
+    if (!ANY_FORM.test(url.pathname)) {
+      try {
+        requireCurrentForm(root, { daemon: true });
+      } catch (e) {
+        throw new HttpError(409, (e as Error).message);
+      }
+    }
     const log = (e: TaskEntry, action: string, data: HistoryData = {}) =>
       appendHistory(root, e.path, by, action, data);
     const parts = url.pathname.split("/").filter(Boolean);

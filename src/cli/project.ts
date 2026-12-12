@@ -11,6 +11,7 @@ import {
   NO_WORKSPACE,
   originUrl,
 } from "../daemon/index.ts";
+import { requireCurrentForm } from "../migrations/format.ts";
 import { init } from "./init.ts";
 import { act, Usage } from "./program.ts";
 import { taskRootOf } from "./root.ts";
@@ -25,6 +26,11 @@ export function locate(cwd: string): { ws: string; taskRoot: string } | string {
   if (!ws) return NO_WORKSPACE;
   const taskRoot = taskRootOf(ws);
   if (!taskRoot || !inRepo(taskRoot)) return "no task root: run flume init --root PATH";
+  try {
+    requireCurrentForm(taskRoot);
+  } catch (e) {
+    return (e as Error).message;
+  }
   return { ws, taskRoot };
 }
 
@@ -233,6 +239,13 @@ export function cloneCmd(cwd: string, url: string, workspace: string | undefined
   out(`cloned the tasks repository into ${dest}`);
   const code = init(ws, { root: dest });
   if (code !== 0) return code;
+  try {
+    requireCurrentForm(dest);
+  } catch (e) {
+    err(`flume: no project cloned: ${(e as Error).message}`);
+    err(`next: run flume serve in ${ws}, then flume project clone`);
+    return 1;
+  }
   const c2 = cloneProjects(ws, [], false);
   out("next: run flume serve in this folder");
   return c2;

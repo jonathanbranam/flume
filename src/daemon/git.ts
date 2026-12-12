@@ -1,8 +1,32 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 
-function git(cwd: string, args: string[]): string {
-  return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+/** Run git in `cwd`; `input` is its standard input. Returns its output, of any size; throws when it fails. */
+export function git(cwd: string, args: string[], input?: string): string {
+  return execFileSync("git", args, {
+    cwd,
+    encoding: "utf8",
+    stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
+    input,
+    maxBuffer: Number.POSITIVE_INFINITY,
+  });
+}
+
+/** What git said when it failed (its standard error), else the error's message. */
+export const gitError = (e: unknown): string => {
+  const x = e as { stderr?: string; message: string };
+  return (x.stderr || x.message).trim();
+};
+
+/** Why git has nobody to commit as in `dir`, in git's words; undefined when it has. */
+export function noIdentity(dir: string): string | undefined {
+  try {
+    git(dir, ["var", "GIT_AUTHOR_IDENT"]);
+    git(dir, ["var", "GIT_COMMITTER_IDENT"]);
+    return undefined;
+  } catch (e) {
+    return gitError(e);
+  }
 }
 
 export interface Project {
@@ -42,7 +66,8 @@ export function commitPaths(dir: string, paths: string[], message: string): void
 
 /** Does `path` (relative to `dir`) have uncommitted changes or untracked files? */
 export function hasChanges(dir: string, path: string): boolean {
-  return git(dir, ["status", "--porcelain", "--", path]).trim() !== "";
+  // --untracked-files: the git configuration may hide them.
+  return git(dir, ["status", "--porcelain", "--untracked-files=all", "--", path]).trim() !== "";
 }
 
 /** `git clone [--branch B] URL DEST`; returns undefined on success, else git's error text. Never pushes. */
@@ -52,8 +77,7 @@ export function cloneRepo(url: string, dest: string, branch?: string): string | 
     execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
     return undefined;
   } catch (e) {
-    const x = e as { stderr?: string; message: string };
-    return (x.stderr || x.message).trim();
+    return gitError(e);
   }
 }
 

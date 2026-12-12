@@ -12,6 +12,7 @@ import {
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { currentForm } from "./layout-fixture.ts";
 import { serveAddress } from "./serve-ready.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
@@ -263,6 +264,7 @@ describe("handover notes", () => {
     const repo = temp("flume-ho-check-");
     mkdirSync(join(repo, ".flume"));
     writeFileSync(join(repo, ".flume", "config.yaml"), "root: .\n");
+    currentForm(repo);
     mkdirSync(join(repo, "flume", "tasks"), { recursive: true });
     const put = (name: string, text: string) => {
       mkdirSync(join(repo, "flume", "agents", name), { recursive: true });

@@ -101,7 +101,7 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
     stop(repo);
   });
 
-  it("s-9f51 an older task with an assignee and no owner reads as owned by it", async () => {
+  it("s-a7b8 flume check reports a task in an older form, which has no owner", async () => {
     const { repo } = await project();
     const id = owned(repo, "scout");
     const yaml = join(repo, show(repo, id).path, "task.yaml");
@@ -112,13 +112,11 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
         .filter((l) => !l.startsWith("owner:"))
         .join("\n"),
     );
-    const t = show(repo, id);
-    expect([t.owner, t.asked_for]).toEqual(["scout", ""]);
-    expect(flume(repo, ["task", "ask", id, "human", "--for", "decision"], as("scout")).status).toBe(
-      0,
-    );
-    const u = show(repo, id);
-    expect([u.owner, u.assignee, u.asked_for]).toEqual(["scout", "human", "decision"]);
+    const r = flume(repo, ["check"]);
+    expect(r.status).toBe(1);
+    expect(r.stdout.trim().split("\n")).toHaveLength(1);
+    expect(r.stdout).toContain("has an assignee but no owner");
+    expect(show(repo, id).owner).toBe("");
     stop(repo);
   });
 

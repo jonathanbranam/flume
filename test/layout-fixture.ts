@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parseDocument } from "yaml";
+import { startText } from "../src/migrations/format.ts";
 
 export const bin = new URL("../bin/flume.js", import.meta.url).pathname;
 
@@ -54,6 +55,16 @@ export function write(root: string, files: Record<string, string>): void {
 export const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
+/** The record of a tasks repo in the current form (fl-n7wu), committed when `root` is a repository. */
+export function currentForm(root: string, dir = "flume"): void {
+  const record = join(dir, "migrations.yaml");
+  write(root, { [record]: startText() });
+  if (!existsSync(join(root, ".git"))) return;
+  const who = ["-c", "user.email=t@example.com", "-c", "user.name=t"];
+  git(root, "add", record);
+  git(root, ...who, "commit", "-qm", "record", "--", record);
+}
+
 /** A git repository with one commit holding the files. */
 export function repo(d: string, files: Record<string, string>): void {
   write(d, { ".keep": "", ...files });
@@ -78,6 +89,7 @@ export function documentedWorkspace(
   write(ws, { ".flume/config.yaml": "root: raft-flume\n", "notes/.keep": "" });
   repo(join(ws, "raft-flume"), {
     "flume.yaml": "dir: flume\nprojects:\n  proj: {}\n",
+    "flume/migrations.yaml": startText(),
     ...Object.fromEntries(Object.entries(flumeFiles).map(([k, v]) => [`flume/${k}`, v])),
   });
   repo(join(ws, "proj"), { "src/.keep": "" });

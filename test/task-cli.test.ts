@@ -14,7 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { register } from "./layout-fixture.ts";
+import { currentForm, register } from "./layout-fixture.ts";
 import { serveAddress } from "./serve-ready.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
@@ -600,6 +600,7 @@ describe("flume task new with a link to no task", () => {
 describe("flume check as JSON", () => {
   it("s-938a check as JSON with no problems", () => {
     const repo = tempRepo();
+    currentForm(repo);
     mkdirSync(join(repo, ".flume"));
     mkdirSync(join(repo, "flume/tasks"), { recursive: true });
     const r = flume(repo, ["check", "--json"]);
@@ -610,6 +611,7 @@ describe("flume check as JSON", () => {
 
   it("s-2e9d check as JSON with a problem", () => {
     const repo = tempRepo();
+    currentForm(repo);
     mkdirSync(join(repo, ".flume"));
     mkdirSync(join(repo, "flume/tasks/hello-aaaa"), { recursive: true });
     // The folder name ends in aaaa but the id in its task.yaml is bbbb.

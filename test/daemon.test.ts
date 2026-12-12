@@ -16,6 +16,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { SHIPPED_DIR } from "../src/core/documents.ts";
 import { type Daemon, startDaemon } from "../src/daemon/index.ts";
+import { currentForm } from "./layout-fixture.ts";
 import { serveAddress, serveLines } from "./serve-ready.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
@@ -41,6 +42,7 @@ function tempRepo(): string {
   writeFileSync(join(d, "README.md"), "x\n");
   git(d, "add", "-A");
   git(d, "commit", "-qm", "init");
+  currentForm(d);
   return d;
 }
 afterAll(() => {
@@ -729,6 +731,7 @@ describe("flume serve, status and stop", () => {
   it("serve --root uses a separate task repository", async () => {
     const repo = tempRepo();
     const tasks = tempRepo();
+    const before = git(repo, "rev-parse", "HEAD");
     const { url } = await serve(repo, "--root", tasks);
     const r = await fetch(`${url}/api/tasks`, {
       method: "POST",
@@ -736,7 +739,7 @@ describe("flume serve, status and stop", () => {
     });
     expect(r.status).toBe(201);
     expect(git(tasks, "log", "--oneline")).toContain("task ");
-    expect(git(repo, "log", "--oneline").split("\n")).toHaveLength(1);
+    expect(git(repo, "rev-parse", "HEAD")).toBe(before);
     flume(repo, "serve", "stop");
   });
 

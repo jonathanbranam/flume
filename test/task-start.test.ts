@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { stringify } from "yaml";
 import { type Daemon, startDaemon } from "../src/daemon/index.ts";
+import { currentForm } from "./layout-fixture.ts";
 
 // fl-jde4: agent start --task assigns the task once the agent has started, after the assign rules
 // are checked. A fake tmux, a temporary HOME and an in-process daemon: nothing of the human's.
@@ -63,6 +64,7 @@ beforeEach(async () => {
   writeFileSync(join(ws, "README.md"), "x\n");
   git("add", "-A");
   git("commit", "-qm", "init");
+  currentForm(ws);
   d = await startDaemon({ root: ws, workspace: ws });
 });
 afterEach(async () => {

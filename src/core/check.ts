@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { askedForOf, ownerOf } from "./assignee.ts";
 import { checkDocuments, movedSections, projectNames } from "./documents.ts";
 import { checkGuides } from "./guides.ts";
 import { checkHandovers } from "./handover.ts";
@@ -100,6 +101,14 @@ export function checkProject(root: string, { headings = true } = {}): Problem[] 
       !(KINDS as readonly string[]).includes(f.kind)
     ) {
       add(e, `kind ${f.kind} is not one of ${KINDS.join(", ")}`);
+    }
+    if (
+      typeof f.assignee === "string" &&
+      f.assignee !== "" &&
+      ownerOf(f) === "" &&
+      askedForOf(f) === ""
+    ) {
+      add(e, `has an assignee but no owner (an older form): add owner: ${f.assignee}`);
     }
     if (f.resolution !== undefined) {
       if (e.state === "open") add(e, "has a resolution field but is in tasks (open)");

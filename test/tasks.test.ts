@@ -28,6 +28,7 @@ import {
   serializeTaskYaml,
   slugify,
 } from "../src/core/index.ts";
+import { currentForm } from "./layout-fixture.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
 let root: string;
@@ -35,6 +36,7 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "flume-tasks-"));
   mkdirSync(join(root, ".flume"));
   writeFileSync(join(root, ".flume", "config.yaml"), "root: .\n");
+  currentForm(root);
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
@@ -193,7 +195,7 @@ describe("task files", () => {
     const e = createTask(root, { title: "Top", kind: "chore" });
     expect(e.path).toBe(`tasks/${e.stem}`);
     expect(existsSync(join(root, "tasks", e.stem, "task.yaml"))).toBe(true);
-    expect(existsSync(join(root, "flume"))).toBe(false);
+    expect(existsSync(join(root, "flume", "tasks"))).toBe(false);
   });
 
   it("s-ed18 a task with a project", () => {

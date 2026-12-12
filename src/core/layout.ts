@@ -16,8 +16,12 @@ export const validDir = (dir: string): boolean => DIR_RE.test(dir) && !dir.endsW
  */
 export function readDir(root: string): string {
   const file = join(root, FLUME_YAML);
-  if (!existsSync(file)) return DEFAULT_DIR;
-  const doc = parseDocument(readFileSync(file, "utf8"), { schema: "failsafe" });
+  return existsSync(file) ? parseDir(readFileSync(file, "utf8")) : DEFAULT_DIR;
+}
+
+/** The `dir` that the text of a flume.yaml gives. */
+export function parseDir(text: string): string {
+  const doc = parseDocument(text, { schema: "failsafe" });
   const cfg = doc.errors.length > 0 ? null : doc.toJS();
   if (!cfg || typeof cfg !== "object" || Array.isArray(cfg)) {
     throw new Error(`${FLUME_YAML} is not a set of fields`);

@@ -4,7 +4,7 @@ A task is a folder holding task.yaml (its fields), body.md (the ask), comments.m
 
 In this spec the flume root is the folder named by the dir key of flume.yaml at the top of the tasks repository (flume, or . for the repository top itself); flume uses flume when there is no flume.yaml. Where a command finds the flume root and the workspace from any folder (the sibling project repo, the workspace folder or a subfolder of either) is the requirement "The flume root is found the same way from any folder" (r-6728) and "Every command finds the same workspace" (r-dd10) in the cli spec. The tasks repository root is called the project root below.
 
-Assumptions (recorded on fl-47b8 and fl-3pfa): the unit is a task; task folders are tasks (open) and archive/tasks (resolved) in the flume root; tasks of all projects share them; every file with fields is flat YAML; there is no migration, and the old layout (one Markdown file per task with front matter) is not read; slugs are cut to 50 characters; IDs have no project prefix (YAGNI); kinds are feature, bug, chore, docs, research and epic; the task format has no steps or workflow fields yet.
+Assumptions (recorded on fl-47b8 and fl-3pfa): the unit is a task; task folders are tasks (open) and archive/tasks (resolved) in the flume root; tasks of all projects share them; every file with fields is flat YAML; a change of the format ships with a migration (see the migrations spec), and the layout before migrations (one Markdown file per task with front matter) is not read; slugs are cut to 50 characters; IDs have no project prefix (YAGNI); kinds are feature, bug, chore, docs, research and epic; the task format has no steps or workflow fields yet.
 
 ## Requirements
 
@@ -203,7 +203,7 @@ flume SHALL NOT check what a wiki link in any file of a task folder names, so su
 - **THEN** it prints no problems and exits with code 0
 
 ### Requirement: Check reports every problem in the task files  {#r-9fcb}
-When flume check runs, it SHALL examine every task folder in tasks and archive/tasks and report each problem as a line holding the folder path and a message, covering: task.yaml or body.md missing or task.yaml not parsable; a required field (id, title, kind, created) missing; an ID not well formed; an ID in task.yaml that differs from the ID in the folder name; two folders with the same ID; a kind not in the list; a resolved or resolution field on an open task; a resolved task with no resolved field or no resolution field; a resolution other than done or dropped; any folder in the old locations tasks/open or tasks/resolved (the message says to move it to tasks or archive/tasks; flume never reads or moves it); a parent, blocked_by or related ID that names no task; and a parent that is not an epic.
+When flume check runs, it SHALL examine every task folder in tasks and archive/tasks and report each problem as a line holding the folder path and a message, covering: task.yaml or body.md missing or task.yaml not parsable; a required field (id, title, kind, created) missing; an ID not well formed; an ID in task.yaml that differs from the ID in the folder name; two folders with the same ID; a kind not in the list; a resolved or resolution field on an open task; a resolved task with no resolved field or no resolution field; a resolution other than done or dropped; any folder in the old locations tasks/open or tasks/resolved (the message says to move it to tasks or archive/tasks; flume never reads or moves it); a parent, blocked_by or related ID that names no task; a parent that is not an epic; and a task with an assignee, no owner and no asked_for (an older form, such as one a merge of an older branch brought in; the message says to add the owner).
 
 #### Scenario: A clean project  {#s-5496}
 *Verification*: **executable**
@@ -240,6 +240,12 @@ When flume check runs, it SHALL examine every task folder in tasks and archive/t
 - **GIVEN** an open task whose task.yaml has resolution done added by hand, a resolved task with no resolution, and a resolved task with resolution maybe
 - **WHEN** flume check runs
 - **THEN** it exits with code 1 and prints one problem for each of the three folders naming the resolution
+
+#### Scenario: A task in an older form  {#s-a7b8}
+*Verification*: **executable**
+- **GIVEN** a tasks repository in the current form and a task whose task.yaml has assignee scout and neither owner nor asked_for
+- **WHEN** flume check and flume task show --json are run
+- **THEN** flume check exits with code 1 and prints one problem for that folder saying it has no owner, and the JSON has an empty owner
 
 #### Scenario: Old layout folder  {#s-7035}
 *Verification*: **executable**

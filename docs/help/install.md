@@ -59,7 +59,9 @@ npm ci --omit=dev
 ```
 
 Then restart the daemon so it runs the new code: `flume serve stop`, then `flume serve` (the human runs
-`serve`). Flume's own text ships inside flume, so an update needs no refresh in your workspace.
+`serve`). Flume's own text ships inside flume, so an update needs no refresh in your workspace. When
+the form of flume's files changed, `flume serve` migrates them as it starts: first stop every `flume
+serve` on the tasks repo and commit open changes (`flume help workspace`, "After an update").
 
 ## Next
 

@@ -45,7 +45,8 @@ one (`flume help layers`).
 
 ## An existing project
 
-Run the same `flume init`. It adds one commit (`flume.yaml`) to the tasks repo and changes nothing
+Run the same `flume init`. It adds one commit (`flume.yaml` and the new
+`migrations.yaml`) to the tasks repo and changes nothing
 else in your projects. If the tasks repo is already on a server, clone the whole workspace from its
 URL:
 

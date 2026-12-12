@@ -331,7 +331,15 @@ describe("flume help guides", () => {
     const r = go("help", "workspace");
     expect(r.status).toBe(0);
     expect(r.stderr).toBe("");
-    for (const text of ["flume.yaml", ".flume", "archive/tasks", "roadmap.md", "best practice"])
+    for (const text of [
+      "flume.yaml",
+      ".flume",
+      "archive/tasks",
+      "roadmap.md",
+      "migrations.yaml",
+      "git revert",
+      "best practice",
+    ])
       expect(r.stdout, text).toContain(text);
   });
   it("s-5327 each short topic fits 150 lines and 8192 bytes", () => {

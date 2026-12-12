@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- Added: `flume serve` migrates the tasks repo's files to a new form, once, as one commit, recorded in `migrations.yaml`; other commands refuse files in another form. Before the first `flume serve` after updating, stop every `flume serve` on the tasks repo, commit open changes and be on the main branch (`flume help workspace`) (fl-n7wu)
+- Added: the first migration, task-owner, writes `owner` into every task that has an assignee and no owner; flume no longer reads such a task as owned by its assignee, and `flume check` reports it (fl-n7wu)
+
 ## 0.27.0 - 2026-12-12
 
 - Added: a task has an owner and an assignee; `flume task ask <id> <name> --for <what> ["details"]` lends it (the owner stays, "waiting on" is the assignee, for input, decision, review, validation or action) and `flume task return <id> "<result>"` gives it back to the owner, with `task list` showing "human, for decision" and an OWNER column, `--json` carrying owner and asked_for, and the agents' text and help teaching both (fl-jde4)

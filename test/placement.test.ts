@@ -19,6 +19,7 @@ import { processStart } from "../src/core/agents.ts";
 import { type Daemon, startDaemon } from "../src/daemon/index.ts";
 import { restartAgent } from "../src/daemon/sessions.ts";
 import { fakeProcess, gone, killAllFakes, killFake } from "./fake-process.ts";
+import { currentForm } from "./layout-fixture.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
 const names = [
@@ -80,6 +81,7 @@ beforeEach(() => {
   mkdirSync(join(dir, "tmux"));
   ws = join(dir, "ws");
   mkdirSync(join(ws, ".flume"), { recursive: true });
+  currentForm(ws);
   writeFileSync(join(dir, "bin", "flume"), '#!/bin/sh\necho "fake flume $*"\n');
   chmodSync(join(dir, "bin", "flume"), 0o755);
   process.env.PATH = `${join(dir, "bin")}:/usr/bin:/bin`;

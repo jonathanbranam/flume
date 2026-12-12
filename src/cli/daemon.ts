@@ -14,6 +14,7 @@ import {
   startDaemon,
   writeRecord,
 } from "../daemon/index.ts";
+import { migrate } from "../migrations/run.ts";
 import { act, Usage } from "./program.ts";
 import { taskRootOf } from "./root.ts";
 import { version } from "./version.ts";
@@ -50,6 +51,12 @@ export async function serve(cwd: string, port: number): Promise<number> {
   }
   try {
     readDir(taskRoot);
+  } catch (e) {
+    err(`flume: ${(e as Error).message}`);
+    return 1;
+  }
+  try {
+    migrate(taskRoot, (line) => err(`flume: ${line}`));
   } catch (e) {
     err(`flume: ${(e as Error).message}`);
     return 1;

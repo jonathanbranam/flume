@@ -4,6 +4,7 @@ import { join, sep } from "node:path";
 import { readEntry } from "../core/agents.ts";
 import { type ProjectEntry, readProjects } from "../core/projects.ts";
 import { findProject, findWorkspace } from "../daemon/index.ts";
+import { requireCurrentForm } from "../migrations/format.ts";
 import { ScopeError, Usage } from "./program.ts";
 import { taskRootOf } from "./root.ts";
 
@@ -46,6 +47,7 @@ export function registeredProjects(cwd: string, root?: string): ProjectEntry[] |
   const taskRoot = ws ? taskRootOf(ws) : root;
   if (taskRoot === undefined || !existsSync(taskRoot)) return undefined;
   try {
+    requireCurrentForm(taskRoot);
     return readProjects(taskRoot);
   } catch (e) {
     throw new ScopeError((e as Error).message);

@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { stringify } from "yaml";
 import { processStart } from "../src/core/agents.ts";
 import { type Daemon, startDaemon } from "../src/daemon/index.ts";
+import { currentForm } from "./layout-fixture.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
 const savedHome = process.env.HOME;
@@ -28,6 +29,7 @@ beforeEach(() => {
   mkdirSync(join(dir, "home"));
   ws = join(dir, "ws");
   mkdirSync(join(ws, ".flume"), { recursive: true });
+  currentForm(ws);
   process.env.HOME = join(dir, "home");
   process.env.CLAUDE_CONFIG_DIR = join(dir, "claude");
 });

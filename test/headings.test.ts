@@ -12,6 +12,7 @@ import {
   retitleTask,
   updateTask,
 } from "../src/core/index.ts";
+import { currentForm } from "./layout-fixture.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
 let root: string;
@@ -19,6 +20,7 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "flume-headings-"));
   mkdirSync(join(root, ".flume"));
   writeFileSync(join(root, ".flume", "config.yaml"), "root: .\n");
+  currentForm(root);
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 

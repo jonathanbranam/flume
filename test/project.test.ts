@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { currentForm } from "./layout-fixture.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
 const env = {
@@ -57,6 +58,7 @@ const yaml = (projects: Record<string, { url?: string; branch?: string }>) =>
 function setup(projects: Record<string, { url?: string; branch?: string }>) {
   const ws = folder();
   const tasks = source("tasks", { "flume.yaml": yaml(projects) });
+  currentForm(tasks);
   return { ws, tasks };
 }
 const count = (repo: string) => git(repo, "rev-list", "--count", "HEAD");
@@ -157,6 +159,7 @@ describe("flume init and projects", () => {
   it("s-2a1f clone makes the whole workspace", () => {
     const backend = source("backend");
     const tasks = source("fluff-flume", { "flume.yaml": yaml({ backend: { url: backend } }) });
+    currentForm(tasks);
     const ws = join(folder(), "new", "fluff");
     const r = flume(folder(), "clone", tasks, ws);
     expect(r.status).toBe(0);
@@ -168,6 +171,7 @@ describe("flume init and projects", () => {
 
   it("s-bc32 clone into the current folder", () => {
     const tasks = source("fluff-flume", { "flume.yaml": "dir: flume\n" });
+    currentForm(tasks);
     const ws = folder();
     const r = flume(ws, "clone", tasks);
     expect(r.status).toBe(0);

@@ -1,4 +1,4 @@
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { Command } from "@commander-js/extra-typings";
 import { flumeHome } from "../core/agents.ts";
@@ -8,13 +8,19 @@ import {
   ensureFlumeDir,
   findProject,
   findWorkspace,
+  gitError,
   hasChanges,
   inRepo,
+  noIdentity,
   readConfigRoot,
   saveConfigRoot,
 } from "../daemon/index.ts";
+import { recordPath, requireCurrentForm, startText } from "../migrations/format.ts";
 import { act, Usage } from "./program.ts";
 import { checkWorkflowName, existingTargets, installWorkflow } from "./workflow.ts";
+
+/** Flume's own names in the flume root: a tasks repo with none of them, and no flume.yaml, is new. */
+const FLUME_NAMES = "tasks archive workspace projects agents roadmap.md migrations.yaml".split(" ");
 
 const err = (s: string) => process.stderr.write(`${s}\n`);
 
@@ -70,12 +76,41 @@ export function init(cwd: string, o: { root?: string; dir?: string; workflow?: s
       return 1;
     }
   }
+  // A new tasks repo starts its record of migrations (fl-n7wu); flume serve migrates any other.
+  const base = join(taskRoot, use);
+  const isNew = !hasYaml && !FLUME_NAMES.some((n) => existsSync(join(base, n)));
+  if (workflow !== undefined && !isNew) {
+    try {
+      requireCurrentForm(taskRoot);
+    } catch (e) {
+      err(`flume: nothing set up: ${(e as Error).message}`);
+      err("run flume init without --workflow, then flume serve, then flume workflow install");
+      return 1;
+    }
+  }
+  const nobody = hasYaml ? undefined : noIdentity(taskRoot);
+  if (nobody !== undefined) {
+    err(`flume: nothing set up: git has no name and email to commit with:\n${nobody}`);
+    return 1;
+  }
   ensureFlumeDir(ws);
   if (root) saveConfigRoot(ws, root);
   if (!hasYaml) {
     writeFileSync(join(taskRoot, FLUME_YAML), `dir: ${use}\n`);
-    if (hasChanges(taskRoot, FLUME_YAML)) {
-      commitPaths(taskRoot, [FLUME_YAML], "flume init: flume.yaml");
+    const wrote = [FLUME_YAML];
+    if (isNew) {
+      mkdirSync(base, { recursive: true });
+      wrote.push(recordPath(taskRoot));
+      writeFileSync(join(taskRoot, recordPath(taskRoot)), startText());
+    }
+    try {
+      const paths = wrote.filter((p) => hasChanges(taskRoot, p));
+      if (paths.length > 0) commitPaths(taskRoot, paths, "flume init: flume.yaml");
+    } catch (e) {
+      // Nothing is left half made, so that running init again starts over.
+      for (const p of wrote) rmSync(join(taskRoot, p), { force: true });
+      err(`flume: the commit failed: ${gitError(e)}`);
+      return 1;
     }
   }
   const installed =

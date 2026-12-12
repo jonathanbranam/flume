@@ -62,7 +62,7 @@ export async function doctor(cwd: string, o: { json: boolean; last: boolean }): 
   if (o.last) {
     let root: string;
     try {
-      root = findRoot(cwd);
+      root = findRoot(cwd, { anyForm: true });
     } catch (e) {
       process.stderr.write(`flume: ${(e as Error).message}\n`);
       return 1;

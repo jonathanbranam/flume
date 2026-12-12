@@ -46,14 +46,9 @@ export function askedForOf(f: Record<string, unknown>): string {
   return typeof f.asked_for === "string" ? f.asked_for : "";
 }
 
-/**
- * Who is responsible for the task: the owner field; an older task with an assignee and no owner
- * reads as owned by its assignee, unless it is lent (then it has no owner).
- */
+/** Who is responsible for the task: the owner field, "" when nobody. */
 export function ownerOf(f: Record<string, unknown>): string {
-  if (typeof f.owner === "string") return f.owner;
-  if (askedForOf(f) !== "") return "";
-  return typeof f.assignee === "string" ? f.assignee : "";
+  return typeof f.owner === "string" ? f.owner : "";
 }
 
 /** The asked-for rule (fl-jde4): trimmed, non-empty, one line, at most 40 characters. Returns the trimmed text. */

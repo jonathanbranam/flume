@@ -3,6 +3,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { startText } from "../src/migrations/format.ts";
 import { bin, documentedWorkspace, git, repo, run, sandbox, write } from "./layout-fixture.ts";
 import { serveAddress } from "./serve-ready.ts";
 
@@ -162,6 +163,7 @@ describe("one workspace lookup (fl-m5j7)", () => {
     write(inner, { ".flume/config.yaml": "root: tasks\n" });
     repo(join(inner, "tasks"), {
       "flume.yaml": "dir: work\nprojects:\n  innerproj: {}\n",
+      "work/migrations.yaml": startText(),
       "work/roadmap.md": "# Now\n\n- [[inner-only-zzzz]]\n",
     });
     expect(flume(inner, "project", "list").stdout).toContain("innerproj");
