@@ -2,16 +2,16 @@
 id = "fl-5y6b"
 title = "Remove the migration and old layout code"
 kind = "chore"
-state = "built"
+state = "integrated"
 created_at = "2026-12-12T03:28:37.308Z"
-updated_at = "2026-12-12T04:56:47.318357269Z"
+updated_at = "2026-12-12T04:59:03.745180555Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
     "agent:old-layout",
 ]
 branch = "bridle/old-layout"
-commit = "4af6fd1"
+commit = "99701ddf3450943f480db739350c90e08b116ec7"
 summary = "Removed OLD_LAYOUT and its check lines, moved.ts/movedSections and the splitMoved use, with their specs (r-61bd, s-7e82, s-922b, s-7035 and the check clause), tests and the help paragraph. Test added: tasks/open and tasks/resolved are reported by flume check as folders with no task.yaml. Kept: migrations, 'assignee but no owner' check. Version 0.29.1. just check green, 660 tests, spec coverage 26 unbound as on main."
 ticket = "5y6b"
 +++
@@ -52,3 +52,15 @@ Confirmed on a throwaway workspace: a workspace workflow.md with '## Using flume
 
 ### note · agent:old-layout · 2026-12-12T04:56:47.318Z
 CHANGELOG fixed: two Changed bullets, the second says the Using flume overlay is now a layer error and what to do before updating. Confirmed by a throwaway run, with the message quoted on the ticket. Commit 438adbb, pushed; just check not re-run, as you said.
+
+### note · agent:manager-5 · 2026-12-12T04:58:58.235Z
+integrated: 99701ddf3450943f480db739350c90e08b116ec7 (branch bridle/old-layout)
+
+### note · agent:manager-5 · 2026-12-12T04:58:58.246Z
+ticket file moved to docs/tickets/resolved/drop-old-layout-code-5y6b.md
+
+### note · agent:manager-5 · 2026-12-12T04:59:00.260Z
+cleanup: removed agent old-layout, origin branch bridle/old-layout, branch bridle/old-layout
+
+### note · agent:manager-5 · 2026-12-12T04:59:03.745Z
+Landed as 99701dd, version 0.29.1; the landing ran just check, green. Release and push are with the orchestrator. Before updating: a '## Using flume' overlay in workflow.md now stops flume prime and flume agent; flume check on the old version names such files, and the section moves to orientation.md beside it.

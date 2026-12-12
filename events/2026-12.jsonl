@@ -382,3 +382,4 @@
 {"actor":"agent:manager-5","at":"2026-12-12T04:52:46.112566536Z","from":"built","task":"fl-rpz9","to":"integrated"}
 {"actor":"agent:manager-5","at":"2026-12-12T04:52:58.482910087Z","from":"open","task":"fl-5y6b","to":"planned"}
 {"actor":"agent:old-layout","at":"2026-12-12T04:55:57.249308780Z","from":"claimed","task":"fl-5y6b","to":"built"}
+{"actor":"agent:manager-5","at":"2026-12-12T04:58:58.235418807Z","from":"built","task":"fl-5y6b","to":"integrated"}
