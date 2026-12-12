@@ -374,3 +374,4 @@
 {"actor":"agent:task-owner","at":"2026-12-12T03:33:20.889040543Z","from":"claimed","task":"fl-jde4","to":"built"}
 {"actor":"external:advisor","at":"2026-12-12T03:33:47.746516495Z","from":"pending","task":"fl-n7wu","to":"open"}
 {"actor":"agent:manager-5","at":"2026-12-12T03:44:45.904518923Z","from":"built","task":"fl-jde4","to":"integrated"}
+{"actor":"agent:manager-5","at":"2026-12-12T03:45:10.242969612Z","from":"open","task":"fl-n7wu","to":"planned"}
