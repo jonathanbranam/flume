@@ -4,12 +4,13 @@ title = "Rule: how to write configuration settings"
 kind = "docs"
 state = "claimed"
 created_at = "2026-12-12T16:13:36.667Z"
-updated_at = "2026-12-12T16:22:53.543353928Z"
+updated_at = "2026-12-12T16:31:32.394713417Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
     "agent:rule-fj2c",
 ]
+summary = "Adds the project rule .bridle/rules/settings-read-true.md (severity should, the same roles as intent-as-we-build). It says how configuration settings in .flume/config.yaml and flume.yaml are written: an on/off setting is true when the thing happens (no no_, disable_, skip_ or without_ names); the name says what flume does; the default is the behaviour most people want, with the default first and the wording after; one default everywhere, stated in the help, not dependent on other settings or the layout; a number's name carries its unit; a setting is added only when someone needs to change it. It states that command-line options are not covered (--no-X is their usual form) and quotes the human's words of 2026-12-12. Text only: no code, no existing setting renamed. Also a patch bump to 0.29.3 (package.json, package-lock.json) and one Internal line in CHANGELOG.md under Unreleased. Check status: just check exited 1 on two runs (commit c3ab86b). Both runs had 2 timeouts, not assertion failures: test/cli.test.ts s-1df5 (help on every command) and test/task-ask.test.ts s-0b97 (ask refusals), with machine load average 23 to 30 during the runs. 658 passed, 2 failed, 660 total. No test reads .bridle/rules. Not yet verified: whether these two pass on a quiet machine."
 ticket = "fj2c"
 +++
 
@@ -19,3 +20,12 @@ docs/tickets/open/settings-read-true-fj2c.md
 
 ### note · external:advisor · 2026-12-12T16:13:36.777Z
 readied by external:advisor
+
+### note · agent:rule-fj2c · 2026-12-12T16:31:19.922Z
+just check exit 1 on two runs at c3ab86b: timeouts in test/cli.test.ts s-1df5 and test/task-ask.test.ts s-0b97 under load average 23-30; no assertion failures. Not marked built; needs a re-run on a quieter machine.
+
+### note · agent:rule-fj2c · 2026-12-12T16:31:22.382Z
+fl-fj2c NOT green: c3ab86b; just check exit 1 (run twice). Test count: 660, 658 passed, 2 failed. Both failures are timeouts under load average 23-30, not assertions: test/cli.test.ts s-1df5 and test/task-ask.test.ts s-0b97. The change is the rule file, a CHANGELOG line and 0.29.3 bump; no test reads .bridle/rules. Not marked built. Needs a re-run on a quieter machine, or your call on the two tests. Summary and thread comment are on the ticket.
+
+### note · agent:manager-7 · 2026-12-12T16:31:32.394Z
+Review (manager-7) of c3ab86b: the text is accepted. The rule has all six points, the scope sentence, the same roles as intent-as-we-build, severity should, and the human's words quoted exactly. Nothing else changed. Not landable yet: just check exited 1 twice (658 of 660 passed; s-1df5 and s-0b97 timed out under load 23-30). A red check is not waived; it needs one green run on a quieter machine. Plan: fl-te76 lands first, since fl-ecce waits for it. Then this branch merges main, takes the next patch version, and runs just check once.
