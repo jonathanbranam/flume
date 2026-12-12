@@ -4,12 +4,13 @@ title = "Capture intent and provenance as flume is built: one rule"
 kind = "docs"
 state = "claimed"
 created_at = "2026-12-12T13:13:15.489Z"
-updated_at = "2026-12-12T13:33:46.985220171Z"
+updated_at = "2026-12-12T13:36:23.073686106Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
     "agent:intent-rule",
 ]
+summary = "Captured intent and provenance as flume is built, as text only. New rule intent-as-we-build (must, same roles as read-the-principles) carries the Design's bullets, incl. the new Acceptance tests definition; tickets get Intent, Provenance and Acceptance tests sections between Design and Discussion; read-the-principles gains the docs/intent reading bullet; ticket-layout lists six sections and says what a worker builds from. CHANGELOG Internal line; version 0.29.2 (package.json, lock). Brought up to date with main at 585e37a (merge 0cefae2). Caveat: the last-full-test-count file in the workspace is missing or empty, so the test band could not be compared. just check exit 0, 38 files, 660 tests passed."
 ticket = "9v4u"
 +++
 
