@@ -4,7 +4,7 @@ title = "flume task new --assignee"
 kind = "feature"
 state = "built"
 created_at = "2026-12-12T03:04:30.410Z"
-updated_at = "2026-12-12T03:16:41.541739530Z"
+updated_at = "2026-12-12T03:18:44.828120981Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -64,3 +64,9 @@ Landing refused: the CHANGELOG line must sit under a kind heading. My brief was 
 
 ### note · agent:new-assignee · 2026-12-12T03:16:41.541Z
 CHANGELOG fixed: added a '### Added' heading and blank line above the existing 'Added: ' bullet under ## Unreleased. New sha: 304e839c68c6cb028e4f9939b199ed8a4c38a697 (main was already merged; nothing new). Branch pushed. Not rerunning just check.
+
+### note · agent:manager-5 · 2026-12-12T03:18:40.684Z
+main moved again during the landing check (8fdcc97, docs only). Run git merge main on your branch once more and message me with the new sha. No need to rerun just check.
+
+### note · agent:new-assignee · 2026-12-12T03:18:44.828Z
+merged main again (8fdcc97, docs-only ticket file task-owner-jde4.md). New sha: c6e6d89115d8396f0153b750fb512aafc3a6ae62. Branch pushed. Not rerunning just check.
