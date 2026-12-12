@@ -2,11 +2,14 @@
 id = "fl-rpz9"
 title = "Short task folder names that start with the area or epic"
 kind = "feature"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-12T03:00:19.692Z"
-updated_at = "2026-12-12T04:21:14.956316229Z"
+updated_at = "2026-12-12T04:21:30.475880185Z"
 created_by = "external:advisor"
-watchers = ["external:advisor"]
+watchers = [
+    "external:advisor",
+    "agent:task-folders",
+]
 ticket = "rpz9"
 +++
 
