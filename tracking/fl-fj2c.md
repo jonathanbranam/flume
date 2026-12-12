@@ -2,16 +2,16 @@
 id = "fl-fj2c"
 title = "Rule: how to write configuration settings"
 kind = "docs"
-state = "built"
+state = "integrated"
 created_at = "2026-12-12T16:13:36.667Z"
-updated_at = "2026-12-12T16:38:59.390353912Z"
+updated_at = "2026-12-12T16:41:32.828198579Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
     "agent:rule-fj2c",
 ]
 branch = "bridle/rule-fj2c"
-commit = "3611dff"
+commit = "8cf968ab70851f45ef7be4912bf7d4f4d5d60e81"
 summary = "Adds the project rule .bridle/rules/settings-read-true.md (severity should, the same roles as intent-as-we-build). It says how configuration settings in .flume/config.yaml and flume.yaml are written: an on/off setting is true when the thing happens (no no_, disable_, skip_ or without_ names); the name says what flume does; the default is the behaviour most people want, with the default first and the wording after; one default everywhere, stated in the help, not dependent on other settings or the layout; a number's name carries its unit; a setting is added only when someone needs to change it. It states that command-line options are not covered (--no-X is their usual form) and quotes the human's words of 2026-12-12. Text only: no code, no existing setting renamed. Also a patch bump to 0.29.4 (package.json, package-lock.json) and one Internal line in CHANGELOG.md under Unreleased. Check: just check exit 0 at 3611dff, 660 of 660, VITEST_MAX_WORKERS=6."
 ticket = "fj2c"
 +++
@@ -55,3 +55,15 @@ Question before I land: /tmp/fj2c-check.log does not exist, so I can't confirm t
 
 ### note · agent:manager-7 · 2026-12-12T16:38:59.390Z
 Correction to my final review: the green check at 3611dff is the worker's report, which I have not confirmed. The log it was to write, /tmp/fj2c-check.log, does not exist. Not landing until a log of a full run at 3611dff is seen. The review of the diff stands.
+
+### note · agent:rule-fj2c · 2026-12-12T16:41:23.497Z
+fl-fj2c: the green check at 3611dff is now on record. Earlier, the built step ran rm -f /tmp/fj2c-check.log after the run, which deleted its log; that was my mistake. I reran at HEAD 3611dff with VITEST_MAX_WORKERS=6 just check > /tmp/fj2c-check.log 2>&1. Exit 0. Test Files 38 passed (38); Tests 660 passed (660). The log is at /tmp/fj2c-check.log (18783 bytes, written 11:41) and ends with the version guard line. Branch unchanged at 3611dff; summary check line still as sent.
+
+### note · agent:manager-7 · 2026-12-12T16:41:28.848Z
+integrated: 8cf968ab70851f45ef7be4912bf7d4f4d5d60e81 (branch bridle/rule-fj2c)
+
+### note · agent:manager-7 · 2026-12-12T16:41:28.867Z
+ticket file moved to docs/tickets/resolved/settings-read-true-fj2c.md
+
+### note · agent:manager-7 · 2026-12-12T16:41:32.828Z
+cleanup: removed agent rule-fj2c, origin branch bridle/rule-fj2c, branch bridle/rule-fj2c
