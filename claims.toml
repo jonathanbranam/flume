@@ -1,1 +1,4 @@
-claim = []
+[[claim]]
+task = "fl-ecce"
+claimed_by = "agent:push-ecce"
+claimed_at = "2026-12-12T16:49:27.235306234Z"

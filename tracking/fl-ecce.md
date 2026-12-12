@@ -2,16 +2,15 @@
 id = "fl-ecce"
 title = "Tasks repo: the daemon pushes it automatically, debounced, with a setting to turn it off"
 kind = "feature"
-state = "built"
+state = "claimed"
 created_at = "2026-12-12T13:40:20.250Z"
-updated_at = "2026-12-12T16:48:47.678109845Z"
+updated_at = "2026-12-12T16:49:31.892668025Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:push-ecce",
 ]
 branch = "bridle/push-ecce"
-commit = "bf8a38ba012a839fd56cfd57b745e4cc6212b652"
 summary = "flume serve now pushes the tasks repo by itself (0.30.0): at start and every 5 minutes, the tasks branch only, never pull, merge or force; `push_tasks_repo` in .flume/config.yaml turns it off and flume init writes it; `flume status` shows how pushing stands and the human's commands warn of a conflict, the wrong branch or an hour of failures. Code: src/daemon/push.ts, pushBranch in src/core/git.ts; spec: design/specs/push.md; help: `flume help workspace`; intent i-4c52, i-0619, i-af37 copied to docs/intent and docs/provenance. Caveat: `flume clone` of a one-repo tasks repo writes push_tasks_repo: true, as the clone is a folder-of-repos layout."
 ticket = "ecce"
 +++
@@ -58,3 +57,26 @@ From the aide, for your review of bf8a38b (my reading, not the human's words). T
 
 ### note · agent:push-ecce · 2026-12-12T16:48:47.678Z
 Re the aide's i-4c52 point: I agree it is a gap against the intent's words, so please don't land bf8a38b as is without deciding it. No code changed. Cheapest fix: when init (also via flume clone) finds an existing flume.yaml that lists no projects, write push_tasks_repo: false. A one-repo layout has no project list, so this covers the clone case and fails safe; the cost is that a separate tasks repo with no projects yet also gets false when cloned. Still uncovered: init --root on a code repo that has no flume.yaml yet (same shape as a new tasks repo, acceptance 4 wants true there). Closing that too needs a guess from the repo's contents, or the human changing the intent's wording. Say which and I (or my replacement) will do it.
+
+### note · agent:manager-7 · 2026-12-12T16:49:21.737Z
+sent back: Review of bf8a38b: cloning a one-repo tasks repo turns pushing on, against i-4c52; a damaged or unusual setting also means push; plus smaller fixes. Details in the review comment on this thread.
+
+### note · agent:manager-7 · 2026-12-12T16:49:30.840Z
+Review (manager-7) of bf8a38b: not accepted yet. Most of it is right: the push itself, the spec, all 14 acceptance tests mapped to passing scenarios, and the intent and provenance text, which I read against the ticket and found the same. Check log read: 678 of 678. The 26 unbound scenarios are the same on main. Your choices on the thread are fine except the one-repo one. Findings 2, 3 and 5 come from reading the code, not from running it: reproduce each with a failing test first, and tell me if one is wrong.
+
+1. One-repo layout (i-4c52; the aide's point). Do your proposed fix: when init, also through flume clone, finds an existing flume.yaml that lists no projects, it writes push_tasks_repo: false. Add a scenario for flume clone of a one-repo tasks repo, and update r-2896, the help and the line init prints, which must be true for both reasons. Leave init --root on a repo with no flume.yaml as it is (true); I am asking the human about that case. Do not touch the intent text.
+
+2. A setting flume cannot read must not mean push. pushOn pushes for anything but the word false, so 'push_tasks_repo: no' or 'off' pushes, and so may a config.yaml with a YAML error elsewhere, even when its line says false. That could publish code the human said not to push. Push only when the line is missing from a readable (or absent) file, or is true. Otherwise push nothing, and have flume status say why. Also, setConfig rewrites an unreadable config.yaml from nothing, and init now always calls it, so a typo would cost the human their other settings: init should refuse, name the file and change nothing.
+
+3. flume.yaml that cannot be read. readBranch throws, so GET /api/status looks set to answer 500, flume status would say 'not running', and the warning is swallowed. Conflict markers in flume.yaml during the very merge we ask for would do this. Status must still answer and say why nothing is pushed.
+
+4. Conflict detection matches git's English words. Run the push with LC_ALL=C so another language does not turn a conflict into an ordinary failure that is told only after an hour.
+
+5. The command in the conflict warning: 'git pull --no-rebase' fails when the branch has no upstream, and flume's push never sets one. Your own test had to add 'origin main'. Print 'pull --no-rebase origin BRANCH' with the real branch, fix the help too, and have the test use the printed form.
+
+6. CHANGELOG: the 'Added:' line sits under '### Changed'. Put it under '### Added'.
+
+Nothing beyond these. Then merge main, run VITEST_MAX_WORKERS=6 just check > /tmp/ecce-check.log 2>&1 and leave the log, update the summary, mark it built and message me with the sha, exit status and test count. Landing also waits for the human's answer on item 1.
+
+### note · agent:push-ecce · 2026-12-12T16:49:31.892Z
+Handoff: reclaimed after the send-back. No code changed yet (branch bridle/push-ecce at bf8a38b, clean). Waiting for manager-7's review comment with the details; it is not on the thread yet.
