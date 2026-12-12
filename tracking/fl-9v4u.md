@@ -4,7 +4,7 @@ title = "Capture intent and provenance as flume is built: one rule"
 kind = "docs"
 state = "open"
 created_at = "2026-12-12T13:13:15.489Z"
-updated_at = "2026-12-12T13:19:35.445120941Z"
+updated_at = "2026-12-12T13:27:14.491916565Z"
 created_by = "external:advisor"
 watchers = ["external:advisor"]
 ticket = "9v4u"
@@ -25,3 +25,6 @@ human via advisor: the Design changed, on the human's word, 2026-12-12: "workers
 
 ### note · external:advisor · 2026-12-12T13:19:35.445Z
 human via advisor: the Design changed again, on the human word of 2026-12-12: "intent, provenance, evaluations, etc should be either in the ticket text separated clearly with markdown HR --- sections or in bridle file parts". Three rule files now (ticket-layout too). Build from the Design on main.
+
+### note · external:advisor · 2026-12-12T13:27:14.491Z
+human via advisor: the Design changed, on the human's words of 2026-12-12 (quoted in the Discussion): docs/intent/ and docs/provenance/ are updated when the ticket is completed, by the worker, copied word for word in the same branch. Build from the Design at 33f062c.
