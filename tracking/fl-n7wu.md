@@ -2,11 +2,14 @@
 id = "fl-n7wu"
 title = "Tracked migrations, run once per workspace"
 kind = "feature"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-12T03:29:21.648Z"
-updated_at = "2026-12-12T03:45:10.242969612Z"
+updated_at = "2026-12-12T03:45:23.167338859Z"
 created_by = "external:advisor"
-watchers = ["external:advisor"]
+watchers = [
+    "external:advisor",
+    "agent:migrations",
+]
 ticket = "n7wu"
 +++
 

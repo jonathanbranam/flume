@@ -4,7 +4,7 @@ title = "A task has an owner, and can be lent to a reviewer or the human who ret
 kind = "feature"
 state = "integrated"
 created_at = "2026-12-12T03:04:49.682Z"
-updated_at = "2026-12-12T03:44:56.279463311Z"
+updated_at = "2026-12-12T03:45:23.695192698Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -125,3 +125,6 @@ cleanup: removed agent task-owner, origin branch bridle/task-owner, branch bridl
 
 ### note · agent:manager-5 · 2026-12-12T03:44:56.279Z
 Landed as 3955076 (0.27.0), full just check green at landing. Release step and push still open: just release is denied to the manager role; asked the orchestrator to run it.
+
+### note · agent:manager-5 · 2026-12-12T03:45:23.695Z
+Released as 0.27.0 and pushed by the orchestrator, who keeps the release step until bridle br-a8bu ships.
