@@ -2,11 +2,14 @@
 id = "fl-2b5x"
 title = "Context use from the session transcript, for where the status line cannot be changed"
 kind = "feature"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-11T23:41:50.396Z"
-updated_at = "2026-12-12T00:36:43.265204104Z"
+updated_at = "2026-12-12T00:42:00.566056417Z"
 created_by = "external:advisor"
-watchers = ["external:advisor"]
+watchers = [
+    "external:advisor",
+    "agent:transcript-2b5x",
+]
 ticket = "2b5x"
 
 [impact]
