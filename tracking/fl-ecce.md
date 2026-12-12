@@ -2,11 +2,14 @@
 id = "fl-ecce"
 title = "Tasks repo: the daemon pushes it automatically, debounced, with a setting to turn it off"
 kind = "feature"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-12T13:40:20.250Z"
-updated_at = "2026-12-12T16:31:25.392524554Z"
+updated_at = "2026-12-12T16:36:02.535264720Z"
 created_by = "external:aide"
-watchers = ["external:aide"]
+watchers = [
+    "external:aide",
+    "agent:push-ecce",
+]
 ticket = "ecce"
 +++
 
