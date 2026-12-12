@@ -23,8 +23,6 @@ The flume daemon (`flume serve`) pushes the flume tasks repo (the "flume yard" o
 
 ## Design
 
-DRAFT by the advisor, 2026-12-12, for the human's review.
-
 ### What flume does
 
 - **Every 5 minutes, and once when it starts, the daemon looks whether the tasks repo has commits its remote lacks, and pushes them if so.** All commits of those minutes go in one push. It pushes whatever is committed, the human's own commits included; it never commits anything for the sake of pushing.
@@ -70,7 +68,7 @@ DRAFT by the advisor, 2026-12-12, for the human's review.
 
 ## Intent
 
-Area: workspaces. DRAFT, not yet approved by the human.
+Area: workspaces. Approved by the human, 2026-12-12 (quoted in the Discussion).
 
 Touches: i-7685 (the flume root is a repository the workspace names), i-c81d (the root rebuilds the workspace).
 
@@ -154,3 +152,5 @@ I think the daemon, the Flume serve, should always push that repo, and it could 
 I don't see any reason for the daemon not to push in most cases, because even at work, the daemon should most likely be able to push. There are times when maybe the network's down, or I occasionally have authentication errors, so it needs to be designed intelligently.
 
 Anyway, record this as the ticket, though: I want that in most cases there should be automatic pushing, and I hate to push for every commit. It seems like a waste of network resources and whatnot. There should be at least some sort of 1-minute or 5-minute debounced pushing, I don't know. That's obviously going to bring up the issue of potential conflicts, which we'll have to handle somehow. At a minimum, I think for those conflicts, we should just try to push, and if there are conflicts, then somehow we notify the human."
+
+The human, 2026-12-12 (to the advisor, verbatim), on the three intent items and the design above: "Yes, I approve those intents and the ticket to be worked."
