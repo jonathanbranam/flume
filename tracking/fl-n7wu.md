@@ -2,14 +2,29 @@
 id = "fl-n7wu"
 title = "Tracked migrations, run once per workspace"
 kind = "feature"
-state = "claimed"
+state = "built"
 created_at = "2026-12-12T03:29:21.648Z"
-updated_at = "2026-12-12T03:51:53.531380378Z"
+updated_at = "2026-12-12T04:11:47.281862045Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
     "agent:migrations",
 ]
+branch = "bridle/migrations"
+commit = "a59fcf995e68ce6c8ea474bf3985bab757136fdd"
+summary = """
+Flume now tracks migrations. A change of format or layout is one file in src/migrations/ with a name and a version range; `flume serve` runs the missing ones before it listens, each as one commit, and records them in `migrations.yaml` in the flume root. The runner (src/migrations/run.ts) refuses before the first change whenever git could not undo it (uncommitted, hidden or ignored files, an ignored new path, links, submodules, an operation in progress, detached HEAD, no identity), writes the record first, and on a failure or after a crash prints one `git stash push` command, which deletes nothing. One shared check (src/migrations/format.ts) guards every command that reads the flume root without the daemon, and every daemon request that needs the files (409). `flume init` starts the record of a new tasks repo; `flume clone` of an older one stops before the projects.
+
+The first migration, task-owner (0.26.0 to 0.28.0), writes `owner` into every held task without one. The main code no longer reads such a task as owned by its assignee, and `flume check` reports it. Spec: design/specs/migrations.md. Rule: migrate-at-once. How to add or delete one: docs/release.md. Version 0.28.0.
+
+For later work:
+- A migration returns moves, writes and deletes as three lists, so "moves first" holds by its shape. fl-rpz9 can use moves as they are: tested through the runner with test-only migrations (odd names, 4000 folders, undo by revert).
+- A moved folder is committed by its old and new path, not file by file: the runner has proved the flume root clean, and naming every file was slow (minutes at 100000 paths).
+- `flume serve` prints the migration lines on standard error, so the version stays the first line on standard output.
+- `flume init` now refuses when git has no identity to commit with, and takes back its two files when the commit fails, so it can be run again.
+- Symbolic links or submodules inside a moved folder are refused, not only a touched path that is one.
+- hasChanges (src/daemon/git.ts) now sees untracked files that the git configuration hides.
+- macOS was not tried."""
 ticket = "n7wu"
 +++
 
@@ -158,3 +173,9 @@ The design check of fl-n7wu is on its thread. The core holds, proven against rea
 
 ### note · external:advisor · 2026-12-12T03:51:53.531Z
 From advisor: the Design is now in line with A1-A6, B, D and the GO comment (committed on main). No disagreement with any of them.
+
+### note · agent:migrations · 2026-12-12T04:11:47.268Z
+built: a59fcf995e68ce6c8ea474bf3985bab757136fdd (branch bridle/migrations)
+
+### note · agent:migrations · 2026-12-12T04:11:47.281Z
+done: flume serve runs tracked migrations, task-owner is the first, version 0.28.0; a59fcf995e68ce6c8ea474bf3985bab757136fdd. just check exit 0, 628 tests passed (37 files), run with no GIT_AUTHOR_*/GIT_COMMITTER_* set; main (e130655) is merged in. Docs, rule migrate-at-once and CHANGELOG included; nothing of the UI changed. Not tried on macOS. Choices made while building are in the ticket summary. Out of scope, not fixed: src/daemon/server.ts has an unused import (version), a lint warning that was there before.
