@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { readEntry } from "./agents.ts";
+import { checkAssigneeName, holdTask, refuseOtherProject } from "./assignee.ts";
 import { checkProject } from "./check.ts";
 import {
   COMMENTS_MD,
@@ -111,24 +111,10 @@ export function assigneeOf(e: TaskEntry): string {
   return typeof a === "string" ? a : "";
 }
 
-/**
- * fl-k52d: an agent with a registered entry takes only its own project's tasks (and workspace
- * tasks); an agent with no project takes only workspace tasks. An actor with no entry (an unnamed
- * Claude Code agent) has no registered project, so it is not checked. No override.
- */
-function refuseOtherProject(e: TaskEntry, actor: string): void {
-  const entry = readEntry(actor);
-  if (!entry) return;
+/** The task's project, or "" when it has none. */
+function projectOf(e: TaskEntry): string {
   const f = fields(parseOrThrow(e));
-  const taskProject = typeof f.project === "string" ? f.project : "";
-  if (taskProject === "") return;
-  const mine = entry.project ?? "";
-  if (taskProject === mine) return;
-  throw new Error(
-    `task ${e.nameId} is in project ${taskProject}, but agent ${actor} is ${
-      mine === "" ? "not in a project" : `in project ${mine}`
-    }: an agent works only its own project's tasks. Start an agent in ${taskProject} (flume agent --project ${taskProject})`,
-  );
+  return typeof f.project === "string" ? f.project : "";
 }
 
 /**
@@ -144,18 +130,15 @@ export function assignTask(
   actor: string | undefined,
   force: boolean,
 ): { entry: TaskEntry; changed: boolean } {
-  if (typeof assignee !== "string" || assignee.trim() === "" || /\s/.test(assignee))
-    throw new Error("the assignee must be an agent name or human");
+  checkAssigneeName(assignee);
   const e = load(root, ref);
-  if (actor !== undefined && assignee === actor) refuseOtherProject(e, actor);
+  if (actor !== undefined && assignee === actor)
+    refuseOtherProject(projectOf(e), `task ${e.nameId}`, actor);
   const holder = assigneeOf(e);
   if (holder === assignee) return { entry: e, changed: false };
   if (actor !== undefined && holder !== "" && holder !== actor && !force)
     throw new Error(`task ${e.nameId} is held by ${holder}; use --force to take it over`);
-  const entry = editYaml(root, ref, (file) => {
-    setField(file, "assignee", assignee);
-    if (assignee !== "human") setField(file, "agent", assignee);
-  });
+  const entry = editYaml(root, ref, (file) => holdTask(file, assignee));
   return { entry, changed: true };
 }
 

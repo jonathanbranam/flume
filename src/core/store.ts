@@ -9,6 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { checkAssigneeName, holdTask, refuseOtherProject } from "./assignee.ts";
 import { checkProject } from "./check.ts";
 import { retitled, withTitle } from "./headings.ts";
 import { isValidId, mintId } from "./ids.ts";
@@ -104,6 +105,10 @@ export interface NewTask {
   project?: string;
   blockedBy?: string[];
   related?: string[];
+  /** Hold the task from the start (an agent name or human); the actor check is as for assign. */
+  assignee?: string;
+  /** The agent running the command, when it is one. */
+  actor?: string;
   /** Defaults to the current time. */
   now?: Date;
 }
@@ -130,6 +135,11 @@ export function createTask(root: string, t: NewTask): TaskEntry {
     if (kind !== "epic") throw new Error(`parent ${t.parent} is not an epic`);
     if (t.kind === "epic") throw new Error("an epic has no parent");
   }
+  if (t.assignee !== undefined) {
+    checkAssigneeName(t.assignee);
+    if (t.actor !== undefined && t.assignee === t.actor)
+      refuseOtherProject(t.project ?? "", "the new task", t.actor);
+  }
   const id = mintId(new Set(entries.map((e) => e.nameId)));
   const file = newTaskFile();
   setField(file, "id", id);
@@ -137,6 +147,7 @@ export function createTask(root: string, t: NewTask): TaskEntry {
   setField(file, "kind", t.kind);
   setField(file, "created", (t.now ?? new Date()).toISOString().slice(0, 10));
   if (t.project) setField(file, "project", t.project);
+  if (t.assignee !== undefined) holdTask(file, t.assignee);
   if (t.parent !== undefined) setField(file, "parent", bare(entries, t.parent));
   if (t.blockedBy?.length)
     setField(

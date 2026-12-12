@@ -559,7 +559,7 @@ When flume serve stop is run, it SHALL ask the daemon to exit, wait until it has
 - **THEN** stop exits with code 0 and status prints not running with exit code 1
 
 ### Requirement: Task new creates a task  {#r-9812}
-When flume task new is run with a title, flume SHALL create the task and print its ID alone on one line (no path in the tasks repository); options are -k or --kind (default feature), --project NAME (default: the current project, see the requirement on it), --workspace, --parent ID, --blocked-by IDS and --related IDS (comma separated lists), and the body as --body TEXT or --body-file PATH (a dash means standard input).
+When flume task new is run with a title, flume SHALL create the task and print its ID alone on one line (no path in the tasks repository); options are -k or --kind (default feature), --project NAME (default: the current project, see the requirement on it), --workspace, --parent ID, --blocked-by IDS and --related IDS (comma separated lists), --assignee NAME (see the requirement after this one), and the body as --body TEXT or --body-file PATH (a dash means standard input).
 
 #### Scenario: New with a body from standard input  {#s-f616}
 *Verification*: **executable**
@@ -584,6 +584,39 @@ When flume task new is run with a title, flume SHALL create the task and print i
 - **GIVEN** open tasks k7tm and q3rp
 - **WHEN** flume task new "Follow up" --blocked-by k7tm --related q3rp --body "Details here" is run
 - **THEN** the new task's task.yaml has blocked_by holding k7tm and related holding q3rp, and its body.md is the title as an H1 heading, a blank line and Details here
+
+### Requirement: Task new can hold the task from the start  {#r-ab5e}
+When flume task new is run with --assignee NAME, flume SHALL create the task held by NAME exactly as flume task assign would leave it: assignee NAME, and agent NAME too unless NAME is human. The name SHALL be non-empty with no whitespace, and an agent ($AGENT_NAME) SHALL be refused, as for assign, when it names itself on a task of another project. A name that is refused SHALL exit with code 1, print the reason on standard error and create nothing: no folder, no history line and no commit. A creation that holds the task SHALL be one commit whose history reads a create line and then an assign line with field assignee and from empty. Without --assignee the task SHALL have no assignee and no agent, and nothing else changes.
+
+#### Scenario: An agent name holds the new task  {#s-bc83}
+*Verification*: **executable**
+- **GIVEN** a daemon running for a project and AGENT_NAME set to scout
+- **WHEN** flume task new "Import" --assignee scout is run, then flume task show and flume task list are run for it
+- **THEN** the task's assignee and agent are scout, both commands show scout, the git history gained exactly one commit, and history.jsonl holds a create line followed by an assign line with field assignee, from empty and to scout
+
+#### Scenario: The human holds the new task  {#s-cf6d}
+*Verification*: **executable**
+- **GIVEN** a daemon running for a project and AGENT_NAME not set
+- **WHEN** flume task new "Review" --assignee human is run
+- **THEN** the task's assignee is human and its task.yaml has no agent field
+
+#### Scenario: An invalid name creates nothing  {#s-2b36}
+*Verification*: **executable**
+- **GIVEN** a daemon running for a project and the git history of the project's tasks repository
+- **WHEN** flume task new "Two words" --assignee "two words" is run
+- **THEN** the exit code is 1, standard error says the assignee must be an agent name or human, and no task folder or commit is added
+
+#### Scenario: An agent cannot hold another project's new task  {#s-3bd8}
+*Verification*: **executable**
+- **GIVEN** a daemon running for a project, an agent scout registered in project api, and AGENT_NAME set to scout
+- **WHEN** flume task new "Web work" --project web --assignee scout is run
+- **THEN** the exit code is 1, standard error names web and api, and no task folder or commit is added
+
+#### Scenario: New without an assignee  {#s-57a7}
+*Verification*: **executable**
+- **GIVEN** a daemon running for a project
+- **WHEN** flume task new "Plain" is run, then flume task show for it
+- **THEN** the task has no assignee and no agent, its history holds one create line, and the git history gained one commit
 
 ### Requirement: Task new gives scripts the name a link uses  {#r-899e}
 When flume task new is run with --json, flume SHALL print one JSON object on standard output holding at least id (the task's ID), name (the task's file name, which a wiki link uses) and path (the task folder).

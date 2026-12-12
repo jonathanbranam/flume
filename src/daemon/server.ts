@@ -517,7 +517,18 @@ export function startDaemon(opts: {
     if (parts.length === 2) {
       allow("GET", "POST");
       if (method === "POST") {
-        const { title, kind, parent, project, body: text, blocked_by, related, ...rest } = body;
+        const {
+          title,
+          kind,
+          parent,
+          project,
+          body: text,
+          blocked_by,
+          related,
+          assignee: assignTo,
+          actor,
+          ...rest
+        } = body;
         const unknown = Object.keys(rest);
         if (unknown.length) throw new HttpError(400, `unknown field ${unknown[0]}`);
         if (typeof title !== "string" || title.trim() === "")
@@ -536,6 +547,10 @@ export function startDaemon(opts: {
         ] as const)
           if (v !== undefined && (!Array.isArray(v) || v.some((x) => typeof x !== "string")))
             throw new HttpError(400, `${k} must be a list of task IDs`);
+        if (assignTo !== undefined && typeof assignTo !== "string")
+          throw new HttpError(400, "assignee must be a string");
+        if (actor !== undefined && typeof actor !== "string")
+          throw new HttpError(400, "actor must be a string");
         const e = bad(() =>
           createTask(root, {
             title,
@@ -545,9 +560,14 @@ export function startDaemon(opts: {
             body: text as string | undefined,
             blockedBy: blocked_by as string[] | undefined,
             related: related as string[] | undefined,
+            assignee: assignTo as string | undefined,
+            actor: actor as string | undefined,
           }),
         );
         log(e, "create", { title, kind: taskObject(e).kind });
+        // Held from the start: the history reads as create, then assign from nobody.
+        if (assignTo !== undefined)
+          log(e, "assign", { field: "assignee", from: "", to: assignTo as string });
         commit(e.nameId, `create ${title}`, [e.path]);
         return [201, view(e)];
       }

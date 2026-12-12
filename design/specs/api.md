@@ -46,7 +46,7 @@ When GET /api/status is requested, the daemon SHALL answer 200 with the fields v
 - **THEN** the status is 200 and the body has a non-empty version and commit and the project root as root
 
 ### Requirement: Create a task  {#r-4b3f}
-When POST /api/tasks is requested with title (required), kind (default feature), project (optional name), parent (optional), blocked_by (optional list of task IDs), related (optional list of task IDs) and body (optional), the daemon SHALL create the task per the task-files spec, with the links in the same task.yaml, and answer 201 with the task object; for an invalid request, including a blocked_by or related entry that names no task, it SHALL answer 400 and write and commit nothing.
+When POST /api/tasks is requested with title (required), kind (default feature), project (optional name), parent (optional), blocked_by (optional list of task IDs), related (optional list of task IDs), body (optional), assignee (optional name, which holds the task from the start as POST /api/tasks/{id}/assign leaves it) and actor (optional, the agent making the request), the daemon SHALL create the task per the task-files spec, with the links in the same task.yaml, and answer 201 with the task object; an assignee SHALL follow the same name rule and, when actor equals the assignee, the same project rule as assign (the workflow spec, r-ee06). For an invalid request, including a blocked_by or related entry that names no task, or an assignee refused by those rules, it SHALL answer 400 and write and commit nothing. A create with an assignee SHALL append a create line and then an assign line to the task's history, in one commit.
 
 #### Scenario: Create  {#s-301e}
 *Verification*: **executable**
@@ -65,6 +65,18 @@ When POST /api/tasks is requested with title (required), kind (default feature),
 - **GIVEN** a running daemon
 - **WHEN** POST /api/tasks is requested with title X and kind idea
 - **THEN** the status is 400 and no task folder is written
+
+#### Scenario: Create held by a name  {#s-ad8d2}
+*Verification*: **executable**
+- **GIVEN** a running daemon with its git history counted
+- **WHEN** POST /api/tasks is requested with title Import and assignee scout
+- **THEN** the status is 201, the body has assignee scout and agent scout, the history of the task holds a create line and then an assign line with field assignee, from empty and to scout, and the git history gained exactly one commit
+
+#### Scenario: Create with a bad assignee  {#s-cce9}
+*Verification*: **executable**
+- **GIVEN** a running daemon with its git history counted
+- **WHEN** POST /api/tasks is requested with title Import and assignee two words, then with title Import and assignee 7
+- **THEN** both requests answer 400, no task folder is written and the git history gained no commit
 
 ### Requirement: Read a task  {#r-0645}
 When GET /api/tasks/{id} is requested, the daemon SHALL answer 200 with the task object, finding it in tasks or archive/tasks, and 404 when no task has that ID.

@@ -64,6 +64,8 @@ from anywhere, and `--project <p>` one project's.
   NAME, or for yourself when NAME is left out. Yourself is `$AGENT_NAME`; an agent with no name is
   `agent-` and the first 8 characters of its session ID; the human is `human`.
 - `flume task assign <id> human` hands a task back to the human.
+- `flume task new "<title>" --assignee NAME` creates the task already held by NAME, in one commit;
+  the same name rules and project rule apply, and a refused name creates nothing.
 - An agent that finds a task held by someone else needs `--force` to take it.
 - `flume task list --assignee NAME` (or `human`) shows what one holder has.
 

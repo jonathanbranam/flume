@@ -121,6 +121,10 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       if (body !== undefined) payload.body = body;
       if (o.blockedBy !== undefined) payload.blocked_by = ids(o.blockedBy);
       if (o.related !== undefined) payload.related = ids(o.related);
+      if (o.assignee !== undefined) {
+        payload.assignee = o.assignee;
+        if (isAgent()) payload.actor = actorName();
+      }
       const t = await call("POST", "/api/tasks", payload);
       show(t, t.id);
     } else if (sub === "show" && pos[1] !== undefined) {
@@ -303,12 +307,13 @@ export function taskCommand(): Command {
     .option("--parent <id>", "parent task")
     .option("--blocked-by <ids>", "comma separated task IDs")
     .option("--related <ids>", "comma separated task IDs")
+    .option("--assignee <name>", "hold the task from the start: an agent name, or human")
     .option("--body <text>", "the body text")
     .option("--body-file <path>", "the body from a file; a dash means standard input")
     .option(J, JD)
     .addHelpText(
       "after",
-      `\nExample: flume task new "Ship search" --blocked-by k7tm --related q3rp,m2xd${RELATIONS}`,
+      `\nExample: flume task new "Ship search" --blocked-by k7tm --related q3rp,m2xd${RELATIONS}\nWith --assignee the task is held by that name from the start, as task assign would leave it; an agent ($AGENT_NAME) names only its own project's tasks, as for assign.`,
     )
     .action(function (title, o) {
       return run(this, "new", [title], o);
