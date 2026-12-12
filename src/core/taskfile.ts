@@ -1,4 +1,4 @@
-import { Document, isMap, parseDocument, Scalar, YAMLSeq } from "yaml";
+import { Document, isMap, type Pair, parseDocument, Scalar, YAMLSeq } from "yaml";
 
 export const KINDS = ["feature", "bug", "chore", "docs", "research", "epic"] as const;
 export type Kind = (typeof KINDS)[number];
@@ -36,7 +36,19 @@ function scalar(v: string): Scalar {
   return s;
 }
 
+/** A new area or slug goes after kind: at the end, edits on two git branches would conflict. */
+const AFTER: Record<string, string[]> = { area: ["kind"], slug: ["area", "kind"] };
+
 export function setField(file: TaskFile, key: string, value: string | string[]): void {
+  const { doc } = file;
+  if (AFTER[key] && !Array.isArray(value) && !doc.has(key) && isMap(doc.contents)) {
+    const items = doc.contents.items as Pair[];
+    const at = AFTER[key]
+      .map((k) => items.findIndex((i) => String(i.key) === k))
+      .find((i) => i >= 0);
+    items.splice(at === undefined ? items.length : at + 1, 0, doc.createPair(key, scalar(value)));
+    return;
+  }
   if (Array.isArray(value)) {
     const seq = new YAMLSeq();
     for (const v of value) seq.items.push(scalar(v));

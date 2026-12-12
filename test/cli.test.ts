@@ -317,11 +317,14 @@ describe("flume help guides", () => {
       "feature",
       "research",
       "epic",
+      "--area",
+      "--slug",
+      "_epic",
+      "roadmap.md",
       "parent must be an epic",
       "blocked-by",
       "--unblock",
       "reopen",
-      "cannot be changed",
       "flume:",
       "--json",
     ])
@@ -335,6 +338,8 @@ describe("flume help guides", () => {
       "flume.yaml",
       ".flume",
       "archive/tasks",
+      "projects/PROJECT/tasks",
+      "other branches",
       "roadmap.md",
       "migrations.yaml",
       "git revert",
@@ -382,7 +387,7 @@ describe("flume help guides", () => {
     expect(check).toContain("workflow files, guides, roadmap and packs");
     expect(norm(go("guide", "--help").stdout)).toContain("Needs the daemon");
     expect(norm(go("task", "new", "--help").stdout)).toContain("research or epic");
-    expect(norm(go("task", "update", "--help").stdout)).toContain("cannot be changed");
+    expect(norm(go("task", "update", "--help").stdout)).toContain("renames the folder");
     const top = norm(go("--help").stdout);
     expect(top).toContain("flume help tasks");
     expect(top).toContain("flume help workspace");

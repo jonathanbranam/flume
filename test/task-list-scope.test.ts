@@ -14,7 +14,7 @@ let daemon: ChildProcess;
 const ids: Record<string, string> = {};
 
 const mk = (...args: string[]) => {
-  const r = flume(ws, "task", "new", ...args);
+  const r = flume(ws, "task", "new", "--area", "misc", ...args);
   expect(r.status, r.stderr).toBe(0);
   return r.stdout.trim();
 };
@@ -58,8 +58,8 @@ describe("task list scope", () => {
   it("s-2cdb in a project's repository", () => {
     const lines = flume(join(ws, "proj"), "task", "list").stdout.trimEnd().split("\n");
     expect(lines).toHaveLength(2);
-    expect(lines[0]?.split(/ +/).slice(0, 3)).toEqual(["ID", "KIND", "PROJECT"]);
-    expect(lines[1]?.split(/ +/).slice(0, 3)).toEqual([ids.proj, "feature", "proj"]);
+    expect(lines[0]?.split(/ +/).slice(0, 4)).toEqual(["ID", "KIND", "AREA", "PROJECT"]);
+    expect(lines[1]?.split(/ +/).slice(0, 4)).toEqual([ids.proj, "feature", "misc", "proj"]);
   });
 
   it("s-b94a in a folder inside a project's repository", () => {
@@ -77,7 +77,7 @@ describe("task list scope", () => {
     const row = flume(ws, "task", "list")
       .stdout.split("\n")
       .find((l) => l.startsWith(ids.none as string));
-    expect(row?.split(/ +/).slice(0, 3)).toEqual([ids.none, "feature", "open"]);
+    expect(row?.split(/ +/).slice(0, 4)).toEqual([ids.none, "feature", "misc", "open"]);
   });
 
   it("s-1b383 one project from any folder", () => {

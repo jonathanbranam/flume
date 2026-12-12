@@ -11,8 +11,8 @@ import { rel } from "./layout.ts";
 import { MOVED_MESSAGE } from "./moved.ts";
 import { checkLayerPacks } from "./packs.ts";
 import { checkProjects } from "./projects.ts";
+import { hasFolderId, nameProblem, type Row } from "./rename.ts";
 import { checkRoadmap } from "./roadmap.ts";
-import { SLUG_MAX, SLUG_PATTERN } from "./slug.ts";
 import { listTaskFiles, OLD_LAYOUT, RESOLUTIONS, type TaskEntry } from "./store.ts";
 import { fields, KINDS, parseTaskYaml } from "./taskfile.ts";
 import { checkWorkflowChoices } from "./workflows.ts";
@@ -30,17 +30,13 @@ function realDate(s: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s.slice(0, 10));
 }
 
-interface Parsed {
-  entry: TaskEntry;
-  f: Record<string, unknown>;
-}
-
 /**
  * Examine every task file under root; one Problem per issue, in path order. `headings: false`
  * leaves out the heading problems, which are in text flume keeps as written, so never refuse a
- * change.
+ * change. `names: false` leaves out what a rename corrects: areas, slugs, and the folders' names
+ * and places.
  */
-export function checkProject(root: string, { headings = true } = {}): Problem[] {
+export function checkProject(root: string, { headings = true, names = true } = {}): Problem[] {
   const entries = listTaskFiles(root);
   const problems: Problem[] = [];
   const add = (e: TaskEntry, message: string) => problems.push({ path: e.path, message });
@@ -49,17 +45,9 @@ export function checkProject(root: string, { headings = true } = {}): Problem[] 
   const byId = new Map<string, TaskEntry[]>();
   for (const e of entries) byId.set(e.nameId, [...(byId.get(e.nameId) ?? []), e]);
 
-  const parsed: Parsed[] = [];
+  const parsed: Row[] = [];
   for (const e of entries) {
-    const slug = e.stem.slice(0, -5);
-    if (!isValidId(e.nameId) || e.stem.length < 6 || e.stem[e.stem.length - 5] !== "-") {
-      add(e, "folder name is not <slug>-<id> with a well formed id");
-    } else if (!SLUG_PATTERN.test(slug) || slug.length > SLUG_MAX) {
-      add(
-        e,
-        `folder name slug is not lowercase letters, digits and hyphens of at most ${SLUG_MAX} characters`,
-      );
-    }
+    if (!hasFolderId(e)) add(e, "folder name does not end in a hyphen and a well formed id");
     if ((byId.get(e.nameId) ?? []).length > 1 && e.nameId !== "") {
       const others = (byId.get(e.nameId) ?? []).filter((o) => o !== e).map((o) => o.path);
       add(e, `duplicate id ${e.nameId}, also in ${others.join(", ")}`);
@@ -84,6 +72,14 @@ export function checkProject(root: string, { headings = true } = {}): Problem[] 
       continue;
     }
     parsed.push({ entry: e, f: fields(r.file) });
+  }
+  if (names) {
+    for (const row of parsed) {
+      // The command in the message names the task by its ID, so it must have one of its own.
+      if (!hasFolderId(row.entry) || byId.get(row.entry.nameId)?.length !== 1) continue;
+      const problem = nameProblem(root, parsed, row);
+      if (problem !== undefined) add(row.entry, problem);
+    }
   }
 
   for (const { entry: e, f } of parsed) {

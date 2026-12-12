@@ -15,7 +15,7 @@ flume SHALL keep the record as a YAML list that is only ever added to, each entr
 *Verification*: **executable**
 - **GIVEN** a workspace whose tasks repository has committed tasks and no migrations.yaml
 - **WHEN** flume serve is run
-- **THEN** migrations.yaml holds an entry start with to 0.26.0 and no from, then an entry task-owner with from 0.26.0 and to 0.28.0, each with at and flume
+- **THEN** migrations.yaml holds an entry start with to 0.26.0 and no from, then an entry task-owner with from 0.26.0 and to 0.28.0 and an entry task-folders with from 0.28.0 and to 0.29.0, each with at and flume
 
 ### Requirement: A record that cannot be trusted is refused  {#r-b4fd}
 When the record does not parse, does not begin with start, has a version that is not three numbers, has versions that do not rise from entry to entry, holds a migration this flume knows by that name with another to, or holds a name this flume does not know with a to in the range its own migrations cover, flume SHALL treat the record as damaged: flume serve and every command that reads or writes the flume root SHALL change nothing, name the file and the reason on standard error, and exit with code 1.
@@ -39,7 +39,7 @@ When flume init is run and the tasks repository is new (no flume.yaml, and no ta
 *Verification*: **executable**
 - **GIVEN** a git repository holding a README and a folder flume with a code file
 - **WHEN** flume init is run, and then flume check
-- **THEN** one commit is added, it holds flume.yaml and flume/migrations.yaml, the record is one start entry whose to is 0.28.0, and flume check exits with code 0
+- **THEN** one commit is added, it holds flume.yaml and flume/migrations.yaml, the record is one start entry whose to is 0.29.0, and flume check exits with code 0
 
 #### Scenario: Init on an existing repository  {#s-2a62}
 *Verification*: **executable**
@@ -69,7 +69,7 @@ When flume serve is run on a tasks repository in an older form, flume SHALL, aft
 *Verification*: **executable**
 - **GIVEN** a workspace whose tasks repository is in the form of 0.26.0, with a change outside the flume root already staged
 - **WHEN** flume serve is run, stopped, and run again
-- **THEN** the first run prints a line with task-owner, 0.26.0 and 0.28.0 and adds one commit that holds only files in the flume root, the staged change is still staged, the second run adds no commit, and the first line on standard output is the version line both times
+- **THEN** the first run prints a line with task-owner, 0.26.0 and 0.28.0 and a line with task-folders, 0.28.0 and 0.29.0, and adds one commit for each that holds only files in the flume root, the staged change is still staged, the second run adds no commit, and the first line on standard output is the version line both times
 
 ### Requirement: A migration does not start when git could not undo it  {#r-feff}
 Before it runs a migration, flume serve SHALL check the tasks repository, and SHALL change nothing, name the reason and the files on standard error and exit with code 1, when: the flume root or flume.yaml has uncommitted or untracked files (whatever the git configuration hides) or files marked assume-unchanged or skip-worktree; a merge, rebase, cherry-pick or revert is in progress; HEAD is detached; git has no identity to commit with; the new path of a file, or the record, is ignored by git; a folder to be moved, or a file to be changed, is or holds an ignored file; or a path to be changed is a symbolic link or in a submodule. A .DS_Store file SHALL never be such a reason.
@@ -138,10 +138,25 @@ The migration task-owner (from 0.26.0 to 0.28.0) SHALL set owner to the assignee
 *Verification*: **executable**
 - **GIVEN** a tasks repository in the form of 0.26.0 with an open and a resolved task held by scout with no owner, a task with an owner, a lent task with no owner, a task with no assignee, and comments, an unknown field and a long line in the first
 - **WHEN** flume serve is run, and then flume check
-- **THEN** the first two tasks have owner scout and are otherwise the same, comments and unknown fields included; the files of the others are unchanged byte for byte; flume task show prints the same task IDs as before; and flume check reports nothing
+- **THEN** after the migration task-owner the first two tasks have owner scout and are otherwise the same, comments and unknown fields included, and the files of the others are unchanged byte for byte; at the end flume task show prints the same task IDs as before; and flume check reports nothing
 
 #### Scenario: Files it cannot read  {#s-91e1}
 *Verification*: **executable**
 - **GIVEN** a tasks repository in the form of 0.26.0 in which two task.yaml files do not parse, and another with a task folder in tasks/open and one in tasks/resolved
 - **WHEN** flume serve is run on each
 - **THEN** each exits with code 1, standard error names both files or both folders, and nothing has changed
+
+### Requirement: Migration task-folders  {#r-762b}
+The migration task-folders (from 0.28.0 to 0.29.0) SHALL give every task, open or resolved, the fields area and slug after kind, the place and the folder name of the task-files spec, and SHALL rewrite the links to the renamed folders in roadmap.md and the tasks' Markdown files as for a rename, changing nothing else and no ID. The slug SHALL come from the title; the area SHALL be the epic's for a task in an epic and misc otherwise; an area or slug field that is already there and follows the rules SHALL be kept, except that a task in an epic gets the epic's area. A folder without task.yaml SHALL stay as it is. It SHALL change nothing and fail, naming every file or folder concerned, when a task.yaml does not parse; an id is missing or differs from the one in the folder name; two tasks have one ID; a project is not a plain name, or two differ only in case; an area or slug field breaks the rules; a file whose links must change is not UTF-8; or there are tasks in tasks/open or tasks/resolved.
+
+#### Scenario: Folders are moved and renamed  {#s-a808}
+*Verification*: **executable**
+- **GIVEN** a tasks repository in the form of 0.26.0 with tasks of the projects web and api, of a project that flume.yaml does not list and of none; an epic with an open and a resolved task; a lent task; links of every form in bodies, comments and the roadmap; comments and unknown fields in task.yaml; and a title with letters outside ASCII
+- **WHEN** flume serve is run, and then flume check
+- **THEN** there is one commit for each migration, the IDs are the same, each task is in the place and under the name of its fields, every wiki link names a folder that exists, every other byte of the Markdown files and every other field and comment of task.yaml is as before, and flume check reports nothing
+
+#### Scenario: Tasks it cannot place  {#s-2fe3}
+*Verification*: **executable**
+- **GIVEN** a tasks repository in the form of 0.28.0 with, in turn, two tasks with one ID, a task whose id differs from its folder's, projects web and Web, a project ../x, a field area with the value Two words, and a file with a link to a task that is not UTF-8
+- **WHEN** flume serve is run for each
+- **THEN** each exits with code 1, standard error names what is wrong, and nothing has changed

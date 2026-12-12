@@ -94,7 +94,7 @@ const read = (repo: string, folder: string) => {
 };
 /** Create a task through the CLI; returns its id and path. */
 function mk(repo: string, ...args: string[]): { id: string; path: string } {
-  const r = flume(repo, ["task", "new", ...args]);
+  const r = flume(repo, ["task", "new", "--area", "misc", ...args]);
   expect(r.status).toBe(0);
   const id = r.stdout.trim();
   const path = JSON.parse(flume(repo, ["task", "show", id, "--json"]).stdout).path as string;
@@ -221,7 +221,7 @@ describe("flume task commands", () => {
     const repo = await project();
     const r = flume(
       repo,
-      ["task", "new", "Fix redirect", "-k", "bug", "--body-file", "-"],
+      ["task", "new", "--area", "misc", "Fix redirect", "-k", "bug", "--body-file", "-"],
       "Users land on the home page",
     );
     expect(r.status).toBe(0);
@@ -239,7 +239,9 @@ describe("flume task commands", () => {
     const repo = await project();
     const t = mk(repo, "Mine", "--project", "backend");
     expect(readFile(repo, t.path, "task.yaml")).toContain("project: backend\n");
-    expect(flume(repo, ["task", "new", "Bad", "--project", "../x"]).status).toBe(1);
+    expect(flume(repo, ["task", "new", "--area", "misc", "Bad", "--project", "../x"]).status).toBe(
+      1,
+    );
     flume(repo, ["serve", "stop"]);
   });
 
@@ -252,10 +254,10 @@ describe("flume task commands", () => {
 
   it("s-4896 new as JSON gives the name a link uses", async () => {
     const repo = await project();
-    const r = flume(repo, ["task", "new", "Add search", "--json"]);
+    const r = flume(repo, ["task", "new", "--area", "web", "Add search", "--json"]);
     expect(r.status).toBe(0);
     const t = JSON.parse(r.stdout);
-    expect(t.name).toBe(`add-search-${t.id}`);
+    expect(t.name).toBe(`web-add-search-${t.id}`);
     expect(t.path.split("/").pop()).toBe(t.name);
     expect(existsSync(join(repo, t.path, "task.yaml"))).toBe(true);
     flume(repo, ["serve", "stop"]);
@@ -263,7 +265,7 @@ describe("flume task commands", () => {
 
   it("s-a33e bad parent", async () => {
     const repo = await project();
-    const r = flume(repo, ["task", "new", "Child", "--parent", "abcd"]);
+    const r = flume(repo, ["task", "new", "--area", "misc", "Child", "--parent", "abcd"]);
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("abcd");
     expect(ls(repo, "open")).toEqual([]);
@@ -322,7 +324,7 @@ describe("flume task commands", () => {
     flume(repo, ["task", "close", three.id]);
     const open = rowsOf(flume(repo, ["task", "list"]).stdout);
     expect(open).toHaveLength(2);
-    for (const row of open) expect(row[2]).toBe("open");
+    for (const row of open) expect(row[3]).toBe("open");
     flume(repo, ["serve", "stop"]);
   });
 
@@ -334,7 +336,7 @@ describe("flume task commands", () => {
     flume(repo, ["task", "close", three.id]);
     const closed = flume(repo, ["task", "list", "--closed"]).stdout;
     expect(closed).toBe(
-      `ID    KIND     PROJECT  STATE     ASSIGNEE  TITLE\n${three.id}  feature           resolved            Three\n`,
+      `ID    KIND     AREA  PROJECT  STATE     ASSIGNEE  TITLE\n${three.id}  feature  misc           resolved            Three\n`,
     );
     expect(rowsOf(flume(repo, ["task", "list", "--all"]).stdout)).toHaveLength(3);
     flume(repo, ["serve", "stop"]);
@@ -361,11 +363,11 @@ describe("flume task commands", () => {
     const b = mk(repo, "B");
     flume(repo, ["task", "assign", a.id, "scout"]);
     const lines = flume(repo, ["task", "list"]).stdout.split("\n").slice(0, -1);
-    expect(lines[0]).toBe("ID    KIND     PROJECT  STATE  ASSIGNEE  TITLE");
+    expect(lines[0]).toBe("ID    KIND     AREA  PROJECT  STATE  ASSIGNEE  TITLE");
     expect(lines.slice(1).sort()).toEqual(
       [
-        `${a.id}  bug               open   scout     A`,
-        `${b.id}  feature           open             B`,
+        `${a.id}  bug      misc           open   scout     A`,
+        `${b.id}  feature  misc           open             B`,
       ].sort(),
     );
     flume(repo, ["serve", "stop"]);
@@ -376,7 +378,7 @@ describe("flume task commands", () => {
     const empty = flume(repo, ["task", "list"]);
     expect([empty.status, empty.stdout]).toEqual([
       0,
-      "ID  KIND  PROJECT  STATE  ASSIGNEE  TITLE\n",
+      "ID  KIND  AREA  PROJECT  STATE  ASSIGNEE  TITLE\n",
     ]);
     const bare = flume(repo, ["task", "list", "--no-header"]);
     expect([bare.status, bare.stdout]).toEqual([0, ""]);
@@ -442,7 +444,9 @@ describe("flume task commands", () => {
     const kid = mk(repo, "Kid", "--parent", a.id);
     let r = flume(repo, ["task", "update", kid.id, "parent", ""]);
     expect(r.status).toBe(0);
-    expect(read(repo, kid.path)).not.toMatch(/parent:/);
+    const now = JSON.parse(flume(repo, ["task", "show", kid.id, "--json"]).stdout);
+    expect(now.name).toBe(`misc-kid-${kid.id}`);
+    expect(read(repo, now.path)).not.toMatch(/parent:/);
     r = flume(repo, ["task", "update", b.id, "title", "Renamed"]);
     expect(r.status).toBe(0);
     flume(repo, ["serve", "stop"]);
@@ -576,10 +580,21 @@ describe("flume task commands", () => {
 describe("flume task new with a link to no task", () => {
   const newWithLink = async (flag: string) => {
     const repo = await project();
-    const other = flume(repo, ["task", "new", "Other", "--json"]);
+    const other = flume(repo, ["task", "new", "--area", "misc", "Other", "--json"]);
     const r = flume(
       repo,
-      ["task", "new", "Linky", flag, JSON.parse(other.stdout).id, "--body-file", "-", "--json"],
+      [
+        "task",
+        "new",
+        "--area",
+        "misc",
+        "Linky",
+        flag,
+        JSON.parse(other.stdout).id,
+        "--body-file",
+        "-",
+        "--json",
+      ],
       "See [[some-other-page]].\n",
     );
     expect(r.stderr).toBe("");
@@ -613,13 +628,13 @@ describe("flume check as JSON", () => {
     const repo = tempRepo();
     currentForm(repo);
     mkdirSync(join(repo, ".flume"));
-    mkdirSync(join(repo, "flume/tasks/hello-aaaa"), { recursive: true });
+    mkdirSync(join(repo, "flume/tasks/web-hello-aaaa"), { recursive: true });
     // The folder name ends in aaaa but the id in its task.yaml is bbbb.
     writeFileSync(
-      join(repo, "flume/tasks/hello-aaaa/task.yaml"),
-      "id: bbbb\ntitle: Hello\nkind: feature\ncreated: 2026-11-16\n",
+      join(repo, "flume/tasks/web-hello-aaaa/task.yaml"),
+      "id: bbbb\ntitle: Hello\nkind: feature\narea: web\nslug: hello\ncreated: 2026-11-16\n",
     );
-    writeFileSync(join(repo, "flume/tasks/hello-aaaa/body.md"), "# Hello\n\nbody\n");
+    writeFileSync(join(repo, "flume/tasks/web-hello-aaaa/body.md"), "# Hello\n\nbody\n");
     const r = flume(repo, ["check", "--json"]);
     expect(r.status).toBe(1);
     const problems = JSON.parse(r.stdout) as { path: string; message: string }[];
@@ -633,7 +648,7 @@ describe("flume task history", () => {
   it("s-0014 the history as text and as JSON", async () => {
     const repo = await project();
     const scout = { AGENT_NAME: "scout" };
-    const r = flume(repo, ["task", "new", "Hist"], undefined, scout);
+    const r = flume(repo, ["task", "new", "--area", "misc", "Hist"], undefined, scout);
     const id = r.stdout.trim();
     flume(repo, ["task", "claim", id], undefined, scout);
     flume(repo, ["task", "write", id, "design"], "D\n", scout);
@@ -702,11 +717,16 @@ describe("standard input", () => {
 
   it("s-c4f9 reads slow text from a non-blocking pipe, many times", async () => {
     const repo = await project();
-    const target = flume(repo, ["task", "new", "Target"]).stdout.trim();
+    const target = flume(repo, ["task", "new", "--area", "misc", "Target"]).stdout.trim();
     const runs = Array.from({ length: 8 }, (_, i) => i);
     const made = await Promise.all(
       runs.map((i) =>
-        slow(repo, ["task", "new", `T${i}`, "--body-file", "-"], "first ", `second ${i}\n`),
+        slow(
+          repo,
+          ["task", "new", "--area", "misc", `T${i}`, "--body-file", "-"],
+          "first ",
+          `second ${i}\n`,
+        ),
       ),
     );
     const wrote = await Promise.all(
@@ -724,11 +744,11 @@ describe("standard input", () => {
 
   it("s-c19d reports unreadable standard input as an error, not a usage error", async () => {
     const repo = await project();
-    const id = flume(repo, ["task", "new", "Target"]).stdout.trim();
+    const id = flume(repo, ["task", "new", "--area", "misc", "Target"]).stdout.trim();
     const head = git(repo, "rev-parse", "HEAD");
     const folder = openSync(repo, "r");
     for (const args of [
-      ["task", "new", "T", "--body-file", "-"],
+      ["task", "new", "--area", "misc", "T", "--body-file", "-"],
       ["task", "write", id, "log"],
       ["task", "comment", id, "--body-file", "-"],
       ["agent", "handover", "write", "--name", "alpha"],

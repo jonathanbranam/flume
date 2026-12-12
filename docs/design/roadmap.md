@@ -9,7 +9,9 @@ manager work.) Epics: docs/design/epics.md.
 
 ## What flume has today (ticket fl-s52x, roadmap spec)
 
-- One hand-edited file, `roadmap.md` in the flume root. Flume reads and checks it, never writes it.
+- One hand-edited file, `roadmap.md` in the flume root. Flume reads and checks it, and
+  writes it in one case: when a task's folder is renamed, the links to it get the new name, in the
+  same commit (fl-rpz9). It refuses the rename while the file has uncommitted changes.
 - Each Markdown heading is a section (Now, Next, Later, Done are usual; any heading works). Each
   list item with a wiki link to a task file is an entry; text after the link is a note. The order
   written is the plan.

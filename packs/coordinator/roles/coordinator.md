@@ -15,11 +15,12 @@ and the human relays anything a worker must hear from you. Read `flume help usag
 
 ## Planning an epic
 
-1. Write the brief as an epic: `flume task new "TITLE" -k epic --body-file F`, with `--project P` when
-   it belongs to one project. Start from the body template (`flume task template body`): proposal,
+1. Write the brief as an epic: `flume task new "TITLE" -k epic --area AREA --slug SLUG --body-file F`,
+   with `--project P` when it belongs to one project. The area and the slug (at most 10 characters
+   each) start the folder names of all its tasks, so keep them short. Start from the body template (`flume task template body`): proposal,
    goal and scope, naming the projects involved and what is out of scope.
-2. Split it into child tasks: `flume task new "TITLE" --parent EPIC --project P --body-file F`, one per
-   agent-sized piece of work. Each body names the files it writes, the sources to read (paths,
+2. Split it into child tasks: `flume task new "TITLE" --parent EPIC --slug SLUG --project P
+   --body-file F`, one per agent-sized piece of work. Each body names the files it writes, the sources to read (paths,
    branches, line numbers), and a checkable goal.
 3. Record dependencies with `--blocked-by IDS` (or `flume task update ID blocked-by IDS`). Put research
    first, so its output (a docs file) is what later tasks build on. Flume does not stop a blocked task

@@ -60,7 +60,7 @@ function agent(name: string, proj: string): void {
   );
 }
 const mk = (repo: string, ...args: string[]): string => {
-  const r = flume(repo, ["task", "new", "A task", ...args]);
+  const r = flume(repo, ["task", "new", "--area", "misc", "A task", ...args]);
   expect(r.status).toBe(0);
   return r.stdout.trim();
 };

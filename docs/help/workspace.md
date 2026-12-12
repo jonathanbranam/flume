@@ -39,35 +39,47 @@ Run `flume init` inside `todo-api`. There is no separate tasks repo, and no proj
 
 In `todo-work/todo-flume/flume/` (or `todo-api/flume/`):
 
-- `tasks/<slug>-<id>/`: open tasks. `archive/tasks/`: resolved ones.
+- `projects/PROJECT/tasks/`: the open tasks of a project, a folder each (`flume help tasks` has the
+  names). `projects/PROJECT/archive/tasks/`: its resolved ones.
+- `tasks/` and `archive/tasks/`: the tasks of no project.
 - `workspace/`: the workspace's own text (`workspace.md`, `workflow.md`, `orientation.md`,
   `first-prompt.md`), with `roles/`, `guides/`, `templates/`, `workflows/` and `packs/` folders
   beside them.
-- `projects/<project>/`: the same kinds of files for one project.
+- `projects/<project>/`: the same kinds of files for one project, beside its tasks.
 - `agents/<agent>/handover.md`: an agent's handover note.
 - `roadmap.md`: the roadmap, edited by hand.
 - `migrations.yaml`: the form these files are in (see "After an update"). Flume writes it.
 
 Who writes what:
 
-- **The CLI writes and commits**: `tasks/` and `archive/tasks/`, handover notes, `flume.yaml` when a
+- **The CLI writes and commits**: every `tasks/` and `archive/tasks/`, handover notes, `flume.yaml` when a
   project is added, the packs listed in `packs/packs.yaml`, and a workflow copied by
   `flume workflow install`.
 - **You write and commit**: the text in `workspace/` and `projects/`, roles, guides, templates and
-  `roadmap.md`. Flume does not commit them for you. Run `flume check` after changing them.
+  `roadmap.md`. Flume does not commit them for you, with one exception: when a task's folder is
+  renamed, it changes the links to it in `roadmap.md` and commits that file. Run `flume check` after
+  changing them.
 
 ## After an update
 
 A new flume may keep its files in a new form. `flume serve` brings yours to it when it starts: it
 runs each missing migration once, as one commit, and adds it to `migrations.yaml`. Until then every
-other command says to restart `flume serve`. Before you start it after an update:
+other command says to restart `flume serve`.
+
+Merge your other branches into main before you update. The update to 0.29.0 moves every task folder. A
+branch merged later can conflict, and where two tasks had a file with exactly the same content (the
+same title and an unwritten body), git can put an edit into the wrong one without saying so. If you
+must merge one later, look at each task file the merge changed.
+
+Before you start `flume serve` after an update:
 
 1. Stop every `flume serve` on the tasks repo, from each workspace that uses it.
 2. Commit open changes in the flume root and `flume.yaml`. It refuses to start otherwise, and names
    the files.
 3. Be on the main branch. The migration is a commit on the branch that is checked out: merge it into
    the other branches before you use flume on them. A task that an older branch brings in later may
-   be in the old form: `flume check` names it, and you correct it by hand.
+   be in the old form: `flume check` names it, and gives the command that corrects it or says what to
+   add.
 
 If a migration fails or is interrupted, nothing is committed and `flume serve` prints the one command
 that puts the files back. It deletes nothing.

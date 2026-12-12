@@ -13,6 +13,7 @@ export * from "./plan.ts";
 export * from "./plan-guides.ts";
 export * from "./prime.ts";
 export * from "./projects.ts";
+export * from "./rename.ts";
 export * from "./roadmap.ts";
 export * from "./shipped.ts";
 export * from "./slug.ts";

@@ -316,13 +316,19 @@ The built-in workflow document SHALL tell the agent to use only flume commands f
 - **THEN** the prime text holds the line You are agent scout, stored in $AGENT_NAME., the workflow element holds each of the commands above and the five common words, and a heading for each of the five phases, and it holds none of flume task instructions, flume task phase, flume task guide and the file names body.md, design.md, spec.md, plan.md, task.yaml
 
 ### Requirement: Every change to a task is appended to its history  {#r-1a7e}
-When a command changes a task (create, update of a field, assign or claim, ask or return, comment, plan done or skip, close, reopen, write or remove of a part), flume SHALL append one line to the file history.jsonl in the task's folder and never rewrite an earlier line; each line is a JSON object with time (UTC, ISO 8601 ending in Z), by (the actor of the command per the actor requirement: the name in AGENT_NAME, else agent-<first 8 characters of CLAUDE_CODE_SESSION_ID> (agent-unknown without it) when CLAUDECODE is set, else human) and action, plus field, from and to for a field change (update, and assign, ask and return with field assignee, ask also with asked_for, which a create that holds the task also appends after its create line with from empty), part (the name only, not the text) for write and remove, items (and reason for a skip) for plan_done and plan_skip, title and kind for create, and resolution (done or dropped) for close; a command that changes nothing or is refused SHALL append nothing; and the file SHALL move with the folder on close and reopen.
+When a command changes a task (create, update of a field, assign or claim, ask or return, comment, plan done or skip, close, reopen, write or remove of a part, rename), flume SHALL append one line to the file history.jsonl in the task's folder and never rewrite an earlier line; each line is a JSON object with time (UTC, ISO 8601 ending in Z), by (the actor of the command per the actor requirement: the name in AGENT_NAME, else agent-<first 8 characters of CLAUDE_CODE_SESSION_ID> (agent-unknown without it) when CLAUDECODE is set, else human) and action, plus field, from and to for a field change (update, and assign, ask and return with field assignee, ask also with asked_for, which a create that holds the task also appends after its create line with from empty), part (the name only, not the text) for write and remove, items (and reason for a skip) for plan_done and plan_skip, title and kind for create, resolution (done or dropped) for close, and from and to (the old and new folder name) for rename, which each renamed folder gets, also those of an epic's tasks, after any update line; a command that changes nothing or is refused SHALL append nothing; and the file SHALL move with the folder on close and reopen.
 
 #### Scenario: Each change is recorded with who and what  {#s-054e}
 *Verification*: **executable**
 - **GIVEN** a running daemon and a new task made by the agent scout
 - **WHEN** scout updates the title, assigns the task to scout, writes the plan, marks item 1.1 done, adds a comment, closes the task and reopens it, and a request with no agent name removes the plan
 - **THEN** history.jsonl in the task folder has one line per change in that order with the actions create, update, assign, write, plan_done, comment, close, reopen and remove, every line has a time ending in Z, the first eight have by scout and the last has by human, the update line has field title with its from and to, the write line has part plan and no text, and the file is in the tasks folder
+
+#### Scenario: A rename is recorded in each folder  {#s-69e7}
+*Verification*: **executable**
+- **GIVEN** an epic with one task, and another task whose body links to the epic
+- **WHEN** the agent scout changes the epic's slug
+- **THEN** the epic's history gains an update line with field slug and a rename line, its task's history one rename line, all by scout with the old and new folder names, and the other task's history nothing
 
 #### Scenario: A refused or empty change records nothing  {#s-4979}
 *Verification*: **executable**

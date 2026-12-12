@@ -139,9 +139,15 @@ const api = async (path: string, method: string, body?: object) => {
 };
 /** An epic and one task under it; their ids. */
 async function epicAndTask() {
-  const epic = (await api("/api/tasks", "POST", { title: "an epic", kind: "epic" })).body;
+  const epic = (await api("/api/tasks", "POST", { area: "misc", title: "an epic", kind: "epic" }))
+    .body;
   const task = (
-    await api("/api/tasks", "POST", { title: "a task", kind: "feature", parent: epic.id })
+    await api("/api/tasks", "POST", {
+      area: "misc",
+      title: "a task",
+      kind: "feature",
+      parent: epic.id,
+    })
   ).body;
   return { epic: epic.id as string, task: task.id as string };
 }

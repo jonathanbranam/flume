@@ -71,8 +71,10 @@ human-readable record.
 
 ## Layout and words
 
-- The unit of work is a "task" (not "ticket"); task folders (`task.yaml`, `body.md`, `comments.md`) under `<flume-root>/tasks/` (open) and
-  `<flume-root>/archive/tasks/` (resolved) (flume-root is named by `flume.yaml`, default `flume`); slugs capped at 50 characters (the human: "either 40 or 50. 60 gets
-  pretty darn long"). Epic fl-danq.
+- The unit of work is a "task" (not "ticket"); task folders (`task.yaml`, `body.md`, `comments.md`) under `tasks/` (open) and
+  `archive/tasks/` (resolved) of `<flume-root>/projects/<project>/`, or of `<flume-root>/` for a task of
+  no project (flume-root is named by `flume.yaml`, default `flume`). Epic fl-danq. Folder names are
+  `<area>-<epic>-<slug>-<id>`: area at most 10 characters, slug 20, an epic's 10 (the human, 2026-12-11:
+  "They should start with the area or epic short name for sorting purposes"; fl-rpz9).
 
 The brief these come from: `docs/brief/`.

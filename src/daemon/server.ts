@@ -66,7 +66,7 @@ import {
 } from "../core/index.ts";
 import { requireCurrentForm } from "../migrations/format.ts";
 import { createContext } from "./context.ts";
-import { commitPaths, inRepo } from "./git.ts";
+import { commitPaths, gitError, inRepo, rewritable } from "./git.ts";
 import { agentsManaged, agentsMax } from "./record.ts";
 import { doneAgent, restartAgent, SessionError, startAgent, stopAgent } from "./sessions.ts";
 
@@ -125,6 +125,19 @@ export function startDaemon(opts: {
       throw new HttpError(
         500,
         `the file was written but the commit failed: ${(e as Error).message}`,
+      );
+    }
+  };
+
+  /** As commit; a failure names the paths, as flume does not commit them later (fl-rpz9). */
+  const commitRename = (id: string, change: string, paths: string[]) => {
+    if (!commits) return;
+    try {
+      commitPaths(root, paths, `task ${id}: ${change}`);
+    } catch (e) {
+      throw new HttpError(
+        500,
+        `the folder was renamed but the commit failed: ${gitError(e)}\nThese paths have changes that are not committed. Commit them by hand:\n  ${paths.join("\n  ")}`,
       );
     }
   };
@@ -565,6 +578,8 @@ export function startDaemon(opts: {
           kind,
           parent,
           project,
+          area,
+          slug,
           body: text,
           blocked_by,
           related,
@@ -582,6 +597,12 @@ export function startDaemon(opts: {
           throw new HttpError(400, "parent must be a task ID");
         if (project !== undefined && (typeof project !== "string" || !SEGMENT_RE.test(project)))
           throw new HttpError(400, "project must be a plain name");
+        for (const [k, v] of [
+          ["area", area],
+          ["slug", slug],
+        ] as const)
+          if (v !== undefined && typeof v !== "string")
+            throw new HttpError(400, `${k} must be a string`);
         if (text !== undefined && typeof text !== "string")
           throw new HttpError(400, "body must be a string");
         for (const [k, v] of [
@@ -600,6 +621,8 @@ export function startDaemon(opts: {
             kind: (kind as string | undefined) ?? "feature",
             parent: (parent as string | null | undefined) ?? undefined,
             project: project as string | undefined,
+            area: area as string | undefined,
+            slug: slug as string | undefined,
             body: text as string | undefined,
             blockedBy: blocked_by as string[] | undefined,
             related: related as string[] | undefined,
@@ -618,6 +641,7 @@ export function startDaemon(opts: {
       if (!["open", "resolved", "all"].includes(state))
         throw new HttpError(400, "state must be open, resolved or all");
       const kind = url.searchParams.get("kind");
+      const area = url.searchParams.get("area");
       const parent = url.searchParams.get("parent");
       const assignee = url.searchParams.get("assignee");
       const blockedBy = url.searchParams.get("blocked_by");
@@ -638,6 +662,7 @@ export function startDaemon(opts: {
         .filter(
           (t) =>
             (kind === null || t.kind === kind) &&
+            (area === null || t.area === area) &&
             (parentId === null || t.parent === parentId) &&
             (assignee === null || t.assignee === assignee) &&
             (blocked === null ||
@@ -716,12 +741,18 @@ export function startDaemon(opts: {
         );
         if (unknown.length) throw new HttpError(400, `unknown field ${unknown[0]}`);
         const was = taskObject(e) as Json;
-        const u = bad(() => updateTask(root, ref, body));
+        const r = bad(() =>
+          updateTask(root, ref, body, commits ? (files) => rewritable(root, files) : undefined),
+        );
+        const u = r.entry;
         const now = taskObject(u) as Json;
         for (const k of Object.keys(body))
           if (JSON.stringify(was[k]) !== JSON.stringify(now[k]))
             log(u, "update", { field: k, from: was[k], to: now[k] });
-        commit(u.nameId, `update ${Object.keys(body).join(", ")}`, [u.path]);
+        for (const n of r.renamed)
+          appendHistory(root, n.path, by, "rename", { from: n.from, to: n.to });
+        const change = `update ${Object.keys(body).join(", ")}`;
+        (r.paths.length > 1 ? commitRename : commit)(u.nameId, change, r.paths);
         return [200, view(u)];
       }
       if (c === "comments") {

@@ -51,7 +51,7 @@ const SCOPED: string[][] = [
   ["guide"],
   ["guide", "list"],
   ["guide", "proj-guide"],
-  ["task", "new", "X"],
+  ["task", "new", "--area", "misc", "X"],
   ["task", "list"],
   ["task", "template", "design"],
   ["task", "template", "design", "--layers"],
@@ -96,7 +96,7 @@ afterAll(async () => {
 });
 
 const taskProject = (at: string, ...args: string[]) =>
-  JSON.parse(ok(at, "task", "new", "X", "--json", ...args)).project ?? "";
+  JSON.parse(ok(at, "task", "new", "--area", "misc", "X", "--json", ...args)).project ?? "";
 
 describe("the current project", () => {
   it("s-c494 the project's files from its folder", () => {
@@ -201,7 +201,7 @@ describe("the current project", () => {
   it("s-72a4 --workspace with --project", () => {
     const before = commits();
     for (const args of [
-      ["task", "new", "X"],
+      ["task", "new", "--area", "misc", "X"],
       ["pack", "install", "--builtin"],
       ["pack", "update", "pp"],
       ["pack", "remove", "pp"],

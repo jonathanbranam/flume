@@ -36,13 +36,13 @@ afterAll(async () => {
 
 describe("every command group from the sibling repo and the workspace folder (fl-cdea)", () => {
   it("s-caf1 task commands", () => {
-    const made = flume(sibling(served), "task", "new", "Probe");
+    const made = flume(sibling(served), "task", "new", "--area", "misc", "Probe");
     expect(made.status, made.stderr).toBe(0);
     const id = made.stdout.trim();
     const list = flume(served, "task", "list");
     expect(list.status, list.stderr).toBe(0);
     expect(list.stdout).toContain(id);
-    const tasks = readdirSync(join(tasksRepo(served), "flume", "tasks"));
+    const tasks = readdirSync(join(tasksRepo(served), "flume", "projects", "proj", "tasks"));
     expect(tasks.some((t) => t.endsWith(`-${id}`))).toBe(true);
   });
 

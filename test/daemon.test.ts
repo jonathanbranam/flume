@@ -77,7 +77,7 @@ async function call(method: string, path: string, body?: unknown) {
   return { status: res.status, body: (await res.json()) as any };
 }
 const create = async (title: string, extra: object = {}) => {
-  const r = await call("POST", "/api/tasks", { title, ...extra });
+  const r = await call("POST", "/api/tasks", { area: "misc", title, ...extra });
   expect(r.status).toBe(201);
   return r.body;
 };
@@ -201,14 +201,19 @@ describe("daemon api", () => {
   });
 
   it("s-d4a9 foreign Origin on a write refused", async () => {
-    const r = await raw("POST", "/api/tasks", { origin: "http://evil.example" }, { title: "x" });
+    const r = await raw(
+      "POST",
+      "/api/tasks",
+      { area: "misc", origin: "http://evil.example" },
+      { title: "x" },
+    );
     expect(r.status).toBe(403);
     expect(r.body.error).toBeTruthy();
     expect(files("open")).toEqual([]);
   });
 
   it("s-0b63 request without Origin accepted", async () => {
-    const r = await raw("POST", "/api/tasks", {}, { title: "x" });
+    const r = await raw("POST", "/api/tasks", {}, { area: "misc", title: "x" });
     expect(r.status).toBe(201);
   });
 
@@ -237,14 +242,14 @@ describe("daemon api", () => {
   });
 
   it("s-ec04 missing title", async () => {
-    const r = await call("POST", "/api/tasks", { kind: "bug" });
+    const r = await call("POST", "/api/tasks", { area: "misc", kind: "bug" });
     expect(r.status).toBe(400);
     expect(r.body.error).toBeTruthy();
     expect(files("open")).toEqual([]);
   });
 
   it("s-89d3 unknown kind", async () => {
-    const r = await call("POST", "/api/tasks", { title: "X", kind: "idea" });
+    const r = await call("POST", "/api/tasks", { area: "misc", title: "X", kind: "idea" });
     expect(r.status).toBe(400);
     expect(files("open")).toEqual([]);
   });
@@ -359,8 +364,10 @@ describe("daemon api", () => {
   });
 
   it("s-a354 close an epic over the API", async () => {
-    const epic = (await call("POST", "/api/tasks", { title: "Epic", kind: "epic" })).body;
-    const kid = (await call("POST", "/api/tasks", { title: "Kid", parent: epic.id })).body;
+    const epic = (await call("POST", "/api/tasks", { area: "misc", title: "Epic", kind: "epic" }))
+      .body;
+    const kid = (await call("POST", "/api/tasks", { area: "misc", title: "Kid", parent: epic.id }))
+      .body;
     const refused = await call("POST", `/api/tasks/${epic.id}/close`);
     expect(refused.status).toBe(409);
     expect(JSON.stringify(refused.body)).toContain(kid.id);
@@ -504,7 +511,9 @@ describe("daemon api", () => {
 
   it("s-3304 ten creates at once", async () => {
     const rs = await Promise.all(
-      Array.from({ length: 10 }, (_, i) => call("POST", "/api/tasks", { title: `Task ${i}` })),
+      Array.from({ length: 10 }, (_, i) =>
+        call("POST", "/api/tasks", { area: "misc", title: `Task ${i}` }),
+      ),
     );
     expect(rs.every((r) => r.status === 201)).toBe(true);
     expect(new Set(rs.map((r) => r.body.id)).size).toBe(10);
@@ -546,7 +555,11 @@ describe("daemon api", () => {
 
   it("s-88ac a create with an unknown link writes nothing", async () => {
     const before = head();
-    const r = await call("POST", "/api/tasks", { title: "Follow up", blocked_by: ["zzzz"] });
+    const r = await call("POST", "/api/tasks", {
+      area: "misc",
+      title: "Follow up",
+      blocked_by: ["zzzz"],
+    });
     expect(r.status).toBe(400);
     expect(commitsSince(before)).toHaveLength(0);
     expect(clean()).toBe("");
@@ -735,7 +748,7 @@ describe("flume serve, status and stop", () => {
     const { url } = await serve(repo, "--root", tasks);
     const r = await fetch(`${url}/api/tasks`, {
       method: "POST",
-      body: JSON.stringify({ title: "T" }),
+      body: JSON.stringify({ title: "T", area: "misc" }),
     });
     expect(r.status).toBe(201);
     expect(git(tasks, "log", "--oneline")).toContain("task ");
@@ -821,7 +834,7 @@ describe("task history", () => {
       .map((l) => JSON.parse(l));
 
   it("s-054e each change is recorded with who and what", async () => {
-    const t = (await raw("POST", "/api/tasks", as("scout"), { title: "H" })).body;
+    const t = (await raw("POST", "/api/tasks", as("scout"), { area: "misc", title: "H" })).body;
     const base = `/api/tasks/${t.id}`;
     const step = (m: string, p: string, b?: unknown, who = "scout") =>
       raw(m, `${base}${p}`, who ? as(who) : {}, b);
@@ -856,7 +869,7 @@ describe("task history", () => {
   });
 
   it("s-4979 a refused or empty change records nothing", async () => {
-    const t = (await raw("POST", "/api/tasks", as("scout"), { title: "H" })).body;
+    const t = (await raw("POST", "/api/tasks", as("scout"), { area: "misc", title: "H" })).body;
     await call("POST", `/api/tasks/${t.id}/assign`, { assignee: "scout" });
     await call("POST", `/api/tasks/${t.id}/assign`, { assignee: "scout" });
     expect((await call("PATCH", `/api/tasks/${t.id}`, { kind: "nonsense" })).status).toBe(400);

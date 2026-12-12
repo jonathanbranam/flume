@@ -26,7 +26,6 @@ import {
   resolveTask,
   retitleTask,
   serializeTaskYaml,
-  slugify,
 } from "../src/core/index.ts";
 import { currentForm } from "./layout-fixture.ts";
 
@@ -55,7 +54,7 @@ const put = (state: string, name: string, yaml: string, body = "# T\n\n## The as
   writeFileSync(join(d, "body.md"), body);
 };
 const fm = (id: string, extra = "", kind = "feature") =>
-  `id: ${id}\ntitle: T ${id}\nkind: ${kind}\ncreated: 2026-11-20\n${extra}`;
+  `id: ${id}\ntitle: T ${id}\nkind: ${kind}\narea: a\nslug: a\ncreated: 2026-11-20\n${extra}`;
 const runCheck = () => {
   const r = spawnSync("node", [bin, "check"], { cwd: root, encoding: "utf8" });
   return { code: r.status, out: r.stdout.split("\n").filter(Boolean) };
@@ -64,29 +63,36 @@ const read = (e: { path: string }, f: string) => readFileSync(join(root, e.path,
 
 describe("task files", () => {
   it("s-75e6 a new task lands in open", () => {
-    createTask(root, { title: "Fix the login redirect", kind: "bug" });
+    createTask(root, { area: "misc", title: "Fix the login redirect", kind: "bug" });
     expect(ls("open").length).toBe(1);
     const d = join(root, "flume/tasks", ls("open")[0] as string);
     expect(readdirSync(d).sort()).toEqual(["body.md", "task.yaml"]);
     expect(ls("resolved").length).toBe(0);
   });
 
+  const slugOf = (title: string, kind = "chore") => {
+    const e = createTask(root, { area: "web", title, kind });
+    return /^web-(.*?)(-_epic)?-[a-z0-9]{4}$/.exec(e.stem)?.[1];
+  };
+
   it("s-de2d slug punctuation and case", () => {
-    const e = createTask(root, { title: " Login page: drops the redirect (SSO)! ", kind: "bug" });
-    expect(e.stem).toMatch(/^login-page-drops-the-redirect-sso-[a-z0-9]{4}$/);
+    expect(slugOf(" Login page: drops the redirect (SSO)! ")).toBe("login-page-drops-the");
   });
 
-  it("s-e99a a long title is cut", () => {
-    const title = Array.from({ length: 8 }, () => "abcdefghij").join(" ");
-    const e = createTask(root, { title, kind: "chore" });
-    const slug = e.stem.slice(0, -5);
-    expect(slug.length).toBeLessThanOrEqual(50);
-    expect(slug.endsWith("-")).toBe(false);
-    expect(slugify("a".repeat(49) + " bbb")).toBe("a".repeat(49));
+  it("s-e99a a long title is not cut in a word", () => {
+    expect(slugOf("Internationalization of everything")).toBe("internationalization");
+    expect(slugOf("An unreasonably-long-single-word")).toBe("an-unreasonably-long");
+    expect(slugOf("Authentication overhaul", "epic")).toBe("overhaul");
+  });
+
+  it("s-7844 letters outside ASCII", () => {
+    expect(slugOf("Caf\u00e9 \u00dcber")).toBe("cafe-uber");
+    expect(slugOf("Don't cut")).toBe("dont-cut");
+    expect(slugOf("\u65e5\u672c\u8a9e\u306e\u984c")).toBe("task");
   });
 
   it("s-7ceb a new ID is well formed", () => {
-    for (let i = 0; i < 50; i++) createTask(root, { title: `t${i}`, kind: "chore" });
+    for (let i = 0; i < 50; i++) createTask(root, { area: "misc", title: `t${i}`, kind: "chore" });
     for (const e of listTaskFiles(root)) {
       expect(e.nameId).toHaveLength(4);
       expect([...e.nameId].every((c) => ID_ALPHABET.includes(c))).toBe(true);
@@ -99,17 +105,17 @@ describe("task files", () => {
 
   it("s-96f3 IDs of resolved tasks stay taken", () => {
     for (let i = 0; i < 200; i++) {
-      createTask(root, { title: `t${i}`, kind: "chore" });
+      createTask(root, { area: "misc", title: `t${i}`, kind: "chore" });
     }
     for (const e of listTaskFiles(root)) resolveTask(root, e.nameId);
-    for (let i = 0; i < 200; i++) createTask(root, { title: `u${i}`, kind: "chore" });
+    for (let i = 0; i < 200; i++) createTask(root, { area: "misc", title: `u${i}`, kind: "chore" });
     const ids = new Set(listTaskFiles(root).map((e) => e.nameId));
     expect(ids.size).toBe(400);
     // 30s: 400 sequential creates are slow under parallel load
   }, 30000);
 
   it("s-b4b4 retitle keeps the name", () => {
-    const e = createTask(root, { title: "Old title", kind: "chore" });
+    const e = createTask(root, { area: "misc", title: "Old title", kind: "chore" });
     retitleTask(root, e.nameId, "Brand new title");
     expect(ls("open")).toEqual([e.stem]);
     expect(read(e, "task.yaml")).toContain("title: Brand new title\n");
@@ -117,6 +123,7 @@ describe("task files", () => {
 
   it("s-3f1d a new task has only the minimal fields", () => {
     const e = createTask(root, {
+      area: "docs",
       title: "Add a roadmap",
       kind: "feature",
       now: new Date("2026-11-20T10:00:00Z"),
@@ -127,23 +134,32 @@ describe("task files", () => {
       id: e.nameId,
       title: "Add a roadmap",
       kind: "feature",
+      area: "docs",
+      slug: "add-a-roadmap",
       created: "2026-11-20",
     });
   });
 
   it("s-9e99 IDs in task.yaml are bare", () => {
-    const epic = createTask(root, { title: "Big", kind: "epic" });
-    const e = createTask(root, { title: "Part", kind: "feature", parent: `[[${epic.stem}]]` });
+    const epic = createTask(root, { area: "misc", title: "Big", kind: "epic" });
+    const e = createTask(root, {
+      area: "misc",
+      title: "Part",
+      kind: "feature",
+      parent: `[[${epic.stem}]]`,
+    });
     expect(read(e, "task.yaml")).toContain(`\nparent: ${epic.nameId}\n`);
   });
 
   it("s-ad67 an unknown kind is refused", () => {
-    expect(() => createTask(root, { title: "x", kind: "idea" })).toThrow(/feature, bug, chore/);
+    expect(() => createTask(root, { area: "misc", title: "x", kind: "idea" })).toThrow(
+      /feature, bug, chore/,
+    );
     expect(ls("open").length).toBe(0);
   });
 
   it("s-8719 resolve then reopen", () => {
-    const e = createTask(root, { title: "Thing", kind: "chore" });
+    const e = createTask(root, { area: "misc", title: "Thing", kind: "chore" });
     const r = resolveTask(root, e.nameId, new Date("2026-11-21T01:02:03.456Z"));
     expect(r.state).toBe("resolved");
     expect(read(r, "task.yaml")).toContain("resolved: 2026-11-21T01:02:03Z\n");
@@ -158,20 +174,20 @@ describe("task files", () => {
   });
 
   it("s-a614 a parent must be an epic", () => {
-    const f = createTask(root, { title: "Feat", kind: "feature" });
-    expect(() => createTask(root, { title: "Kid", kind: "feature", parent: f.nameId })).toThrow(
-      /not an epic/,
-    );
+    const f = createTask(root, { area: "misc", title: "Feat", kind: "feature" });
+    expect(() =>
+      createTask(root, { area: "misc", title: "Kid", kind: "feature", parent: f.nameId }),
+    ).toThrow(/not an epic/);
     expect(ls("open").length).toBe(1);
   });
 
   it("s-3437 default body", () => {
-    const e = createTask(root, { title: "Plain", kind: "chore" });
+    const e = createTask(root, { area: "misc", title: "Plain", kind: "chore" });
     expect(read(e, "body.md")).toBe("# Plain\n\n## The ask\n\n");
   });
 
   it("s-1c69 first and second comment", () => {
-    const e = createTask(root, { title: "Plain", kind: "chore" });
+    const e = createTask(root, { area: "misc", title: "Plain", kind: "chore" });
     addComment(root, e.stem, "First", "scout", new Date(2026, 10, 17, 14, 5));
     const u = addComment(root, e.stem, "Second", "remus", new Date(2026, 10, 17, 14, 6));
     expect(read(u, "comments.md")).toMatch(
@@ -181,7 +197,7 @@ describe("task files", () => {
   });
 
   it("s-b2c3 other files stay and travel", () => {
-    const e = createTask(root, { title: "Plain", kind: "chore" });
+    const e = createTask(root, { area: "misc", title: "Plain", kind: "chore" });
     writeFileSync(join(root, e.path, "notes.csv"), "a,b\n1,2\n");
     addComment(root, e.stem, "Hi", "scout");
     const r = resolveTask(root, e.stem);
@@ -192,22 +208,27 @@ describe("task files", () => {
 
   it("s-daad tasks at the top of the repository", () => {
     writeFileSync(join(root, "flume.yaml"), "dir: .\n");
-    const e = createTask(root, { title: "Top", kind: "chore" });
+    const e = createTask(root, { area: "misc", title: "Top", kind: "chore" });
     expect(e.path).toBe(`tasks/${e.stem}`);
     expect(existsSync(join(root, "tasks", e.stem, "task.yaml"))).toBe(true);
     expect(existsSync(join(root, "flume", "tasks"))).toBe(false);
   });
 
   it("s-ed18 a task with a project", () => {
-    const a = createTask(root, { title: "Mine", kind: "chore", project: "backend" });
-    const b = createTask(root, { title: "Free", kind: "chore" });
+    const a = createTask(root, { area: "misc", title: "Mine", kind: "chore", project: "backend" });
+    const b = createTask(root, { area: "misc", title: "Free", kind: "chore" });
     expect(read(a, "task.yaml")).toContain("project: backend\n");
     expect(read(b, "task.yaml")).not.toContain("project");
   });
 
   it("s-fa81 a link stays valid after a move", () => {
-    const b = createTask(root, { title: "Bee", kind: "chore" });
-    createTask(root, { title: "Aye", kind: "chore", body: `See [[${b.stem}|bee]].\n` });
+    const b = createTask(root, { area: "misc", title: "Bee", kind: "chore" });
+    createTask(root, {
+      area: "misc",
+      title: "Aye",
+      kind: "chore",
+      body: `See [[${b.stem}|bee]].\n`,
+    });
     expect(checkProject(root)).toEqual([]);
     resolveTask(root, b.nameId);
     expect(checkProject(root)).toEqual([]);
@@ -217,8 +238,8 @@ describe("task files", () => {
 describe("wiki links in task files are not checked", () => {
   it("s-3fc3 check with links to no task", () => {
     const text = "# T\n\n[[some-other-page]] and `[[some-other-page]]`\n";
-    put("open", "aa-k7tm", fm("k7tm"), text);
-    const d = join(root, "flume/tasks/aa-k7tm");
+    put("open", "a-a-k7tm", fm("k7tm"), text);
+    const d = join(root, "flume/tasks/a-a-k7tm");
     writeFileSync(join(d, "comments.md"), text);
     writeFileSync(join(d, "plan.md"), text);
     expect(runCheck()).toEqual({ code: 0, out: [] });
@@ -227,15 +248,15 @@ describe("wiki links in task files are not checked", () => {
 
 describe("flume check", () => {
   it("s-5496 a clean project", () => {
-    createTask(root, { title: "one", kind: "epic" });
-    const b = createTask(root, { title: "two", kind: "chore" });
-    createTask(root, { title: "three", kind: "chore" });
+    createTask(root, { area: "misc", title: "one", kind: "epic" });
+    const b = createTask(root, { area: "misc", title: "two", kind: "chore" });
+    createTask(root, { area: "misc", title: "three", kind: "chore" });
     resolveTask(root, b.nameId);
     expect(runCheck()).toEqual({ code: 0, out: [] });
   });
 
   it("s-d5a6 a hand edit breaks the ID", () => {
-    const e = createTask(root, { title: "one", kind: "chore" });
+    const e = createTask(root, { area: "misc", title: "one", kind: "chore" });
     const p = join(root, e.path, "task.yaml");
     writeFileSync(
       p,
@@ -248,17 +269,17 @@ describe("flume check", () => {
   });
 
   it("s-b0d8 duplicate IDs", () => {
-    put("open", "aa-k7tm", fm("k7tm"));
-    put("resolved", "bb-k7tm", fm("k7tm", "resolved: 2026-11-21T00:00:00Z\nresolution: done\n"));
+    put("open", "a-a-k7tm", fm("k7tm"));
+    put("resolved", "a-a-k7tm", fm("k7tm", "resolved: 2026-11-21T00:00:00Z\nresolution: done\n"));
     const r = runCheck();
     expect(r.code).toBe(1);
     expect(r.out.filter((l) => l.includes("duplicate id"))).toHaveLength(2);
-    expect(r.out.some((l) => l.startsWith("flume/tasks/aa-k7tm:"))).toBe(true);
-    expect(r.out.some((l) => l.startsWith("flume/archive/tasks/bb-k7tm:"))).toBe(true);
+    expect(r.out.some((l) => l.startsWith("flume/tasks/a-a-k7tm:"))).toBe(true);
+    expect(r.out.some((l) => l.startsWith("flume/archive/tasks/a-a-k7tm:"))).toBe(true);
   });
 
   it("s-b427 a broken reference", () => {
-    put("open", "aa-k7tm", fm("k7tm", "blocked_by: [mmmm]\n"), "# T\n\n[[no-such-task-abcd]]\n");
+    put("open", "a-a-k7tm", fm("k7tm", "blocked_by: [mmmm]\n"), "# T\n\n[[no-such-task-abcd]]\n");
     const r = runCheck();
     expect(r.code).toBe(1);
     expect(r.out).toHaveLength(1);
@@ -266,13 +287,13 @@ describe("flume check", () => {
   });
 
   it("s-a4c6 wrong folder", () => {
-    put("open", "aa-k7tm", fm("k7tm", "resolved: 2026-11-21T00:00:00Z\n"));
+    put("open", "a-a-k7tm", fm("k7tm", "resolved: 2026-11-21T00:00:00Z\n"));
     const r = runCheck();
     expect(r.code).toBe(1);
     expect(r.out).toHaveLength(1);
-    expect(r.out[0]).toContain("aa-k7tm");
-    put("open", "aa-k7tm", fm("k7tm"));
-    put("resolved", "bb-n3pq", fm("n3pq", "resolution: done\n"));
+    expect(r.out[0]).toContain("a-a-k7tm");
+    put("open", "a-a-k7tm", fm("k7tm"));
+    put("resolved", "a-a-n3pq", fm("n3pq", "resolution: done\n"));
     expect(checkProject(root).map(formatProblem).join("\n")).toContain("no resolved field");
   });
 
@@ -284,25 +305,25 @@ describe("flume check", () => {
   });
 
   it("s-258c a dependency cycle", () => {
-    put("open", "aa-k7tm", fm("k7tm", "blocked_by: [n3pq]\n"));
-    put("open", "bb-n3pq", fm("n3pq", "blocked_by: [k7tm]\n"));
+    put("open", "a-a-k7tm", fm("k7tm", "blocked_by: [n3pq]\n"));
+    put("open", "a-a-n3pq", fm("n3pq", "blocked_by: [k7tm]\n"));
     const r = runCheck();
     expect(r.code).toBe(1);
     expect(r.out).toHaveLength(2);
   });
 
   it("s-8645 check offline", () => {
-    put("open", "aa-k7tm", fm("n3pq"));
+    put("open", "a-a-k7tm", fm("n3pq"));
     const r = runCheck();
     expect(r.code).toBe(1);
     expect(r.out).toHaveLength(1);
-    expect(r.out[0]).toContain("flume/tasks/aa-k7tm");
+    expect(r.out[0]).toContain("flume/tasks/a-a-k7tm");
   });
 
   it("s-da82 resolution disagrees with the folder", () => {
-    put("open", "aa-k7tm", fm("k7tm", "resolution: done\n"));
-    put("resolved", "bb-n3pq", fm("n3pq", "resolved: 2026-11-21T00:00:00Z\n"));
-    put("resolved", "cc-d4ef", fm("d4ef", "resolved: 2026-11-21T00:00:00Z\nresolution: maybe\n"));
+    put("open", "a-a-k7tm", fm("k7tm", "resolution: done\n"));
+    put("resolved", "a-a-n3pq", fm("n3pq", "resolved: 2026-11-21T00:00:00Z\n"));
+    put("resolved", "a-a-d4ef", fm("d4ef", "resolved: 2026-11-21T00:00:00Z\nresolution: maybe\n"));
     const r = runCheck();
     expect(r.code).toBe(1);
     expect(r.out).toHaveLength(3);
@@ -353,7 +374,7 @@ describe("task file format", () => {
   });
 
   it("resolves bare IDs, stems and links", () => {
-    const e = createTask(root, { title: "Find me", kind: "chore" });
+    const e = createTask(root, { area: "misc", title: "Find me", kind: "chore" });
     const all = listTaskFiles(root);
     expect(resolveRef(all, e.nameId)?.stem).toBe(e.stem);
     expect(resolveRef(all, e.stem)?.stem).toBe(e.stem);

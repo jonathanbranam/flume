@@ -32,6 +32,9 @@ const ids = (v: string) =>
 const FIELDS: Record<string, string> = {
   title: "title",
   kind: "kind",
+  area: "area",
+  slug: "slug",
+  project: "project",
   parent: "parent",
   "blocked-by": "blocked_by",
   related: "related",
@@ -42,6 +45,8 @@ type Task = any;
 
 interface Opts {
   kind?: string;
+  area?: string;
+  slug?: string;
   project?: string;
   workspace?: boolean;
   parent?: string;
@@ -107,9 +112,9 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
     const show = (t: Task, text: string) => out(json ? JSON.stringify(t) : text);
     const enc = encodeURIComponent;
     // With FLUME_URL set and no workspace here, the daemon says where its flume.yaml is.
-    const scope = async () => {
+    const scope = async (project = o.project) => {
       const root = findWorkspace(cwd) ? undefined : (await call("GET", "/api/status")).root;
-      return currentProject(cwd, { project: o.project, workspace: o.workspace, root });
+      return currentProject(cwd, { project, workspace: o.workspace, root });
     };
 
     if (sub === "new") {
@@ -117,6 +122,8 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
         title: pos[0],
         kind: o.kind ?? "feature",
       };
+      if (o.area !== undefined) payload.area = o.area;
+      if (o.slug !== undefined) payload.slug = o.slug;
       if (o.parent !== undefined) payload.parent = o.parent;
       const project = await scope();
       if (project) payload.project = project;
@@ -176,6 +183,7 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
         state: o.all ? "all" : o.closed ? "resolved" : "open",
       });
       if (o.kind !== undefined) q.set("kind", o.kind);
+      if (o.area !== undefined) q.set("area", o.area);
       if (o.parent !== undefined) q.set("parent", o.parent);
       if (o.assignee !== undefined) q.set("assignee", o.assignee);
       if (o.blockedBy !== undefined) q.set("blocked_by", o.blockedBy);
@@ -194,6 +202,7 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
           [
             "ID",
             "KIND",
+            "AREA",
             "PROJECT",
             "STATE",
             ...(lent ? ["OWNER"] : []),
@@ -204,6 +213,7 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
           list.map((t) => [
             t.id,
             t.kind,
+            t.area,
             t.project ?? "",
             t.state,
             ...(lent ? [t.owner] : []),
@@ -247,9 +257,13 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
     } else if (sub === "update") {
       const key = FIELDS[pos[1] as string] as string;
       const v = pos[2] as string;
+      if (key === "project" && v !== "") await scope(v); // as --project: one that flume.yaml names
       const value = key === "blocked_by" || key === "related" ? ids(v) : v;
       const t = await call("PATCH", `/api/tasks/${enc(pos[0] as string)}`, {
-        [key]: v === "" && (key === "parent" || Array.isArray(value)) ? null : value,
+        [key]:
+          v === "" && (key === "parent" || key === "project" || Array.isArray(value))
+            ? null
+            : value,
       });
       if (json) out(JSON.stringify(t));
     } else if (sub === "comment") {
@@ -306,6 +320,12 @@ const blockedByText = (t: Task): string =>
 const RELATIONS =
   "\nblocked-by and related are plain records. flume does not stop anyone claiming or closing a\nblocked task, and does not clear blocked-by when the blocker resolves (unless it is closed\nwith: task close <id> --unblock).";
 
+const NAMES = `
+The folder is named AREA-SLUG-ID, or AREA-EPIC-SLUG-ID in an epic (--parent), whose area it gets.
+Area: one lowercase word of at most 10 letters and digits; reuse one in use (flume task list).
+Slug: at most 20 characters (10 for an epic), words joined by hyphens; give a short one.
+`;
+
 const ASK_HELP = `
 A task has an owner (responsible for it) and an assignee (who has it now), usually the same
 name. ask lends it: the assignee becomes NAME, the owner stays, and the task is waiting on NAME
@@ -340,6 +360,8 @@ export function taskCommand(): Command {
   sub("new", "create a task; prints its ID")
     .argument("<title>")
     .option("-k, --kind <kind>", "task kind: feature (default), bug, chore, docs, research or epic")
+    .option("--area <area>", "the part of the work it is about; required without --parent")
+    .option("--slug <slug>", "short words for the folder name (default: from the title)")
     .option("--project <p>", "the task's project")
     .option(...WORKSPACE_OPTION)
     .addHelpText("after", defaultHelp("the task has none (the workspace's)", true))
@@ -352,7 +374,7 @@ export function taskCommand(): Command {
     .option(J, JD)
     .addHelpText(
       "after",
-      `\nExample: flume task new "Ship search" --blocked-by k7tm --related q3rp,m2xd${RELATIONS}\nWith --assignee the task is held by that name from the start, as task assign would leave it; an agent ($AGENT_NAME) names only its own project's tasks, as for assign.`,
+      `\nExample: flume task new "Ship search" --area web --slug search --blocked-by k7tm --related q3rp,m2xd${NAMES}${RELATIONS}\nWith --assignee the task is held by that name from the start, as task assign would leave it; an agent ($AGENT_NAME) names only its own project's tasks, as for assign.`,
     )
     .action(function (title, o) {
       return run(this, "new", [title], o);
@@ -410,7 +432,7 @@ export function taskCommand(): Command {
     .action(function (id, o) {
       return run(this, "history", [id], o);
     });
-  sub("list", "list tasks: ID, kind, project, state, assignee, title")
+  sub("list", "list tasks: ID, kind, area, project, state, assignee, title")
     .addHelpText(
       "after",
       "\nIn a project's folder (its repository, a folder in it, or a git worktree of it) only that\nproject's tasks are listed, not those of other projects or of no project. Elsewhere in the\nworkspace a flume agent ($AGENT_NAME) with a registered project sees that project's; anyone\nelse sees every task.",
@@ -420,6 +442,7 @@ export function taskCommand(): Command {
     .option("--closed", "resolved tasks only")
     .option("--all", "open and resolved tasks")
     .option("--kind <k>", "only this kind")
+    .option("--area <a>", "only this area")
     .option("--parent <id>", "only children of this task")
     .option("--assignee <name>", "only this assignee (a name, or human)")
     .option("--blocked-by <id>", "only tasks that list this ID in blocked-by")
@@ -428,12 +451,18 @@ export function taskCommand(): Command {
     .action(function (o) {
       return run(this, "list", [], o);
     });
-  sub("update", "set a field: title, kind, parent, blocked-by or related")
+  sub("update", "set a field: title, kind, area, slug, project, parent, blocked-by or related")
     .argument("<id>")
     .argument("<field>")
-    .argument("<value>", "for blocked-by and related: comma separated IDs; empty clears")
+    .argument(
+      "<value>",
+      "for blocked-by and related: comma separated IDs; empty clears (also project and parent)",
+    )
     .option(J, JD)
-    .addHelpText("after", `\nThe project is set by task new and cannot be changed.\n${RELATIONS}`)
+    .addHelpText(
+      "after",
+      `\nSetting area, slug, project or parent renames the folder or moves it (also with the value it\nhas), and an epic's tasks follow the epic. The ID stays. [[links]] to the old name in roadmap.md\nand in the tasks' Markdown files get the new one; commit your own changes to them first.\nA new title does not rename the folder.\n${RELATIONS}`,
+    )
     .action(function (id, field, value, o) {
       return run(this, "update", [id, field, value], o);
     });

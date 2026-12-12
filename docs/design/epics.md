@@ -10,6 +10,8 @@ with the human.
 - `flume task list --parent ID --all-projects` lists an epic's children (without
   `--all-projects`, a project's folder shows only that project's); `--all` adds the resolved ones
   and `--json` prints them as JSON, for an agent or a script to loop over.
+- An epic's area and slug are the start of its tasks' folder names, and its tasks have its area.
+  Changing either renames them all, in whatever project (fl-rpz9; task-files spec, r-d046, r-a0da).
 - Closing an epic is refused while any child is open. Nothing else is special: there are no
   phases for any task, and no progress or rollup.
 - The roadmap (`roadmap.md`, roadmap spec) may list any task, epics or not; nothing ties it to

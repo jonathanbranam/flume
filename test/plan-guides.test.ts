@@ -60,7 +60,7 @@ const guide = (repo: string, name: string, body = `${name.toUpperCase()} TEXT`, 
   );
 
 function mk(repo: string, title = "A task"): string {
-  const r = flume(repo, ["task", "new", title]);
+  const r = flume(repo, ["task", "new", "--area", "misc", title]);
   expect(r.status).toBe(0);
   return r.stdout.trim();
 }

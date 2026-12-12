@@ -9,6 +9,9 @@ import {
   refuseOtherProject,
 } from "./assignee.ts";
 import { checkProject } from "./check.ts";
+import { validProjectName } from "./projects.ts";
+import { type MayRewrite, type Renamed, settle } from "./rename.ts";
+import { areaError, slugError } from "./slug.ts";
 import {
   COMMENTS_MD,
   listTaskFiles,
@@ -20,16 +23,32 @@ import {
 } from "./store.ts";
 import { deleteField, fields, KINDS, serializeTaskYaml, setField } from "./taskfile.ts";
 
-/** Fields `updateTask` may set. A null clears parent, blocked_by or related. */
+/** Fields `updateTask` may set. A null clears project, parent, blocked_by or related. */
 export interface TaskPatch {
   title?: string;
   kind?: string;
+  area?: string;
+  slug?: string;
+  project?: string | null;
   parent?: string | null;
   blocked_by?: string[] | null;
   related?: string[] | null;
 }
 
-export const PATCH_FIELDS = ["title", "kind", "parent", "blocked_by", "related"] as const;
+export const PATCH_FIELDS = [
+  ...["title", "kind", "area", "slug", "project"],
+  ...["parent", "blocked_by", "related"],
+] as readonly (keyof TaskPatch)[];
+/** The fields that a folder's name and place are made of. */
+const NAME_FIELDS = ["kind", "area", "slug", "project", "parent"] as const;
+
+export interface Update {
+  entry: TaskEntry;
+  /** Every path that changed, for the commit. */
+  paths: string[];
+  /** The folders that have a new name. */
+  renamed: Renamed[];
+}
 
 function load(root: string, ref: string): TaskEntry {
   const e = resolveRef(listTaskFiles(root), ref);
@@ -38,10 +57,17 @@ function load(root: string, ref: string): TaskEntry {
 }
 
 /**
- * Apply every field or none. The file is rewritten, the project is checked, and when the change
- * adds a problem the original text is put back and the change is refused.
+ * Apply every field or none. The file is rewritten, the project is checked, and the original text
+ * is put back; when the change adds a problem it is refused. Then, when the patch has a field the
+ * folder's name is made of (also with the value it has), the folder gets the name and place of its
+ * fields, and an epic's tasks theirs (rename.ts).
  */
-export function updateTask(root: string, ref: string, patch: TaskPatch): TaskEntry {
+export function updateTask(
+  root: string,
+  ref: string,
+  patch: TaskPatch,
+  mayRewrite: MayRewrite = (files) => files,
+): Update {
   const e = load(root, ref);
   const entries = listTaskFiles(root);
   const bare = (r: string) => resolveRef(entries, r)?.nameId ?? r;
@@ -57,6 +83,22 @@ export function updateTask(root: string, ref: string, patch: TaskPatch): TaskEnt
       throw new Error(`unknown kind '${patch.kind}': allowed kinds are ${KINDS.join(", ")}`);
     setField(file, "kind", patch.kind);
   }
+  if (patch.area !== undefined) {
+    const wrong = areaError(patch.area);
+    if (wrong !== undefined) throw new Error(wrong);
+    setField(file, "area", patch.area);
+  }
+  if (patch.slug !== undefined) {
+    const wrong = slugError(patch.slug, fields(file).kind);
+    if (wrong !== undefined) throw new Error(wrong);
+    setField(file, "slug", patch.slug);
+  }
+  if (patch.project === null || patch.project === "") deleteField(file, "project");
+  else if (patch.project !== undefined) {
+    if (typeof patch.project !== "string" || !validProjectName(patch.project))
+      throw new Error("project must be a plain name");
+    setField(file, "project", patch.project);
+  }
   for (const k of ["parent", "blocked_by", "related"] as const) {
     const v = patch[k];
     if (v === undefined) continue;
@@ -71,20 +113,37 @@ export function updateTask(root: string, ref: string, patch: TaskPatch): TaskEnt
       setField(file, k, v.map(bare));
     }
   }
-  const before = new Set(
-    checkProject(root, { headings: false }).map((p) => `${p.path}: ${p.message}`),
-  );
+  // The name problems are left out: the paths would change, and the rename below corrects them.
+  const problems = () =>
+    checkProject(root, { headings: false, names: false }).map((p) => ({
+      ...p,
+      key: `${p.path}: ${p.message}`,
+    }));
+  const before = new Set(problems().map((p) => p.key));
   const yamlPath = join(root, e.path, TASK_YAML);
   writeFileSync(yamlPath, serializeTaskYaml(file));
-  const added = checkProject(root, { headings: false }).filter(
-    (p) => !before.has(`${p.path}: ${p.message}`),
-  );
-  if (added.length > 0) {
-    writeFileSync(yamlPath, e.yaml ?? "");
-    throw new Error(added[0]?.message ?? "the change breaks a rule");
-  }
-  if (patch.title !== undefined) retitleBody(root, e, oldTitle, patch.title);
-  return load(root, e.stem);
+  const added = problems().filter((p) => !before.has(p.key));
+  writeFileSync(yamlPath, e.yaml ?? "");
+  if (added.length > 0) throw new Error(added[0]?.message ?? "the change breaks a rule");
+
+  const named = NAME_FIELDS.some((k) => patch[k] !== undefined)
+    ? settle(root, entries, e, file, patch.area, mayRewrite)
+    : undefined;
+  if (!named && (patch.slug !== undefined || patch.project !== undefined))
+    if (areaError(fields(file).area) !== undefined)
+      throw new Error(
+        `task ${e.nameId} has no area yet. Set it first: flume task update ${e.nameId} area AREA`,
+      );
+  if (named) named.apply();
+  else writeFileSync(yamlPath, serializeTaskYaml(file));
+  const reload = () =>
+    listTaskFiles(root).find((x) => x.path === (named?.path ?? e.path)) as TaskEntry;
+  if (patch.title !== undefined) retitleBody(root, reload(), oldTitle, patch.title);
+  return {
+    entry: reload(),
+    paths: named?.paths ?? [e.path],
+    renamed: named?.renamed ?? [],
+  };
 }
 
 /** Write task.yaml after `edit` changed the parsed file; returns the reloaded entry. */
@@ -277,6 +336,8 @@ export function taskObject(e: TaskEntry) {
     id: String(f.id ?? e.nameId),
     title: String(f.title ?? ""),
     kind: String(f.kind ?? ""),
+    area: typeof f.area === "string" ? f.area : "",
+    slug: typeof f.slug === "string" ? f.slug : "",
     state: e.state,
     project: typeof f.project === "string" ? f.project : null,
     created: String(f.created ?? ""),

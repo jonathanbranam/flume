@@ -26,7 +26,8 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 const file = (e: { path: string }, f: string) => join(root, e.path, f);
 const read = (e: { path: string }, f: string) => readFileSync(file(e, f), "utf8");
-const task = (title: string, body?: string) => createTask(root, { title, kind: "chore", body });
+const task = (title: string, body?: string) =>
+  createTask(root, { area: "misc", title, kind: "chore", body });
 const check = () => {
   const r = spawnSync("node", [bin, "check"], { cwd: root, encoding: "utf8" });
   return { code: r.status, out: r.stdout.split("\n").filter(Boolean) };
@@ -93,6 +94,7 @@ describe("headings of task files", () => {
   it("s-f9b0 a bad body does not block a link", () => {
     const a = task("First");
     const b = createTask(root, {
+      area: "misc",
       title: "Second",
       kind: "chore",
       body: "### Deep\n",

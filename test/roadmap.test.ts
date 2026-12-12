@@ -29,10 +29,10 @@ afterAll(() => {
 const flume = (cwd: string, args: string[]) =>
   spawnSync("node", [bin, ...args], { cwd, encoding: "utf8", env });
 
-const FIX = "fix-redirect-aaaa";
-const SETUP = "setup-bbbb";
+const FIX = "web-fix-redirect-aaaa";
+const SETUP = "web-setup-bbbb";
 function put(stem: string, title: string, resolved = ""): string {
-  return `id: ${stem.slice(-4)}\ntitle: ${title}\nkind: feature\ncreated: 2026-11-16\n${resolved}`;
+  return `id: ${stem.slice(-4)}\ntitle: ${title}\nkind: feature\narea: web\nslug: ${stem.slice(4, -5)}\ncreated: 2026-11-16\n${resolved}`;
 }
 
 /** A git repo with two tasks (open Fix redirect, resolved Setup) and the given roadmap. */

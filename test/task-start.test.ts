@@ -86,7 +86,8 @@ const api = async (path: string, body: object) => {
   return out;
 };
 const task = async (assignee?: string) =>
-  (await api("/api/tasks", { title: "Work", ...(assignee ? { assignee } : {}) })).id as string;
+  (await api("/api/tasks", { area: "misc", title: "Work", ...(assignee ? { assignee } : {}) }))
+    .id as string;
 const get = async (id: string) => (await fetch(`${d?.url}/api/tasks/${id}`)).json() as any;
 const stage = (name: string) => {
   mkdirSync(join(dir, "home", ".flume", "agents"), { recursive: true });

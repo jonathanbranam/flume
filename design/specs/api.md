@@ -55,7 +55,7 @@ When GET /api/status is requested, the daemon SHALL answer 200 with the fields v
 - **THEN** the status is 200 and the body has a non-empty version and commit and the project root as root
 
 ### Requirement: Create a task  {#r-4b3f}
-When POST /api/tasks is requested with title (required), kind (default feature), project (optional name), parent (optional), blocked_by (optional list of task IDs), related (optional list of task IDs), body (optional), assignee (optional name, which holds the task from the start as POST /api/tasks/{id}/assign leaves it) and actor (optional, the agent making the request), the daemon SHALL create the task per the task-files spec, with the links in the same task.yaml, and answer 201 with the task object; an assignee SHALL follow the same name rule and, when actor equals the assignee, the same project rule as assign (the workflow spec, r-ee06). For an invalid request, including a blocked_by or related entry that names no task, or an assignee refused by those rules, it SHALL answer 400 and write and commit nothing. A create with an assignee SHALL append a create line and then an assign line to the task's history, in one commit.
+When POST /api/tasks is requested with title (required), kind (default feature), project (optional name), area and slug (per the task-files spec: area is required without a parent, slug is optional), parent (optional), blocked_by (optional list of task IDs), related (optional list of task IDs), body (optional), assignee (optional name, which holds the task from the start as POST /api/tasks/{id}/assign leaves it) and actor (optional, the agent making the request), the daemon SHALL create the task per the task-files spec, with the links in the same task.yaml, and answer 201 with the task object; an assignee SHALL follow the same name rule and, when actor equals the assignee, the same project rule as assign (the workflow spec, r-ee06). For an invalid request, including a blocked_by or related entry that names no task, or an assignee refused by those rules, it SHALL answer 400 and write and commit nothing. A create with an assignee SHALL append a create line and then an assign line to the task's history, in one commit.
 
 #### Scenario: Create  {#s-301e}
 *Verification*: **executable**
@@ -88,7 +88,7 @@ When POST /api/tasks is requested with title (required), kind (default feature),
 - **THEN** both requests answer 400, no task folder is written and the git history gained no commit
 
 ### Requirement: Read a task  {#r-0645}
-When GET /api/tasks/{id} is requested, the daemon SHALL answer 200 with the task object, finding it in tasks or archive/tasks, and 404 when no task has that ID.
+When GET /api/tasks/{id} is requested, the daemon SHALL answer 200 with the task object, which holds area and slug (empty when the task has none), finding it among the open and resolved tasks of every project and of none, and 404 when no task has that ID.
 
 #### Scenario: Read a resolved task  {#s-34d3}
 *Verification*: **executable**
@@ -103,7 +103,7 @@ When GET /api/tasks/{id} is requested, the daemon SHALL answer 200 with the task
 - **THEN** the status is 404 and the body has an error message
 
 ### Requirement: List tasks  {#r-b71d}
-When GET /api/tasks is requested, the daemon SHALL answer 200 with a list of task objects without the body field, ordered by created date and then ID, keeping only tasks that match the optional query parameters state (open, resolved or all; default open), kind, parent and blocked_by (an ID: the tasks that list it in blocked_by).
+When GET /api/tasks is requested, the daemon SHALL answer 200 with a list of task objects without the body field, ordered by created date and then ID, keeping only tasks that match the optional query parameters state (open, resolved or all; default open), kind, area, parent and blocked_by (an ID: the tasks that list it in blocked_by).
 
 #### Scenario: List with filters  {#s-a3ca}
 *Verification*: **executable**
@@ -118,7 +118,7 @@ When GET /api/tasks is requested, the daemon SHALL answer 200 with a list of tas
 - **THEN** the status is 400
 
 ### Requirement: Update a task  {#r-8f5d}
-When PATCH /api/tasks/{id} is requested with an object of fields to set (title, kind, parent, blocked_by, related), the daemon SHALL apply them all or none per the task-files spec and answer 200 with the task object; a null value clears parent, blocked_by or related; an unknown field or a value that breaks a rule SHALL answer 400, and an unknown task 404, with the files unchanged.
+When PATCH /api/tasks/{id} is requested with an object of fields to set (title, kind, area, slug, project, parent, blocked_by, related), the daemon SHALL apply them all or none per the task-files spec and answer 200 with the task object; a null value clears project, parent, blocked_by or related; a request that changes nothing SHALL answer 200 and commit nothing; an unknown field or a value that breaks a rule SHALL answer 400, and an unknown task 404, with the files unchanged.
 
 #### Scenario: Retitle  {#s-7abb}
 *Verification*: **executable**
@@ -131,6 +131,18 @@ When PATCH /api/tasks/{id} is requested with an object of fields to set (title, 
 - **GIVEN** an open task k7tm titled Old
 - **WHEN** PATCH /api/tasks/k7tm is requested with title New and kind idea
 - **THEN** the status is 400 and the title is still Old
+
+#### Scenario: Area, slug and project  {#s-e912}
+*Verification*: **executable**
+- **GIVEN** an open task with area misc
+- **WHEN** PATCH /api/tasks/{id} is requested with area web, slug login and project backend, and GET /api/tasks?area=web and ?area=misc are then requested
+- **THEN** the status is 200, the object has the three values and the new name and path, the first list holds the task and the second is empty
+
+#### Scenario: An update that changes nothing  {#s-fe22}
+*Verification*: **executable**
+- **GIVEN** an open task titled Same and a clean working tree
+- **WHEN** PATCH /api/tasks/{id} is requested with title Same
+- **THEN** the status is 200, no new commit exists and the working tree is clean
 
 ### Requirement: Add a comment  {#r-c1a0}
 When POST /api/tasks/{id}/comments is requested with text and an optional author, the daemon SHALL add the text as a comment per the task-files spec, with the author given or, when it is missing or empty, the operating system user name of the daemon, and answer 200 with the task object; an empty text SHALL answer 400 and an unknown task 404.
@@ -284,7 +296,7 @@ When several create or update requests arrive at the same time, the daemon SHALL
 - **THEN** all ten answer 201 with different IDs and ten folders exist in open
 
 ### Requirement: Each change is one commit  {#r-a89d}
-When a request creates or changes a task (create, update, comment, assign, write or remove a part, plan done or skip, close, reopen), the daemon SHALL commit the changed files in the git repository of the task root as one commit whose message names the task ID and the change, and SHALL NOT push.
+When a request creates or changes a task (create, update, comment, assign, write or remove a part, plan done or skip, close, reopen), the daemon SHALL commit the changed files in the git repository of the task root as one commit whose message names the task ID and the change, and SHALL NOT push. A rename is one commit of the old and new folders and the files whose links changed. When the commit of a rename fails, the error SHALL name every changed path that is not committed; flume does not commit them later.
 
 #### Scenario: A create commits  {#s-1c86}
 *Verification*: **executable**
@@ -315,6 +327,24 @@ When a request creates or changes a task (create, update, comment, assign, write
 - **GIVEN** an open task and a clean working tree
 - **WHEN** a comment is added and then the title is changed
 - **THEN** two new commits exist, each message contains the task ID, each holds only that task folder, and the working tree is clean
+
+#### Scenario: A rename is one commit  {#s-60f4}
+*Verification*: **executable**
+- **GIVEN** an epic with two tasks, a third task and a roadmap that link to them, an uncommitted file in the third task's folder, and a file that git ignores in the epic's folder
+- **WHEN** PATCH /api/tasks/{id} is requested for the epic with a new slug
+- **THEN** one new commit exists with the three old and new folders, the roadmap and the third task's body; the uncommitted file is still uncommitted, and the ignored one is in the new folder and not committed
+
+#### Scenario: The commit of a rename fails  {#s-7470}
+*Verification*: **executable**
+- **GIVEN** a task that the roadmap links to, and a git hook that refuses every commit
+- **WHEN** PATCH /api/tasks/{id} is requested with a new slug, and again after the hook is removed
+- **THEN** the first answers 500 naming the old folder, the new folder and roadmap.md; the second answers 200 and commits the new folder, and the old folder's removal and the roadmap's new link stay uncommitted
+
+#### Scenario: Closing a task that git never had  {#s-909b}
+*Verification*: **executable**
+- **GIVEN** a task folder written by hand and not committed
+- **WHEN** POST /api/tasks/{id}/close is requested
+- **THEN** the status is 200, and one commit holds the folder in archive/tasks
 
 ### Requirement: Workflow endpoints  {#r-a0d8}
 The daemon SHALL answer these and commit each change as one commit naming the task: POST /api/tasks/{id}/assign (JSON assignee, optional actor and force; an actor that takes a task held by someone else without force gets 400 and no change); GET, PUT (JSON text) and DELETE /api/tasks/{id}/parts/{part} (400 for a name that is not plain); GET /api/tasks/{id}/plan/next (answers complete, group, text and guides), POST /api/tasks/{id}/plan/done (JSON items) and POST /api/tasks/{id}/plan/skip (JSON items and reason); GET /api/templates/{part} with an optional project query (the merged template, its text empty when no layer has one; 400 for a name that is not plain; 422 for a merge error); and GET /api/tasks takes an assignee query.

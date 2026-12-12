@@ -18,8 +18,9 @@ import { basename, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { packageVersion } from "../src/cli/version.ts";
-import { checkProject, listTaskFiles } from "../src/core/index.ts";
+import { checkProject, listTaskFiles, updateTask } from "../src/core/index.ts";
 import { startDaemon } from "../src/daemon/index.ts";
+import { taskOwner } from "../src/migrations/0.28.0-task-owner.ts";
 import { compareVersions, pendingMigrations, startText } from "../src/migrations/format.ts";
 import { MIGRATIONS, type MigrationSet } from "../src/migrations/index.ts";
 import { migrate } from "../src/migrations/run.ts";
@@ -72,24 +73,32 @@ function old(files: Record<string, string> = OLD): string {
   write(d, { ".flume/.gitignore": "*\n" });
   return d;
 }
-/** One in the current form. */
-const current = (files: Record<string, string> = {}) => {
-  const { "flume/tasks/first-aaaa/task.yaml": _a, ...rest } = OLD;
-  return old({
-    ...rest,
-    ...folder("flume/tasks/first-aaaa", "aaaa", "assignee: scout\nowner: scout\n"),
-    "flume/archive/tasks/done-bbbb/task.yaml": `${OLD["flume/archive/tasks/done-bbbb/task.yaml"]}owner: scout\n`,
+/** Where the task `id` of OLD is in the current form. */
+const at = (id: string, state = "tasks") => `flume/${state}/misc-t-${id}-${id}`;
+/** One in the current form: OLD after every migration, with `files` besides. */
+const current = (files: Record<string, string> = {}) =>
+  old({
+    ...Object.fromEntries(
+      Object.entries(OLD).map(([p, t]) => [
+        p.replace(/(tasks)\/\w+-(\w{4})\//, "$1/misc-t-$2-$2/"),
+        t
+          .replace(/^id: (\w+)\n.*\nkind: .*\n/, "$&area: misc\nslug: t-$1\n")
+          .replace(/^assignee: scout.*\n/m, "$&owner: scout\n")
+          .replace("[[done-bbbb]]", "[[misc-t-bbbb-bbbb]]"),
+      ]),
+    ),
     [RECORD]: startText(),
     ...files,
   });
-};
+const quiet = () => {};
+const OWNER_ONLY: MigrationSet = { migrations: [taskOwner] };
 
 const flume = (cwd: string, ...args: string[]) => run(env, cwd, args);
 const head = (d: string) => git(d, "rev-parse", "HEAD");
 const commits = (d: string) => Number(git(d, "rev-list", "--count", "HEAD"));
 const status = (d: string) => git(d, "status", "--porcelain", "--untracked-files=all");
-const changedIn = (d: string) =>
-  git(d, "show", "--format=", "--name-only", "--no-renames", "HEAD").split("\n").sort();
+const changedIn = (d: string, commit = "HEAD") =>
+  git(d, "show", "--format=", "--name-only", "--no-renames", commit).split("\n").sort();
 const commitAll = (d: string) => {
   git(d, "add", "-A");
   git(d, "commit", "-qm", "change");
@@ -144,16 +153,19 @@ async function served(d: string): Promise<{ lines: string[]; stderr: string }> {
 
 describe("flume serve migrates", () => {
   // s-e3f7 the first migration begins the record
-  it("s-47a0 serve migrates once, in one commit, and begins the record", async () => {
+  it("s-47a0 serve migrates once, in one commit for each migration, and begins the record", async () => {
     const d = old();
     write(d, { "src/code.ts": "x\n" });
     git(d, "add", "src/code.ts");
     const n = commits(d);
     const first = await served(d);
-    expect(first.stderr).toMatch(/task-owner.*0\.26\.0.*0\.28\.0/);
+    expect(first.stderr).toMatch(
+      /task-owner.*0\.26\.0.*0\.28\.0.*\n.*task-folders.*0\.28\.0.*0\.29\.0/,
+    );
     expect(first.lines[0]).toBe(flume(d, "--version").stdout.trim());
-    expect(commits(d)).toBe(n + 1);
-    expect(changedIn(d)).toEqual([
+    expect(commits(d)).toBe(n + 2);
+    expect(changedIn(d).filter((p) => !p.startsWith("flume/"))).toEqual([]);
+    expect(changedIn(d, "HEAD~1")).toEqual([
       "flume/archive/tasks/done-bbbb/task.yaml",
       RECORD,
       "flume/tasks/first-aaaa/task.yaml",
@@ -163,20 +175,23 @@ describe("flume serve migrates", () => {
     expect(record).toMatchObject([
       { name: "start", to: "0.26.0", flume: packageVersion() },
       { name: "task-owner", from: "0.26.0", to: "0.28.0", flume: packageVersion() },
+      { name: "task-folders", from: "0.28.0", to: "0.29.0", flume: packageVersion() },
     ]);
     expect(record[0].from).toBeUndefined();
     for (const e of record) expect(e.at).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
     const second = await served(d);
     expect(second.lines[0]).toBe(first.lines[0]);
     expect(second.stderr).toBe("");
-    expect(commits(d)).toBe(n + 1);
+    expect(commits(d)).toBe(n + 2);
   });
 
   it("s-8680 owners are written and nothing else changes", async () => {
     const d = old();
     const before = files(d);
-    const ids = listTaskFiles(d).map((e) => e.nameId);
-    await served(d);
+    const ids = listTaskFiles(d)
+      .map((e) => e.nameId)
+      .sort();
+    migrate(d, quiet, OWNER_ONLY);
     const after = files(d);
     const changed = Object.keys(after).filter((p) => after[p] !== before[p]);
     const held = ["flume/archive/tasks/done-bbbb/task.yaml", "flume/tasks/first-aaaa/task.yaml"];
@@ -185,7 +200,12 @@ describe("flume serve migrates", () => {
       expect(parse(after[p] as string)).toEqual({ ...parse(before[p] as string), owner: "scout" });
     expect(after[held[1] as string]).toContain("# why it waits\n");
     expect(after[held[1] as string]).toContain("# since Monday\n");
-    expect(listTaskFiles(d).map((e) => e.nameId)).toEqual(ids);
+    await served(d);
+    expect(
+      listTaskFiles(d)
+        .map((e) => e.nameId)
+        .sort(),
+    ).toEqual(ids);
     expect(flume(d, "check")).toEqual({ status: 0, stdout: "", stderr: "" });
   });
 
@@ -194,7 +214,7 @@ describe("flume serve migrates", () => {
       ...folder("flume/tasks/a-aaaa", "aaaa", 'assignee: "123"\nowner:\n'),
       ...folder("flume/tasks/b-bbbb", "bbbb", "assignee:\n"),
     });
-    migrate(d, () => {});
+    migrate(d, quiet, OWNER_ONLY);
     expect(readFileSync(join(d, "flume/tasks/a-aaaa/task.yaml"), "utf8")).toContain('owner: "123"');
     expect(changedIn(d)).toEqual([RECORD, "flume/tasks/a-aaaa/task.yaml"]);
   });
@@ -233,6 +253,194 @@ describe("flume serve migrates", () => {
       for (const n of names) expect(err).toContain(n);
       expect([head(d), files(d)]).toEqual(before);
     }
+  });
+});
+
+describe("the migration task-folders", () => {
+  const T = (id: string, title: string, kind: string, extra = "") =>
+    `id: ${id}\ntitle: ${title}\nkind: ${kind}\ncreated: 2026-11-20\n${extra}`;
+  const DONE = "resolution: done\nresolved: 2026-11-21T10:00:00Z\n";
+  const O = "flume/tasks";
+  const R = "flume/archive/tasks";
+  const LONG_NAME = "an-empty-range-is-constructible-and-fails-every-ro-pevd";
+  /** Links of every form to the task folder `x`, and things that are not links to it. */
+  const links = (x: string) =>
+    [
+      `[[${x}]] [[${x}|a label]] [[${x}#Heading|h]] [[${x}/plan]] ![[${x}]] [[tasks/${x}]]\r`,
+      `| [[${x}\\|cell]] |`,
+      `\`\`\`\n[[${x}]]\n\`\`\``,
+      "caf\u00e9 [[a page]] [md](an-empty-range/body.md)\n",
+    ].join("\n");
+  /** id: where it was, its task.yaml, its new path. */
+  const TASKS: Record<string, [string, string, string]> = {
+    eeee: [
+      `${O}/the-looks-of-boxes-eeee`,
+      T("eeee", "The looks of boxes", "epic", "project: web\n"),
+      "flume/projects/web/tasks/misc-the-looks-_epic-eeee",
+    ],
+    aaaa: [
+      `${O}/distinct-aaaa`,
+      T(
+        "aaaa",
+        "Distinct boxes, please, for everyone",
+        "feature",
+        `# why\nparent: eeee # the epic\nproject: web\nassignee: scout\nextra: ${LONG}\n`,
+      ),
+      "flume/projects/web/tasks/misc-the-looks-distinct-boxes-aaaa",
+    ],
+    bbbb: [
+      `${R}/legend-bbbb`,
+      T("bbbb", "Legend", "bug", `parent: eeee\nproject: api\n${DONE}`),
+      "flume/projects/api/archive/tasks/misc-the-looks-legend-bbbb",
+    ],
+    cccc: [
+      `${O}/lent-cccc`,
+      T("cccc", "Lent", "chore", "assignee: human\nowner: rook\nasked_for: decision\n"),
+      "flume/tasks/misc-lent-cccc",
+    ],
+    dddd: [
+      `${R}/gone-dddd`,
+      T("dddd", "Gone", "chore", `project: unlisted\n${DONE}`),
+      "flume/projects/unlisted/archive/tasks/misc-gone-dddd",
+    ],
+    ffff: [
+      `${O}/ber-caf-ffff`,
+      T("ffff", "\u00dcber caf\u00e9 \u65e5\u672c", "docs"),
+      "flume/tasks/misc-uber-cafe-ffff",
+    ],
+    pevd: [
+      `${O}/${LONG_NAME}`,
+      T("pevd", '"An empty range: is constructible"', "bug", "related:\n  - aaaa\n"),
+      "flume/tasks/misc-an-empty-range-is-pevd",
+    ],
+  };
+  const fixture = () => {
+    const out: Record<string, string> = {
+      // One body has a CR: whoever runs the tests may have git set to change line ends.
+      ".gitattributes": "* -text\n",
+      "flume.yaml": "dir: flume\nprojects:\n  web: {}\n  api: {}\n",
+      "flume/roadmap.md": `# Roadmap\n\n- [[distinct-aaaa|D]] first\n\n## Done\n\n- [[legend-bbbb]]\n${links(LONG_NAME)}`,
+      "flume/workspace/guides/g.md":
+        "---\nname: g\ndescription: d\nwhen_to_use: w\n---\n\n# G\n\n[[distinct-aaaa]]\n",
+    };
+    for (const [id, [path, yaml]] of Object.entries(TASKS)) {
+      out[`${path}/task.yaml`] = yaml;
+      out[`${path}/body.md`] = `# ${id}\n\n${links("legend-bbbb")}`;
+      out[`${path}/comments.md`] = `# Comments\n\n## 2026-11-20, scout\n\n${links(LONG_NAME)}`;
+      out[`${path}/notes.csv`] = "[[distinct-aaaa]],1\n";
+    }
+    return out;
+  };
+
+  it("s-a808 folders are moved and renamed, and the links follow", async () => {
+    const d = old(fixture());
+    const before = files(d);
+    const n = commits(d);
+    await served(d);
+    expect(commits(d)).toBe(n + 2);
+    expect(status(d)).toBe("");
+    expect(Object.fromEntries(listTaskFiles(d).map((e) => [e.nameId, e.path]))).toEqual(
+      Object.fromEntries(Object.entries(TASKS).map(([id, t]) => [id, t[2]])),
+    );
+    const after = files(d);
+    const stems = new Map(Object.values(TASKS).map((t) => [basename(t[0]), basename(t[2])]));
+    /** Text with every old folder name in a wiki link replaced, as bluntly as can be. */
+    const linked = (text: string) =>
+      text.replace(/\[\[[^\]]*\]\]/g, (l) =>
+        [...stems].reduce((x, [from, to]) => x.replace(from, to), l),
+      );
+    for (const [path, , to] of Object.values(TASKS)) {
+      for (const f of ["body.md", "comments.md"])
+        expect(after[`${to}/${f}`]).toBe(linked(before[`${path}/${f}`] as string));
+      expect(after[`${to}/notes.csv`]).toBe(before[`${path}/notes.csv`]);
+      const { area, slug, owner, ...rest } = parse(after[`${to}/task.yaml`] as string);
+      const { owner: had, ...was } = parse(before[`${path}/task.yaml`] as string);
+      expect(rest).toEqual(was);
+      expect(owner).toBe(had ?? was.assignee);
+      expect(area).toBe("misc");
+      expect(basename(to)).toContain(`${slug}-`);
+      expect(existsSync(join(d, path))).toBe(false);
+    }
+    const a = after[`${TASKS.aaaa?.[2]}/task.yaml`] as string;
+    expect(a).toContain(
+      "kind: feature\narea: misc\nslug: distinct-boxes\ncreated: 2026-11-20\n# why\n",
+    );
+    expect(a).toContain("parent: eeee # the epic\n");
+    expect(after["flume/roadmap.md"]).toBe(linked(before["flume/roadmap.md"] as string));
+    expect(after["flume/workspace/guides/g.md"]).toBe(before["flume/workspace/guides/g.md"]);
+    // Every link to a task names a folder that exists.
+    const folders = new Set(listTaskFiles(d).map((e) => e.stem));
+    for (const [p, text] of Object.entries(after))
+      if (p.endsWith(".md") && !p.includes("/guides/"))
+        for (const [, target] of text.matchAll(/\[\[([^\]|\\#]+)/g))
+          if (target !== "a page")
+            expect(folders, `${p}: ${target}`).toContain(
+              target?.replace(/^tasks\//, "").replace(/\/plan$/, ""),
+            );
+    expect(flume(d, "check")).toEqual({ status: 0, stdout: "", stderr: "" });
+    // The task files read the same as those flume writes: an update that changes nothing is empty.
+    for (const e of listTaskFiles(d))
+      updateTask(d, e.nameId, { slug: parse(e.yaml as string).slug });
+    expect(status(d)).toBe("");
+  });
+
+  it("keeps an area and a slug that follow the rules, and gives a task its epic's area", () => {
+    const d = old({
+      [RECORD]: startText("0.28.0"),
+      ...folder(`${O}/a-aaaa`, "aaaa", "area: web\nslug: mine\n"),
+      ...folder(`${O}/b-bbbb`, "bbbb", "area: web\nparent: eeee\n"),
+      ...folder(`${O}/gone-cccc`, "cccc", "parent: zzzz\n"),
+      [`${O}/e-eeee/task.yaml`]: T("eeee", "Epic", "epic", "area: maps\nslug: view\n"),
+      [`${O}/just-notes/n.md`]: "[[a-aaaa]]\n",
+    });
+    migrate(d, quiet);
+    expect(readdirSync(join(d, O)).sort()).toEqual([
+      "just-notes",
+      "maps-view-_epic-eeee",
+      "maps-view-t-bbbb-bbbb",
+      "misc-t-cccc-cccc",
+      "web-mine-aaaa",
+    ]);
+    expect(files(d)[`${O}/just-notes/n.md`]).toBe("[[web-mine-aaaa]]\n");
+  });
+
+  it("s-2fe3 tasks it cannot place", () => {
+    const one = folder(`${O}/a-aaaa`, "aaaa");
+    const two = (extra: string) => ({ ...one, ...folder(`${R}/b-bbbb`, "bbbb", extra) });
+    const cases: [Record<string, string>, RegExp[]][] = [
+      [{ ...one, ...folder(`${R}/b-aaaa`, "aaaa") }, [/archive\/tasks\/b-aaaa.*same id.*a-aaaa/]],
+      [folder(`${O}/a-aaaa`, "bbbb"), [/a-aaaa: its id bbbb is not the one in its name/]],
+      [
+        {
+          ...folder(`${O}/a-aaaa`, "aaaa", "project: web\n"),
+          ...folder(`${R}/b-bbbb`, "bbbb", "project: Web\n"),
+        },
+        [/b-bbbb: project Web differs only in case.*a-aaaa/],
+      ],
+      [two("project: ../x\n"), [/b-bbbb: project \.\.\/x is not a plain folder name/]],
+      [two("area: Two words\n"), [/b-bbbb: area/]],
+      [two("slug: a--b\n"), [/b-bbbb: slug/]],
+      [
+        { [`${O}/a-aaaa/task.yaml`]: "id: [\n", [`${O}/open/x-cccc/task.yaml`]: "id: cccc\n" },
+        [/a-aaaa\/task\.yaml: /, /tasks\/open\/x-cccc/],
+      ],
+    ];
+    for (const [given, says] of cases) {
+      const d = old({ [RECORD]: startText("0.28.0"), ...given });
+      const before = [head(d), files(d)];
+      const said = refused(d);
+      for (const x of says) expect(said).toMatch(x);
+      expect([head(d), files(d)]).toEqual(before);
+    }
+    const d = old({ [RECORD]: startText("0.28.0"), ...one });
+    writeFileSync(join(d, O, "a-aaaa/latin.md"), "caf\xe9 [[a-aaaa]]\n", "latin1");
+    writeFileSync(join(d, O, "a-aaaa/other.md"), "caf\xe9\n", "latin1");
+    commitAll(d);
+    const before = [head(d), files(d)];
+    const said = refused(d);
+    expect(said).toContain("a-aaaa/latin.md: a link in it must change, but it is not UTF-8");
+    expect(said).not.toContain("other.md");
+    expect([head(d), files(d)]).toEqual(before);
   });
 });
 
@@ -383,12 +591,12 @@ describe("a migration that fails", () => {
     } finally {
       process.env.PATH = path;
     }
-    expect(commits(d)).toBe(n + 1);
+    expect(commits(d)).toBe(n + 2);
     expect(status(d)).toBe("");
   });
 });
 
-// Test-only migrations through the same runner: folder moves, which no shipped migration has yet.
+// Test-only migrations through the same runner.
 const mig = (compute: Migration["compute"], name = "moves"): Migration => ({
   name,
   from: MIGRATIONS.migrations.at(-1)?.to as string,
@@ -400,10 +608,10 @@ const setOf = (...more: Migration[]): MigrationSet => ({
 });
 const changing = (c: Changes) => setOf(mig(() => c));
 const SET = changing({});
-const quiet = () => {};
 
 describe("the runner moves folders", () => {
-  const A = "flume/tasks/first-aaaa";
+  const A = at("aaaa");
+  const F = at("eeee");
   const B = "flume/projects/p/tasks/best-aaaa";
 
   it("moves, then writes and deletes by the new paths, in one commit of exactly those paths", () => {
@@ -419,7 +627,7 @@ describe("the runner moves folders", () => {
         { path: "flume/new/file.md", text: "new\n" },
         { path: "flume.yaml", text: "dir: flume\nprojects:\n  p: {}\n" },
       ],
-      deletes: [`${B}/gone.md`, "flume/tasks/free-eeee/body.md"],
+      deletes: [`${B}/gone.md`, `${F}/body.md`],
     });
     const said: string[] = [];
     migrate(d, (l) => said.push(l), set);
@@ -430,7 +638,7 @@ describe("the runner moves folders", () => {
     for (const n of odd) expect(after[`${B}/sub/${n}`]).toBe(before[`${A}/sub/${n}`]);
     expect(after[`${B}/task.yaml`]).toBe(before[`${A}/task.yaml`]);
     expect(after[`${B}/body.md`]).toBe("new body\n");
-    for (const p of [`${B}/gone.md`, "flume/tasks/free-eeee/body.md", `${B}/.DS_Store`])
+    for (const p of [`${B}/gone.md`, `${F}/body.md`, `${B}/.DS_Store`])
       expect(after[p]).toBeUndefined();
     migrate(d, (l) => said.push(l), set);
     expect(said).toHaveLength(1);
@@ -458,13 +666,15 @@ describe("the runner moves folders", () => {
   it("runs several migrations in order, each on the files the one before left", () => {
     const d = old();
     const set = setOf(
-      mig(() => ({ moves: [{ from: A, to: "flume/tasks/second-aaaa" }] }), "one"),
+      mig(() => ({ moves: [{ from: A, to: "flume/tasks/misc-second-aaaa" }] }), "one"),
       {
-        ...mig((at) => {
-          expect(readFileSync(join(at, "flume/tasks/second-aaaa/task.yaml"), "utf8")).toMatch(
+        ...mig((dir) => {
+          expect(readFileSync(join(dir, "flume/tasks/misc-second-aaaa/task.yaml"), "utf8")).toMatch(
             /^owner: scout$/m,
           );
-          return { moves: [{ from: "flume/tasks/second-aaaa", to: "flume/tasks/third-aaaa" }] };
+          return {
+            moves: [{ from: "flume/tasks/misc-second-aaaa", to: "flume/tasks/misc-t-aaaa-aaaa" }],
+          };
         }, "two"),
         from: "90.0.0",
         to: "91.0.0",
@@ -472,9 +682,9 @@ describe("the runner moves folders", () => {
     );
     const n = commits(d);
     migrate(d, quiet, set);
-    expect(commits(d)).toBe(n + 3);
+    expect(commits(d)).toBe(n + 4);
     expect(parse(readFileSync(join(d, RECORD), "utf8")).map((e: Migration) => e.name)).toEqual([
-      ...["start", "task-owner", "one", "two"],
+      ...["start", "task-owner", "task-folders", "one", "two"],
     ]);
     expect(checkProject(d)).toEqual([]);
   });
@@ -525,7 +735,7 @@ describe("the runner moves folders", () => {
           commitAll(d);
         },
         move,
-        /symbolic links[\s\S]*first-aaaa\/link/,
+        /symbolic links[\s\S]*misc-t-aaaa-aaaa\/link/,
       ],
       // The folder above the target is a link.
       [
@@ -545,7 +755,7 @@ describe("the runner moves folders", () => {
           git(d, "commit", "-qm", "mod");
         },
         move,
-        /submodules[\s\S]*first-aaaa\/mod/,
+        /submodules[\s\S]*misc-t-aaaa-aaaa\/mod/,
       ],
     ];
     for (const [make, change, says] of cases) {
@@ -558,7 +768,6 @@ describe("the runner moves folders", () => {
   });
 
   it("refuses a wrong list of changes, changing nothing", () => {
-    const F = "flume/tasks/free-eeee";
     const lists: Changes[] = [
       { moves: [{ from: "flume/none", to: B }] },
       { moves: [{ from: `${A}/body.md`, to: B }] },

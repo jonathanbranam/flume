@@ -56,7 +56,7 @@ async function project(): Promise<string> {
 
 /** Create a task; returns its ID (task new prints the ID only). */
 function mk(repo: string, title = "A task", ...args: string[]): string {
-  const r = flume(repo, ["task", "new", title, ...args]);
+  const r = flume(repo, ["task", "new", "--area", "misc", title, ...args]);
   expect(r.status).toBe(0);
   return r.stdout.trim();
 }
@@ -453,7 +453,7 @@ describe("list", () => {
     const row = flume(repo, ["task", "list", "--assignee", "scout", "--no-header"])
       .stdout.trim()
       .split(/ +/);
-    expect(row).toEqual([a, "feature", "open", "scout", "A"]);
+    expect(row).toEqual([a, "feature", "misc", "open", "scout", "A"]);
     for (const t of JSON.parse(flume(repo, ["task", "list", "--json"]).stdout)) {
       expect(Object.keys(t)).toEqual(expect.arrayContaining(["assignee", "agent"]));
       expect(Object.keys(t)).not.toContain("phase");

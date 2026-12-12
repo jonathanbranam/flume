@@ -98,7 +98,7 @@ const note = (repo: string, n: string) => {
   expect(existsSync(notePath(repo, n))).toBe(true);
 };
 const assign = (repo: string, who: string): string => {
-  const id = flume(repo, ["task", "new", "T"]).stdout.trim();
+  const id = flume(repo, ["task", "new", "--area", "misc", "T"]).stdout.trim();
   expect(flume(repo, ["task", "assign", id, who]).status).toBe(0);
   return id;
 };

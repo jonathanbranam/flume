@@ -58,22 +58,22 @@ When flume help is run with no argument, flume SHALL print the list of help topi
 - **THEN** standard output lists the help command, mentions flume help setup before the command list, and the exit code is 0
 
 ### Requirement: help tasks  {#r-e0ed}
-When flume help tasks is run, flume SHALL print a guide to standard output and exit with code 0; the guide SHALL name the six kinds (feature, bug, chore, docs, research and epic); SHALL say that a parent must be an epic and that an epic closes only when no child is open; SHALL say that blocked-by and related are recorded and not enforced, and that close with --unblock removes a task from the blocked-by of the tasks it blocks; SHALL name the states open and resolved and the commands close, reopen and assign; SHALL say that a project is set when a task is made and cannot be changed; SHALL say that errors start with "flume:" and that the exit codes are 0, 1 and 2; and SHALL say that --json prints one JSON document.
+When flume help tasks is run, flume SHALL print a guide to standard output and exit with code 0; the guide SHALL name the six kinds (feature, bug, chore, docs, research and epic); SHALL say that a parent must be an epic and that an epic closes only when no child is open; SHALL say that blocked-by and related are recorded and not enforced, and that close with --unblock removes a task from the blocked-by of the tasks it blocks; SHALL name the states open and resolved and the commands close, reopen and assign; SHALL say how a folder is named and that a task needs an area or an epic, to give a slug and to reuse an area in use; SHALL say that area, slug, project and parent rename or move the folder, which links are rewritten and which are not; SHALL say that errors start with "flume:" and that the exit codes are 0, 1 and 2; and SHALL say that --json prints one JSON document.
 
 #### Scenario: The tasks guide names the rules  {#s-c55b}
 *Verification*: **executable**
 - **GIVEN** any folder
 - **WHEN** flume help tasks is run
-- **THEN** standard output holds feature, epic, blocked-by, --unblock, reopen, "flume:" and --json, nothing is written to standard error, and the exit code is 0
+- **THEN** standard output holds feature, epic, --area, --slug, _epic, roadmap.md, blocked-by, --unblock, reopen, "flume:" and --json, nothing is written to standard error, and the exit code is 0
 
 ### Requirement: help workspace  {#r-be19}
-When flume help workspace is run, flume SHALL print a guide to standard output and exit with code 0; the guide SHALL say that the workspace folder is not a git repository and holds a .flume folder; SHALL say that the tasks repo holds flume.yaml, which names the flume root folder and lists the projects; SHALL say that each project is a repository in the workspace folder named after the project; SHALL name the folders tasks, archive/tasks, workspace, projects and agents and the file roadmap.md; SHALL say which files the CLI commits and which the human commits; and SHALL say that agents are expected to be launched from the workspace folder, as best practice and not as a requirement; and SHALL say that flume serve brings the files of the tasks repo to a new form after an update, what to do before it (stop every flume serve on the tasks repo, commit open changes, be on the main branch), and how to undo it.
+When flume help workspace is run, flume SHALL print a guide to standard output and exit with code 0; the guide SHALL say that the workspace folder is not a git repository and holds a .flume folder; SHALL say that the tasks repo holds flume.yaml, which names the flume root folder and lists the projects; SHALL say that each project is a repository in the workspace folder named after the project; SHALL name the folders tasks, archive/tasks, workspace, projects and agents and the file roadmap.md; SHALL say which files the CLI commits and which the human commits; and SHALL say that agents are expected to be launched from the workspace folder, as best practice and not as a requirement; and SHALL say that flume serve brings the files of the tasks repo to a new form after an update, what to do before it (stop every flume serve on the tasks repo, commit open changes, be on the main branch), how to undo it, and to merge other branches into main before an update that moves task folders, as git can put an edit into the wrong one of two tasks with a file of the same content.
 
 #### Scenario: The workspace guide names the layout  {#s-40c0}
 *Verification*: **executable**
 - **GIVEN** any folder
 - **WHEN** flume help workspace is run
-- **THEN** standard output holds flume.yaml, .flume, archive/tasks, roadmap.md, migrations.yaml, git revert and "best practice", nothing is written to standard error, and the exit code is 0
+- **THEN** standard output holds flume.yaml, .flume, archive/tasks, projects/PROJECT/tasks, "other branches", roadmap.md, migrations.yaml, git revert and "best practice", nothing is written to standard error, and the exit code is 0
 
 ### Requirement: Help topics stay short  {#r-11ad}
 flume SHALL print each help topic in at most 150 lines and 8192 bytes, so that a reader can take it in one go. The changelog topic (the release history) and the layers topic are exempt: layers is longer than the limit and is to be shortened by a change of its own.
@@ -112,13 +112,13 @@ flume agent start --help SHALL list --task and --epic and say that flume picks a
 - **THEN** the first holds "--task", "--epic", "agents_max" and "flume agent prune", the second holds "stays open" and "cap", the third holds "done", and each exits 0
 
 ### Requirement: Command help names the current rules  {#r-9ff2}
-flume check --help SHALL say that it validates the task files, workflow files, guides, roadmap and packs; flume guide --help SHALL say that it needs the daemon except with --layers; flume task new --help SHALL list the six task kinds; flume task update --help SHALL say that the project cannot be changed; and the top-level help SHALL name flume help tasks and flume help workspace.
+flume check --help SHALL say that it validates the task files, workflow files, guides, roadmap and packs; flume guide --help SHALL say that it needs the daemon except with --layers; flume task new --help SHALL list the six task kinds; flume task update --help SHALL say that area, slug, project and parent rename or move the folder; and the top-level help SHALL name flume help tasks and flume help workspace.
 
 #### Scenario: The help names the rules  {#s-9e63}
 *Verification*: **executable**
 - **GIVEN** any folder
 - **WHEN** flume check --help, flume guide --help, flume task new --help, flume task update --help and flume --help are run
-- **THEN** check's help holds "workflow files", guide's holds "Needs the daemon", task new's holds "research or epic", task update's holds "cannot be changed", the top-level help holds "flume help tasks" and "flume help workspace", and each exit code is 0
+- **THEN** check's help holds "workflow files", guide's holds "Needs the daemon", task new's holds "research or epic", task update's holds "renames the folder", the top-level help holds "flume help tasks" and "flume help workspace", and each exit code is 0
 
 ### Requirement: The CLI finds the daemon by walking up  {#r-656f}
 When a command needs the daemon, flume SHALL use the address in the FLUME_URL environment variable if set, and otherwise the address in the file .flume/daemon.json of the workspace (the requirement "Every command finds the same workspace"); it SHALL NOT use the daemon of a workspace further up.
@@ -559,7 +559,7 @@ When flume serve stop is run, it SHALL ask the daemon to exit, wait until it has
 - **THEN** stop exits with code 0 and status prints not running with exit code 1
 
 ### Requirement: Task new creates a task  {#r-9812}
-When flume task new is run with a title, flume SHALL create the task and print its ID alone on one line (no path in the tasks repository); options are -k or --kind (default feature), --project NAME (default: the current project, see the requirement on it), --workspace, --parent ID, --blocked-by IDS and --related IDS (comma separated lists), --assignee NAME (see the requirement after this one), and the body as --body TEXT or --body-file PATH (a dash means standard input).
+When flume task new is run with a title, flume SHALL create the task and print its ID alone on one line (no path in the tasks repository); options are -k or --kind (default feature), --area AREA and --slug SLUG (the task-files spec; an area or a parent is required), --project NAME (default: the current project, see the requirement on it), --workspace, --parent ID, --blocked-by IDS and --related IDS (comma separated lists), --assignee NAME (see the requirement after this one), and the body as --body TEXT or --body-file PATH (a dash means standard input).
 
 #### Scenario: New with a body from standard input  {#s-f616}
 *Verification*: **executable**
@@ -570,8 +570,14 @@ When flume task new is run with a title, flume SHALL create the task and print i
 #### Scenario: Default kind  {#s-803e}
 *Verification*: **executable**
 - **GIVEN** a daemon running for a project
-- **WHEN** flume task new "Add search" is run
+- **WHEN** flume task new "Add search" --area web is run
 - **THEN** the new task's kind is feature
+
+#### Scenario: No area and no parent  {#s-61e0}
+*Verification*: **executable**
+- **GIVEN** a daemon running and a task in the area web
+- **WHEN** flume task new "Add search" is run, and then the command in the message with the area web in the place of AREA
+- **THEN** the first exits with code 1 and prints at most two lines on standard error, with the command and the area web; the second prints an ID
 
 #### Scenario: Bad parent  {#s-a33e}
 *Verification*: **executable**
@@ -624,8 +630,8 @@ When flume task new is run with --json, flume SHALL print one JSON object on sta
 #### Scenario: New as JSON  {#s-4896}
 *Verification*: **executable**
 - **GIVEN** a daemon running for a project
-- **WHEN** flume task new "Add search" --json is run
-- **THEN** standard output is one JSON object whose name is add-search- followed by its id, and whose path is a folder of that name
+- **WHEN** flume task new "Add search" --area web --json is run
+- **THEN** standard output is one JSON object whose name is web-add-search- followed by its id, and whose path is a folder of that name
 
 ### Requirement: Task commands take --json  {#r-3d7e}
 When any flume task command is given --json, flume SHALL print the daemon's JSON answer (a task object, or a list of task objects for list) to standard output instead of the human-readable form; errors stay on standard error with exit code 1.
@@ -664,7 +670,7 @@ Flume SHALL print every list of records as text as a header row naming each colu
 *Verification*: **executable**
 - **GIVEN** a running daemon with an open task of kind bug assigned to scout and titled A, and an open task of kind feature with no assignee and titled B
 - **WHEN** flume task list is run
-- **THEN** the output is a header line ID, KIND, PROJECT, STATE, ASSIGNEE, TITLE and two task lines, with each column starting at the same position on all three lines and no line ending in a space
+- **THEN** the output is a header line ID, KIND, AREA, PROJECT, STATE, ASSIGNEE, TITLE and two task lines, with each column starting at the same position on all three lines and no line ending in a space
 
 ### Requirement: Task ask and return are commands  {#r-24a9}
 Flume SHALL provide flume task ask ID NAME --for WHAT [DETAILS] and flume task return ID RESULT (behaviour: the workflow spec, r-6400 and r-da49), each also taking --json to print the task object as one JSON document and nothing else, and print nothing else on success without it; ask without --for SHALL be a usage error (exit 2) and change nothing; flume task ask --help SHALL list the common words input, decision, review, validation and action with a short meaning of each, say that any other text of one line and at most 40 characters is accepted and that review, or the kind followed by -review, is the one to use when the kind matters, and say that the task's owner stays and that flume task return gives it back; flume task return --help SHALL say that the caller need not know the owner. Ticket: fl-jde4.
@@ -682,7 +688,7 @@ Flume SHALL provide flume task ask ID NAME --for WHAT [DETAILS] and flume task r
 - **THEN** each prints one JSON object, the first with assignee rook, owner scout and asked_for review, the second with assignee scout and asked_for empty, and nothing else on standard output
 
 ### Requirement: Task list prints one line per task  {#r-1a8b}
-When flume task list is run, it SHALL print a list with the columns ID, KIND, PROJECT, STATE, ASSIGNEE and TITLE, one line per task, ordered by created date and then ID, holding the ID, kind, project (empty when none), state (open or resolved), assignee (empty when none) and title, with a column OWNER before ASSIGNEE when a listed task is lent (the workflow spec, r-c779e), followed, only when a listed task has a blocked_by entry, by a column BLOCKED-BY holding the task's blocked_by IDs separated by a comma and a space, each naming a resolved task followed by " (resolved)"; it SHALL list open tasks unless --closed (resolved only) or --all (both) is given, and --kind K, --parent ID and --blocked-by ID (the tasks that list ID in blocked_by) SHALL keep only matching tasks, together with each other (more filters: the workflow spec; which projects are listed: r-741f).
+When flume task list is run, it SHALL print a list with the columns ID, KIND, AREA, PROJECT, STATE, ASSIGNEE and TITLE, one line per task, ordered by created date and then ID, holding the ID, kind, area, project (empty when none), state (open or resolved), assignee (empty when none) and title, with a column OWNER before ASSIGNEE when a listed task is lent (the workflow spec, r-c779e), followed, only when a listed task has a blocked_by entry, by a column BLOCKED-BY holding the task's blocked_by IDs separated by a comma and a space, each naming a resolved task followed by " (resolved)"; it SHALL list open tasks unless --closed (resolved only) or --all (both) is given, and --kind K, --area AREA, --parent ID and --blocked-by ID (the tasks that list ID in blocked_by) SHALL keep only matching tasks, together with each other (more filters: the workflow spec; which projects are listed: r-741f).
 
 #### Scenario: Default is open only  {#s-9e76}
 *Verification*: **executable**
@@ -695,6 +701,12 @@ When flume task list is run, it SHALL print a list with the columns ID, KIND, PR
 - **GIVEN** an epic with two children and one unrelated open task
 - **WHEN** flume task list --parent with the epic's ID is run
 - **THEN** exactly the two children are printed
+
+#### Scenario: Filter by area  {#s-f522}
+*Verification*: **executable**
+- **GIVEN** a task in the area web and one in the area docs
+- **WHEN** flume task list is run with --area web, and then with --area none
+- **THEN** the first prints the header and the web task, the second the header alone, and both exit with code 0
 
 #### Scenario: Closed and all  {#s-fcb0}
 *Verification*: **executable**
@@ -883,7 +895,7 @@ The --help of each command that has a project scope SHALL say which project it u
 - **THEN** each names --project and the project of the folder you are in
 
 ### Requirement: Task update changes one field  {#r-6eca}
-When flume task update is run with an ID, a field and a value, flume SHALL set that field in the task's task.yaml and print nothing else; the fields are title, kind, parent, blocked-by and related; for blocked-by and related the value is a comma separated list of IDs, and an empty value clears a field; an unknown field or a value that would break a rule of the task-files spec SHALL be refused with exit code 1 and the file left unchanged.
+When flume task update is run with an ID, a field and a value, flume SHALL set that field in the task's task.yaml and print nothing else; the fields are title, kind, area, slug, project, parent, blocked-by and related; a project SHALL be one that flume.yaml names, as for --project, or empty for none; for blocked-by and related the value is a comma separated list of IDs, and an empty value clears a field; an unknown field or a value that would break a rule of the task-files spec SHALL be refused with exit code 1 and the file left unchanged.
 
 #### Scenario: Set blocked-by  {#s-9277}
 *Verification*: **executable**
@@ -902,6 +914,12 @@ When flume task update is run with an ID, a field and a value, flume SHALL set t
 - **GIVEN** an open task with a parent
 - **WHEN** flume task update with that task's ID, the field parent and an empty value is run
 - **THEN** task.yaml has no parent field
+
+#### Scenario: Update the project  {#s-0713}
+*Verification*: **executable**
+- **GIVEN** a workspace whose flume.yaml names web and api, and a task with project web
+- **WHEN** flume task update is run for it with project api, with project nope and with project and an empty value
+- **THEN** the first moves the folder to the tasks of api, the second exits with code 1 naming nope and changes nothing, and after the third the task has no project
 
 ### Requirement: Standard input is read to its end  {#r-1a30}
 When flume task new, task write, task comment or agent handover write takes its text from standard input, flume SHALL read all of it to the end, waiting for text that has not arrived yet even when standard input does not block, and when standard input cannot be read it SHALL change nothing, print on standard error a message saying it cannot read standard input, with no usage text, and exit with code 1.

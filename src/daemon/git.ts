@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 /** Run git in `cwd`; `input` is its standard input. Returns its output, of any size; throws when it fails. */
 export function git(cwd: string, args: string[], input?: string): string {
@@ -58,10 +59,50 @@ export function inRepo(dir: string): boolean {
   }
 }
 
-/** Commit exactly `paths` (relative to `dir`, including removed ones) as one commit. Never pushes. */
+const LITERAL = "--literal-pathspecs";
+const zList = (out: string): string[] => out.split("\0").filter((s) => s !== "");
+
+/**
+ * Commit exactly `paths` (relative to `dir`, including removed ones) as one commit, or make none
+ * when nothing in them changed. Never pushes.
+ */
 export function commitPaths(dir: string, paths: string[], message: string): void {
-  git(dir, ["add", "-A", "--", ...paths]);
-  git(dir, ["commit", "-m", message, "--", ...paths]);
+  // git refuses a path that neither it nor the disk has, such as the old folder of a task it never had.
+  const known = paths.filter(
+    (p) => existsSync(join(dir, p)) || git(dir, [LITERAL, "ls-files", "-z", "--", p]) !== "",
+  );
+  if (known.length > 0) git(dir, [LITERAL, "add", "-A", "--", ...known]);
+  const diff = ["diff", "--cached", "--name-only", "-z", "--no-renames", "--relative"];
+  const changed = git(dir, [LITERAL, ...diff, "--", ...paths]);
+  if (changed === "") return;
+  const given = ["--pathspec-from-file=-", "--pathspec-file-nul"];
+  git(dir, [LITERAL, "commit", "-m", message, ...given], changed);
+}
+
+/**
+ * Of `files` (relative to `dir`), those flume may rewrite and commit: the ones git ignores are left
+ * out. Throws when one has uncommitted changes, so that flume never commits somebody's open edit.
+ */
+export function rewritable(dir: string, files: string[]): string[] {
+  let ignored = new Set<string>();
+  try {
+    const input = files.map((f) => `${f}\0`).join("");
+    ignored = new Set(zList(git(dir, ["check-ignore", "-z", "--stdin"], input)));
+  } catch (e) {
+    if ((e as { status?: number }).status !== 1) throw e; // 1: none is ignored
+  }
+  const kept = files.filter((f) => !ignored.has(f));
+  if (kept.length === 0) return [];
+  const top = git(dir, ["rev-parse", "--show-prefix"]).trim();
+  const status = ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all"];
+  const dirty = zList(git(dir, [LITERAL, ...status, "--", ...kept])).map((s) =>
+    s.slice(3 + top.length),
+  );
+  if (dirty.length > 0)
+    throw new Error(
+      `links in ${dirty.join(", ")} must change with the folder name, but it has uncommitted changes: commit them first. Nothing was changed`,
+    );
+  return kept;
 }
 
 /** Does `path` (relative to `dir`) have uncommitted changes or untracked files? */

@@ -82,7 +82,7 @@ const snap = (repo: string, ids: string[]) =>
   JSON.stringify([commits(repo), ...ids.map((i) => files(repo, i))]);
 /** A task held (owner and assignee) by `who`, made by the human. */
 const owned = (repo: string, who: string, title = "Work") =>
-  flume(repo, ["task", "new", title, "--assignee", who]).stdout.trim();
+  flume(repo, ["task", "new", "--area", "misc", title, "--assignee", who]).stdout.trim();
 /** scout lends the task. */
 const lend = (repo: string, id: string, to: string, what = "review") =>
   flume(repo, ["task", "ask", id, to, "--for", what], as("scout"));
@@ -91,7 +91,7 @@ const stop = (repo: string) => flume(repo, ["serve", "stop"]);
 describe("owner, assignee, ask and return (fl-jde4)", () => {
   it("s-d99e assign and claim make the name owner and assignee", async () => {
     const { repo } = await project();
-    const id = flume(repo, ["task", "new", "Import"]).stdout.trim();
+    const id = flume(repo, ["task", "new", "--area", "misc", "Import"]).stdout.trim();
     expect(flume(repo, ["task", "claim", id], as("scout")).status).toBe(0);
     let t = show(repo, id);
     expect([t.owner, t.assignee, t.agent, t.asked_for]).toEqual(["scout", "scout", "scout", ""]);
@@ -180,7 +180,7 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
 
   it("s-aabd a task with no owner is lent to the human and returned", async () => {
     const { repo } = await project();
-    const id = flume(repo, ["task", "new", "Needs a go"]).stdout.trim();
+    const id = flume(repo, ["task", "new", "--area", "misc", "Needs a go"]).stdout.trim();
     expect(lend(repo, id, "human", "decision").status).toBe(0);
     let t = show(repo, id);
     expect([t.assignee, t.owner, t.asked_for]).toEqual(["human", "", "decision"]);
@@ -301,7 +301,7 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
     const lent = owned(repo, "scout", "Lent one");
     expect(lend(repo, lent, "human", "decision").status).toBe(0);
     const list = flume(repo, ["task", "list"]).stdout.split("\n");
-    expect(list[0]).toMatch(/ID +KIND +PROJECT +STATE +OWNER +ASSIGNEE +TITLE/);
+    expect(list[0]).toMatch(/ID +KIND +AREA +PROJECT +STATE +OWNER +ASSIGNEE +TITLE/);
     expect(list.find((l) => l.includes(lent))).toMatch(/scout +human, for decision/);
     expect(list.find((l) => l.includes(plain))).toMatch(/rook +rook /);
     expect(flume(repo, ["task", "show", lent]).stdout).toContain(

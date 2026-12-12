@@ -10,8 +10,8 @@ description: a task for each code change, with hardly any steps
 Questions, research and edits to notes or docs need no task: just do them.
 For a change to code:
 
-1. Make a task (`flume task new TITLE --body-file -`) with the ask in the
-   body, quoting the human; or take an existing one.
+1. Make a task (`flume task new TITLE --area AREA --slug SLUG --body-file -`)
+   with the ask in the body, quoting the human; or take an existing one.
 2. Claim it (`flume task claim ID`) and read the ask (`flume task show ID
    body`). If the ask is unclear, ask the human.
 3. Enter a git worktree to make the change. Run the tests.

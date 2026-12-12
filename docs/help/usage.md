@@ -113,13 +113,14 @@ thresholds are in `flume help setup`.
 - Packs are shared folders of layer files, installed with `flume pack`. `flume help packs` says how.
 - `flume check` validates the task files, workflow files, guides, roadmap and packs (one line per
   problem; exit 1 if any). Run it after changing your files.
-- The roadmap is `roadmap.md` in the flume root, edited by hand. A list item with a wiki link is an
+- The roadmap is `roadmap.md` in the flume root, edited by hand; flume writes it only to follow a
+  renamed task folder. A list item with a wiki link is an
   entry. The link is the task's **folder name**, not its ID, so Obsidian and GitHub can follow it:
 
 ```markdown
 ## Now
 
-- [[add-due-dates-k7tm|Due dates]]    <!-- right: names the task's folder -->
+- [[todos-due-dates-k7tm|Due dates]]  <!-- right: names the task's folder -->
 - [[k7tm|Due dates]]                  <!-- wrong: names no folder -->
 ```
 

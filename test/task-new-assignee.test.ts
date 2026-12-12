@@ -80,7 +80,11 @@ describe("flume task new --assignee holds the task from the start (fl-xwns)", ()
   it("s-bc83 an agent name sets assignee and agent, in one commit, with create then assign", async () => {
     const { repo } = await project();
     const before = commits(repo);
-    const r = flume(repo, ["task", "new", "Import", "--assignee", "scout"], as("scout"));
+    const r = flume(
+      repo,
+      ["task", "new", "--area", "misc", "Import", "--assignee", "scout"],
+      as("scout"),
+    );
     expect(r.status).toBe(0);
     const id = r.stdout.trim();
     const t = show(repo, id);
@@ -95,7 +99,7 @@ describe("flume task new --assignee holds the task from the start (fl-xwns)", ()
 
   it("s-cf6d the human holds the new task with no agent field", async () => {
     const { repo } = await project();
-    const r = flume(repo, ["task", "new", "Review", "--assignee", "human"]);
+    const r = flume(repo, ["task", "new", "--area", "misc", "Review", "--assignee", "human"]);
     expect(r.status).toBe(0);
     const t = show(repo, r.stdout.trim());
     expect(t.assignee).toBe("human");
@@ -107,7 +111,15 @@ describe("flume task new --assignee holds the task from the start (fl-xwns)", ()
   it("s-2b36 an invalid name creates nothing", async () => {
     const { repo } = await project();
     const before = { commits: commits(repo), tasks: taskCount(repo) };
-    const r = flume(repo, ["task", "new", "Two words", "--assignee", "two words"]);
+    const r = flume(repo, [
+      "task",
+      "new",
+      "--area",
+      "misc",
+      "Two words",
+      "--assignee",
+      "two words",
+    ]);
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("the assignee must be an agent name or human");
     expect(commits(repo)).toBe(before.commits);
@@ -121,7 +133,7 @@ describe("flume task new --assignee holds the task from the start (fl-xwns)", ()
     const before = { commits: commits(repo), tasks: taskCount(repo) };
     const r = flume(
       repo,
-      ["task", "new", "Web work", "--project", "web", "--assignee", "scout"],
+      ["task", "new", "--area", "misc", "Web work", "--project", "web", "--assignee", "scout"],
       as("scout"),
     );
     expect(r.status).toBe(1);
@@ -135,7 +147,7 @@ describe("flume task new --assignee holds the task from the start (fl-xwns)", ()
   it("s-57a7 without --assignee the task has no holder and one create line", async () => {
     const { repo } = await project();
     const before = commits(repo);
-    const id = flume(repo, ["task", "new", "Plain"]).stdout.trim();
+    const id = flume(repo, ["task", "new", "--area", "misc", "Plain"]).stdout.trim();
     const t = show(repo, id);
     expect([t.assignee, t.agent]).toEqual(["", ""]);
     expect(history(repo, id).map((h) => h.action)).toEqual(["create"]);
@@ -151,7 +163,7 @@ describe("POST /api/tasks takes an assignee (fl-xwns)", () => {
     const r = await fetch(`${url}/api/tasks`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ title: "Import", assignee: "scout" }),
+      body: JSON.stringify({ title: "Import", area: "misc", assignee: "scout" }),
     });
     expect(r.status).toBe(201);
     const t = (await r.json()) as { id: string; assignee: string; agent: string };
@@ -168,7 +180,7 @@ describe("POST /api/tasks takes an assignee (fl-xwns)", () => {
       const r = await fetch(`${url}/api/tasks`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title: "Import", assignee }),
+        body: JSON.stringify({ title: "Import", area: "misc", assignee }),
       });
       expect(r.status).toBe(400);
     }
