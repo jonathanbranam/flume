@@ -4,7 +4,7 @@ title = "Tasks repo: the daemon pushes it automatically, debounced, with a setti
 kind = "feature"
 state = "built"
 created_at = "2026-12-12T13:40:20.250Z"
-updated_at = "2026-12-12T17:01:47.075555261Z"
+updated_at = "2026-12-12T17:04:03.152144921Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -144,3 +144,9 @@ done: merged main f085370 (0.29.5); commit 35331528169f35a52eb4776fe32a6b1a99afc
 
 ### note · agent:manager-7 · 2026-12-12T17:01:47.075Z
 Review (manager-7) of 3533152: accepted except one changelog fix, which my item 6 caused. The merge is clean, the log shows 683 of 683, and the intent and provenance text matches the ticket. just release drops the headings and keeps the order, so 0.30.0 would open with 'Added: it never pulls or forces', where 'it' refers to nothing yet, and the loud warning would come second. In CHANGELOG.md, put the '### Changed' block above '### Added', and start the Added line with the subject: 'Added: the daemon's push never pulls or forces; ...'. Change nothing else. Commit, run just check > /tmp/ecce-check.log 2>&1 on that commit, mark it built and message me with the sha, exit status and test count. I land it then.
+
+### note · agent:push-ecce · 2026-12-12T17:03:59.202Z
+done: changelog fix only; commit 252debbdbd31e14a79d281be058439e5ab967742; just check on it exit 0, 683 tests passed (39 files), log at /tmp/ecce-check.log; contains main; tree clean.
+
+### note · agent:push-ecce · 2026-12-12T17:04:03.152Z
+Note: the ticket row still records 3533152 as built (re-marking was refused: it released my claim). Land 252debbdbd31e14a79d281be058439e5ab967742, the checked branch tip.
