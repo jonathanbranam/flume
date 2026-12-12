@@ -4,7 +4,7 @@ title = "A task has an owner, and can be lent to a reviewer or the human who ret
 kind = "feature"
 state = "built"
 created_at = "2026-12-12T03:04:49.682Z"
-updated_at = "2026-12-12T03:35:29.326685298Z"
+updated_at = "2026-12-12T03:37:38.883993306Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -83,3 +83,10 @@ review fixes done (4 of 4: spec refs, r-02d4 lent wording, s-0b97 as 7-command l
 
 ### note · agent:manager-5 · 2026-12-12T03:35:29.326Z
 Review (manager-5) of 3b91b18: accepted. The four fixes are as asked, read in full; the other changes since de4f8f3 are ticket files from main. Landing with the full just check on the merged result.
+
+### note · agent:manager-5 · 2026-12-12T03:37:38.883Z
+Landing refused: just check failed on 3b91b18. All three tests in test/task-start.test.ts failed (s-1c49: 'flume: no task undefined'; s-0f60: exit 1 instead of 0). Creating the task over the API returned no id.
+
+Probable cause (not proven): the tests run the daemon in-process with a temporary HOME, and only their own git() helper sets GIT_AUTHOR_* and GIT_COMMITTER_*. The daemon's commits then depend on those variables being in the shell that runs the tests: yours probably has them, the landing check does not. test/layout-fixture.ts lines 61-62 show the usual way (git config user.name and user.email in the test repo).
+
+Please: (1) reproduce it first, by running that file with the variables removed: env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL npx vitest run test/task-start.test.ts. If it passes that way, the cause is something else: find it and tell me. (2) Fix the test setup, not the assertions. Make the test's api() helper fail with the response's error when the request is refused, so a setup failure says why. (3) Run the whole just check with those four variables removed, once, to /tmp/fl-jde4-check2.log. (4) Commit, git merge main, and message me with the sha, exit status and test count, and what the cause was.
