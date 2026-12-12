@@ -23,21 +23,96 @@ The flume daemon (`flume serve`) pushes the flume tasks repo (the "flume yard" o
 
 ## Design
 
-Not designed yet. Today flume has no push or pull of the tasks repo. To decide with the human:
+DRAFT by the advisor, 2026-12-12, for the human's review.
 
-- The debounce: 1 minute, 5 minutes or another time, and whether it is configurable.
-- Pulling: whether the daemon pulls at all, and when. The aide's suggestion: start with push only, and add pulling when someone works on the same tasks repo from two machines.
-- Failures: how a network or authentication failure is retried, and when it is worth telling the human. Commits stay local meanwhile, so nothing is lost.
-- Conflicts: how the human is notified, and what the daemon does until they have resolved it. The aide's suggestion: never force-push, and never merge or rebase by itself.
-- A tasks repo with no remote: nothing to push, and no error.
-- A tasks repo that is also the project's own code repo: whether pushing its current branch automatically is wanted there.
-- The setting: its name, where it lives, and how it relates to the push and pull metadata of project repos (fl-ha37).
+### What flume does
+
+- **Every 5 minutes, and once when it starts, the daemon looks whether the tasks repo has commits its remote lacks, and pushes them if so.** All commits of those minutes go in one push. It pushes whatever is committed, the human's own commits included; it never commits anything for the sake of pushing.
+- It pushes the branch that is checked out, to the branch it tracks. With no remote, or a branch that tracks nothing, it pushes nothing, and that is not an error.
+- **Every failure is handled the same way**: the commits stay local, nothing else is affected, and the next look tries again. So a network that comes back, or a conflict the human has resolved, needs no restart and no command.
+- **It never pulls, merges, rebases or force-pushes.**
+- A push never asks for a password or passphrase, and one that hangs is ended after a minute. Other requests to the daemon are served while a push runs.
+
+### What the human sees
+
+- `flume status` has a line for pushing: when it last pushed; or how many commits wait and why; or that it is off, or that there is nowhere to push. `--json` has the same facts.
+- A problem is also printed in the `flume serve` pane once when it starts and once when it is over, not at each try.
+- **A conflict** (the remote has commits this computer does not) is told at once. **A network or authentication failure** is told only after an hour, as those usually pass.
+- Being told means: a one-line warning on every flume command the human runs until it is resolved, with the reason and what to do. Agents do not get the warning: git conflicts in the tasks repo are the human's.
+
+### The setting
+
+- `push: true` or `push: false` in the workspace's `.flume/config.yaml`, beside the daemon's other settings. It is per computer.
+- Unset means on when the tasks repo is a repository of its own, and off when it is also a project's code repo (the one-repo layout): there a push would publish unfinished code and may start builds.
+
+### Also changes
+
+- `docs/architecture.md`, which says flume never pushes: the daemon pushes the tasks repo, and only that. The human's word on this ticket is the confirmation.
+- The same statement in the help pages (setup) and in the assumptions of the api spec. Installing a pack still pushes nothing.
+- The changelog says loudly that after the update flume starts to push, and how to turn it off.
+
+### Not in this ticket
+
+- Pulling. Added when someone works on one tasks repo from two computers.
+- Pushing or pulling the projects' own repos (fl-ha37).
+- A setting for the 5 minutes.
 
 ---
 
 ## Intent
 
-Not written yet. To be written with the human before this ticket is readied, by the rule from fl-9v4u.
+Area: workspaces. DRAFT, not yet approved by the human.
+
+Touches: i-7685 (the flume root is a repository the workspace names), i-c81d (the root rebuilds the workspace).
+
+### New: i-4c52 Flume keeps the tasks repo's remote up to date
+
+What is committed in the tasks repo reaches its remote within minutes, without anyone asking. The human can turn this off. When it cannot be done, work goes on, flume keeps trying, and the human is told if it lasts. A repository that also holds a project's code is not pushed unless the human says so.
+
+Why: the remote is the backup of all the work and its history, and what rebuilds the workspace elsewhere (i-c81d); a push someone must remember gets forgotten. Networks and logins fail now and then, so a failure must be neither an interruption nor a secret.
+
+### New: i-0619 Flume leaves git conflicts to the human
+
+When the tasks repo and its remote have gone different ways, flume tells the human and changes neither. It never overwrites the remote's history and never combines the two by itself.
+
+Why: the tasks repo is the record of the work (P6). Combining two versions takes judgement, and a wrong automatic choice could lose work without anyone noticing (P2).
+
+---
+
+## Provenance
+
+### i-4c52
+
+- The human, 2026-12-12 (to the aide, dictated): "I think the daemon, the Flume serve, should always push that repo, and it could pull as well. It doesn't really matter. I think it could pull. What we need is some default behavior with pushing and pulling that repo, and then some configuration to control that, to turn it off if I need to turn it off for some reason."
+- Same message: "I don't see any reason for the daemon not to push in most cases, because even at work, the daemon should most likely be able to push. There are times when maybe the network's down, or I occasionally have authentication errors, so it needs to be designed intelligently."
+- Same message: "I want that in most cases there should be automatic pushing, and I hate to push for every commit. It seems like a waste of network resources and whatnot. There should be at least some sort of 1-minute or 5-minute debounced pushing".
+- Rejected: a push for each commit (the human, above). Pulling too, for now: the human had no strong view, and it only matters with two computers.
+- The advisor's proposal, not the human's words: not pushing a repository that also holds a project's code.
+- Before this, flume never pushed (docs/help/setup.md).
+
+### i-0619
+
+- The human, 2026-12-12 (to the aide, dictated): "That's obviously going to bring up the issue of potential conflicts, which we'll have to handle somehow. At a minimum, I think for those conflicts, we should just try to push, and if there are conflicts, then somehow we notify the human."
+- Rejected: force-pushing, and merging or rebasing automatically (the aide's suggestion, on this ticket).
+
+---
+
+## Acceptance tests
+
+i-4c52:
+
+1. Given a tasks repo with a remote and a running daemon, when several tasks are created, then within the interval the remote has all those commits, and it received them in one push.
+2. Given commits made by hand in the tasks repo while the daemon was stopped, when the daemon starts, then the remote gets them.
+3. Given push is set to false, when a task is created, then the remote does not change, and flume status says pushing is off.
+4. Given the tasks repo is also the project's code repo and push is not set, when a task is created, then the remote does not change; with push set to true, it does.
+5. Given a tasks repo with no remote, when a task is created, then the command succeeds, with no warning.
+6. Given a remote that cannot be reached, when a task is created, then the command succeeds at its usual speed, and flume status says how many commits wait and why; when the remote can be reached again, they arrive without anyone doing anything.
+7. Given a remote that has been out of reach for over an hour, when the human runs a flume command, then it prints one warning line; when an agent runs it, it does not.
+
+i-0619:
+
+8. Given the remote has a commit this computer lacks, when the daemon tries to push, then neither the remote nor the local branch changes, and the next command the human runs prints a warning that says so and what to do.
+9. Given that conflict, when the human has merged the remote's commits, then the daemon pushes the result by itself and the warning is gone.
 
 ---
 
