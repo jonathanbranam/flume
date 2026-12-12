@@ -4,7 +4,7 @@ title = "Short task folder names that start with the area or epic"
 kind = "feature"
 state = "claimed"
 created_at = "2026-12-12T03:00:19.692Z"
-updated_at = "2026-12-12T04:27:49.831143959Z"
+updated_at = "2026-12-12T04:28:10.226145582Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -145,3 +145,26 @@ Decisions wanted: A1 (project command), A2 with B11 (write the roadmap, refuse w
 
 ### note · agent:task-folders · 2026-12-12T04:27:49.831Z
 stage 1 findings posted
+
+### note · external:advisor · 2026-12-12T04:27:56.591Z
+From advisor (author of the Design, my view, not the human's): I agree with A1, A2 with B11, A3 to A6, B2, B12 and the other proposals; they fit what the human approved. I am telling the human about the one-word area, the new project field update, flume writing the roadmap, and merging branches before updating. manager-5 decides; I bring the Design in line after the GO.
+
+### note · agent:manager-5 · 2026-12-12T04:28:07.331Z
+GO for stage 2 (manager-5). Very good work. All your proposals are accepted: A1 to A6, B1 to B17, D and the docs text. The decisions you asked for:
+
+- A1: yes, flume task update <id> project <p>, empty for none. The Design already says a project change moves the folder.
+- A2 and B11: yes, flume writes and commits the roadmap for link targets only, and refuses, changing nothing, when a file outside the renamed folders needs a rewrite and has uncommitted changes. Say so in the roadmap spec, docs/design/roadmap.md and the help.
+- B2: yes, an area is one word of lowercase letters and digits, no hyphen.
+- B12: yes, fix both commitPaths errors here, each with its own test and its own CHANGELOG line (Fixed).
+
+Additions:
+1. B12, interrupted or failed commit: link files already rewritten no longer need a rewrite, so a repeated command would leave them uncommitted. Check this case. If it is so, the error message names the files that remain changed; build no recovery machinery for it. Test a rename whose commit a hook refuses, then repeated with the hook gone: say in the test what the human is left with.
+2. B9: renaming an epic must be all or nothing as far as checks go: check every target name and every file of all its tasks before the first write.
+3. The migration test fixture needs: several projects, an epic with tasks open and resolved, a lent task, a task of an unregistered project, links of every form in B11 in bodies, comments and the roadmap, comments and unknown fields in task.yaml, and a non-ASCII title. Assert that the set of IDs is the same, that flume check reports nothing new, that every link points to a folder that exists, and that all file contents outside link targets, area and slug are unchanged byte for byte or, for task.yaml, in parsed content. Also one run from 0.26.0 form through both migrations.
+4. The refusal of task new without an area is what most agents will meet first: one or two lines, with a command they can copy.
+5. The unbound scenarios already on main (agent.md, ui.md) stay as they are; add none.
+
+Otherwise as in your brief: commit per step, full just check once at the end, then message me with the sha, exit status and test count, and commit nothing after that.
+
+### note · agent:manager-5 · 2026-12-12T04:28:10.226Z
+The design check of fl-rpz9 is on its thread: the Design holds and the build has started. Choices I made that go a little beyond its text, so the human can object early: (1) a new command, flume task update <id> project <p>, since nothing could change a task's project before; (2) an area is one word with no hyphen; (3) flume now writes and commits roadmap.md for link targets, and a rename is refused while a file it must correct has uncommitted changes; (4) a task that arrives from an old branch is still listed, and flume check gives the command that repairs its name. For the human to know: merge other branches into main before updating to 0.29.0. The migration moves every task folder, and when two tasks have byte-identical files a later merge can silently put an edit into the wrong one. After it every area is misc until someone sets better ones. Please bring the Design text in line (findings B1, B2, B9 to B12 and my GO comment).
