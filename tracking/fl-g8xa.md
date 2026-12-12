@@ -4,7 +4,7 @@ title = "A coordinator launches agents under agents: managed, into a tmux pane p
 kind = "feature"
 state = "integrated"
 created_at = "2026-12-09T18:01:26.589Z"
-updated_at = "2026-12-12T01:08:18.037923737Z"
+updated_at = "2026-12-12T01:08:20.656353718Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -92,3 +92,6 @@ integrated: ce477f3a54e913ab18baf2749f1d92f1f648b3a6 (branch bridle/coord-g8xa)
 
 ### note · agent:manager-4 · 2026-12-12T01:08:18.037Z
 ticket file moved to docs/tickets/resolved/a-coordinator-launches-g8xa.md
+
+### note · agent:manager-4 · 2026-12-12T01:08:20.656Z
+cleanup: removed agent coord-g8xa, origin branch bridle/coord-g8xa, branch bridle/coord-g8xa
