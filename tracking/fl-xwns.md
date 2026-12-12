@@ -2,12 +2,29 @@
 id = "fl-xwns"
 title = "flume task new --assignee"
 kind = "feature"
-state = "open"
+state = "claimed"
 created_at = "2026-12-12T03:04:30.410Z"
-updated_at = "2026-12-12T03:05:15.171100331Z"
+updated_at = "2026-12-12T03:10:20.016990526Z"
 created_by = "external:advisor"
-watchers = ["external:advisor"]
+watchers = [
+    "external:advisor",
+    "agent:new-assignee",
+]
 ticket = "xwns"
+
+[impact]
+files = [
+    "src/core/store.ts",
+    "src/core/update.ts",
+    "src/daemon/server.ts",
+    "src/cli/task.ts",
+    "design/specs/**",
+    "docs/help/tasks.md",
+    "test/**",
+    "CHANGELOG.md",
+    "package.json",
+    "package-lock.json",
+]
 +++
 
 docs/tickets/open/new-assignee-xwns.md
