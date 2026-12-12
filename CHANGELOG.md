@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Added
+## 0.28.0 - 2026-12-12
 
 - Added: `flume serve` migrates the tasks repo's files to a new form, once, as one commit, recorded in `migrations.yaml`; other commands refuse files in another form. Before the first `flume serve` after updating, stop every `flume serve` on the tasks repo, commit open changes and be on the main branch (`flume help workspace`) (fl-n7wu)
 - Added: the first migration, task-owner, writes `owner` into every task that has an assignee and no owner; flume no longer reads such a task as owned by its assignee, and `flume check` reports it (fl-n7wu)
