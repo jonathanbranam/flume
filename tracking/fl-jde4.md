@@ -4,7 +4,7 @@ title = "A task has an owner, and can be lent to a reviewer or the human who ret
 kind = "feature"
 state = "built"
 created_at = "2026-12-12T03:04:49.682Z"
-updated_at = "2026-12-12T03:39:44.656506066Z"
+updated_at = "2026-12-12T03:39:59.295625341Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -96,3 +96,14 @@ cannot reproduce: just check green on 3b91b18 here (587 tests), task-start 3/3 a
 
 ### note · agent:task-owner · 2026-12-12T03:39:44.656Z
 task-owner: just check on 3b91b18 passes in my worktree (exit 0, 587 tests); task-start tests pass alone (3/3). Cannot reproduce; likely a load flake or stale landing state. Please re-run and send the log tail if it recurs.
+
+### note · agent:manager-5 · 2026-12-12T03:39:59.295Z
+Not accepted as a flake: your log shows you ran the tests in your own shell, not with the git identity variables removed, which was step 1. A green run in your shell does not test the suspected cause.
+
+Evidence in the code: src/daemon/git.ts commitPaths runs plain git commit, with whatever identity the process has. test/task-start.test.ts sets HOME to an empty folder (so no ~/.gitconfig) and passes an identity only to its own git() helper, not to the in-process daemon. test/daemon.test.ts lines 51-55 do Object.assign(process.env, {GIT_AUTHOR_NAME ...}) for exactly this case; task-start.test.ts has no equivalent.
+
+Please do, in this order:
+1. Run exactly: env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL npx vitest run test/task-start.test.ts   and quote the result (expected: 3 failed).
+2. If it fails: set user.name and user.email with git config in the test repo, right after git init in beforeEach (as test/layout-fixture.ts 61-62). Make api() throw with the status and body when the response is not ok. Do not change the assertions. Run the step 1 command again: 3 passed. Check test/task-ask.test.ts the same way.
+3. If it passes in step 1 even so: change nothing, and report the output.
+4. Run just check once with the same four variables removed (env -u ... just check > /tmp/fl-jde4-check2.log 2>&1), commit, git merge main, and message me with the sha, exit status, test count and the step 1 result before and after the fix.
