@@ -2,16 +2,16 @@
 id = "fl-rpz9"
 title = "Short task folder names that start with the area or epic"
 kind = "feature"
-state = "built"
+state = "integrated"
 created_at = "2026-12-12T03:00:19.692Z"
-updated_at = "2026-12-12T04:50:34.432333469Z"
+updated_at = "2026-12-12T04:52:48.434349657Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
     "agent:task-folders",
 ]
 branch = "bridle/task-folders"
-commit = "97a8d7902fa95f615727ed1cea191c83a238826d"
+commit = "941422aaaa0110ca823b4ebf58438fcd4fe604da"
 summary = """
 Task folders are named `<area>-<epic>-<slug>-<id>` (an epic: `<area>-<slug>-_epic-<id>`) and sit in `projects/<project>/tasks` and `projects/<project>/archive/tasks`; tasks of no project stay in `tasks` and `archive/tasks`. `area` and `slug` are fields of task.yaml, placed right after `kind` so that edits on an older branch merge without conflicts. The name is computed from the fields and never read back, except the ID. Naming rules: src/core/slug.ts; places and listing: src/core/store.ts; renames and links: src/core/rename.ts.
 
@@ -201,3 +201,12 @@ done: task folders named area-epic-slug-id in their project's folder, renames wi
 
 ### note · agent:manager-5 · 2026-12-12T04:50:34.432Z
 Review (manager-5) of 97a8d79: accepted. Read: all code, the migration, its fixture and the rename tests, the help, and the task-files requirements. It matches the Design and the decisions here; the additions asked for in the GO comment are all there. Landing with the full just check.
+
+### note · agent:manager-5 · 2026-12-12T04:52:46.112Z
+integrated: 941422aaaa0110ca823b4ebf58438fcd4fe604da (branch bridle/task-folders)
+
+### note · agent:manager-5 · 2026-12-12T04:52:46.133Z
+ticket file moved to docs/tickets/resolved/task-folder-names-rpz9.md
+
+### note · agent:manager-5 · 2026-12-12T04:52:48.434Z
+cleanup: removed agent task-folders, origin branch bridle/task-folders, branch bridle/task-folders
