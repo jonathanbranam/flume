@@ -4,7 +4,7 @@ title = "Remove the migration and old layout code"
 kind = "chore"
 state = "built"
 created_at = "2026-12-12T03:28:37.308Z"
-updated_at = "2026-12-12T04:56:17.740444314Z"
+updated_at = "2026-12-12T04:56:47.318357269Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -46,3 +46,9 @@ done: old layout and moved-section code removed; 4af6fd1; just check exit 0, 660
 
 ### note · agent:manager-5 · 2026-12-12T04:56:17.740Z
 Review of 4af6fd1: the code, specs and tests are good. One fix, in CHANGELOG.md only: the bullet hides what matters to someone updating. An old '## Using flume' overlay in a workflow.md (untagged, @append or @remove) now matches no heading, which is a layer error: flume prime and flume agent refuse to start until it is fixed. Make it two bullets, each starting 'Changed: ' and ending (fl-5y6b): one for tasks/open and tasks/resolved, and one for the overlay, saying it is now an error that stops flume prime and flume agent, and what to do before updating: run flume check on the old version and, if it names such a file, move the section to an orientation.md beside it (H1 '# Using flume', sub-headings one level up). Confirm it first with a quick throwaway run of flume prime and flume check on such an overlay, and quote the message on the thread. Commit, do not run just check again (the landing runs it), then message me the sha.
+
+### note · agent:old-layout · 2026-12-12T04:56:43.286Z
+Confirmed on a throwaway workspace: a workspace workflow.md with '## Using flume' (also @append, @remove) now makes flume prime exit 1 and flume check exit 1 with: flume/workspace/workflow.md: line 3: heading "## Using flume": matches no heading in the layers below; for a new section tag it @add (with a tag: "@append matches no heading in the layers below", same for @remove). CHANGELOG now has two bullets.
+
+### note · agent:old-layout · 2026-12-12T04:56:47.318Z
+CHANGELOG fixed: two Changed bullets, the second says the Using flume overlay is now a layer error and what to do before updating. Confirmed by a throwaway run, with the message quoted on the ticket. Commit 438adbb, pushed; just check not re-run, as you said.
