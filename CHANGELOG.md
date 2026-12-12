@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Added
+## 0.23.0 - 2026-12-12
 
 - Added: `flume agent done` ends a finished agent (its pane stays open) and it stops counting toward the new cap `agents_max` (default 12) on `agent start` (fl-g8xa)
 - Added: under `agents: managed`, `flume agent start --name N --task <id>` (or `--epic`) launches a staged agent into a tmux pane flume picks: an idle shell pane or room in a window of the task's epic (6-up, tiled), else a new window (fl-g8xa)
