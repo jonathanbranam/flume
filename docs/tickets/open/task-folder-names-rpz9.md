@@ -44,14 +44,15 @@ In the flume root:
 - An epic: `<area>-<epic>-_epic-<id>`. The underscore sorts it before its tasks. Its slug is the `<epic>` part; it has no other.
 - **Area**: required, at most 10 characters, the field `area` in task.yaml. `flume task new --area boxes`. A task in an epic takes the epic's area and cannot have another. With no area and no epic, `flume task new` refuses and lists the areas in use.
 - **Slug**: `flume task new --slug distinct`, at most 20 characters, 10 for an epic. Without it, flume takes the first words of the title that fit, never part of a word.
-- **Renaming**: `flume task update <id> area <a>` and `flume task update <id> slug <s>` rename the folder and fix links to the old name in the roadmap. So does moving a task to another epic. Changing an epic's area or slug renames its tasks too. The ID never changes. A new title does not rename the folder.
+- **Renaming**: `flume task update <id> area <a>` and `flume task update <id> slug <s>` rename the folder. So does moving a task to another epic. Changing an epic's area or slug renames its tasks too. The ID never changes. A new title does not rename the folder.
+- **Links follow a rename**: `[[old-name]]` and `[[old-name|label]]` are rewritten in the roadmap and in the Markdown files of every task, open and resolved, in the same commit. Only the link's target changes.
 - **Agents choose the names**: `flume prime` and `flume help tasks` say to give a slug and to reuse an area already in use. `flume task list` shows the area and filters with `--area`.
 
 ### Migration
 
 One migration (fl-n7wu), run once in each workspace. The main code reads only the new layout, from this release on.
 
-- It moves every task, open or resolved, to its project's folder and renames it, and fixes the links in the roadmap.
+- It moves every task, open or resolved, to its project's folder and renames it, and links follow as for any rename.
 - Nobody is asked for names. The slug is the first words of the title that fit. The area is the epic's when there is one; otherwise, and for an epic, it is `misc`. An agent or the human gives better ones afterwards with `flume task update`.
 - It writes `owner` into tasks that have an assignee and no owner (fl-jde4); the main code that reads such tasks as owned by their assignee is removed here.
 
