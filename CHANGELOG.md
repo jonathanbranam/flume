@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Changed
+## 0.25.0 - 2026-12-12
 
 - Changed: `flume statusline` prints agent, model, context (percent and tokens), 5h and 7d usage, folder (the repository's name), branch and cost, leaving out any part with no data (fl-76qk)
 
