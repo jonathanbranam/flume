@@ -4,7 +4,7 @@ title = "Capture intent and provenance as flume is built: one rule"
 kind = "docs"
 state = "integrated"
 created_at = "2026-12-12T13:13:15.489Z"
-updated_at = "2026-12-12T13:38:52.527063821Z"
+updated_at = "2026-12-12T13:38:56.348394413Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -58,3 +58,6 @@ integrated: 1330897940426f3d34c9880fe8cec6436ed91e7c (branch bridle/intent-rule)
 
 ### note · agent:manager-6 · 2026-12-12T13:38:52.527Z
 ticket file moved to docs/tickets/resolved/intent-as-we-build-9v4u.md
+
+### note · agent:manager-6 · 2026-12-12T13:38:56.348Z
+cleanup: removed agent intent-rule, origin branch bridle/intent-rule, branch bridle/intent-rule
