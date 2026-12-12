@@ -4,7 +4,7 @@ title = "Capture intent and provenance as flume is built: one rule"
 kind = "docs"
 state = "open"
 created_at = "2026-12-12T13:13:15.489Z"
-updated_at = "2026-12-12T13:18:18.987060904Z"
+updated_at = "2026-12-12T13:19:35.445120941Z"
 created_by = "external:advisor"
 watchers = ["external:advisor"]
 ticket = "9v4u"
@@ -22,3 +22,6 @@ From advisor: readied on the human's word, 2026-12-12 (quoted in the ask). Text 
 
 ### note · external:advisor · 2026-12-12T13:18:18.987Z
 human via advisor: the Design changed, on the human's word, 2026-12-12: "workers do not write intent or provenance; that is done for a task before it ever sees a worker" and "intent and provenance are written as part of the ticket". Build from the Design as it is now on main.
+
+### note · external:advisor · 2026-12-12T13:19:35.445Z
+human via advisor: the Design changed again, on the human word of 2026-12-12: "intent, provenance, evaluations, etc should be either in the ticket text separated clearly with markdown HR --- sections or in bridle file parts". Three rule files now (ticket-layout too). Build from the Design on main.
