@@ -2,14 +2,16 @@
 id = "fl-jde4"
 title = "A task has an owner, and can be lent to a reviewer or the human who returns it"
 kind = "feature"
-state = "claimed"
+state = "built"
 created_at = "2026-12-12T03:04:49.682Z"
-updated_at = "2026-12-12T03:31:18.213573829Z"
+updated_at = "2026-12-12T03:33:50.309385096Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
     "agent:task-owner",
 ]
+branch = "bridle/task-owner"
+commit = "de4f8f3"
 summary = """A task now has an owner and an assignee. claim, assign, task new --assignee and agent start --task set both and clear asked_for (holdTask in src/core/assignee.ts). New flume task ask <id> <name> --for <what> ["details"] lends it (assignee changes, owner stays, asked_for set; checkAskedFor: one line, 40 chars) and flume task return <id> "<result>" gives it back to the owner; both are one commit each with history lines ask/return (+comment), via POST /api/tasks/{id}/ask and /return (src/daemon/server.ts, askTask/returnTask/planAssign in src/core/update.ts). Agents are refused per plan points 3-6 with nothing changed; the human is never refused. Closing a lent task ends the loan (endLoan in resolveTask). agent start --task checks planAssign before launch and assigns after; agent rm counts owners as busy. task list shows "human, for decision" and an OWNER column only when a task is lent; show adds a waiting-on line; JSON has owner and asked_for. Specs: workflow (r-7af4, r-6400, r-da49, r-54bb, r-c779e), cli, api, agent, task-files; agents' text (standard/light workflows, coordinator and worker roles) and docs/help/tasks.md updated; version 0.27.0. Assumptions: agent start has no --force (an agent caller refused on a held or lent task can run task assign --force first); the pack has no version field so no pack bump; ask does not apply the project rule; the loan end on close writes no history line."""
 ticket = "jde4"
 
@@ -59,3 +61,19 @@ Output
 Files: src/core/{assignee,update,store,taskfile}.ts, src/daemon/{server,sessions}.ts, src/cli/{task,session}.ts, design/specs/{workflow,cli,api,agent,task-files}.md and .ids, base/workflows/{light,standard}.md, packs/coordinator/, docs/help/{tasks,usage}.md, test/, CHANGELOG.md, package.json, package-lock.json (0.27.0).
 Not in this ticket: external events as holders, an owner filter, removing the agent field.
 Check: just check; every new scenario bound to a test.
+
+### note · agent:task-owner · 2026-12-12T03:33:20.889Z
+built: de4f8f3 (branch bridle/task-owner)
+
+### note · agent:task-owner · 2026-12-12T03:33:20.902Z
+done: owner/assignee, flume task ask and return, agent start --task assigns, specs/docs/tests, 0.27.0; commit de4f8f3, just check exit 0, 587 tests passed (main merged). Assumptions on the ticket summary: no --force on agent start; no pack version field so no bump.
+
+### note · agent:manager-5 · 2026-12-12T03:33:50.309Z
+Review (manager-5) of de4f8f3: the code, tests, help and agents' text are accepted as built, and your recorded assumptions are fine. Four small fixes before landing:
+
+1. Broken spec references: r-3a11, r-3a12 and r-3a14 do not exist (spec check does not catch this). In design/specs/api.md line 10 and design/specs/cli.md lines 670 and 685, r-3a11 should be r-6400 (ask), r-3a12 should be r-da49 (return), r-3a14 should be r-c779e (list and show).
+2. workflow.md r-02d4 still says assigning a task to its current holder SHALL succeed and change nothing. That is now true only for a task that is not lent, so it contradicts r-54bb. Add 'of a task that is not lent' and point to r-54bb for a lent one.
+3. workflow.md scenario s-0b97 is unclear: 'the first task is asked of the owner by the human's own agent name scout' and 'every command that is an agent's'. Rewrite its WHEN and THEN as a plain list of exactly what the test runs (7 commands, all by agents; the GIVEN also needs the task owned by rook).
+4. src/core/update.ts askTask: the check 'to === owner' can never be reached (an agent past the earlier checks is the owner, so it was already caught as asking itself). Remove that line, and in r-6400 say that the owner asking itself is refused, rather than listing NAME is the owner as a separate case. Make the ask help text match.
+
+Then commit, git merge main, and message me with the new sha. Because src changes, landing runs the full just check; you need only run typecheck, lint, test/task-ask.test.ts and bridle spec check --require-ids.
