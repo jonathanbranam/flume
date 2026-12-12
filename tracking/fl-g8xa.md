@@ -4,10 +4,27 @@ title = "A coordinator launches agents under agents: managed, into a tmux pane p
 kind = "feature"
 state = "open"
 created_at = "2026-12-09T18:01:26.589Z"
-updated_at = "2026-12-11T22:15:29.396710247Z"
+updated_at = "2026-12-12T00:28:22.220238734Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "g8xa"
+
+[impact]
+modify = ["r-5e10"]
+files = [
+    "src/cli/session.ts",
+    "src/cli/agent.ts",
+    "src/core/agents.ts",
+    "src/core/tmux.ts",
+    "src/daemon/sessions.ts",
+    "src/daemon/server.ts",
+    "src/daemon/record.ts",
+    "src/cli/help.ts",
+    "design/specs/agent.md",
+    "design/specs/api.md",
+    "design/specs/cli.md",
+    "test/*session*.test.ts",
+]
 +++
 
 docs/tickets/open/a-coordinator-launches-g8xa.md

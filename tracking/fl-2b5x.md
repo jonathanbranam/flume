@@ -4,10 +4,24 @@ title = "Context use from the session transcript, for where the status line cann
 kind = "feature"
 state = "open"
 created_at = "2026-12-11T23:41:50.396Z"
-updated_at = "2026-12-11T23:43:40.062024876Z"
+updated_at = "2026-12-12T00:28:19.903398766Z"
 created_by = "external:advisor"
 watchers = ["external:advisor"]
 ticket = "2b5x"
+
+[impact]
+add_under = ["r-c0c1"]
+files = [
+    "src/core/agents.ts",
+    "src/daemon/context.ts",
+    "src/daemon/server.ts",
+    "src/daemon/client.ts",
+    "src/cli/statusline.ts",
+    "src/core/transcript.ts",
+    "design/specs/agent.md",
+    "design/specs/api.md",
+    "test/*context*.test.ts",
+]
 +++
 
 docs/tickets/open/context-transcript-2b5x.md

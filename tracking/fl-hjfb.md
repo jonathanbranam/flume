@@ -4,10 +4,22 @@ title = "flume doctor: test which capabilities work in this environment or sandb
 kind = "feature"
 state = "open"
 created_at = "2026-12-11T23:41:50.425Z"
-updated_at = "2026-12-11T23:43:30.753098100Z"
+updated_at = "2026-12-12T00:28:23.225174821Z"
 created_by = "external:advisor"
 watchers = ["external:advisor"]
 ticket = "hjfb"
+
+[impact]
+files = [
+    "src/cli/doctor.ts",
+    "src/core/doctor.ts",
+    "src/cli/main.ts",
+    "src/daemon/server.ts",
+    "src/cli/help.ts",
+    "design/specs/cli.md",
+    "design/specs/api.md",
+    "test/doctor*.test.ts",
+]
 +++
 
 docs/tickets/open/doctor-hjfb.md
