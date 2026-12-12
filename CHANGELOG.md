@@ -2,17 +2,11 @@
 
 ## Unreleased
 
-### Added
+## 0.29.0 - 2026-12-12
 
 - Added: `flume task update <id> area|slug|project <value>` renames or moves the task's folder, and an epic's tasks follow the epic; `[[links]]` in `roadmap.md` and the tasks' Markdown files follow in the same commit, refused while such a file has uncommitted changes. `flume task list` has an AREA column and `--area` (fl-rpz9)
-
-### Changed
-
 - Changed: task folders are named `<area>-<epic>-<slug>-<id>` and sit in `projects/<project>/tasks/`; `flume task new` needs `--area` or `--parent`, and takes `--slug` (fl-rpz9)
 - Changed: the first `flume serve` migrates the files: it moves and renames every task folder, with area `misc` until you set one. Before it, merge your other branches into main, stop every `flume serve` on the tasks repo and commit open changes (`flume help workspace`) (fl-rpz9)
-
-### Fixed
-
 - Fixed: closing a task whose folder was never committed moved it and then failed with a git error (fl-rpz9)
 - Fixed: `flume task update` with the value a field already has failed with a git error (fl-rpz9)
 
