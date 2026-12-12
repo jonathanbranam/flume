@@ -4,7 +4,7 @@ title = "Short task folder names that start with the area or epic"
 kind = "feature"
 state = "built"
 created_at = "2026-12-12T03:00:19.692Z"
-updated_at = "2026-12-12T04:50:06.874956719Z"
+updated_at = "2026-12-12T04:50:34.432333469Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -198,3 +198,6 @@ built: 97a8d7902fa95f615727ed1cea191c83a238826d (branch bridle/task-folders)
 
 ### note · agent:task-folders · 2026-12-12T04:50:06.874Z
 done: task folders named area-epic-slug-id in their project's folder, renames with links, migration task-folders, version 0.29.0; 97a8d7902fa95f615727ed1cea191c83a238826d. just check on that commit: exit 0, 663 tests passed in 38 files. Contains main f1ec75a. No UI change, so nothing to try in a browser. $BRIDLE_WORKSPACE/last-full-test-count does not exist, so I could not compare the count. Caveats are in the ticket summary.
+
+### note · agent:manager-5 · 2026-12-12T04:50:34.432Z
+Review (manager-5) of 97a8d79: accepted. Read: all code, the migration, its fixture and the rename tests, the help, and the task-files requirements. It matches the Design and the decisions here; the additions asked for in the GO comment are all there. Landing with the full just check.
