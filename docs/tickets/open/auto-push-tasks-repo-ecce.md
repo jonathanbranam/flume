@@ -49,7 +49,7 @@ The flume daemon (`flume serve`) pushes the flume tasks repo (the "flume yard" o
 
 - `push_tasks_repo: true` in the workspace's `.flume/config.yaml`, beside the daemon's other settings: the daemon pushes the tasks repo. `false` turns it off. It is per computer.
 - **The default is true**, in every layout, when the line is missing.
-- `flume init` writes the line, so that the setting is seen without reading the help: `true`, or `false` when the tasks repo is also a project's code repo (the one-repo layout), where a push would publish unfinished code and may start builds. Init says which it wrote.
+- `flume init` writes the line, so that the setting is seen without reading the help: `true`, or `false` when the tasks repo is also a project's code repo (the one-repo layout), where a push would publish unfinished code and may start builds. Init says which it wrote. Flume can tell when the repo is the workspace folder itself, or when an existing `flume.yaml` lists no projects (as after `flume clone` of such a repo). It cannot tell for `flume init --root` on a code repo with no `flume.yaml` yet: there it writes `true`.
 - A one-repo workspace made before this has no line, so it starts to push after the update. The changelog and the help say to add `push_tasks_repo: false` there first.
 
 ### Also changes
@@ -74,7 +74,7 @@ Touches: i-7685 (the flume root is a repository the workspace names), i-c81d (th
 
 ### New: i-4c52 Flume keeps the tasks repo's remote up to date
 
-What is committed in the tasks repo reaches its remote within minutes, without anyone asking. The human can turn this off. When it cannot be done, work goes on, flume keeps trying, and the human is told if it lasts. A new workspace whose one repository also holds a project's code starts with this turned off.
+What is committed in the tasks repo reaches its remote within minutes, without anyone asking. The human can turn this off. When it cannot be done, work goes on, flume keeps trying, and the human is told if it lasts. A new workspace whose one repository also holds a project's code starts with this turned off, when flume can tell.
 
 Why: the remote is the backup of all the work and its history, and what rebuilds the workspace elsewhere (i-c81d); a push someone must remember gets forgotten. Networks and logins fail now and then, so a failure must be neither an interruption nor a secret.
 
@@ -102,6 +102,7 @@ Why: every project can already name its branch, and the tasks repo could not. Fl
 - Rejected: a push for each commit (the human, above). Pulling too, for now: the human had no strong view, and it only matters with two computers.
 - The human, 2026-12-12 (to the advisor, verbatim), on the setting: "configuration flags should be set to read from the true sense wherever possible, not be double negatives. Generally, it should say something like: the daemon pushes the flume repo, and it should default to yes or true."
 - The advisor's proposal, not the human's words: a new workspace of one repository, which also holds a project's code, starts with it turned off.
+- The human, 2026-12-12 (to the aide, verbatim), on adding "when flume can tell", so that pushing starts on for `flume init --root` on a code repo new to flume: "I'm having trouble thinking through this problem in my head, so I think I'm fine with your recommendation, which is A." Rejected: starting with pushing off for every `--root` setup, real tasks repos included.
 - Before this, flume never pushed (docs/help/setup.md).
 
 ### i-0619
