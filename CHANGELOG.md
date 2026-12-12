@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Internal
+## 0.29.2 - 2026-12-12
 
 - Internal: intent and provenance are captured as flume is built: rule `intent-as-we-build`, the ticket's Intent, Provenance and Acceptance tests sections, and the reading step in `read-the-principles` (fl-9v4u)
 
