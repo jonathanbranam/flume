@@ -17,8 +17,6 @@ A task has an owner, and can be lent to one other party (an agent or the human) 
 
 ## Design
 
-Draft (advisor, 2026-12-11), for the human's review. Not agreed yet.
-
 - A task has an **owner** (responsible for it) and an **assignee** (who has it now). Usually they are the same.
 - `flume task claim` and `flume task assign <id> <name>` make that name both. `agent start --task` does the same for the agent it launches.
 - `flume task ask <id> <name> --for <what> ["<details>"]` lends the task: the assignee changes, the owner stays. The details, when given, are a comment.
@@ -28,11 +26,6 @@ Draft (advisor, 2026-12-11), for the human's review. Not agreed yet.
 - "Waiting on" is not a mark of its own: it is the assignee, when that is not the owner. `task list` and `task show` say both, e.g. "human, for decision", and `--json` has the field.
 - A task with no owner can be lent to the human too: that is "needs the human's go". Returned, it has no holder and an agent can take it.
 - An external event (a deploy, a vendor) is not an assignee. The owner keeps the task and says so in a comment; a blocker that is a task uses `blocked-by`.
-
-### Open for the human
-
-- Is this the owner and assignee model they had in mind?
-- Two commands (`ask`, `return`) or options on `task assign`?
 
 ## Discussion (for reference, not authoritative)
 
@@ -55,3 +48,5 @@ The advisor proposed nine common words: answer, decision, approval, plan-review,
 The human then cut the list down, 2026-12-11 (verbatim): "I'm not sure about all the reviews maybe there are too many. Code review design review security review UI review. Maybe just review and use a comment." On answer, approval, access and action: "So many A- words! Let's find synonyms. Permission maybe?" On the advisor's input, approval, review, validation, help: "Maybe decision not approval". The list is now input, decision, review, validation, help.
 
 The human, 2026-12-11 (verbatim): "I'm not sure on help. We can have 1-2 A words here." The advisor put `action` back in its place: `help` is vague, and an agent that is merely stuck would use it. The list is now input, decision, review, validation, action.
+
+Asked whether they were happy with the lending rules (the owner stays while a task is lent, `return` always goes back to the owner, whoever has it cannot lend it on, the human can override) and whether to ready the ticket, the human, 2026-12-11 (verbatim): "Approved".
