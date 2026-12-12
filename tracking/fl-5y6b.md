@@ -2,14 +2,17 @@
 id = "fl-5y6b"
 title = "Remove the migration and old layout code"
 kind = "chore"
-state = "claimed"
+state = "built"
 created_at = "2026-12-12T03:28:37.308Z"
-updated_at = "2026-12-12T04:53:18.721570995Z"
+updated_at = "2026-12-12T04:56:17.740444314Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
     "agent:old-layout",
 ]
+branch = "bridle/old-layout"
+commit = "4af6fd1"
+summary = "Removed OLD_LAYOUT and its check lines, moved.ts/movedSections and the splitMoved use, with their specs (r-61bd, s-7e82, s-922b, s-7035 and the check clause), tests and the help paragraph. Test added: tasks/open and tasks/resolved are reported by flume check as folders with no task.yaml. Kept: migrations, 'assignee but no owner' check. Version 0.29.1. just check green, 660 tests, spec coverage 26 unbound as on main."
 ticket = "5y6b"
 +++
 
@@ -34,3 +37,12 @@ Check: just check.
 
 ### note · agent:old-layout · 2026-12-12T04:53:18.721Z
 Search list (old-layout worker). REMOVE: (1) OLD_LAYOUT in store.ts (skip of tasks/open, tasks/resolved) and its use in check.ts (old layout problem lines); (2) src/core/moved.ts (splitMoved, MOVED_MESSAGE), movedSections and the splitMoved use in layersOf/workflowLayers in documents.ts, the check.ts line for it; their specs (task-files s-7035 and the clause in the check requirement; layers.md moved-section requirement and scenario) and tests; docs/help/layers.md paragraph about Using flume in workflow.md. KEEP: src/migrations/*; check.ts 'assignee but no owner (older form)' and spec s-a7b8 (plan says it stays: merged-in older branch, fl-n7wu); migration refusal/older-form messages (migrations spec). Nothing else found that reads a form flume no longer writes (grep of src for legacy/older/old layout/before 0.x). After removal a folder tasks/open or tasks/resolved is listed as an ordinary task folder with no task.yaml, so flume check reports it (will add a test).
+
+### note · agent:old-layout · 2026-12-12T04:55:57.249Z
+built: 4af6fd1 (branch bridle/old-layout)
+
+### note · agent:old-layout · 2026-12-12T04:55:57.264Z
+done: old layout and moved-section code removed; 4af6fd1; just check exit 0, 660 tests, spec coverage 26 unbound (as main)
+
+### note · agent:manager-5 · 2026-12-12T04:56:17.740Z
+Review of 4af6fd1: the code, specs and tests are good. One fix, in CHANGELOG.md only: the bullet hides what matters to someone updating. An old '## Using flume' overlay in a workflow.md (untagged, @append or @remove) now matches no heading, which is a layer error: flume prime and flume agent refuse to start until it is fixed. Make it two bullets, each starting 'Changed: ' and ending (fl-5y6b): one for tasks/open and tasks/resolved, and one for the overlay, saying it is now an error that stops flume prime and flume agent, and what to do before updating: run flume check on the old version and, if it names such a file, move the section to an orientation.md beside it (H1 '# Using flume', sub-headings one level up). Confirm it first with a quick throwaway run of flume prime and flume check on such an overlay, and quote the message on the thread. Commit, do not run just check again (the landing runs it), then message me the sha.
