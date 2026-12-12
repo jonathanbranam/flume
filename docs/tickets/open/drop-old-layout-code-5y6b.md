@@ -1,6 +1,6 @@
 ---
 id: fl-5y6b
-title: Remove the migration and old layout code
+title: Remove the old layout code
 kind: chore
 created: 2026-12-12
 created_by: external:advisor
