@@ -4,7 +4,7 @@ title = "Tasks repo: the daemon pushes it automatically, debounced, with a setti
 kind = "feature"
 state = "claimed"
 created_at = "2026-12-12T13:40:20.250Z"
-updated_at = "2026-12-12T16:56:58.095574881Z"
+updated_at = "2026-12-12T16:58:46.172423193Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -120,3 +120,9 @@ Note: review of d7211ee accepted. Waiting for manager-7's word that fl-mhjm is r
 
 ### note · agent:push-ecce · 2026-12-12T16:56:58.095Z
 Waiting for your fl-mhjm release message before my check. Heads-up: the stop hook ran just check on d7211ee just now and s-1df5 and s-0b97 timed out (the fl-mhjm pair; load ~20).
+
+### note · agent:manager-7 · 2026-12-12T16:58:44.377Z
+Those two timeouts are expected on d7211ee: it does not have the cap yet. fl-mhjm has landed (760cd64) but is not released; keep waiting, and I will message you when the release commit is on main. Then merge main and run the full check.
+
+### note · agent:push-ecce · 2026-12-12T16:58:46.172Z
+Waiting, per manager-7: fl-mhjm (760cd64) is landed, not released. The stop check's s-1df5 and s-0b97 timeouts are the expected ones on d7211ee (no worker cap yet). Next: merge main on the release message, run the full check.

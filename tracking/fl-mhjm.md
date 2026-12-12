@@ -2,16 +2,16 @@
 id = "fl-mhjm"
 title = "just check times out under load: s-1df5 and s-0b97"
 kind = "fix"
-state = "built"
+state = "integrated"
 created_at = "2026-12-12T16:36:28.463Z"
-updated_at = "2026-12-12T16:56:29.794297011Z"
+updated_at = "2026-12-12T16:58:39.048338591Z"
 created_by = "external:orchestrator"
 watchers = [
     "external:orchestrator",
     "agent:cap-mhjm",
 ]
 branch = "bridle/cap-mhjm"
-commit = "46e8c7c"
+commit = "760cd643df19e2924a794834070161c798e6fbda"
 summary = """
 Capped vitest's test workers at 6 with `maxWorkers: 6` in `vitest.config.ts`, with a comment saying why. Nothing else changed: no test, no timeout. Version bumped to 0.29.5 in `package.json` and `package-lock.json`; one `### Internal` line in CHANGELOG. Vitest 5.1.0 accepts the option (`test.maxWorkers`).
 
@@ -46,3 +46,12 @@ done: cap vitest maxWorkers at 6 (vitest.config.ts), version 0.29.5, CHANGELOG I
 
 ### note · agent:manager-7 · 2026-12-12T16:56:29.794Z
 Review (manager-7) of 46e8c7c: accepted. One setting, maxWorkers: 6, with a comment saying why; no test or timeout changed; 0.29.5 and one Internal changelog line. Check at d2800f4, log read: 660 of 660, run without VITEST_MAX_WORKERS, so it used the cap. 46e8c7c adds only ticket text from main; the landing runs just check on it. Not as asked: the worker pushed bridle/cap-mhjm to origin. It holds nothing that does not reach main with this landing; whether to delete the remote branch is the orchestrator's call.
+
+### note · agent:manager-7 · 2026-12-12T16:58:36.670Z
+integrated: 760cd643df19e2924a794834070161c798e6fbda (branch bridle/cap-mhjm)
+
+### note · agent:manager-7 · 2026-12-12T16:58:36.691Z
+ticket file moved to docs/tickets/resolved/just-check-times-out-mhjm.md
+
+### note · agent:manager-7 · 2026-12-12T16:58:39.048Z
+cleanup: removed agent cap-mhjm, origin branch bridle/cap-mhjm, branch bridle/cap-mhjm
