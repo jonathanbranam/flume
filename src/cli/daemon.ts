@@ -1,10 +1,11 @@
 import { resolve } from "node:path";
 import { Command } from "@commander-js/extra-typings";
+import { inRepo } from "../core/git.ts";
 import { readDir } from "../core/index.ts";
+import { version } from "../core/version.ts";
 import {
   daemonUrl,
   findWorkspace,
-  inRepo,
   isWorkspace,
   liveDaemon,
   NO_WORKSPACE,
@@ -17,7 +18,6 @@ import {
 import { migrate } from "../migrations/run.ts";
 import { act, Usage } from "./program.ts";
 import { taskRootOf } from "./root.ts";
-import { version } from "./version.ts";
 
 const err = (s: string) => process.stderr.write(`${s}\n`);
 

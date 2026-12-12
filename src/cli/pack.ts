@@ -1,8 +1,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { Command, type CommandUnknownOpts } from "@commander-js/extra-typings";
 import { isMap, isSeq, parseDocument } from "yaml";
+import { commitPaths } from "../core/git.ts";
 import { listPacks, packsFile, packsFolder, readPacks, rel, SEGMENT_RE } from "../core/index.ts";
-import { commitPaths } from "../daemon/index.ts";
 import { Fail, install, remove, update } from "./pack-install.ts";
 import { act, Usage } from "./program.ts";
 import { locate } from "./project.ts";

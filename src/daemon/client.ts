@@ -1,4 +1,4 @@
-import { version } from "../cli/version.ts";
+import { version } from "../core/version.ts";
 import { actorName } from "./actor.ts";
 import { findWorkspace, NO_WORKSPACE, readRecord } from "./record.ts";
 

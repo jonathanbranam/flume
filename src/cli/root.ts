@@ -2,7 +2,8 @@
 // the workspace of the folder (findWorkspace), its task root, then flume.yaml's dir: (readDir).
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { findProject, findWorkspace, NO_WORKSPACE, readConfigRoot } from "../daemon/index.ts";
+import { findProject } from "../core/git.ts";
+import { findWorkspace, NO_WORKSPACE, readConfigRoot } from "../daemon/index.ts";
 import { requireCurrentForm } from "../migrations/format.ts";
 
 /**

@@ -2,19 +2,9 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { Command } from "@commander-js/extra-typings";
 import { flumeHome } from "../core/agents.ts";
+import { commitPaths, findProject, gitError, hasChanges, inRepo, noIdentity } from "../core/git.ts";
 import { DEFAULT_DIR, FLUME_YAML, readDir, validDir } from "../core/index.ts";
-import {
-  commitPaths,
-  ensureFlumeDir,
-  findProject,
-  findWorkspace,
-  gitError,
-  hasChanges,
-  inRepo,
-  noIdentity,
-  readConfigRoot,
-  saveConfigRoot,
-} from "../daemon/index.ts";
+import { ensureFlumeDir, findWorkspace, readConfigRoot, saveConfigRoot } from "../daemon/index.ts";
 import { recordPath, requireCurrentForm, startText } from "../migrations/format.ts";
 import { act, Usage } from "./program.ts";
 import { checkWorkflowName, existingTargets, installWorkflow } from "./workflow.ts";

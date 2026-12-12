@@ -2,8 +2,9 @@
 import { existsSync, realpathSync } from "node:fs";
 import { join, sep } from "node:path";
 import { readEntry } from "../core/agents.ts";
+import { findProject } from "../core/git.ts";
 import { type ProjectEntry, readProjects } from "../core/projects.ts";
-import { findProject, findWorkspace } from "../daemon/index.ts";
+import { findWorkspace } from "../daemon/index.ts";
 import { requireCurrentForm } from "../migrations/format.ts";
 import { ScopeError, Usage } from "./program.ts";
 import { taskRootOf } from "./root.ts";

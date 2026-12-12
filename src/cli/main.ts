@@ -1,4 +1,5 @@
 import { Command, CommanderError, type CommandUnknownOpts } from "@commander-js/extra-typings";
+import { version } from "../core/version.ts";
 import { agentCommand, guideCommand, primeCommand } from "./agent.ts";
 import { bugText } from "./bug.ts";
 import { checkCommand } from "./check.ts";
@@ -12,7 +13,6 @@ import { cloneCommand, projectCommand } from "./project.ts";
 import { roadmapCommand } from "./roadmap.ts";
 import { statuslineCommand } from "./statusline.ts";
 import { taskCommand } from "./task.ts";
-import { version } from "./version.ts";
 import { workflowCommand } from "./workflow.ts";
 
 /** The same settings on every command: usage after an error, errors thrown not exited. */

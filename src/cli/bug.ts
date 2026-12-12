@@ -1,5 +1,5 @@
+import { packageVersion } from "../core/version.ts";
 import { liveDaemon } from "../daemon/client.ts";
-import { packageVersion } from "./version.ts";
 
 /**
  * The note that tells the filing project what the front matter is for. It is printed under the

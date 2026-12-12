@@ -15,13 +15,13 @@ import { join, resolve, sep } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { isMap, isSeq, parseDocument, YAMLMap } from "yaml";
 import { checkProject } from "../core/check.ts";
+import { commitPaths, hasChanges } from "../core/git.ts";
 import { flumeRoot, rel } from "../core/layout.ts";
 import { type PackEntry, packsFile, packsFolder, readPacks } from "../core/packs.ts";
 import { SEGMENT_RE } from "../core/prime.ts";
-import { commitPaths, hasChanges } from "../daemon/index.ts";
+import { packageVersion } from "../core/version.ts";
 import { Usage } from "./program.ts";
 import { printTable } from "./table.ts";
-import { packageVersion } from "./version.ts";
 
 const out = (s: string) => process.stdout.write(`${s}\n`);
 const log = (s: string) => out(`flume: ${s}`);

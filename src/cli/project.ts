@@ -2,15 +2,9 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "no
 import { join, resolve } from "node:path";
 import { Command, type CommandUnknownOpts } from "@commander-js/extra-typings";
 import { isMap, parseDocument } from "yaml";
+import { cloneRepo, commitPaths, inRepo, originUrl } from "../core/git.ts";
 import { FLUME_YAML, isGitUrl, readProjects, repoName, validProjectName } from "../core/index.ts";
-import {
-  cloneRepo,
-  commitPaths,
-  findWorkspace,
-  inRepo,
-  NO_WORKSPACE,
-  originUrl,
-} from "../daemon/index.ts";
+import { findWorkspace, NO_WORKSPACE } from "../daemon/index.ts";
 import { requireCurrentForm } from "../migrations/format.ts";
 import { init } from "./init.ts";
 import { act, Usage } from "./program.ts";

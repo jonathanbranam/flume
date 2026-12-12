@@ -12,8 +12,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, posix } from "node:path";
+import { git, gitError, noIdentity } from "../core/git.ts";
 import { FLUME_YAML, parseDir, readDir } from "../core/layout.ts";
-import { git, gitError, noIdentity } from "../daemon/git.ts";
 import { CONFLICT, pendingMigrations, recordPath, recordState, withEntry } from "./format.ts";
 import { MIGRATIONS, type MigrationSet } from "./index.ts";
 import type { Changes, Migration } from "./types.ts";

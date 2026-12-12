@@ -11,6 +11,7 @@ import {
   runChecks,
   saveResult,
 } from "../core/doctor.ts";
+import { version } from "../core/version.ts";
 import { isAgent } from "../daemon/actor.ts";
 import {
   daemonUrl,
@@ -22,7 +23,6 @@ import {
 } from "../daemon/index.ts";
 import { act } from "./program.ts";
 import { findRoot, taskRootOf } from "./root.ts";
-import { version } from "./version.ts";
 
 const out = (s: string) => process.stdout.write(s);
 

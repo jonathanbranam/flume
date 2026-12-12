@@ -107,12 +107,9 @@ managing agents.
 TypeScript on Node, run from source with no build step. Why, and when to revisit:
 [design/stack.md](design/stack.md). In `src/`:
 
-- `core/`: the files and the rules about them. Imports nothing from the other folders.
-- `daemon/`: the HTTP server, git and agents' sessions. Uses `core/`.
-- `cli/`: the commands. Uses `core/` and the daemon's client.
+- `core/`: the files and the rules about them, git and flume's version. Imports nothing from the other folders.
+- `daemon/`: the HTTP server and agents' sessions. Uses `core/` and `migrations/`.
+- `cli/`: the commands. Uses `core/`, `daemon/` and `migrations/`.
 - `migrations/`: one file for each change of form.
 
 `base/` holds the documents flume ships and `packs/` its built-in packs.
-
-Not as it should be: `daemon/` and `migrations/` import flume's version from `cli/`, and
-`migrations/` and `cli/` take their git functions from `daemon/`. Both belong in `core/`.

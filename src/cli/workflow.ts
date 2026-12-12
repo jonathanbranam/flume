@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { Command, type CommandUnknownOpts } from "@commander-js/extra-typings";
+import { commitPaths, hasChanges } from "../core/git.ts";
 import {
   chosenWorkflow,
   configuredWorkflows,
@@ -13,7 +14,6 @@ import {
   shippedFiles,
   shippedWorkflows,
 } from "../core/index.ts";
-import { commitPaths, hasChanges } from "../daemon/index.ts";
 import { act, Usage } from "./program.ts";
 import { locate } from "./project.ts";
 import { currentProject, defaultHelp, WORKSPACE_OPTION } from "./project-scope.ts";

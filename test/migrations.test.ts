@@ -17,8 +17,8 @@ import {
 import { basename, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { packageVersion } from "../src/cli/version.ts";
 import { checkProject, listTaskFiles, updateTask } from "../src/core/index.ts";
+import { packageVersion } from "../src/core/version.ts";
 import { startDaemon } from "../src/daemon/index.ts";
 import { taskOwner } from "../src/migrations/0.28.0-task-owner.ts";
 import { compareVersions, pendingMigrations, startText } from "../src/migrations/format.ts";

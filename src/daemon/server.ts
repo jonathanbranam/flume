@@ -3,7 +3,6 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 import { hostname, userInfo } from "node:os";
 import { dirname, join } from "node:path";
-import { gitCommit, packageVersion, version } from "../cli/version.ts";
 import {
   type Entry,
   entryFile,
@@ -15,6 +14,7 @@ import {
   writeEntry,
 } from "../core/agents.ts";
 import { cleanResult, saveResult } from "../core/doctor.ts";
+import { commitPaths, gitError, inRepo, rewritable } from "../core/git.ts";
 import {
   AGENT_NAME_RE,
   addComment,
@@ -64,9 +64,9 @@ import {
   writeHandover,
   writePart,
 } from "../core/index.ts";
+import { gitCommit, packageVersion, version } from "../core/version.ts";
 import { requireCurrentForm } from "../migrations/format.ts";
 import { createContext } from "./context.ts";
-import { commitPaths, gitError, inRepo, rewritable } from "./git.ts";
 import { agentsManaged, agentsMax } from "./record.ts";
 import { doneAgent, restartAgent, SessionError, startAgent, stopAgent } from "./sessions.ts";
 

@@ -3,9 +3,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseDocument } from "yaml";
-import { packageVersion } from "../cli/version.ts";
+import { git } from "../core/git.ts";
 import { rel } from "../core/layout.ts";
-import { git } from "../daemon/git.ts";
+import { packageVersion } from "../core/version.ts";
 import { MIGRATIONS, type MigrationSet } from "./index.ts";
 import type { Migration } from "./types.ts";
 
