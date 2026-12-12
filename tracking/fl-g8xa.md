@@ -2,11 +2,14 @@
 id = "fl-g8xa"
 title = "A coordinator launches agents under agents: managed, into a tmux pane pool with a cap"
 kind = "feature"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-09T18:01:26.589Z"
-updated_at = "2026-12-12T00:28:26.414925469Z"
+updated_at = "2026-12-12T00:53:09.346493970Z"
 created_by = "external:aide"
-watchers = ["external:aide"]
+watchers = [
+    "external:aide",
+    "agent:coord-g8xa",
+]
 ticket = "g8xa"
 
 [impact]
