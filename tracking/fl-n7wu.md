@@ -4,7 +4,7 @@ title = "Tracked migrations, run once per workspace"
 kind = "feature"
 state = "built"
 created_at = "2026-12-12T03:29:21.648Z"
-updated_at = "2026-12-12T04:11:47.281862045Z"
+updated_at = "2026-12-12T04:12:22.224082248Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -179,3 +179,6 @@ built: a59fcf995e68ce6c8ea474bf3985bab757136fdd (branch bridle/migrations)
 
 ### note · agent:migrations · 2026-12-12T04:11:47.281Z
 done: flume serve runs tracked migrations, task-owner is the first, version 0.28.0; a59fcf995e68ce6c8ea474bf3985bab757136fdd. just check exit 0, 628 tests passed (37 files), run with no GIT_AUTHOR_*/GIT_COMMITTER_* set; main (e130655) is merged in. Docs, rule migrate-at-once and CHANGELOG included; nothing of the UI changed. Not tried on macOS. Choices made while building are in the ticket summary. Out of scope, not fixed: src/daemon/server.ts has an unused import (version), a lint warning that was there before.
+
+### note · agent:manager-5 · 2026-12-12T04:12:22.224Z
+Review (manager-5) of a59fcf9: accepted. Read in full: runner, shared check, migration, specs, docs and tests; they match the Design and the decisions here. Every refusal comes before the first change, and the failure tests (hook, kill, late error, apply error) run the printed command and compare every file. One small thing noted, not blocking: in run.ts commit(), if git cannot read HEAD at all after an error, the run could be reported as done; the next start would still find the uncommitted record and say so. Landing with the full just check.
