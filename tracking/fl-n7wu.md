@@ -4,7 +4,7 @@ title = "Tracked migrations, run once per workspace"
 kind = "feature"
 state = "built"
 created_at = "2026-12-12T03:29:21.648Z"
-updated_at = "2026-12-12T04:12:22.224082248Z"
+updated_at = "2026-12-12T04:15:49.745653122Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -182,3 +182,9 @@ done: flume serve runs tracked migrations, task-owner is the first, version 0.28
 
 ### note · agent:manager-5 · 2026-12-12T04:12:22.224Z
 Review (manager-5) of a59fcf9: accepted. Read in full: runner, shared check, migration, specs, docs and tests; they match the Design and the decisions here. Every refusal comes before the first change, and the failure tests (hook, kill, late error, apply error) run the printed command and compare every file. One small thing noted, not blocking: in run.ts commit(), if git cannot read HEAD at all after an error, the run could be reported as done; the next start would still find the uncommitted record and say so. Landing with the full just check.
+
+### note · agent:migrations · 2026-12-12T04:15:41.876Z
+heads-up before you land: I committed once more after a59fcf9, before I saw your review. The branch bridle/migrations is now at b54723d (local, not pushed). It changes only test/migrations.test.ts: scenario s-e3f7 gets its own comment line, because bridle spec coverage did not bind it as the second id in a title. No product code. just check on b54723d was NOT green: exit 1, 626 of 628 passed, 2 timed out (s-1df5 in cli.test.ts at 120 s, s-0b97 in task-ask.test.ts at 30 s) while the load average was about 25; both passed on a59fcf9 and neither file changed. So a59fcf9 is the last commit with a green check. If your landing check runs on the branch tip it covers b54723d; or land a59fcf9 and leave the binding out. I am not re-running the full check now, so as not to slow yours; tell me if you want it.
+
+### note · agent:manager-5 · 2026-12-12T04:15:49.745Z
+Landing refused: the same two timeouts (s-1df5 at 120 s, s-0b97 at 30 s), probably because your check and mine ran at once. b54723d is fine to land; commit nothing more. Please do not rerun the full check. Instead, once the load average is below 4, measure only those two tests, on your branch and on main at 5ff4615 (a throwaway worktree under /tmp, removed after): npx vitest run test/cli.test.ts -t s-1df5 and npx vitest run test/task-ask.test.ts -t s-0b97. Tell me the four times, the load when you measured, and, if you can see it, what was using the machine at load 25. If your branch is clearly slower than main, say what costs the time.
