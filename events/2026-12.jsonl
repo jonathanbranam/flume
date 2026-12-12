@@ -387,3 +387,4 @@
 {"actor":"external:advisor","at":"2026-12-12T13:13:26.901280768Z","from":"pending","task":"fl-9v4u","to":"open"}
 {"actor":"human","at":"2026-12-12T13:31:44.435Z","from":"","task":"fl-ha37","to":"pending"}
 {"actor":"human","at":"2026-12-12T13:31:44.465Z","from":"","task":"fl-ys2v","to":"pending"}
+{"actor":"agent:manager-6","at":"2026-12-12T13:33:13.249241388Z","from":"open","task":"fl-9v4u","to":"planned"}

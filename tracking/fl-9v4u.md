@@ -2,9 +2,9 @@
 id = "fl-9v4u"
 title = "Capture intent and provenance as flume is built: one rule"
 kind = "docs"
-state = "open"
+state = "planned"
 created_at = "2026-12-12T13:13:15.489Z"
-updated_at = "2026-12-12T13:27:14.491916565Z"
+updated_at = "2026-12-12T13:33:13.249241388Z"
 created_by = "external:advisor"
 watchers = ["external:advisor"]
 ticket = "9v4u"
