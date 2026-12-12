@@ -22,7 +22,7 @@ Draft (advisor, 2026-12-11), for the human's review. Not agreed yet.
 - A task has an **owner** (responsible for it) and an **assignee** (who has it now). Usually they are the same.
 - `flume task claim` and `flume task assign <id> <name>` make that name both. `agent start --task` does the same for the agent it launches.
 - `flume task ask <id> <name> --for <what> ["<details>"]` lends the task: the assignee changes, the owner stays. The details, when given, are a comment.
-- **Asked for** is a short field on the task: what the assignee is asked to give. Required when lending. The common words, listed in the help and the agents' text: `answer`, `decision`, `approval`, `review`, `security-review`, `testing`. Any other short text (one line, 40 characters at most) is accepted. Anything longer goes in the comment.
+- **Asked for** is a short field on the task: what the assignee is asked to give. Required when lending. The common words, listed in the help and the agents' text: `answer` (a question or a choice between options), `approval` (a go or no-go), `plan-review`, `code-review`, `security-review`, `validation` (does it do what was asked), `access` (a permission, login or secret), `action` (a step only they can do). Any other short text (one line, 40 characters at most) is accepted. Anything longer goes in the comment.
 - `flume task return <id> "<result>"` gives it back to the owner, whoever that is. The caller does not need to know the name. The result is a comment. "Asked for" is cleared.
 - Never more than two. While a task is lent, whoever has it cannot lend it on; they return it and the owner asks the next one. The human can override.
 - "Waiting on" is not a mark of its own: it is the assignee, when that is not the owner. `task list` and `task show` say both, e.g. "human, for approval", and `--json` has the field.
@@ -32,7 +32,6 @@ Draft (advisor, 2026-12-11), for the human's review. Not agreed yet.
 ### Open for the human
 
 - Is this the owner and assignee model they had in mind?
-- Asked for: common words plus any short text (the draft), or only a fixed list?
 - Two commands (`ask`, `return`) or options on `task assign`?
 
 ## Discussion (for reference, not authoritative)
@@ -50,3 +49,5 @@ The advisor searched flume's tickets and docs for an earlier owner and assignee 
 The human, 2026-12-11 (to the advisor, verbatim): "I feel like some sort of a structured field, or at least even an unstructured field, maybe like a free text or short free text field on what we're waiting for, would be helpful. It'd be approval, review, security review, or something.
 
 I think there should be, in addition to owner and assignee, or whichever way that goes, some sort of an indication of what is being asked for. Anything should go in the comments. Any longer text should go in the comments, but I think a short set of common nouns or verbs for what is being asked for would be really helpful."
+
+The advisor proposed nine common words: answer, decision, approval, plan-review, code-review, security-review, validation, access, action, with any other short text accepted. The human, 2026-12-11 (verbatim): "Answer and decision feel too similar. Otherwise good." `decision` was dropped; `answer` covers it.
