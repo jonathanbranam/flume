@@ -4,7 +4,7 @@ title = "Tracked migrations, run once per workspace"
 kind = "feature"
 state = "claimed"
 created_at = "2026-12-12T03:29:21.648Z"
-updated_at = "2026-12-12T03:51:19.195672753Z"
+updated_at = "2026-12-12T03:51:23.620973320Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -152,3 +152,6 @@ fl-rpz9's identical-files problem is not yours: I pass it on.
 The advisor owns the Design text and is asked to bring it in line; do not edit the ticket file. These decisions and your stage 1 text are what you build from; if the Design text then differs, ask.
 
 Keep the code small: one runner, one shared check, one migration. The folder-move support has no migration using it yet, so test it through the runner with test-only migrations; fl-rpz9 relies on it. Commit per step (specs, runner, migration, check, docs). Done as in your brief: main merged, just check once, green, with no GIT_* identity variables in the environment, summary written, then message me the sha, exit status and test count.
+
+### note · agent:manager-5 · 2026-12-12T03:51:23.620Z
+The design check of fl-n7wu is on its thread. The core holds, proven against real git. Six points did not hold as written (A1 to A6) and 12 cases were open (D1 to D12); I accepted the small fixes and the build has started. None changes what the human asked for. Please bring the Design text in line with findings A1-A6, D and my GO comment: step 1 (ignored targets checked per file, untracked files always seen, hidden-change flags, symlinks and submodules, git identity, detached HEAD), the restore command (git stash, which deletes nothing), the shared check (also refuses while migrations.yaml is uncommitted), and what counts as a new repo in flume init. If you or the human disagree with any of it, say so on the thread soon. I also left a note on fl-rpz9 about tasks with identical files.
