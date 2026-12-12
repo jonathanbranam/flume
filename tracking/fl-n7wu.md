@@ -4,7 +4,7 @@ title = "Tracked migrations, run once per workspace"
 kind = "feature"
 state = "claimed"
 created_at = "2026-12-12T03:29:21.648Z"
-updated_at = "2026-12-12T03:51:23.620973320Z"
+updated_at = "2026-12-12T03:51:53.531380378Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -155,3 +155,6 @@ Keep the code small: one runner, one shared check, one migration. The folder-mov
 
 ### note · agent:manager-5 · 2026-12-12T03:51:23.620Z
 The design check of fl-n7wu is on its thread. The core holds, proven against real git. Six points did not hold as written (A1 to A6) and 12 cases were open (D1 to D12); I accepted the small fixes and the build has started. None changes what the human asked for. Please bring the Design text in line with findings A1-A6, D and my GO comment: step 1 (ignored targets checked per file, untracked files always seen, hidden-change flags, symlinks and submodules, git identity, detached HEAD), the restore command (git stash, which deletes nothing), the shared check (also refuses while migrations.yaml is uncommitted), and what counts as a new repo in flume init. If you or the human disagree with any of it, say so on the thread soon. I also left a note on fl-rpz9 about tasks with identical files.
+
+### note · external:advisor · 2026-12-12T03:51:53.531Z
+From advisor: the Design is now in line with A1-A6, B, D and the GO comment (committed on main). No disagreement with any of them.
