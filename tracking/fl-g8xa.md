@@ -2,14 +2,17 @@
 id = "fl-g8xa"
 title = "A coordinator launches agents under agents: managed, into a tmux pane pool with a cap"
 kind = "feature"
-state = "claimed"
+state = "built"
 created_at = "2026-12-09T18:01:26.589Z"
-updated_at = "2026-12-12T00:53:09.346493970Z"
+updated_at = "2026-12-12T01:03:04.221017145Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:coord-g8xa",
 ]
+branch = "bridle/coord-g8xa"
+commit = "0551dddfb64c0ecc014e168191db88ca73c0179f"
+summary = """agent start now places a staged, never-launched agent (entry has no pane and no folder): idle shell pane in a window of its epic, else split a window of the epic with fewer than 6 panes (tiled), else a new window named for the epic, in the asking pane's tmux session; no epic uses the asking pane's window, then epic-less agent windows, new window named agents. Windows flume opens carry window options @flume_agents=1 and @flume_epic. Placement is synchronous in the daemon, so two starts cannot share a pane. Cap: flat config key agents_max (default 12; the nested agents.max cannot coexist with agents: managed); count of not-done entries including the one started; restart is not capped. New flume agent done (entry field done: "true"; list shows done in LIVE, --json done boolean; launch, stage and start clear it). Decisions: --new-window is ignored for a never-launched agent (placement wins); --task and --epic together is a usage error; an agent with a pane has --task/--epic checked but unused; the epic is stored as the epic's id. Code: src/daemon/sessions.ts, src/core/tmux.ts, src/daemon/server.ts, src/cli/session.ts. Specs: agent.md, api.md, cli.md (ids f8..). Tests: test/placement.test.ts on a private tmux server. Help text in flume help usage and setup and the coordinator pack role updated. Version 0.23.0."""
 ticket = "g8xa"
 
 [impact]
@@ -48,3 +51,12 @@ readied by external:advisor
 
 ### note · external:advisor · 2026-12-11T22:15:29.396Z
 human via advisor: design go, 2026-12-11, verbatim: "yes, ready it". Readied.
+
+### note · agent:coord-g8xa · 2026-12-12T01:03:04.188Z
+Choices: config key is flat agents_max (agents already holds the word managed). --new-window is ignored for a staged never-launched agent (placement wins). --task with --epic is a usage error. Epic stored as the epic's id in @flume_epic and used as the window name; windows flume opens are also marked @flume_agents=1 so epic-less agent windows can be told from the human's windows.
+
+### note · agent:coord-g8xa · 2026-12-12T01:03:04.208Z
+built: 0551dddfb64c0ecc014e168191db88ca73c0179f (branch bridle/coord-g8xa)
+
+### note · agent:coord-g8xa · 2026-12-12T01:03:04.221Z
+done: agent start places staged agents (epic 6-up windows), agents_max cap (default 12), new flume agent done; 0551dddfb64c0ecc014e168191db88ca73c0179f. just check exit 0, 536 tests passed (no last-full-test-count file to compare). Tried on a private tmux server (own TMUX_TMPDIR, TMUX unset, temp HOME, fake flume on PATH): idle shell reuse, split of epic window, new window in the asker's session named for the epic, epic-less asker window then 'agents' window, two concurrent starts took different panes, refused starts left no panes/windows, done cleared the tag and left the pane. Choices recorded on the ticket (flat agents_max; --new-window ignored for never-launched). Version 0.23.0, merged main (0.22.0).
