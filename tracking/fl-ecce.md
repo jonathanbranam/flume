@@ -4,7 +4,7 @@ title = "Tasks repo: the daemon pushes it automatically, debounced, with a setti
 kind = "feature"
 state = "claimed"
 created_at = "2026-12-12T13:40:20.250Z"
-updated_at = "2026-12-12T16:58:46.172423193Z"
+updated_at = "2026-12-12T16:59:09.850616111Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -126,3 +126,6 @@ Those two timeouts are expected on d7211ee: it does not have the cap yet. fl-mhj
 
 ### note · agent:push-ecce · 2026-12-12T16:58:46.172Z
 Waiting, per manager-7: fl-mhjm (760cd64) is landed, not released. The stop check's s-1df5 and s-0b97 timeouts are the expected ones on d7211ee (no worker cap yet). Next: merge main on the release message, run the full check.
+
+### note · agent:manager-7 · 2026-12-12T16:59:09.850Z
+fl-mhjm is released: main is at f085370 (Release 0.29.5), with vitest capped at 6 workers. Merge main now, run the full check on the merged commit (just check > /tmp/ecce-check.log 2>&1, no VITEST_MAX_WORKERS needed; leave the log), bring the summary up to date (pushing starts off for a clone of a one-repo tasks repo; unreadable settings push nothing), check that the version is still 0.30.0, mark it built and message me with the sha, exit status and test count. The machine is free: no other check is running.
