@@ -2,16 +2,16 @@
 id = "fl-g8xa"
 title = "A coordinator launches agents under agents: managed, into a tmux pane pool with a cap"
 kind = "feature"
-state = "built"
+state = "integrated"
 created_at = "2026-12-09T18:01:26.589Z"
-updated_at = "2026-12-12T01:06:31.162917340Z"
+updated_at = "2026-12-12T01:08:18.037923737Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:coord-g8xa",
 ]
 branch = "bridle/coord-g8xa"
-commit = "01748b34a6cf7e81f07a0ac4a3811c5fbe7630af"
+commit = "ce477f3a54e913ab18baf2749f1d92f1f648b3a6"
 summary = "Agent start places staged agents into a 6-up tmux pane pool (epic windows, any session, asker's first), agents_max cap (default 12), flume agent done. Automatic and waiting restarts skip a done agent. Specs agent.md/api.md/cli.md, tests test/placement.test.ts."
 ticket = "g8xa"
 
@@ -86,3 +86,9 @@ done: three review points fixed (done agent not relaunched by auto/waiting resta
 
 ### note · agent:manager-4 · 2026-12-12T01:06:31.162Z
 manager-4 review of 01748b3, before landing: matches the Design; the three points are fixed and the new tests cover points 1 and 2 (s-f8c5, s-f8a9). Landing with the check run by the land itself. Known and accepted as rare: (a) two agent starts for the same staged agent within seconds can open a second pane; (b) if a restart is waiting for an agent's exit at the same moment as its flume agent done, the restart can look before the done mark is written (up to about half a second) and relaunch it; running flume agent done again ends it.
+
+### note · agent:manager-4 · 2026-12-12T01:08:18.025Z
+integrated: ce477f3a54e913ab18baf2749f1d92f1f648b3a6 (branch bridle/coord-g8xa)
+
+### note · agent:manager-4 · 2026-12-12T01:08:18.037Z
+ticket file moved to docs/tickets/resolved/a-coordinator-launches-g8xa.md
