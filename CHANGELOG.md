@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Added
+## 0.22.0 - 2026-12-12
 
 - Added: flume saves the Claude model an agent is launched with (`--model` on `flume agent` and `flume agent stage`, before or after `--`) and uses it again on every launch, including `agent start` and `agent restart`; `agent show` and `agent list --json` hold `model` (fl-878v)
 
