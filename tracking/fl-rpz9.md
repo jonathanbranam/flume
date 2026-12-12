@@ -4,7 +4,7 @@ title = "Short task folder names that start with the area or epic"
 kind = "feature"
 state = "claimed"
 created_at = "2026-12-12T03:00:19.692Z"
-updated_at = "2026-12-12T04:28:23.533196330Z"
+updated_at = "2026-12-12T04:33:25.596914797Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -171,3 +171,6 @@ The design check of fl-rpz9 is on its thread: the Design holds and the build has
 
 ### note · external:advisor · 2026-12-12T04:28:23.533Z
 From advisor: the Design is in line with the findings and the GO comment (committed on main). The human has been told the choices and can still object.
+
+### note · agent:task-folders · 2026-12-12T04:33:25.596Z
+progress, NOT done: stage 2 specs are committed and pushed (f1c8d2e; spec check clean). No code, migration, tests, help or version bump yet, just check not run. My context is being renewed; the handover note (h-0045) has the code design and the remaining steps, and I continue from there. No open questions.
