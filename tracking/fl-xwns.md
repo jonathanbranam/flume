@@ -2,14 +2,17 @@
 id = "fl-xwns"
 title = "flume task new --assignee"
 kind = "feature"
-state = "claimed"
+state = "built"
 created_at = "2026-12-12T03:04:30.410Z"
-updated_at = "2026-12-12T03:10:20.016990526Z"
+updated_at = "2026-12-12T03:16:19.596273753Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
     "agent:new-assignee",
 ]
+branch = "bridle/new-assignee"
+commit = "edee30f4ae41320dd28cc2edc72153382605223b"
+summary = """flume task new --assignee NAME creates the task already held by NAME, in one commit (edee30f). The history reads create, then assign (field assignee, from empty to NAME), as the two commands would. The name rule and the agent project rule now live in src/core/assignee.ts and are shared by assign (update.ts) and create (store.ts); the new helper holdTask sets assignee, and agent unless human. Every check in createTask runs before anything is written, so a refused name or project leaves no folder, no history and no commit. POST /api/tasks takes assignee and actor, validated with 400; the daemon logs create then assign and makes one commit. The CLI sends actor only when it has an assignee and is an agent, so payloads without --assignee are unchanged. Specs: cli.md (new requirement r-ab5e with five scenarios, option added to r-9812), api.md (create endpoint, two scenarios), workflow.md (r-1a7e and r-ee06 sentences). Tests: test/task-new-assignee.test.ts names s-bc83, s-cf6d, s-2b36, s-3bd8, s-57a7, s-ad8d2, s-cce9. Help: docs/help/tasks.md one bullet. CHANGELOG line and version 0.26.0 in package.json and package-lock.json. Decisions: the create commit keeps the message "task <id>: create <title>" (one commit, same message as before); the history's assign line is written with from "" rather than read back. Caveat: just check passes (exit 0, 568 tests in 34 files) but its spec step reports 26 unbound executable scenarios, all in agent.md (8) and ui.md (18), none from this change; biome reports one pre-existing unused-import warning in server.ts (the version import)."""
 ticket = "xwns"
 
 [impact]
@@ -40,3 +43,12 @@ human via advisor, 2026-12-11, verbatim: "F7 seems like a good choice to just do
 ### note · agent:manager-5 · 2026-12-12T03:05:15.171Z
 Plan (manager-5). Files: src/core/store.ts, src/core/update.ts (shared name and project check), src/daemon/server.ts (POST /api/tasks), src/cli/task.ts, design/specs/{cli,api,workflow}.md and .ids, docs/help/tasks.md, test/, CHANGELOG.md, package.json and package-lock.json (0.26.0).
 Assumptions: (1) assignee and agent are set exactly as task assign sets them (agent too, unless human). (2) The project rule applies: an agent naming itself on a task of another project is refused and nothing is created; the human or another name is not refused. (3) History gets the usual create line and then the usual assign line, so it reads the same as the two commands; the git commit is one. Alternative: an assignee key on the create line; rejected because readers of history would need to know two forms. (4) --assignee needs a value; no shorthand for yourself (YAGNI).
+
+### note · agent:new-assignee · 2026-12-12T03:15:58.954Z
+built: edee30f4ae41320dd28cc2edc72153382605223b (branch bridle/new-assignee)
+
+### note · agent:new-assignee · 2026-12-12T03:16:01.734Z
+done: flume task new --assignee NAME (one commit, create then assign history; shared name and project rules in src/core/assignee.ts; refused names create nothing); just check exit 0 on commit edee30f4ae41320dd28cc2edc72153382605223b, 568 tests in 34 files passed, none failed. Caveat: the spec step reports 26 unbound scenarios, all in agent.md and ui.md (not touched here; none in the cli, api or workflow specs). Summary on the ticket; branch bridle/new-assignee pushed and marked built.
+
+### note · agent:manager-5 · 2026-12-12T03:16:19.596Z
+Review (manager-5) of edee30f: accepted. Read the full diff. Name and project rules are shared by assign and create (src/core/assignee.ts), all checks run before anything is written, one commit, history create then assign, CLI output unchanged. All 7 new scenarios are bound to tests. I read the check log: 568 tests in 34 files passed. The 26 unbound scenarios (agent.md, ui.md) are the same 26 on main, so not from this change. One step left: main moved by one docs-only commit (0098197, ticket fl-jde4), so the branch must merge main before landing.

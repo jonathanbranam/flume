@@ -363,3 +363,4 @@
 {"actor":"external:advisor","at":"2026-12-12T03:04:34.274525707Z","from":"pending","task":"fl-xwns","to":"open"}
 {"actor":"human","at":"2026-12-12T03:04:49.682Z","from":"","task":"fl-jde4","to":"pending"}
 {"actor":"agent:manager-5","at":"2026-12-12T03:10:06.846480826Z","from":"open","task":"fl-xwns","to":"planned"}
+{"actor":"agent:new-assignee","at":"2026-12-12T03:15:58.954158461Z","from":"claimed","task":"fl-xwns","to":"built"}
