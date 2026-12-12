@@ -17,7 +17,7 @@ Capture flume's intent and provenance while flume is being built, under bridle, 
 
 ## Design
 
-Text only: one new project rule and one line in an existing one. Rules reach every role, so no role prompt changes.
+Text only: one new project rule and small changes to two existing ones. Rules reach every role, so no role prompt changes.
 
 ### New rule: .bridle/rules/intent-as-we-build.md
 
@@ -25,12 +25,15 @@ Severity must, for the same roles as read-the-principles. It says:
 
 - **Intent and provenance are written as part of the ticket, before any worker sees it.** Whoever writes the ticket with the human (the advisor, the aide or a designer) writes them. Workers never write or change either one.
 - **Before designing**, the ticket's author reads `docs/intent/AREA.md` for each area the ticket touches, when there is one.
-- **In the ticket's Design**, a subsection `### Intent` lists the items the change touches, adds, changes or goes against, by ID. When the ticket decides nothing lasting (most fixes), it says "none".
-- **The human decides intent** (P8). New or changed items are drafted in full in the ticket (title, decision, why). On the human's explicit word, the author writes them to `docs/intent/AREA.md`, and the human's words and the ticket ID to `docs/provenance/AREA.md` under the same item ID, and commits them with the ticket. Only then is the ticket readied. An area with no file yet gets both files.
+- **Each has its own section in the ticket**, after the Design and before the Discussion, set apart by a `---` line before and after it:
+  - `## Intent`: the items the change touches or goes against, by ID, and each new or changed item in full (title, decision, why). "None" when the ticket decides nothing lasting (most fixes); then the other two sections are left out.
+  - `## Provenance`: for each new or changed item, under its ID: the human's words verbatim, the date, and what was rejected.
+  - `## Evaluations`: for each item listed, how we will know it holds, seen from outside: the behaviour a test must show, or a short written check where no test can judge it.
+- **The human decides intent** (P8). On the human's explicit word the author copies the new and changed items to `docs/intent/AREA.md` and their provenance, with the ticket ID, to `docs/provenance/AREA.md`, and commits them with the ticket. Only then is the ticket readied. An area with no file yet gets both files.
 - **Intent may be ahead of the code**: an item can be in force before its ticket is built.
-- **A worker reads the items its ticket lists** and builds to them. When the work shows that an item is wrong, missing or in the way, the worker stops and asks on the ticket; the author takes it to the human.
+- **A worker reads the items its ticket lists** and builds to them, and makes the evaluations real as scenarios and tests. When the work shows that an item is wrong, missing or in the way, the worker stops and asks on the ticket; the author takes it to the human.
 - **A requirement added or changed** names the items it checks on a line after its sentence: `*Intent*: i-XXXX`. None is allowed, for plain mechanics. This is the worker's, as part of the spec.
-- **The manager** sends back a ticket with no `### Intent` before planning it, and checks in review that what was built holds to the listed items and that the branch changes nothing under docs/intent/ or docs/provenance/.
+- **The manager** sends back a ticket with no `## Intent` before planning it, and checks in review that each evaluation is there and passes, and that the branch changes nothing under docs/intent/ or docs/provenance/.
 - **No backfilling**: write only what this ticket decides or touches.
 - **Form**: as in docs/intent/workspaces.md and docs/provenance/workspaces.md. `## i-XXXX Title`, a short statement, then "Why:". Plain words, no CLI syntax or file formats. The ID is `i-` and four random hex digits not in docs/intent/.ids; append it there. IDs are never reused.
 
@@ -38,11 +41,15 @@ Severity must, for the same roles as read-the-principles. It says:
 
 Add: read `docs/intent/AREA.md` for the areas your work touches (rule intent-as-we-build). Provenance is read only when you need to know how a decision was made, or are about to change it.
 
+### Changed rule: ticket-layout
+
+The body's sections become, in order: The ask, Design, Intent, Provenance, Evaluations, Discussion, with `---` lines around the three new ones. What each holds is in rule intent-as-we-build.
+
 ### Not in this ticket
 
 - Any checker or command. By hand first.
 - Writing intent for decisions already built.
-- Tickets readied before this rule lands: they need no `### Intent`.
+- Tickets readied before this rule lands: they need no `## Intent`.
 - The intent pack for other projects: that is made in the flume-dev workspace.
 
 ## Discussion (for reference, not authoritative)
@@ -54,3 +61,5 @@ Earlier the same day the human had leaned the other way ("trying to add the inte
 The form and the rule's outline come from fl-srst, whose design the human approved on 2026-11-27 and which was never built past its first draft. Example of what the rule is for: the human's notes had decided that asking someone on a work item never changes its assignee; 0.27.0 (fl-jde4) shipped `flume task ask` changing it, and nobody was pointed to the earlier decision.
 
 The human, 2026-12-12 (to the advisor, verbatim), changing the first design, in which the worker wrote the approved items in the same change as the code: "workers do not write intent or provenance; that is done for a task before it ever sees a worker" and "intent and provenance are written as part of the ticket".
+
+The human, 2026-12-12 (to the advisor, verbatim): "intent, provenance, evaluations, etc should be either in the ticket text separated clearly with markdown HR --- sections or in bridle file parts". Sections were chosen: bridle's file parts are its version 2 tickets, whose stages are fixed (none for intent or provenance), start designer agents, and whose trial is unfinished (br-ewk8).
