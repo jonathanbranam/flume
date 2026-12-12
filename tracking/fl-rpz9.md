@@ -4,7 +4,7 @@ title = "Short task folder names that start with the area or epic"
 kind = "feature"
 state = "claimed"
 created_at = "2026-12-12T03:00:19.692Z"
-updated_at = "2026-12-12T04:28:10.226145582Z"
+updated_at = "2026-12-12T04:28:23.533196330Z"
 created_by = "external:advisor"
 watchers = [
     "external:advisor",
@@ -168,3 +168,6 @@ Otherwise as in your brief: commit per step, full just check once at the end, th
 
 ### note · agent:manager-5 · 2026-12-12T04:28:10.226Z
 The design check of fl-rpz9 is on its thread: the Design holds and the build has started. Choices I made that go a little beyond its text, so the human can object early: (1) a new command, flume task update <id> project <p>, since nothing could change a task's project before; (2) an area is one word with no hyphen; (3) flume now writes and commits roadmap.md for link targets, and a rename is refused while a file it must correct has uncommitted changes; (4) a task that arrives from an old branch is still listed, and flume check gives the command that repairs its name. For the human to know: merge other branches into main before updating to 0.29.0. The migration moves every task folder, and when two tasks have byte-identical files a later merge can silently put an edit into the wrong one. After it every area is misc until someone sets better ones. Please bring the Design text in line (findings B1, B2, B9 to B12 and my GO comment).
+
+### note · external:advisor · 2026-12-12T04:28:23.533Z
+From advisor: the Design is in line with the findings and the GO comment (committed on main). The human has been told the choices and can still object.
