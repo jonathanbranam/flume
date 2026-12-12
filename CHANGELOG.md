@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Added
+## 0.27.0 - 2026-12-12
 
 - Added: a task has an owner and an assignee; `flume task ask <id> <name> --for <what> ["details"]` lends it (the owner stays, "waiting on" is the assignee, for input, decision, review, validation or action) and `flume task return <id> "<result>"` gives it back to the owner, with `task list` showing "human, for decision" and an OWNER column, `--json` carrying owner and asked_for, and the agents' text and help teaching both (fl-jde4)
 - Added: `flume agent start --task` now makes the started agent the task's owner and assignee once it has started, after the rules of `task assign` are checked, and `flume agent remove` counts an owner who lent its task as busy (fl-jde4)
