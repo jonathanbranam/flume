@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Internal
+
+- Internal: intent and provenance are captured as flume is built: rule `intent-as-we-build`, the ticket's Intent, Provenance and Acceptance tests sections, and the reading step in `read-the-principles` (fl-9v4u)
+
 ## 0.29.1 - 2026-12-12
 
 - Changed: `flume check` no longer reports a folder in `tasks/open` or `tasks/resolved` as an old layout; it reports it as a folder that is not a task (fl-5y6b)

@@ -11,6 +11,8 @@ restart or hand over.
   principle says what it says.
 - A ticket or change that would change or bend a principle says so at the top, and waits for the
   human's explicit confirmation (P8).
+- Read `docs/intent/AREA.md` for the areas your work touches (rule intent-as-we-build). Provenance
+  is read only when you need to know how a decision was made, or are about to change it.
 
 Why: the human, 2026-11-27 (via advisor, verbatim): "I want every agent working on Flume to have
 instructions to read these files. I think literally every agent should read them: manager,
