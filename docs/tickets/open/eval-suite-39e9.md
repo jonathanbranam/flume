@@ -1,6 +1,6 @@
 ---
 id: fl-39e9
-title: "Evaluation suite: on-demand runs of real agents in a throwaway flume workspace"
+title: "Acceptance tests for flume: on-demand runs in a throwaway flume setup, built under bridle"
 kind: research
 created: 2026-12-09
 created_by: external:advisor/evalutions
@@ -8,10 +8,14 @@ repos: [flume]
 changes: []
 specs: []
 blocked_by: []
-related: [fl-tf7c]
+related: [fl-tf7c, fl-ytzp]
 ---
 
 ## The ask
+
+Scope (the human, 2026-12-13): build some acceptance tests for flume now, for flume's own
+development under bridle. Support for acceptance tests as a flume feature (a project declaring its
+tests, tasks that require a run, release opt-in in flume's workflow) is separate: fl-ytzp.
 
 Design an on-demand evaluation suite for flume: a run that builds a real, throwaway flume setup,
 starts real Claude Code agents in it, has them do some work, and records what they did. Bring the
@@ -187,8 +191,28 @@ The human, 2026-12-13 (verbatim): "something else to consider - major releases /
 releases should opt-in to running them". So `release` stays as a stage, run by opt-in on
 significant releases, not on every landing.
 
+The human, 2026-12-13 (verbatim): "so, on a task, the task can specify somehow that it overrides
+these settings and requires a particular run of acceptance tests (all of them or a subset) - this
+can be a separate ticket to work on later but it's important for flume IMO;
+
+I guess; hmmm... yeah flume doesn't have a lot of these concepts I was thinking of bridle how it
+works more; so, this is something longer term.
+
+Let's split this work up I think; I got ahead of myself.
+
+There are several things here:
+
+1. build some accpetance tests for flume now, on bridle
+2. build the flume solution for acceptance tests ON FLUME itself (separate work)"
+
+So this ticket is item 1: the tests and a runner for them, run by hand, from cron, or from CI once
+there is one. A task requiring a run, and stages built into flume's workflow, are fl-ytzp. Which
+stages are wired up here (beyond running by hand) is for the design.
+
 ## Questions for the design (open)
 
+- Which stages this ticket wires up now, beyond running by hand (e.g. `commit` tests in
+  `npm run check`, `scheduled` from cron), and which wait for fl-ytzp.
 - `release` opt-in: who opts in (the human only, or the manager on a MAJOR bump, or before 1.0 a
   MINOR one) and how (a word on the ticket, an option to `just release`)?
 - Tests with Claude in CI: never (local only), or with an API key and a spend cap?
