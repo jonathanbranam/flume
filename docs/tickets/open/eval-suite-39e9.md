@@ -50,7 +50,9 @@ Every acceptance test declares two things:
   - `manual`: never run automatically. The default for tests that use Claude.
   - `commit`: on every commit, like a unit test. Fast, and without Claude.
   - `merge`: before opening a PR or landing.
-  - `release`: before a release is cut.
+  - `release`: before a significant release, by opt-in only. Every landing is a release today, so
+    this stage does not run on each one: a major or otherwise significant release opts in to run
+    it. Who opts in and how is open (see the questions).
   - `scheduled`: nightly or weekly, to catch drift that no commit made (a new Claude Code
     version, a new model).
 
@@ -181,9 +183,14 @@ dropping it until releases are batched or tagged (YAGNI). `scheduled` is a cron 
 weekly: in GitHub Actions (`on: schedule`) for tests without Claude, and on the human's machine
 (cron or a bridle schedule) for tests with Claude, which need a Claude login and cost real usage.
 
+The human, 2026-12-13 (verbatim): "something else to consider - major releases / significant
+releases should opt-in to running them". So `release` stays as a stage, run by opt-in on
+significant releases, not on every landing.
+
 ## Questions for the design (open)
 
-- Keep `release` as a stage, or drop it until releases are separate from landings?
+- `release` opt-in: who opts in (the human only, or the manager on a MAJOR bump, or before 1.0 a
+  MINOR one) and how (a word on the ticket, an option to `just release`)?
 - Tests with Claude in CI: never (local only), or with an API key and a spend cap?
 
 - What is a test, as a file? Likely one file per test holding its stage, tools, setup, the
