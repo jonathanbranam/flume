@@ -27,6 +27,17 @@ What a run does (the human's outline):
 - Start a few agents with flume and give them something to do.
 - Observe what the agents do, and keep the record.
 
+Following Chad Fowler's regenerative software guidance, these are flume's acceptance tests (our word
+for his evaluations, docs/design/regenerative.md). They are optional and runnable at any time. Some
+run with Claude, some without. The first four, with Claude:
+
+1. Single project, fresh: create a new single-project setup, run `flume serve`, prompt Claude to make
+   some change using flume, and observe the issues. Drive the Claude session through its JSON stream
+   (as bridle does), not an interactive terminal.
+2. Workspace, fresh: the same for a new workspace setup.
+3. Single project, fixed: start from a fixed, working single project and have Claude do some tasks.
+4. Workspace, fixed: the same from a fixed, working workspace.
+
 ## Discussion (for reference, not authoritative)
 
 The human, 2026-12-09, verbatim: "I'm looking for an evaluation setup where it just doesn't need
@@ -41,6 +52,27 @@ only), and then run a few agents and have them do something."
 "I don't want this to run all the time. It would have to be on demand only because it would take a
 lot of time and resources. I'd like us to start at least discussing, with a ticket, what that
 would look like and how we can build it."
+
+The human, 2026-12-13 (to advisor evalutions, verbatim): "I want to describe, and document
+evaluations following chad fowler regenerative software guidance; we may call these "acceptance
+tests" here; I want them to be optional but runnable at any time. Some are with-claude some
+without."
+
+"With Claude single project acceptance test
+
+1. Create a new single proejct setup and run flume serve then prompt claude to make some change and
+use flume and observe issues; use the JSON stream claude abailities similar to bridle for
+interacting with claude session
+2. Same for workspace setup
+3-4. Also have a version that starts from a fixed working project and workspace and also does some
+tasks"
+
+Advisor's note, 2026-12-13: docs/design/regenerative.md already uses "acceptance test" for the
+outside-seen checks every ticket carries, which become scenarios in design/specs/ with tests run by
+`npm run check`. These runs are the same idea at a larger scale but are run by hand, not on every
+check. The design should say how the two relate (one term with two kinds, or a separate name for
+these runs). Open: what the "without Claude" runs are (assumed: scripted runs of the same setups
+that drive the flume CLI and daemon directly, with no agent).
 
 ## Questions for the design (advisor's starting list, not decided)
 
