@@ -38,6 +38,79 @@ run with Claude, some without. The first four, with Claude:
 3. Single project, fixed: start from a fixed, working single project and have Claude do some tasks.
 4. Workspace, fixed: the same from a fixed, working workspace.
 
+## Design
+
+Agreed so far with the human (2026-12-13). The rest is open: see the questions in the Discussion.
+
+### What a test declares
+
+Every acceptance test declares two things:
+
+- **When it runs** (modeled on pre-commit's stages):
+  - `manual`: never run automatically. The default for tests that use Claude.
+  - `commit`: on every commit, like a unit test. Fast, and without Claude.
+  - `merge`: before opening a PR or landing.
+  - `release`: before a release is cut.
+  - `scheduled`: nightly or weekly, to catch drift that no commit made (a new Claude Code
+    version, a new model).
+
+  CI (GitHub Actions for now) is where a stage can run, not a stage of its own. "After merging" is
+  not a stage: the landed code is the code tested before landing, and CI on main covers the rest.
+  Any test can still be run by hand at any time, whatever its stage.
+- **The tools it needs**, for example `claude`, `tmux`, `browser` (Playwright). A run skips a test
+  whose tools are missing and says which one.
+
+### Setups
+
+- Single project or workspace.
+- Fresh (made by the run) or fixed (a working project or workspace kept as a fixture).
+
+The first four tests use Claude: single project fresh, workspace fresh, single project fixed,
+workspace fixed. Each starts `flume serve`, prompts Claude to make a change or do some tasks with
+flume, and records the problems it hits. Claude is driven through its JSON stream (as bridle does),
+not an interactive terminal.
+
+### Without Claude
+
+A test without Claude skips the Claude steps and runs flume from a context that looks like
+Claude's:
+
+- **A stand-in `claude`** goes first on the run's PATH and is launched by the real `flume agent`.
+  It stays running for as long as the test wants the agent alive (liveness follows the
+  `flume agent` process, which waits for it). It sets a session ID, writes a Claude-shaped
+  transcript with the token counts the test chooses under the run's own `CLAUDE_CONFIG_DIR`, and
+  pipes Claude-shaped JSON into `flume statusline`. It then runs the test's flume commands with the
+  environment Claude gives them (`AGENT_NAME`, `CLAUDE_CODE_SESSION_ID`, `FLUME_URL`, ...). So
+  context reading and liveness work through their real paths.
+- The transcript format is Claude Code's own and not documented. The stand-in fixes our assumption
+  about it, and the tests with Claude are the check that real Claude still matches it.
+- **Back doors for tests** are `FLUME_TEST_*` environment variables, documented in one test doc.
+  They are never CLI options and never shown in help (P5, and so no agent can use one to get past
+  a rule). `FLUME_TEST_CLI_VERSION` and `FLUME_TEST_PUSH_*` already follow this.
+
+### tmux
+
+Agent management (start, stop, restart, typing into panes) needs tmux; tracking does not.
+
+- A test that needs tmux gets a private tmux server: the run sets its own `TMUX_TMPDIR` and unsets
+  `TMUX`, so it never touches the human's sessions. This works headless, in CI too.
+- A setup with no tmux on PATH is a test of its own (P4): tracking, tasks and the CLI still work,
+  and management fails with a clear message.
+- No fake tmux: it would test the fake, not flume.
+
+### Isolation
+
+Each run has its own temp folder, daemon port, tmux server and `CLAUDE_CONFIG_DIR`. It never
+touches the human's workspaces, daemons, tmux sessions or `~/.claude`.
+
+---
+
+## Intent
+
+None yet: this is research. The build tickets that follow carry the intent.
+
+---
+
 ## Discussion (for reference, not authoritative)
 
 The human, 2026-12-09, verbatim: "I'm looking for an evaluation setup where it just doesn't need
@@ -74,23 +147,43 @@ check. The design should say how the two relate (one term with two kinds, or a s
 these runs). Open: what the "without Claude" runs are (assumed: scripted runs of the same setups
 that drive the flume CLI and daemon directly, with no agent).
 
-## Questions for the design (advisor's starting list, not decided)
+The human, 2026-12-13, on when tests run (verbatim): "let's allow a category for them to say when
+to run. at a minimum something like (model on pre-commit kind of idea IMO)
 
-- What is a scenario? One file per scenario holding the setup (repos, layout: workspace or single
-  project, config), the agents and their prompts, and what to check afterwards. Plain files, so
-  P6 holds.
-- How do agents run headless? `flume agent` launches interactive `claude`; an eval likely needs a
-  non-interactive mode (for example `claude -p` with a turn or cost cap) or tmux panes it drives.
-  Which one, and does that need a change to `flume agent`?
-- What is observed? Candidates: the flume task files and their git history, the daemon's events,
-  each agent's transcript, the CLI calls agents made (and their errors), the final state of each
-  repo.
-- What does "pass" mean? Hard checks on end state (task resolved, commit present, no CLI errors)
-  versus a report a human or a judge model reads. Agents are not deterministic, so likely a
-  report plus a few hard checks, not a pass/fail gate.
-- Isolation: the temp workspace must not touch the human's real workspaces, daemons, tmux
-  sessions or `~/.claude` settings. Its own daemon port, its own tmux socket.
-- Cost and limits: caps on turns, time and spend per run; a way to run one scenario.
+- adhoc/manual (never auto-run)
+- every commit (like a unit test)
+- before opening a PR or merging
+- after merging?? not sure this is unique
+- in CI (github actions for now)
+
+Am I missing a state?" The advisor suggested adding `release` and `scheduled`, dropping "after
+merging" and treating CI as where a stage runs, not a stage.
+
+The human, 2026-12-13, on runs without Claude (verbatim): "runs without Claude simply skip the
+claude steps and execute flume from a context that LOOKS LIKE CLAUDE, so we setup env vars and
+things; and/or we add some back door options for tests such as a way to set agent contents, etc.
+Some tests will actually require tmux, I realize, so we need to discuss that and if we can have a
+tmux-less option for acceptance tests"
+
+The human, 2026-12-13: "we need a way to get the context reading and liveness to work correctly
+without claude running". The advisor proposed the stand-in `claude` (now in the Design).
+
+The human, 2026-12-13: "yes, agree on a tools list for every test; this would include
+browser/playwright as well"
+
+## Questions for the design (open)
+
+- What is a test, as a file? Likely one file per test holding its stage, tools, setup, the
+  agents and their prompts (or the stand-in's script), and what to check afterwards. Plain files,
+  so P6 holds.
+- Where tests live and how they relate to the scenarios in design/specs/ that `npm run check`
+  already runs: one term with these as a second kind, or `commit`-stage tests that are those
+  scenarios.
+- What is observed: the flume task files and their git history, the daemon's events, each agent's
+  JSON stream, the CLI calls agents made (and their errors), the final state of each repo.
+- What "pass" means: hard checks on the end state versus a report a human or a judge model reads.
+  Agents are not deterministic, so likely a report plus a few hard checks for tests with Claude.
+- Cost and limits: caps on turns, time and spend per run; a way to run one test.
 - Where results go: a run folder kept after the run (not in the repo), with a summary.
-- First scenarios: one workspace and one single-project setup (ties to fl-tf7c), each with one
-  agent that finds a task, claims it, does it and resolves it.
+- How the fixed project and workspace are kept and refreshed when flume's formats change (rule
+  migrate-at-once).
