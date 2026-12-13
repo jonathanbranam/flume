@@ -171,7 +171,20 @@ without claude running". The advisor proposed the stand-in `claude` (now in the 
 The human, 2026-12-13: "yes, agree on a tools list for every test; this would include
 browser/playwright as well"
 
+The human, 2026-12-13 (verbatim): "release means CI right? and scheduled would be a CRON? So we
+could run weekly/daily?"
+
+Advisor's answer, 2026-12-13: not today. flume has no CI yet (no `.github/`), and a release is
+not a separate event: the manager runs `just release` locally right after every landing (docs/release.md),
+and no tags are cut. So `release` is the same moment as `merge` for now; the advisor suggested
+dropping it until releases are batched or tagged (YAGNI). `scheduled` is a cron schedule, daily or
+weekly: in GitHub Actions (`on: schedule`) for tests without Claude, and on the human's machine
+(cron or a bridle schedule) for tests with Claude, which need a Claude login and cost real usage.
+
 ## Questions for the design (open)
+
+- Keep `release` as a stage, or drop it until releases are separate from landings?
+- Tests with Claude in CI: never (local only), or with an API key and a spend cap?
 
 - What is a test, as a file? Likely one file per test holding its stage, tools, setup, the
   agents and their prompts (or the stand-in's script), and what to check afterwards. Plain files,
