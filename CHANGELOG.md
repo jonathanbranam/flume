@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Fixed
+## 0.31.2 - 2026-12-14
 
 - Fixed: agents are told about handover notes: the orientation names `flume agent handover write`, the first context notice names it, and writing a note prints its first line (fl-968z)
 
