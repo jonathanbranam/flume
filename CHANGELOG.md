@@ -6,6 +6,10 @@
 
 - Switching agent management off now also cancels typing the daemon had already queued (a context notice waiting for a turn to end, the automatic restart): nothing is typed and the daemon logs what it dropped (fl-rnbb)
 
+### Internal
+
+- Version 0.31.1 for fl-rnbb (fl-ptgp)
+
 ## 0.31.0 - 2026-12-14
 
 - Added: `flume task claim` and `assign` warn on standard error when a task in blocked-by is still open; the task is still taken (fl-rb2j)
