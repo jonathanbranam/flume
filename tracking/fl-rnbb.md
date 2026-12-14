@@ -2,11 +2,14 @@
 id = "fl-rnbb"
 title = "Management off still types what was queued"
 kind = "fix"
-state = "open"
+state = "claimed"
 created_at = "2026-12-14T18:24:35.844Z"
-updated_at = "2026-12-14T18:24:40.374965027Z"
+updated_at = "2026-12-14T18:30:15.299870260Z"
 created_by = "external:advisor"
-watchers = ["external:aide"]
+watchers = [
+    "external:aide",
+    "agent:rnbb",
+]
 ticket = "rnbb"
 +++
 
