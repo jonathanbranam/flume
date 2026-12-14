@@ -2,12 +2,9 @@
 
 ## Unreleased
 
-### Fixed
+## 0.31.1 - 2026-12-14
 
 - Switching agent management off now also cancels typing the daemon had already queued (a context notice waiting for a turn to end, the automatic restart): nothing is typed and the daemon logs what it dropped (fl-rnbb)
-
-### Internal
-
 - Version 0.31.1 for fl-rnbb (fl-ptgp)
 
 ## 0.31.0 - 2026-12-14
