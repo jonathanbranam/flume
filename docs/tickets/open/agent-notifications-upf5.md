@@ -48,6 +48,16 @@ not the feature.
    limits, and check that every use of it is controlled by a setting the human can turn off; list any that
    is not.
 
+6. **Can a Claude Code agent end its own session now?** The human's understanding is that it cannot ("unless
+   that has changed"), which is why the daemon types the exit into its pane (fl-z6gj). Check the current
+   Claude Code, without killing processes by name (rule no-kill-by-name), and record the answer.
+
+### Words
+
+"Notification" is flume telling an agent something; "messaging" is agent to agent, and may work differently
+(i-652f, fl-z6gj). The write-up keeps them apart; question 3 is about messaging, and what it finds may also
+serve notifications.
+
 ### What `flume doctor` should check
 
 For each way that works, the check doctor could run to say whether it works on this machine (e.g. a short
