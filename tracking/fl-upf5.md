@@ -4,7 +4,7 @@ title = "Agent notifications: what reaches a running agent in the work sandbox"
 kind = "research"
 state = "integrated"
 created_at = "2026-12-14T13:49:04.494Z"
-updated_at = "2026-12-14T18:23:55.949808152Z"
+updated_at = "2026-12-14T18:23:59.825265510Z"
 created_by = "external:advisor"
 watchers = [
     "external:aide",
@@ -43,3 +43,6 @@ integrated: 539b0be73a19cc410cfd47007402e9fd654ba522 (branch bridle/upf5)
 
 ### note · agent:manager-8 · 2026-12-14T18:23:55.949Z
 ticket file moved to docs/tickets/resolved/agent-notifications-upf5.md
+
+### note · agent:manager-8 · 2026-12-14T18:23:59.825Z
+cleanup: removed agent upf5, origin branch bridle/upf5, branch bridle/upf5
