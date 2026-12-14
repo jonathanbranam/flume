@@ -138,6 +138,56 @@ describe("flume task commands", () => {
     flume(repo, ["serve", "stop"]);
   });
 
+  it("s-1cf2 s-2b7e s-342a s-09f3 s-cb7d claim and assign warn about open blockers", async () => {
+    const repo = await project();
+    const me = { AGENT_NAME: "blockwarn" };
+    const claim = (id: string, ...args: string[]) =>
+      flume(repo, ["task", "claim", id, ...args], undefined, me);
+    const warning = (id: string, open: string) =>
+      `warning: ${id} is blocked by open ${open} before starting on it\n`;
+    const a = mk(repo, "A").id;
+    const b = mk(repo, "B", "--blocked-by", a).id;
+
+    // s-1cf2: claim and assign both warn, and both still take the task.
+    const took = (r: Run, who: string) => {
+      expect(r.status).toBe(0);
+      expect(r.stdout).toBe("");
+      expect(r.stderr).toBe(warning(b, `task: ${a}; finish it`));
+      const t = JSON.parse(flume(repo, ["task", "show", b, "--json"]).stdout);
+      expect(t.assignee).toBe(who);
+      expect(t.blocked_by).toEqual([a]);
+    };
+    took(claim(b), "blockwarn");
+    took(flume(repo, ["task", "assign", b, "rook", "--force"]), "rook");
+
+    // s-cb7d: standard output is the task's JSON and nothing else.
+    const json = claim(mk(repo, "Json", "--blocked-by", a).id, "--json");
+    expect(json.status).toBe(0);
+    const id = JSON.parse(json.stdout).id as string;
+    expect(json.stdout).toBe(flume(repo, ["task", "show", id, "--json"]).stdout);
+    expect(json.stderr).toBe(warning(id, `task: ${a}; finish it`));
+
+    // s-342a
+    const free = claim(mk(repo, "Free").id);
+    expect([free.status, free.stdout, free.stderr]).toEqual([0, "", ""]);
+
+    // s-09f3: of A (resolved), C and E only the open ones are named.
+    const c = mk(repo, "C").id;
+    const e = mk(repo, "E").id;
+    const mix = mk(repo, "Mix", "--blocked-by", `${a},${c},${e}`).id;
+    const only = mk(repo, "Only", "--blocked-by", a).id;
+    expect(flume(repo, ["task", "close", a]).status).toBe(0);
+    expect(claim(mix).stderr).toBe(warning(mix, `tasks: ${c}, ${e}; finish them`));
+
+    // s-2b7e
+    const quiet = claim(only);
+    expect([quiet.status, quiet.stdout, quiet.stderr]).toEqual([0, "", ""]);
+    expect(JSON.parse(flume(repo, ["task", "show", only, "--json"]).stdout).blocked_by).toEqual([
+      a,
+    ]);
+    flume(repo, ["serve", "stop"]);
+  });
+
   it("s-b7e3 close warns of dependents", async () => {
     const repo = await project();
     const a = mk(repo, "A").id;

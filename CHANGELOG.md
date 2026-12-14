@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Added: `flume task claim` and `assign` warn on standard error when a task in blocked-by is still open; the task is still taken (fl-rb2j)
+
 ## 0.30.0 - 2026-12-12
 
 - Changed: **after this update `flume serve` STARTS TO PUSH THE TASKS REPO** to its remote `origin`, at start and every 5 minutes. **In a one-repo workspace add `push_tasks_repo: false` to `.flume/config.yaml` BEFORE you update**, or unfinished code is published and builds may start (`flume help workspace`) (fl-ecce)

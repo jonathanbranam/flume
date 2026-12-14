@@ -67,7 +67,7 @@ Flume SHALL decide who runs a command in this order: the value of AGENT_NAME whe
 - **THEN** claim exits 2 mentioning AGENT_NAME, assign without --force exits 1 naming --force, with --force exits 0, the comment is headed agent-abcdef01, and history shows by agent-abcdef01 for the comment and agent-unknown for the write made without a session id
 
 ### Requirement: Claim is assign to yourself  {#r-5dfb}
-When flume task claim ID [--force] is run, flume SHALL behave exactly as flume task assign ID [--force] with no name: the same checks, messages and exit codes; neither command SHALL print anything on success without --json.
+When flume task claim ID [--force] is run, flume SHALL behave exactly as flume task assign ID [--force] with no name: the same checks, messages and exit codes; neither command SHALL print anything on success without --json, except the warning about open blockers (the next requirement) on standard error.
 
 #### Scenario: Claim behaves like assign  {#s-418e}
 *Verification*: **executable**
@@ -80,6 +80,39 @@ When flume task claim ID [--force] is run, flume SHALL behave exactly as flume t
 - **GIVEN** a running daemon and a new task, and an agent scout (AGENT_NAME set)
 - **WHEN** scout runs flume task claim
 - **THEN** the exit code is 0, nothing is printed and the history gains one assign line only
+
+### Requirement: Claim and assign warn about open blockers  {#r-289a}
+When flume task claim or flume task assign succeeds on a task whose blocked_by lists one or more open tasks, flume SHALL print on standard error one line, "warning: ID is blocked by open tasks: IDS; finish them before starting on it" ("open task" and "finish it" for one), IDS being the open blockers only, separated by a comma and a space, and SHALL still make the assignment, exit with code 0, leave blocked_by unchanged and print on standard output what it prints without the warning; flume task --help, flume help tasks and flume help usage SHALL say that claim and assign warn about open blockers and do not stop the claim. Ticket: fl-rb2j.
+
+#### Scenario: An open blocker warns  {#s-1cf2}
+*Verification*: **executable**
+- **GIVEN** an open task A and an open task B with blocked_by A
+- **WHEN** flume task claim is run with B's ID, and then flume task assign with B's ID and the name rook and --force
+- **THEN** each exits with code 0, standard error holds one warning line saying B is blocked by the open task A, standard output is empty, and B is held as asked with A still in blocked_by
+
+#### Scenario: Only resolved blockers say nothing  {#s-2b7e}
+*Verification*: **executable**
+- **GIVEN** a resolved task A and an open task B with blocked_by A
+- **WHEN** flume task claim is run with B's ID
+- **THEN** it exits with code 0 and prints nothing on standard output or standard error, and B still lists A
+
+#### Scenario: No blockers say nothing  {#s-342a}
+*Verification*: **executable**
+- **GIVEN** an open task with no blocked_by
+- **WHEN** flume task claim is run with its ID
+- **THEN** it exits with code 0 and prints nothing on standard output or standard error
+
+#### Scenario: Only the open blockers are named  {#s-09f3}
+*Verification*: **executable**
+- **GIVEN** a resolved task A, open tasks B and C, and an open task D with blocked_by A, B and C
+- **WHEN** flume task claim is run with D's ID
+- **THEN** standard error holds one warning line naming B and C as open tasks and not A
+
+#### Scenario: JSON output is not changed by the warning  {#s-cb7d}
+*Verification*: **executable**
+- **GIVEN** an open task A and an open task B with blocked_by A
+- **WHEN** flume task claim is run with B's ID and --json
+- **THEN** standard output is only the JSON object that flume task show --json then prints for B, and the warning is on standard error
 
 ### Requirement: A task has an owner and can be lent  {#r-7af4}
 A task SHALL have an owner (who is responsible for it) and an assignee (who has it now), usually the same name: assign, claim, task new --assignee and agent start --task SHALL make the name both and clear asked_for; ask SHALL lend the task, so that the assignee is the one asked and the owner stays, and asked_for (what the assignee is asked to give) is set; a task is lent exactly when asked_for is set; owner SHALL be only what the owner field says (an assignee with no owner and no asked_for is an older form, which the migration task-owner brings up to date); and a task lent while it has no owner SHALL stay without one. Ticket: fl-jde4.

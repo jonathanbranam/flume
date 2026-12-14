@@ -239,6 +239,7 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
         force: o.force,
         ...(isAgent() ? { actor: actorName() } : {}),
       });
+      warnBlocked(t);
       if (json) out(JSON.stringify(t));
     } else if (sub === "ask") {
       const t = await call("POST", `/api/tasks/${enc(pos[0] as string)}/ask`, {
@@ -317,8 +318,18 @@ const blockedByText = (t: Task): string =>
     .map((id) => (t.blocked_by_resolved?.includes(id) ? `${id} (resolved)` : id))
     .join(", ");
 
+/** Warn, without stopping the claim, when a task just taken still has open blockers (fl-rb2j). */
+function warnBlocked(t: Task): void {
+  const open = (t.blocked_by as string[]).filter((id) => !t.blocked_by_resolved?.includes(id));
+  if (open.length === 0) return;
+  const [tasks, them] = open.length === 1 ? ["task", "it"] : ["tasks", "them"];
+  err(
+    `warning: ${t.id} is blocked by open ${tasks}: ${open.join(", ")}; finish ${them} before starting on it`,
+  );
+}
+
 const RELATIONS =
-  "\nblocked-by and related are plain records. flume does not stop anyone claiming or closing a\nblocked task, and does not clear blocked-by when the blocker resolves (unless it is closed\nwith: task close <id> --unblock).";
+  "\nblocked-by and related are plain records. flume does not stop anyone claiming or closing a\nblocked task, and does not clear blocked-by when the blocker resolves (unless it is closed\nwith: task close <id> --unblock).\ntask claim and assign warn about open blockers, but do not stop the claim.";
 
 const NAMES = `
 The folder is named AREA-SLUG-ID, or AREA-EPIC-SLUG-ID in an epic (--parent), whose area it gets.
@@ -345,7 +356,10 @@ export function taskCommand(): Command {
   const group = new Command("task").description(
     "new, show, list, update, comment, assign, claim, ask, return, write, ...",
   );
-  group.addHelpText("after", "\nPaths for --body-file and --file: a dash means standard input.");
+  group.addHelpText(
+    "after",
+    "\nPaths for --body-file and --file: a dash means standard input.\nclaim and assign warn about open blocked-by tasks, but do not stop the claim.",
+  );
   // Each subcommand's action hands its parsed values to task(); a refused combination is a usage error.
   const sub = (name: string, description: string) => {
     const c = new Command(name).description(description);
@@ -477,7 +491,7 @@ export function taskCommand(): Command {
   sub("assign", "hold the task: NAME, or yourself ($AGENT_NAME)")
     .addHelpText(
       "after",
-      "\nAn agent ($AGENT_NAME) can take only a task of its own project (flume agent --project) or a task with no project; --force does not change that.",
+      "\nAn agent ($AGENT_NAME) can take only a task of its own project (flume agent --project) or a task with no project; --force does not change that.\nA blocker still open (blocked-by) is named in a warning on standard error; the task is taken anyway.",
     )
     .argument("<id>")
     .argument("[name]", "a name, or human")
@@ -489,7 +503,7 @@ export function taskCommand(): Command {
   sub("claim", "same as: assign ID (to yourself)")
     .addHelpText(
       "after",
-      "\nAn agent ($AGENT_NAME) can take only a task of its own project (flume agent --project) or a task with no project; --force does not change that.",
+      "\nAn agent ($AGENT_NAME) can take only a task of its own project (flume agent --project) or a task with no project; --force does not change that.\nA blocker still open (blocked-by) is named in a warning on standard error; the task is taken anyway.",
     )
     .argument("<id>")
     .option("--force", "take it even when someone holds it")

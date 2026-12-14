@@ -20,7 +20,8 @@ only that. The other topics answer the rest:
   `flume agent done`.
 - **Agents** run the `flume task ...` commands on the task they hold, `flume prime`, `flume guide`,
   `flume agent handover`, `flume check`, and `flume roadmap show` and `roadmap check`. Agents never
-  run `flume serve`.
+  run `flume serve`. `task claim` and `task assign` warn about open `blocked-by` tasks, but do not
+  stop the claim (`flume help tasks`).
 
 Agents are expected to be launched from the workspace folder. That is best practice, not a
 requirement: launched there, Claude can see the whole workspace (`flume help workspace`). The daemon must be running first.

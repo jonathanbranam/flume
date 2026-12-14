@@ -43,9 +43,9 @@ Commands need the daemon, which the human runs (`flume help usage`).
 - `--parent <id>` names an epic. A parent must be an epic, and an epic has no parent. An epic
   closes only when no child is open: `flume task list --parent <id> --all-projects` lists the open
   children.
-- `blocked-by` and `related` take comma separated IDs. They are plain records, not enforced: flume
-  does not stop anyone claiming or closing a blocked task, and does not clear `blocked-by` when the
-  blocker resolves (unless you close with `--unblock`). Put a dependency in these fields, not in
+- `blocked-by` and `related` take comma separated IDs. They are plain records, not enforced: a
+  blocked task can be claimed (`claim` and `assign` warn about open blockers) and closed, and flume
+  clears `blocked-by` only if you close with `--unblock`. Put dependencies in these fields, not in
   the body.
 
 ```sh
