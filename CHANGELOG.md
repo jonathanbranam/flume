@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Added
+## 0.31.0 - 2026-12-14
 
 - Added: `flume task claim` and `assign` warn on standard error when a task in blocked-by is still open; the task is still taken (fl-rb2j)
 
