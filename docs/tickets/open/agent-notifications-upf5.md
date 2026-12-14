@@ -42,9 +42,11 @@ not the feature.
    section in the write-up: "what works in that setting".
 4. **Piggyback on CLI output (pull, passive).** Every flume command's output says when notices are waiting.
    Works anywhere flume works; the agent sees it only when it next runs flume. Record it as the fallback.
-5. **Typing into the tmux pane.** Already built for context notices (fl-22rj, managed agents only). Record
-   how it works and its limits. Not to be used at work (the human's terms of use for agents); no further
-   work on it here.
+5. **Typing into the tmux pane.** Already built for context notices (fl-22rj), and only for managed
+   agents: agent management is off unless the workspace's configuration switches it on. Not ruled out: it
+   is fine at home and avoided at work (the human's terms of use for agents). Record how it works and its
+   limits, and check that every use of it is controlled by a setting the human can turn off; list any that
+   is not.
 
 ### What `flume doctor` should check
 
@@ -98,3 +100,9 @@ communication, and I'd love to understand and have a write-up of what works in t
 Advisor's note: this advisor session itself has Claude Code tools to list other local Claude sessions and
 send them a message (ListAgents, SendMessage). That is likely what the work agents saw; a starting point for
 question 3.
+
+The human, 2026-12-14 (verbatim), readying it: "Yes, ready the agent notifications ticket." And: "I'm pretty
+sure that waiters work in my office sandbox, but we'll find out. Then, typing in the Tmux pane: again, we're
+trying to avoid it, but it's fine to do in my personal space. I think it should be: we don't need to just
+rule it out as a possibility everywhere. It's just that it would need to be controlled if we use it anywhere,
+which we do, and agent management needs to be something you can disable."
