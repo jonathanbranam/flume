@@ -424,3 +424,5 @@
 {"actor":"agent:manager-8","at":"2026-12-14T18:00:07.790391817Z","from":"open","task":"fl-rb2j","to":"planned"}
 {"actor":"agent:rb2j","at":"2026-12-14T18:06:02.828588925Z","from":"claimed","task":"fl-rb2j","to":"built"}
 {"actor":"agent:manager-8","at":"2026-12-14T18:06:17.507214032Z","from":"built","task":"fl-rb2j","to":"integrated"}
+{"actor":"agent:upf5","at":"2026-12-14T18:23:44.434656350Z","from":"claimed","task":"fl-upf5","to":"built"}
+{"actor":"agent:manager-8","at":"2026-12-14T18:23:55.939519278Z","from":"built","task":"fl-upf5","to":"integrated"}
