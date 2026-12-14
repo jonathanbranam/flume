@@ -120,6 +120,22 @@ describe("handover notes", () => {
     expect(note(repo)).toMatch(/---\n# Handover for alpha\n\nfrom a file\n$/);
   }, 15000);
 
+  // s-3abf
+  it("s-3abf write prints the note's first line", async () => {
+    const { repo } = await project();
+    const first = cmd(repo, ["write"], "NEXT STEPS\n");
+    expect(first.status).toBe(0);
+    expect(first.stdout).toBe("wrote the handover note for alpha\n# Handover for alpha\n");
+    expect(cmd(repo, ["mark", "read"]).status).toBe(0);
+    writeFileSync(join(repo, ".flume", "next.md"), "# Handover for beta\n\nx\n");
+    const second = cmd(repo, ["write", "--file", join(repo, ".flume", "next.md")]);
+    expect(second.status).toBe(0);
+    expect(second.stdout.split("\n")[1]).toBe("# Handover for beta");
+    expect(flume(repo, ["agent", "handover", "write", "--help"]).stdout).toMatch(
+      /Prefer\s+standard input/,
+    );
+  }, 15000);
+
   // s-5987
   it("s-5987 show does not mark the note read", async () => {
     const { repo } = await project();

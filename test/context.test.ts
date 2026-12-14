@@ -171,7 +171,8 @@ describe("context reporting specs", () => {
     await report("alpha", 1500);
     const a = await flume(["task", "list"], { as: "alpha" });
     const b = await flume(["task", "list"], { as: "alpha" });
-    expect(a.err).toContain("may be time to write a handover note");
+    // s-c0c7 names the command in the first notice (fl-968z)
+    expect(a.err).toContain("may be time to write a handover note (flume agent handover write)");
     expect(b.err).not.toContain("handover");
     expect([a.code, b.code]).toEqual([0, 0]);
   });

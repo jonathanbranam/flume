@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed: agents are told about handover notes: the orientation names `flume agent handover write`, the first context notice names it, and writing a note prints its first line (fl-968z)
+
 ## 0.31.1 - 2026-12-14
 
 - Switching agent management off now also cancels typing the daemon had already queued (a context notice waiting for a turn to end, the automatic restart): nothing is typed and the daemon logs what it dropped (fl-rnbb)

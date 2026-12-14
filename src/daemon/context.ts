@@ -74,7 +74,9 @@ export function createContext(workspace: string | undefined, root: string, pollM
       }
     } else if (tokens >= cfg.notice && s.level < 1) {
       s.level = 1;
-      tell(`Your context is at ${k(tokens)}. It may be time to write a handover note and restart.`);
+      tell(
+        `Your context is at ${k(tokens)}. It may be time to write a handover note (flume agent handover write) and restart.`,
+      );
     }
     return true;
   };

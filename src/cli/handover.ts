@@ -61,7 +61,9 @@ async function write(o: { name?: string; file?: string; force?: boolean }): Prom
   if (text.trim() === "") throw new Usage("the handover note is empty");
   const r = await call("PUT", name, "", { body: text, force: o.force === true });
   if (!r) return 1;
-  process.stdout.write(`wrote the handover note for ${name}\n`);
+  // The note's first line (its heading) shows at once whether the text is the one meant (fl-968z).
+  const head = (r.note as Handover).body.split("\n")[0];
+  process.stdout.write(`wrote the handover note for ${name}\n${head}\n`);
   return 0;
 }
 
@@ -99,7 +101,10 @@ export function handoverCommand(): CommandUnknownOpts {
     .helpOption("-h, --help")
     .description("write the handover note from standard input or a file")
     .option("--name <name>", "the agent (default: AGENT_NAME)")
-    .option("--file <path>", "read the note from this file; - is standard input (default)")
+    .option(
+      "--file <path>",
+      "read the note from this file; - is standard input (default). Prefer standard input: a shared temp path may hold another agent's text",
+    )
     .option("--force", "replace a note that was never read")
     .action(function (o) {
       return act(this, () => write(o));

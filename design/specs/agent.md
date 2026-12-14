@@ -346,6 +346,16 @@ flume SHALL keep what every agent is told (orientation.md, built in, and workspa
 - **WHEN** the user runs flume prime for project web and then for no project
 - **THEN** the first holds WEBSPACE and WEBUSE and not SHARED, and the second holds SHARED and neither WEBSPACE nor WEBUSE
 
+### Requirement: Orientation names the handover command  {#r-4b1f}
+
+flume SHALL tell every agent, in the orientation part of its prime text, to write a handover note with flume agent handover write before it stops or restarts, or when asked for one, and not as a task comment or a file, because the next launch reads only the handover note.
+
+#### Scenario: Prime text names the handover write command  {#s-c3c1}
+*Verification*: **executable**
+- **GIVEN** a running daemon with no layered files
+- **WHEN** the user runs flume prime --name a
+- **THEN** the flume_orientation element holds the command flume agent handover write and the words the next launch reads only the handover note
+
 ### Requirement: Identity lines  {#r-1d7e}
 flume SHALL print, in every prime text, first inside the flume_prime element and before every other element, the line "You are agent NAME, stored in $AGENT_NAME." (NAME being the agent's name), and, when a project is known, the line "You are working on project PROJECT, stored in $AGENT_PROJECT." (PROJECT being the project's name), each followed by a blank line. flume SHALL build these lines itself and SHALL NOT take them from any layered document, so that no layer can replace, remove or change them.
 
@@ -645,7 +655,7 @@ flume SHALL keep at most one handover note per agent, in the file agents/<agent>
 
 ### Requirement: Handover write  {#r-a4df}
 
-When the user runs "flume agent handover write [--name <name>] [--force] [--file <path>|-]", flume SHALL store the text of the file, or of standard input when no file or - is given, as the agent's note, setting written and machine and clearing read, and exit with code 0. The name is --name, else AGENT_NAME; with neither, a name that is not an allowed agent name, or an empty text, flume SHALL exit with code 2. When the existing note is unread and --force is not given, flume SHALL change nothing, print to standard error the line "the previous handover note for <name> (written <time>) was never read." and the line "Read it (flume agent handover show), then mark it read before replacing it (flume agent handover mark read).", mention no option there, and exit with code 1. Only the help of write SHALL document --force. When no daemon answers, flume SHALL say so on standard error and exit with code 1.
+When the user runs "flume agent handover write [--name <name>] [--force] [--file <path>|-]", flume SHALL store the text of the file, or of standard input when no file or - is given, as the agent's note, setting written and machine and clearing read, print on standard output the line "wrote the handover note for <name>" and then the first line of the stored note (its heading, such as # Handover for alpha), and exit with code 0. Its help for --file SHALL advise standard input over a file, because a shared temporary path may hold another agent's text. The name is --name, else AGENT_NAME; with neither, a name that is not an allowed agent name, or an empty text, flume SHALL exit with code 2. When the existing note is unread and --force is not given, flume SHALL change nothing, print to standard error the line "the previous handover note for <name> (written <time>) was never read." and the line "Read it (flume agent handover show), then mark it read before replacing it (flume agent handover mark read).", mention no option there, and exit with code 1. Only the help of write SHALL document --force. When no daemon answers, flume SHALL say so on standard error and exit with code 1.
 
 #### Scenario: Unread note is not replaced  {#s-16a6}
 
@@ -686,6 +696,14 @@ When the user runs "flume agent handover write [--name <name>] [--force] [--file
 - **GIVEN** no daemon running
 - **WHEN** the user runs flume agent handover write --name alpha with text, and then without --name and without AGENT_NAME
 - **THEN** the first exits with code 1 and says the daemon is not running, and the second exits with code 2
+
+#### Scenario: Write prints the note's first line  {#s-3abf}
+*Verification*: **executable**
+
+- **GIVEN** a running daemon and no note for alpha
+- **WHEN** the user runs flume agent handover write --name alpha with the text NEXT STEPS on standard input, then marks the note read, then runs flume agent handover write --name alpha --file next.md where next.md holds the text "# Handover for beta"
+- **THEN** the first run's standard output is the line wrote the handover note for alpha and then the line # Handover for alpha, and the second's ends with the line # Handover for beta
+- **AND** the help of --file of write says to prefer standard input
 
 ### Requirement: Handover show  {#r-7fd2}
 
@@ -1187,13 +1205,13 @@ In the expected lines below, | stands for the middle dot U+00B7. When the user r
 
 ### Requirement: Context notices  {#r-c0c6}
 
-When an agent's reported context first reaches the notice threshold (200000 tokens unless the workspace's .flume/config.yaml sets context_notice_tokens), the daemon SHALL tell the agent, in the next response to a request that carries its name, that it may be time to write a handover note and restart; and when it first reaches the final threshold (250000 unless context_final_tokens), the daemon SHALL tell it to write a handover note now. With "agents: managed" in the workspace's config, the final notice SHALL say the agent will be restarted in the configured number of minutes (5 unless context_restart_minutes), and that many minutes after it the daemon SHALL restart the agent as flume agent restart does (asking for a note first when it has none unread); without it, the final notice SHALL ask the agent to write the note and ask the human to restart it, and nothing is restarted. Each notice is given once per Claude session; a report with a different session, or below the notice threshold, starts the counting again and cancels a restart not yet done. The flume client SHALL print a notice to standard error, prefixed "flume: ", after the command's own output, and SHALL never change a command's standard output or exit code for it.
+When an agent's reported context first reaches the notice threshold (200000 tokens unless the workspace's .flume/config.yaml sets context_notice_tokens), the daemon SHALL tell the agent, in the next response to a request that carries its name, that it may be time to write a handover note (naming the command flume agent handover write) and restart; and when it first reaches the final threshold (250000 unless context_final_tokens), the daemon SHALL tell it to write a handover note now. With "agents: managed" in the workspace's config, the final notice SHALL say the agent will be restarted in the configured number of minutes (5 unless context_restart_minutes), and that many minutes after it the daemon SHALL restart the agent as flume agent restart does (asking for a note first when it has none unread); without it, the final notice SHALL ask the agent to write the note and ask the human to restart it, and nothing is restarted. Each notice is given once per Claude session; a report with a different session, or below the notice threshold, starts the counting again and cancels a restart not yet done. The flume client SHALL print a notice to standard error, prefixed "flume: ", after the command's own output, and SHALL never change a command's standard output or exit code for it.
 
 #### Scenario: Notice at the first threshold  {#s-c0c7}
 *Verification*: **executable**
 - **GIVEN** a running daemon, an entry for alpha and a config with context_notice_tokens 1000 and context_final_tokens 2000
 - **WHEN** alpha's context is reported as 1500 tokens and then flume task list is run as alpha twice
-- **THEN** the first run prints a line on standard error holding "may be time to write a handover note", the second prints no notice, and both exit with code 0
+- **THEN** the first run prints a line on standard error holding "may be time to write a handover note (flume agent handover write)", the second prints no notice, and both exit with code 0
 
 #### Scenario: Final notice with management off  {#s-c0c8}
 *Verification*: **executable**

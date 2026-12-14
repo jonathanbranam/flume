@@ -112,6 +112,15 @@ describe("prime prints the workflow", () => {
     flume(w, "serve", "stop");
   });
 
+  it("s-c3c1 prime names the handover write command", async () => {
+    const w = workspace();
+    await serve(w);
+    const out = flume(w, "prime", "--name", "a").stdout;
+    expect(out).toContain("flume agent handover write");
+    expect(out).toContain("the next launch reads only the handover note");
+    flume(w, "serve", "stop");
+  });
+
   it("s-7add a project overrides the shared documents", async () => {
     const w = workspace();
     put(w, "workspace/workspace.md", "# Workspace\n\nSHARED\n");
