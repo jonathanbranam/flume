@@ -232,8 +232,8 @@ export function startDaemon(opts: {
         }
         return [200, started];
       }
-      if (what === "stop") return [200, stopAgent(name)];
-      if (what === "done") return [200, doneAgent(name)];
+      if (what === "stop") return [200, stopAgent(name, ws)];
+      if (what === "done") return [200, doneAgent(name, ws)];
       return [200, restartAgent(name, ws, root, { newWindow, noHandover })];
     } catch (e) {
       if (e instanceof SessionError) throw new HttpError(e.status, e.message);

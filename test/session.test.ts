@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stringify } from "yaml";
 import { processStart } from "../src/core/agents.ts";
 import { type Daemon, startDaemon } from "../src/daemon/index.ts";
@@ -414,6 +414,36 @@ describe("agent session management specs", () => {
     await nap(500);
     delete process.env.FLUME_SESSION_IDLE_TIMEOUT_MS;
     expect(typed()).toEqual([]);
+  });
+
+  it("s-0056 a queued context notice is dropped", async () => {
+    managed(true);
+    await start();
+    await running("alpha", "%1");
+    panes("%1 1 alpha");
+    screen("working\n  esc to interrupt\n> \n");
+    const err = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      const r = await fetch(`${d?.url}/api/agents/alpha/context`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ tokens: 210_000, session: "s1" }),
+      });
+      expect(r.status).toBe(200);
+      await nap(150);
+      managed(false);
+      screen("done\n> \n");
+      await until(() => err.mock.calls.length > 0);
+      expect(typed()).toEqual([]);
+      const lines = err.mock.calls.map((c) => String(c[0]));
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toContain("agent management is off");
+      expect(lines[0]).toContain("may be time to write a handover note");
+      expect(lines[0]?.indexOf("\n")).toBe((lines[0]?.length ?? 0) - 1);
+      expect((await flume(["agent", "list"])).err).not.toContain("handover");
+    } finally {
+      err.mockRestore();
+    }
   });
 
   it("s-5e41 session endpoints", async () => {

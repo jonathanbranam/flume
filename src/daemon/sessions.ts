@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { type Entry, isRunning, listEntries, readEntry, writeEntry } from "../core/agents.ts";
 import { readHandover } from "../core/handover.ts";
 import { hasChildren, shq, tmux, tmuxPanes } from "../core/tmux.ts";
+import { agentsManaged } from "./record.ts";
 
 export class SessionError extends Error {
   readonly status: number;
@@ -45,8 +46,18 @@ export function typingRefusal(pane: string, into: "shell" | "claude"): string | 
   return text ? "its input line has text in it" : undefined;
 }
 
-/** Type one line into the pane and press Enter. */
-function typeLine(pane: string, text: string): void {
+class ManagementOff extends SessionError {}
+
+/**
+ * Type one line into the pane and press Enter. The only place keys are typed, so management is
+ * read again here (fl-rnbb): typing may have been queued before it was switched off.
+ */
+function typeLine(ws: string, pane: string, text: string): void {
+  if (!agentsManaged(ws))
+    throw new ManagementOff(
+      409,
+      `agent management is off (no "agents: managed" in .flume/config.yaml); dropped, not typed in pane ${pane}: ${text}`,
+    );
   if (tmux(["send-keys", "-t", pane, "-l", text]) === undefined)
     throw new SessionError(500, `tmux could not type into pane ${pane}`);
   tmux(["send-keys", "-t", pane, "Enter"]);
@@ -174,7 +185,7 @@ function launch(name: string, workspace: string, where: Where): string {
   const { newWindow = false } = where;
   if (!saved && !folder) {
     const pane = place(name, workspace, where.epic ?? "", where.askPane);
-    typeLine(pane, launchCommand(name));
+    typeLine(workspace, pane, launchCommand(name));
     return pane;
   }
   const p = saved ? panesNow().get(saved) : undefined;
@@ -204,7 +215,7 @@ function launch(name: string, workspace: string, where: Where): string {
     );
   }
   tmux(["set-option", "-p", "-t", pane, "@flume_agent", name]);
-  typeLine(pane, launchCommand(name));
+  typeLine(workspace, pane, launchCommand(name));
   return pane;
 }
 
@@ -227,34 +238,42 @@ const busy = (pane: string) => lastLines(pane, 6).some((l) => /esc to interrupt/
 
 /**
  * In the background: wait until the agent's turn is over (up to FLUME_SESSION_IDLE_TIMEOUT_MS,
- * ten minutes by default), then run the guard and type /exit. Returns whether it typed it; a
- * refusal or timeout goes to the daemon's standard error and nothing is typed.
+ * ten minutes by default), then run the guard and type /exit. A refusal, a timeout or management
+ * switched off goes to the daemon's standard error and nothing is typed.
  */
-async function exitWhenIdle(name: string, pane: string, text = "/exit"): Promise<boolean> {
+async function exitWhenIdle(
+  ws: string,
+  name: string,
+  pane: string,
+  text = "/exit",
+): Promise<"typed" | "off" | "refused"> {
   const limit = Date.now() + idleLimitMs();
   while (busy(pane)) {
     if (Date.now() > limit) {
       process.stderr.write(`flume: ${name} stayed busy; ${text} not typed in pane ${pane}\n`);
-      return false;
+      return "refused";
     }
     await sleep(pollMs());
   }
   try {
     const why = typingRefusal(pane, "claude");
     if (why) throw new SessionError(409, `not typing for ${name} in pane ${pane}: ${why}`);
-    typeLine(pane, text);
-    return true;
+    typeLine(ws, pane, text);
+    return "typed";
   } catch (e) {
     process.stderr.write(`flume: ${(e as Error).message}\n`);
-    return false;
+    return e instanceof ManagementOff ? "off" : "refused";
   }
 }
 
-/** Type `text` into the agent's pane once its turn ends (fl-22rj notices); false when it could not. */
-export async function typeWhenIdle(name: string, text: string): Promise<boolean> {
+/**
+ * Type `text` into the agent's pane once its turn ends (fl-22rj notices). True when the notice is
+ * finished with: typed, or dropped because management was switched off. False when it could not be typed.
+ */
+export async function typeWhenIdle(ws: string, name: string, text: string): Promise<boolean> {
   try {
     const pane = runningPane(name);
-    return pane ? await exitWhenIdle(name, pane, text) : false;
+    return pane ? (await exitWhenIdle(ws, name, pane, text)) !== "refused" : false;
   } catch (e) {
     process.stderr.write(`flume: ${(e as Error).message}\n`);
     return false;
@@ -303,7 +322,10 @@ export function startAgent(
  * (the pane stays open at its shell) and mark it done. An agent that is not running is marked at
  * once. Replies at once; the rest follows the end of the agent's turn.
  */
-export function doneAgent(name: string): { name: string; pane: string; scheduled: boolean } {
+export function doneAgent(
+  name: string,
+  ws: string,
+): { name: string; pane: string; scheduled: boolean } {
   const e = known(name);
   const pane = runningPane(name);
   const finish = () => {
@@ -317,7 +339,7 @@ export function doneAgent(name: string): { name: string; pane: string; scheduled
     return { name, pane: e.pane, scheduled: false };
   }
   void (async () => {
-    if (!(await exitWhenIdle(name, pane))) return;
+    if ((await exitWhenIdle(ws, name, pane)) !== "typed") return;
     for (let i = 0; i < 120; i++) {
       await sleep(pollMs());
       if (!isRunning(readEntry(name))) break;
@@ -330,10 +352,13 @@ export function doneAgent(name: string): { name: string; pane: string; scheduled
 }
 
 /** Schedule /exit for after the agent's current turn; replies at once. */
-export function stopAgent(name: string): { name: string; pane: string; scheduled: true } {
+export function stopAgent(
+  name: string,
+  ws: string,
+): { name: string; pane: string; scheduled: true } {
   const pane = runningPane(name);
   if (!pane) throw new SessionError(409, `agent '${name}' is not running`);
-  void exitWhenIdle(name, pane);
+  void exitWhenIdle(ws, name, pane);
   return { name, pane, scheduled: true };
 }
 
@@ -372,7 +397,7 @@ export function restartAgent(
   const ask = !opts.noHandover && !hasUnreadNote(root, name);
   void (async () => {
     if (ask) {
-      if (!(await exitWhenIdle(name, pane, HANDOVER_REQUEST))) return;
+      if ((await exitWhenIdle(cwd, name, pane, HANDOVER_REQUEST)) !== "typed") return;
       const limit = Date.now() + idleLimitMs();
       while (!hasUnreadNote(root, name)) {
         if (Date.now() > limit) {
@@ -384,7 +409,7 @@ export function restartAgent(
         await sleep(pollMs());
       }
     }
-    if (!(await exitWhenIdle(name, pane))) return;
+    if ((await exitWhenIdle(cwd, name, pane)) !== "typed") return;
     for (let i = 0; i < 120; i++) {
       await sleep(pollMs());
       if (!isRunning(readEntry(name))) break;

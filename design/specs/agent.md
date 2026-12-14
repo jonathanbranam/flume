@@ -789,6 +789,19 @@ When the user runs flume agent start, stop or restart in a workspace whose .flum
 - **WHEN** the user runs flume agent start --name alpha, and flume agent stop --name alpha
 - **THEN** both exit with code 1, nothing is typed, and the first line of standard error is "Sorry, agent session management is not enabled in this workspace."
 
+### Requirement: Management switched off drops queued typing  {#r-f143}
+
+When flume is about to type into a pane and the workspace's .flume/config.yaml no longer says "agents: managed", flume SHALL type nothing, SHALL drop the queued notice or restart, and SHALL write one line on the daemon's standard error saying what was dropped and why.
+
+#### Scenario: A queued context notice is dropped  {#s-0056}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, agent alpha running in the middle of a turn, and a context notice waiting for the turn to end
+- **WHEN** "agents: managed" is removed from the config and then the turn ends
+- **THEN** nothing is typed into any pane
+- **AND** the daemon's standard error holds one line saying agent management is off and what was dropped
+
 ### Requirement: Start, stop and restart  {#r-5e10}
 
 When management is on, flume agent start --name N SHALL launch the agent by typing "flume agent --name N" (with its saved --project, or --workspace when it has none, and its saved --role) into the agent's registered pane when that pane is at its shell (its own process has no child processes, so nothing is typed into an editor or a server), and exit 1 when the agent is already running (saying where); flume agent stop --name N SHALL reply at once and exit 1 when the agent is not running, and then, once the agent's current turn has ended (claude no longer shows its esc to interrupt line), type "/exit" into the agent's pane; flume agent restart --name N SHALL likewise reply at once, type "/exit" after the turn ends and, once the pane is back at its shell, type the launch command in that same pane. flume SHALL NOT open a tmux window unless --new-window is given to start or restart: when the registered pane is gone, busy (something runs in it) or has another agent's tag, or the agent has no pane, start (and the launch of a restart) SHALL type nothing, say what it found and what the human can do, and exit 1. A window opened by --new-window SHALL open in the folder saved on the agent's entry, and in the workspace folder when the entry has none or that folder no longer exists. Stop and restart of a running agent whose pane is gone or unknown (launched outside tmux) SHALL exit 1 and say so. When the turn has not ended within ten minutes, flume SHALL type nothing. Each prints one line naming the pane and, for stop and restart, saying the action happens after the agent's current turn ends so that an agent acting on itself ends its turn now; with --json one JSON object with the fields name and pane (stop and restart also scheduled, true unless the agent was not running and restart only started it; restart also started and asked, true when it asked the agent for a handover note).

@@ -48,9 +48,9 @@ export function createContext(workspace: string | undefined, root: string, pollM
     }
     const tell = (text: string) => {
       s.pending.push(text);
-      if (managed)
-        void typeWhenIdle(name, text).then((typed) => {
-          if (typed) s.pending = s.pending.filter((p) => p !== text);
+      if (managed && workspace)
+        void typeWhenIdle(workspace, name, text).then((finished) => {
+          if (finished) s.pending = s.pending.filter((p) => p !== text);
         });
     };
     if (tokens >= cfg.final && s.level < 2) {
