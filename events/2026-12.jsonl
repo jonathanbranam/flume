@@ -437,3 +437,4 @@
 {"actor":"agent:manager-9","at":"2026-12-14T18:47:06.906285791Z","from":"claimed","task":"fl-ptgp","to":"integrated"}
 {"actor":"human","at":"2026-12-14T21:57:55.282Z","from":"","task":"fl-968z","to":"pending"}
 {"actor":"external:aide","at":"2026-12-14T21:58:03.514252977Z","from":"pending","task":"fl-968z","to":"open"}
+{"actor":"agent:manager-10","at":"2026-12-14T23:28:35.360876523Z","from":"open","task":"fl-968z","to":"planned"}
