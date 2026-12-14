@@ -31,13 +31,16 @@ changes to `docs/architecture.md`:
 
 Replace the "Daemon to agent" bullet with:
 
-- **Daemon to agent, notifications** (i-652f): not built yet; fl-upf5 finds how they can work. Until then a
+- **Daemon to agent, notifications** (i-652f): not built yet (options: docs/research/agent-notifications.md). Until then a
   notice such as "your context is high" is typed into the agent's tmux pane. It moves to notifications once
   they exist, and is no longer typed.
+- **Ending an agent's session** (i-54fe): the agent ends its own session by signalling its own Claude Code
+  process, by its process ID (Claude Code gives it to the agent's commands), never by name. Where that is not
+  possible, the daemon ends it from outside, as below. (fl-upf5 found self-exit works with no sandbox; under
+  the sandbox it is not yet tried.)
 - **Typing into a tmux pane**, only when the workspace switches management on, and only for what the Claude
   Code harness allows no other way:
-  - ending an agent's session: a Claude Code agent cannot exit itself, so meeting i-54fe on Claude Code takes
-    the daemon typing the exit into its pane;
+  - ending an agent's session where it cannot end itself;
   - launching an interactive agent: it is started by typing its command into a pane, where the human can use it
     too.
   Nothing else is typed into a pane.
@@ -56,10 +59,12 @@ Add a row to the table:
 And the typing row, beside "Flume starts agents in tmux": "Flume types into panes: only if the human switches
 management on (avoided at work) | only if the human switches it on".
 
-### Assumption
+### Found by fl-upf5
 
-That a Claude Code agent still cannot exit itself is the human's understanding ("unless that has changed").
-fl-upf5 checks it; if it has changed, this ticket's architecture text is revised, the intent is not.
+The ticket first assumed a Claude Code agent cannot exit itself (the human: "unless that has changed"). fl-upf5
+found it can, with no sandbox, by signalling its own process (`docs/research/agent-notifications.md`, section
+6), so the architecture text above was revised; the intent is unchanged. Whether the sandbox allows it is on
+the work checklist in that write-up.
 
 ---
 
