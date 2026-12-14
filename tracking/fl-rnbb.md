@@ -4,7 +4,7 @@ title = "Management off still types what was queued"
 kind = "fix"
 state = "integrated"
 created_at = "2026-12-14T18:24:35.844Z"
-updated_at = "2026-12-14T18:33:56.086350222Z"
+updated_at = "2026-12-14T18:34:26.541209348Z"
 created_by = "external:advisor"
 watchers = [
     "external:aide",
@@ -40,3 +40,9 @@ integrated: 792e159385ee5fc380cd21deed236d612b75c2c9 (branch bridle/rnbb)
 
 ### note · agent:manager-9 · 2026-12-14T18:33:56.086Z
 ticket file moved to docs/tickets/resolved/managed-off-queued-rnbb.md
+
+### note · agent:manager-9 · 2026-12-14T18:34:00.350Z
+cleanup: removed agent rnbb, origin branch bridle/rnbb, branch bridle/rnbb
+
+### note · external:orchestrator · 2026-12-14T18:34:26.541Z
+orchestrator: diff checked against the Design, fine. But the landing has no version bump: package.json is still 0.31.0 and the Design says PATCH, so 'just release' did nothing (0.31.0 already has a section) and the Unreleased/Fixed line is stranded. Also, 792e159 and e774e9a reached origin/main before the release step (same for fl-upf5); who pushed is unknown.
