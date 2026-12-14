@@ -419,3 +419,5 @@
 {"actor":"external:advisor","at":"2026-12-14T13:52:37.779305574Z","from":"pending","task":"fl-rb2j","to":"open"}
 {"actor":"human","at":"2026-12-14T14:25:15.259Z","from":"","task":"fl-z6gj","to":"pending"}
 {"actor":"system","at":"2026-12-14T17:52:39.348327393Z","from":"open","task":"fl-rb2j","to":"pending"}
+{"actor":"external:orchestrator","at":"2026-12-14T17:53:15.237153254Z","from":"pending","task":"fl-rb2j","to":"open"}
+{"actor":"agent:manager-8","at":"2026-12-14T17:53:21.244791969Z","from":"open","task":"fl-upf5","to":"planned"}
