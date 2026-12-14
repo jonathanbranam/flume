@@ -2,11 +2,14 @@
 id = "fl-upf5"
 title = "Agent notifications: what reaches a running agent in the work sandbox"
 kind = "research"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-14T13:49:04.494Z"
-updated_at = "2026-12-14T17:53:21.244791969Z"
+updated_at = "2026-12-14T18:00:37.163976601Z"
 created_by = "external:advisor"
-watchers = ["external:aide"]
+watchers = [
+    "external:aide",
+    "agent:upf5",
+]
 ticket = "upf5"
 +++
 
