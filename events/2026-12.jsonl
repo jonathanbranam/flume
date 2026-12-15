@@ -443,3 +443,5 @@
 {"actor":"human","at":"2026-12-15T03:24:12.842Z","from":"","task":"fl-cptg","to":"pending"}
 {"actor":"external:orchestrator","at":"2026-12-15T03:24:23.431192050Z","from":"pending","task":"fl-cptg","to":"open"}
 {"actor":"agent:manager-11","at":"2026-12-15T03:30:13.390709554Z","from":"open","task":"fl-cptg","to":"planned"}
+{"actor":"agent:cptg","at":"2026-12-15T03:45:01.523353547Z","from":"claimed","task":"fl-cptg","to":"built"}
+{"actor":"agent:manager-11","at":"2026-12-15T03:45:14.942801376Z","from":"built","task":"fl-cptg","to":"integrated"}
