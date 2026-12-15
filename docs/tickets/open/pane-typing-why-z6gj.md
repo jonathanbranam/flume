@@ -36,8 +36,8 @@ Replace the "Daemon to agent" bullet with:
   they exist, and is no longer typed.
 - **Ending an agent's session** (i-54fe): the agent ends its own session by signalling its own Claude Code
   process, by its process ID (Claude Code gives it to the agent's commands), never by name. Where that is not
-  possible, the daemon ends it from outside, as below. (fl-upf5 found self-exit works with no sandbox; under
-  the sandbox it is not yet tried.)
+  possible, the daemon ends it from outside, as below. In Claude Code's Linux sandbox it is not possible: the
+  agent's commands cannot see that process.
 - **Typing into a tmux pane**, only when the workspace switches management on, and only for what the Claude
   Code harness allows no other way:
   - ending an agent's session where it cannot end itself;
@@ -63,8 +63,12 @@ management on (avoided at work) | only if the human switches it on".
 
 The ticket first assumed a Claude Code agent cannot exit itself (the human: "unless that has changed"). fl-upf5
 found it can, with no sandbox, by signalling its own process (`docs/research/agent-notifications.md`, section
-6), so the architecture text above was revised; the intent is unchanged. Whether the sandbox allows it is on
-the work checklist in that write-up.
+6), so the architecture text above was revised; the intent is unchanged. fl-cptg then found it does not work in
+the Linux sandbox with default settings: the process ID names nothing inside it. Work is not tested; it is on
+the checklist in that write-up.
+
+Not tried: the daemon or flume's launcher, both outside the sandbox, ending the session by process ID when
+the agent asks through the CLI. If that works, typing the exit is not needed at all.
 
 ---
 
