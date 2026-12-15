@@ -440,3 +440,5 @@
 {"actor":"agent:manager-10","at":"2026-12-14T23:28:35.360876523Z","from":"open","task":"fl-968z","to":"planned"}
 {"actor":"agent:handover-968z","at":"2026-12-14T23:32:16.450831069Z","from":"claimed","task":"fl-968z","to":"built"}
 {"actor":"agent:manager-10","at":"2026-12-14T23:32:27.007962943Z","from":"built","task":"fl-968z","to":"integrated"}
+{"actor":"human","at":"2026-12-15T03:24:12.842Z","from":"","task":"fl-cptg","to":"pending"}
+{"actor":"external:orchestrator","at":"2026-12-15T03:24:23.431192050Z","from":"pending","task":"fl-cptg","to":"open"}
