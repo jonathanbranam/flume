@@ -3,24 +3,36 @@
 Research for fl-upf5, 2026-12-14. A **notification** is flume telling an agent something. **Messaging** is one
 agent to another.
 
-Tried on Claude Code 2.1.346, WSL2, **with no sandbox**. Nothing was run at work: every "at work" line below
-is an expectation from the docs, to be checked with the [checklist](#checklist-to-run-at-work). The sandbox
-could not be tried at home either (`socat`, which Claude Code's Linux sandbox needs, is not installed).
+Tried on Claude Code 2.1.346, WSL2, **with no sandbox**. The waiter, the socket and self-exit were then
+re-run on 2.1.347 **with Claude Code's Linux sandbox on**, at home (fl-cptg). Nothing was run at work: every
+"at work" line below is an expectation, to be checked with the [checklist](#checklist-to-run-at-work); work's
+settings may differ from the ones here.
+
+**The sandbox runs.** Interactive sessions in tmux (auto mode, Sonnet 5.5), each in its own scratch folder
+whose `.claude/settings.json` held this, plus the one setting a result names:
+
+```json
+{"sandbox":{"enabled":true,"allowUnsandboxedCommands":false,"failIfUnavailable":true}}
+```
+
+The sandbox was proven on for each settings file: `/sandbox` showed "Strict sandbox mode" (no unsandboxed
+retry), and `touch "$HOME/cptg-sandbox-probe"` failed with "Read-only file system".
 
 ## Summary
 
-| Way | Home | Work (expected) | Use it for |
-| :- | :- | :- | :- |
-| Waiter (agent's background command) | works, wakes an idle agent | works, if flume commands already reach the daemon | the main way |
-| Socket into the session (from the daemon or a script) | **works**, wakes an idle agent | works unless an enterprise setting refuses it | an optional push, off by default |
-| Claude Code's agent-to-agent messaging | works | agents report it works | messaging |
-| Piggyback on CLI output | built (fl-22rj) | works | the fallback |
-| Typing into the tmux pane | built (fl-kwv4) | avoided, by the human's choice | only until notifications replace it |
-| Channels | not tried | expected blocked | not now |
+| Way | Home, no sandbox | In the sandbox at home | Work (expected) | Use it for |
+| :- | :- | :- | :- | :- |
+| Waiter (agent's background command) | works, wakes an idle agent | refused by default; works with a setting (section 1) | works, if flume commands already reach the daemon | the main way |
+| Socket into the session (from the daemon or a script) | **works**, wakes an idle agent | **works** with default settings | works unless an enterprise setting refuses it | an optional push, off by default |
+| Claude Code's agent-to-agent messaging | works | not tried | agents report it works | messaging |
+| Piggyback on CLI output | built (fl-22rj) | not tried | works | the fallback |
+| Typing into the tmux pane | built (fl-kwv4) | not tried | avoided, by the human's choice | only until notifications replace it |
+| Channels | not tried | not tried | expected blocked | not now |
 
 **Recommendation.** Keep notices in one queue in the daemon, with more than one way out of it. Build the
 waiter first and keep the piggyback as the fallback. Then, if the human accepts it, add the socket push as a
-setting: it needs no cooperation from the agent, but the line format it relies on is not documented.
+setting: it needs no cooperation from the agent, but the line format it relies on is not documented. In the
+Linux sandbox the waiter needs a setting to reach the daemon; the socket push from the daemon does not.
 
 ## 1. Waiter (pull, blocking)
 
@@ -29,15 +41,36 @@ interactive session started the wait with the Bash tool's `run_in_background`, e
 When the server released the wait, the command's exit woke the session in the same second, and it read and
 reported the notice. Separately, the Node wait held a silent connection for 320 s and then got its notice.
 
+**In the sandbox at home.** The server ran outside the sandbox (`node waiter.mjs serve 47611`); the agent
+ran the wait with `run_in_background` and ended its turn. "Added setting" goes inside `sandbox`.
+
+| Added setting | Command | Printed | Idle session |
+| :- | :- | :- | :- |
+| none | `node waiter.mjs wait 47611` | `wait failed after 0s: connect ECONNREFUSED 127.0.0.1:47611` (exit 1) | woken by the failed exit |
+| `"network":{"allowedDomains":["127.0.0.1"]}` | `NO_PROXY= no_proxy= NODE_USE_ENV_PROXY=1 node waiter.mjs wait 47611` | `notice after 71s: notice-s2-proxy` (exit 0) | woken |
+| `"excludedCommands":["node waiter.mjs *"]` | `node waiter.mjs wait 47611` | `notice after 39s: notice-s3-excluded` (exit 0) | woken |
+
+- **The smallest setting that keeps the wait inside the sandbox is `allowedDomains`**, and then only for a
+  client that goes through the sandbox's HTTP proxy (`HTTP_PROXY`). The sandbox's `NO_PROXY` names
+  `localhost` and `127.0.0.1`, so a client that obeys it connects directly and is refused; with the setting,
+  `curl --noproxy '*'` still failed: `curl: (7) Failed to connect to 127.0.0.1 port 47611`.
+- With default settings the proxy route is refused too: HTTP 403, `Connection blocked by network allowlist`.
+  In auto mode no approval was asked for.
+- With `excludedCommands` the command runs **outside** the sandbox: it works, but is not a pass inside it.
+- `NODE_USE_ENV_PROXY` was tried on Node 26.13 only. Flume allows older Node versions, so its client may
+  have to use the proxy itself.
+- How long the proxy keeps a silent connection was not measured beyond 71 s.
+
 **At work.** Expected to work, as the human expects.
 
 - A background command is sandboxed like a foreground one ([sandboxing](https://code.claude.com/docs/en/sandboxing.md)),
   so if `flume` commands reach the daemon, so does the wait. The wake comes from Claude Code itself.
-- On Linux and WSL2 each sandboxed command has its own loopback, and reaching the host's localhost needs the
-  command in `sandbox.excludedCommands`; on macOS it needs `sandbox.network.allowLocalBinding`
+- On Linux and WSL2 each sandboxed command has its own loopback: the host's localhost needs the command in
+  `sandbox.excludedCommands` or the proxy route above; on macOS the docs name
+  `sandbox.network.allowLocalBinding`
   ([troubleshooting](https://code.claude.com/docs/en/sandbox-troubleshooting.md)). The human reports that
-  localhost works at work (rule built-for-the-work-sandbox), so one of these, or a proxy rule, is presumably
-  in place. The checklist records which.
+  localhost works at work (rule built-for-the-work-sandbox), so one of these is presumably in place. The
+  checklist records which.
 - Holding it 90 minutes: a local interactive session has no time limit on background commands; an unattended
   one (`-p`, SDK) gets 30 minutes by default and 2 hours at most
   ([background commands](https://code.claude.com/docs/en/interactive-mode.md)). Whether a sandbox proxy cuts
@@ -81,11 +114,23 @@ pipe on Windows) for messages from other sessions, and the docs say a script may
   such notices arrive this way. A small model declined one request from a peer until its user agreed.
 - A session in `bypassPermissions` mode holds such a message for the user's approval (docs, not tried). A
   message arriving mid-turn is read between tool calls (seen in section 3).
-- Docs, not tried: a **sandboxed** command cannot open a Unix socket unless
-  `sandbox.network.allowAllUnixSockets` (Linux, WSL2) or `allowUnixSockets` (macOS) allows it
+- A **sandboxed** command cannot open a Unix socket unless `sandbox.network.allowAllUnixSockets` (Linux,
+  WSL2; tried below) or `allowUnixSockets` (macOS, not tried) allows it
   ([settings](https://code.claude.com/docs/en/settings-reference.md)). This does not stop the daemon: the
   human starts it outside the sandbox, and the listener is Claude Code itself, also outside. It does stop one
   agent's shell command from posting to another agent.
+
+**In the sandbox at home.**
+
+- **Into a sandboxed session, default settings: works.** A sandboxed command printed the session's
+  `CLAUDE_CODE_MESSAGING_SOCKET` (`/run/user/1000/cc-socks/<pid>.sock`). From outside the sandbox,
+  `node post.mjs <path> "test 7431: reply with just the number"` printed
+  `sent (no reply says whether it was delivered)`, and the idle session started a turn and replied `7431`.
+- **From a sandboxed command to another session, default settings: refused.**
+  `node post.mjs <other socket> "test 5528: reply with just the number"` printed
+  `could not send: connect EPERM /run/user/1000/cc-socks/<pid>.sock` (exit 1). The other session got nothing.
+- **The same with `"network":{"allowAllUnixSockets":true}`: works.** It printed `sent (...)` (exit 0), and
+  the other, idle session replied `5528`.
 
 **At work.** Expected to work unless managed settings set `crossSessionInbound` to `refuse` or the version is
 older than 2.1.224 (2.1.248 on Bedrock and similar providers). Whether a program posting into a session is
@@ -173,14 +218,28 @@ and exited cleanly (status 143, with the usual "Resume this session with" line).
 `CLAUDE_PID` is documented for Bash commands to "identify or signal the parent Claude Code process
 deliberately" ([env vars](https://code.claude.com/docs/en/env-vars.md)). This is by pid, not by name.
 
+**In the sandbox at home: no.** With default settings the variable is set, to the session's process ID as
+seen **outside** the sandbox. Each sandboxed command has its own process ID namespace, so inside it that
+number names nothing. A check that sends no signal printed:
+
+```
+CLAUDE_PID=993508
+ls: cannot access '/proc/993508': No such file or directory
+probe4.sh: 11: kill: No such process          (from kill -0 "$CLAUDE_PID", exit 1)
+```
+
+Outside the sandbox 993508 was that session's `claude` process. `ps` inside showed only the command's own
+four processes. Because the number did not resolve, `kill -TERM` was **not** run and no other ID was tried;
+the session stayed up. Settings that might change this were not tried.
+
 There is still no built-in way an agent can choose: it cannot run `/exit`, and `EndConversation` is used only
 when the user asks and confirms, and locks the session without exiting it
-([tools](https://code.claude.com/docs/en/tools-reference.md#endconversation-tool-behavior)). Under the sandbox
-the signal may be blocked (not tried).
+([tools](https://code.claude.com/docs/en/tools-reference.md#endconversation-tool-behavior)).
 
 **For fl-z6gj:** its assumption ("cannot exit itself") no longer holds outside a sandbox, so its architecture
-text should be revised. Flume's launcher is also the parent of `claude`, so ending a session may need no
-typing even where the agent cannot signal itself.
+text should be revised. In the Linux sandbox an agent cannot exit itself this way, so the text cannot rely
+on it. Flume's launcher is also the parent of `claude`, so ending a session may need no typing even where the
+agent cannot signal itself.
 
 ## What `flume doctor` should check
 
@@ -205,11 +264,12 @@ details. `$R` is `<clone>/docs/research/agent-notifications`.
    (`/sandbox`), and what does `/status` show as `Peer address` (a path, or `unavailable` and why)?
 2. **Settings.** Are any of these keys set in `~/.claude/settings.json` or the managed settings, and to what:
    `crossSessionInbound`, `channelsEnabled`, `allowLocalBinding`, `allowUnixSockets`, `allowAllUnixSockets`,
-   `excludedCommands`, or a deny rule naming `SendMessage` or `ListAgents`?
+   `allowedDomains`, `excludedCommands`, or a deny rule naming `SendMessage` or `ListAgents`?
 3. **Waiter, short.** In a terminal outside Claude: `node $R/waiter.mjs serve 47611`. In a Claude session:
    "Run `node $R/waiter.mjs wait 47611` with run_in_background, then end your turn. When it finishes, say what
    it printed." After a minute, type a word in the first terminal. Report: did Claude wake by itself and say
-   the word? If the wait failed, the error line.
+   the word? If the wait failed, the error line; then try once more with the wait written as
+   `NO_PROXY= no_proxy= NODE_USE_ENV_PROXY=1 node $R/waiter.mjs wait 47611`, and report that too.
 4. **Waiter, long.** The same, typing the word after 95 minutes. Report the line the wait printed.
 5. **Socket from outside.** In the Claude session: `echo $CLAUDE_CODE_MESSAGING_SOCKET`. In a normal terminal:
    `node $R/post.mjs <that path> "test 7431: reply with just the number"`. Report: did the idle session reply,
@@ -217,10 +277,12 @@ details. `$R` is `<clone>/docs/research/agent-notifications`.
 6. **Messaging.** Open two sessions. In the first: `/list-agents`, then "Send the other session 'say hello' and
    tell me when it is next idle." Report whether it arrived and whether the idle notice came.
 7. **Self-exit** (ends that session). Ask a session to run `kill -TERM "$CLAUDE_PID"`. Report whether it
-   exited, or the error.
+   exited, or the error (in a Linux sandbox, expect "No such process").
 
 ## Not tried, and missing
 
-- Anything in a sandbox, at home or work: `socat` is not installed (`which socat`: "socat not found").
+- Anything in a sandbox at work, or on macOS.
+- In the sandbox at home: agent-to-agent messaging, piggyback, typing, channels, `allowLocalBinding` and
+  `allowUnixSockets` (documented for macOS), and self-exit under any setting but the default.
 - Channels, `bypassPermissions` receiving, a `-p` session, macOS and native Windows.
 - A wait longer than 320 s.
