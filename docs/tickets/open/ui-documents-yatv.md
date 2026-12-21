@@ -97,18 +97,41 @@ Draft by the advisor, 2026-12-21, for the human's word. The two points marked **
 - **The daemon still listens on 127.0.0.1 only.** The human puts `tailscale serve` in front of it, once, by hand
   (e.g. `tailscale serve --bg --https=8443 http://127.0.0.1:<port>`). Flume never runs Tailscale. Each workspace
   gets its own Tailscale port, so its own address.
-- **Allowed host names**: a new workspace setting `ui_allowed_hosts` (a list of host names, in
-  `.flume/config.yaml`, not in git), empty by default. A request whose Host header is one of them is served
+- **The UI's address**: a new setting `ui_url` in the flume root's `flume.yaml` (in git, as the human asked), the
+  address the human opens on the phone, e.g. `https://remus.tailbc91f5.ts.net:8443`. Unset by default: then the
+  UI is reached on this computer only. When set, its host name is the one other host the daemon answers: a request
+  whose Host header is that name is served
   **only** what reading needs: GET and HEAD of the `/docs` pages, the built UI's files, the read-only document
   API requests and the images. Anything else from such a host answers 403: every other API request, and any
   request that is not GET or HEAD. Requests from localhost are served as today. So the phone can read, and
   nothing it sends can change anything, until the login (fl-7933).
 - **A fixed port (human)**: `tailscale serve` needs the daemon on the same port every time. The daemon picks a free
   port today unless started with `flume serve --port <n>`. Assumed: the human always starts it with `--port`, and
-  `flume serve` says so when `ui_allowed_hosts` is set and no port was given. Alternative: a `daemon_port` setting
+  `flume serve` says so when `ui_url` is set and no port was given. Alternative: a `daemon_port` setting
   in `.flume/config.yaml`. Rule settings-read-true: a setting only when someone needs it.
-- `flume doctor` reports, when `ui_allowed_hosts` is set, the host names and the address to open on the phone
-  (the doctor check only reads settings; it does not call Tailscale).
+- `flume doctor` reports, when `ui_url` is set, the address to open on the phone (the doctor check only reads
+  settings; it does not call Tailscale).
+
+### Links agents give the human
+
+- **Every folder and file has its own address** (a deep link): opening it fresh, on the phone, goes straight to
+  that file or folder, with the project picker set to its project.
+- **`flume link <path>`** prints that address for a file or folder, so an agent can hand it to the human. `<path>`
+  is a path to a file or folder in the workspace, as the agent sees it from where it runs (relative to the current
+  folder, or absolute). It uses `ui_url`; with `--json`, one object with the url. With no `ui_url` set, it prints
+  the address on this computer (`http://127.0.0.1:<port>/...`) when the daemon is running, else says on standard
+  error that no address is configured and exits 1. A path outside the workspace, or one the UI does not show,
+  exits 1 with the reason. It reads the settings and the daemon's address; it changes nothing.
+- **Agents are told** (P5): the base instructions say to give the human `flume link <path>` when they name a file
+  for the human to read.
+
+### Behaving like a web page
+
+- **Browser history**: every move to a folder or file is a new page in the browser's history. Back and forward
+  open the previous folders and files, as they were, at the scroll position they were left at. Opening the search
+  or the Contents sheet does not add a history entry.
+- **Selecting text**: the text of documents, text files and code can be selected, copied and pasted with the
+  phone's and the browser's own selection. Nothing on these pages blocks or replaces it.
 
 ### Assumptions (advisor, 2026-12-21; rule assume-and-record)
 
@@ -124,7 +147,8 @@ Draft by the advisor, 2026-12-21, for the human's word. The two points marked **
 
 - docs/architecture.md, the parts table: the web UI row becomes "shows the tasks, and the workspace's documents
   read-only"; the daemon's "must not" keeps "listen beyond this computer", and adds after it: "answer another
-  host name than localhost, except those the workspace's settings allow, and then only for the read-only pages".
+  host name than localhost, except the UI's address in the flume root's settings, and then only for the read-only
+  pages".
 - docs/architecture.md, "How the parts communicate": add "**Browser to daemon**: the web UI's built files and
   the API, on the same address. From a host name the workspace allows (the human's Tailscale), only what the
   read-only pages need."
@@ -133,6 +157,8 @@ Draft by the advisor, 2026-12-21, for the human's word. The two points marked **
 - docs/design/stack.md: add that the web UI is built with Vite, and how the build is run after a pull.
 - design/specs/api.md r-5e1b (foreign Host refused): it now allows the configured host names for the document
   pages only. New spec file design/specs/documents.md for the pages (rule specs-for-every-surface).
+- design/specs/cli.md: `flume link`, with `--json` (rules cli-json-output, cli-current-project). The `ui_url`
+  setting in the spec of flume.yaml. The base instructions: the line on giving the human `flume link`.
 - User doc: how to put `tailscale serve` in front, with the setting.
 
 ### Lessons from bridle-ui (read 2026-12-21, jonathanbranam/bridle-ui)
@@ -153,7 +179,7 @@ the UI, comments and review, login (fl-7933), searching the text inside document
 
 ## Intent
 
-New area `ui`: new files docs/intent/ui.md and docs/provenance/ui.md. Touches i-65b3 (the workspace is one
+New area `ui`: new files docs/intent/ui.md and docs/provenance/ui.md, items i-68ce, i-0c6d and i-5cc2. Touches i-65b3 (the workspace is one
 folder: the pages show its repositories) and i-7685 (the flume root).
 
 ## i-68ce The human can read the workspace's documents from another device
@@ -163,8 +189,18 @@ another device of theirs, rendered as they are meant to look: tables, lists, quo
 other text files, code and images can be read there too. One
 address per workspace. Reading only: nothing on these pages changes anything.
 
-Why: the human reviews what agents write while away from the computer. Badly rendered Markdown (tables as raw
-pipes) makes a document unreadable on a phone, so rendering is the primary thing.
+Why: the human works remotely, using Claude Code on the phone through Remote Control, and needs to open and
+review the tasks and files in the flume root and the design documents of each project. Badly rendered Markdown
+(tables as raw pipes) makes a document unreadable on a phone, so rendering is the primary thing.
+
+## i-0c6d An agent can hand the human a link to any file
+
+An agent can find the address at which the human opens any file or folder of the workspace, and give it to the
+human, who opens that file directly. The address the human uses is set in the flume root. The pages behave as web
+pages do: back and forward go through the files and folders opened, and text can be selected, copied and pasted.
+
+Why: the human, working from the phone, reviews what an agent points them to; a link that opens the file itself,
+in a page that works like any other, saves finding it by hand on a small screen.
 
 ## i-5cc2 Flume is reached from elsewhere only by the human's choice
 
@@ -180,6 +216,10 @@ decision, made per workspace and per machine, and must not let a device change t
 ## Provenance
 
 ### i-68ce
+
+The human, 2026-12-21 (to the advisor, verbatim), on the why: "the human works remotely using mobile claude code
+over remote control and needs to be able to open and review tasks and files in the flume repo as well as various
+design documents from each code repo."
 
 The human, 2026-12-21 (to the aide, verbatim): "One thing I'd like to prioritize is some form of flume UI that I
 can reach from my phone over tailscale to review documents in the flume repo itself, and also documents in a
@@ -197,6 +237,18 @@ comments and review on the pages ("difficult to use effectively from a mobile de
 as plain HTML with no build step, proposed by the aide and the advisor to keep flume free of a build (the human,
 2026-12-21: "nah, there's no reason for that. just add a build step" and "flume ui is going to be a full-featured
 solution eventually, no reason to short-change it now").
+
+### i-0c6d
+
+The human, 2026-12-21 (to the advisor, verbatim): "Agents should be able to determine the URL (configured in the
+repo) that the human can open. This URL should deep link directly to a file for the human to open and review.
+Files should support normal system selection for copying and pasting.
+
+The UI should use the browser history and forward and backward buttons should work properly and open previous
+files or folders."
+
+Rejected: the address kept only in the computer's local settings (`ui_allowed_hosts` in `.flume/config.yaml`, the
+advisor's first draft); the human said "configured in the repo".
 
 ### i-5cc2
 
@@ -224,10 +276,20 @@ reaching flume from a host name with no setting.
 - Written check: the human opens a long document with a wide table on their phone and reads it without the page
   scrolling sideways.
 
+### i-0c6d
+
+- With the UI address set in the flume root, `flume link` on a document in a project prints that address followed
+  by the document's path; opening it in a fresh browser shows that document, with its project picked.
+- With no UI address set and no daemon running, `flume link` exits 1 and says no address is configured.
+- Opening a folder, then a file, then another file, then pressing back twice shows the folder again; forward shows
+  the first file.
+- Written check: on the phone, the human long-presses text in a document and a code file, selects a passage,
+  copies it and pastes it elsewhere.
+
 ### i-5cc2
 
-- With no allowed hosts set, a request to the document pages with the Host header of a tailnet name answers 403.
-- With that name in the workspace's allowed hosts, the same request answers 200 with the page; an API request
+- With no UI address set, a request to the document pages with the Host header of a tailnet name answers 403.
+- With the UI address set to that name, the same request answers 200 with the page; an API request
   and a POST with that Host answer 403 and change nothing.
 - The daemon still refuses a connection on the machine's non-loopback address.
 
@@ -262,3 +324,11 @@ Advisor, 2026-12-21: bridle-ui did build it: prototype A, the omnibox (ui-4a7d, 
 The human, 2026-12-21, on the mockup (verbatim): "it looks fantastic". On front matter folded or open: "folded by default". On a "Recently changed" list: "yes, just changed on disk is good enough". On the default project on a new device: "the flume root project whatever is configured". On the "Contents" sheet: "yes, contents is very, very nice".
 
 The human, 2026-12-21 (verbatim): "it should show common text file types and code as well, unstyled for now: yaml, json, csv, python, typescript, txt, things like that. Ideally also allow viewing images by opening them separately, doesn't have to be embedded, could just open separately."
+
+The human, 2026-12-21 (verbatim): "provenance should be: the human works remotely using mobile claude code over remote control and needs to be able to open and review tasks and files in the flume repo as well as various design documents from each code repo.
+
+Agents should be able to determine the URL (configured in the repo) that the human can open. This URL should deep link directly to a file for the human to open and review. Files should support normal system selection for copying and pasting.
+
+The UI should use the browser history and forward and backward buttons should work properly and open previous files or folders."
+
+Advisor: that statement is i-68ce's provenance and its Why; the link, selection and history are a new item, i-0c6d. "Configured in the repo" is read as the flume root's flume.yaml (`ui_url`), which also replaces the draft's `ui_allowed_hosts`: the daemon answers the host of that one address.
