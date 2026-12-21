@@ -94,21 +94,24 @@ Draft by the advisor, 2026-12-21, for the human's word. The two points marked **
 
 ### Reaching it from the phone
 
-- **The daemon still listens on 127.0.0.1 only.** The human puts `tailscale serve` in front of it, once, by hand
-  (e.g. `tailscale serve --bg --https=8443 http://127.0.0.1:<port>`). Flume never runs Tailscale. Each workspace
-  gets its own Tailscale port, so its own address.
+- **A fixed port**: a new setting `daemon_port` in the flume root's `flume.yaml`, beside `ui_url`. When set, the
+  daemon always listens on that port and `flume serve` needs no `--port` (`--port` still overrides it for one run).
+  Unset, the daemon picks a free port, as today. Each workspace on the computer sets its own.
+- **The daemon still listens on 127.0.0.1 only.** The human puts `tailscale serve` in front of it, once, by hand,
+  on the same port number on the tailnet side: `tailscale serve --bg --https=<daemon_port>
+  http://127.0.0.1:<daemon_port>` (the tailnet address and 127.0.0.1 are different addresses, so the same number
+  works). Flume never runs Tailscale.
 - **The UI's address**: a new setting `ui_url` in the flume root's `flume.yaml` (in git, as the human asked), the
-  address the human opens on the phone, e.g. `https://remus.tailbc91f5.ts.net:8443`. Unset by default: then the
+  address the human opens on the phone, e.g. `https://remus.tailbc91f5.ts.net`. The port can be left out: when
+  `ui_url` has no port and `daemon_port` is not 80 or 443, flume adds `:<daemon_port>` to it. A port written in
+  `ui_url` is used as written. Unset by default: then the
   UI is reached on this computer only. When set, its host name is the one other host the daemon answers: a request
   whose Host header is that name is served
   **only** what reading needs: GET and HEAD of the `/docs` pages, the built UI's files, the read-only document
   API requests and the images. Anything else from such a host answers 403: every other API request, and any
   request that is not GET or HEAD. Requests from localhost are served as today. So the phone can read, and
   nothing it sends can change anything, until the login (fl-7933).
-- **A fixed port (human)**: `tailscale serve` needs the daemon on the same port every time. The daemon picks a free
-  port today unless started with `flume serve --port <n>`. Assumed: the human always starts it with `--port`, and
-  `flume serve` says so when `ui_url` is set and no port was given. Alternative: a `daemon_port` setting
-  in `.flume/config.yaml`. Rule settings-read-true: a setting only when someone needs it.
+- When `ui_url` is set and `daemon_port` is not, `flume serve` and `flume doctor` say to set `daemon_port`.
 - `flume doctor` reports, when `ui_url` is set, the address to open on the phone (the doctor check only reads
   settings; it does not call Tailscale).
 
@@ -332,3 +335,5 @@ Agents should be able to determine the URL (configured in the repo) that the hum
 The UI should use the browser history and forward and backward buttons should work properly and open previous files or folders."
 
 Advisor: that statement is i-68ce's provenance and its Why; the link, selection and history are a new item, i-0c6d. "Configured in the repo" is read as the flume root's flume.yaml (`ui_url`), which also replaces the draft's `ui_allowed_hosts`: the daemon answers the host of that one address.
+
+The human, 2026-12-21 (verbatim): "I think we should set a fixed port, it seems much easier. And the port ideally can be left out of the URL and will be added automatically if the port is not 80 or 443". Advisor: `daemon_port` put in flume.yaml beside `ui_url` (assumed; the human said the URL is "configured in the repo"), and `tailscale serve` on the same port number keeps the daemon on localhost. Asked the human whether they would rather the daemon listen on the Tailscale address itself, with no `tailscale serve`.
