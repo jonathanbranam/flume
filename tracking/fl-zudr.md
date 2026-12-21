@@ -2,13 +2,14 @@
 id = "fl-zudr"
 title = "Web UI, part 2: flume ui link, the serve and doctor messages, the base instructions and the Tailscale help"
 kind = "feature"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-21T22:37:36.340Z"
-updated_at = "2026-12-21T22:44:11.769257719Z"
+updated_at = "2026-12-21T22:53:31.728926762Z"
 created_by = "agent:manager-13"
 watchers = [
     "agent:manager-13",
     "external:aide",
+    "agent:docs-link",
 ]
 size = "M"
 parent = "fl-yatv"
