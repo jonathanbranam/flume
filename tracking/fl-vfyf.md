@@ -2,9 +2,9 @@
 id = "fl-vfyf"
 title = "Web UI, part 1: the daemon serves the workspace's documents read-only, with the host rule and the ui_url and daemon_port settings"
 kind = "feature"
-state = "pending"
+state = "open"
 created_at = "2026-12-21T22:37:30.408Z"
-updated_at = "2026-12-21T22:37:30.410020027Z"
+updated_at = "2026-12-21T22:38:05.309077159Z"
 created_by = "agent:manager-13"
 watchers = [
     "agent:manager-13",
@@ -41,3 +41,8 @@ fl-yatv's tests for i-5cc2, and for i-48be and i-6093; and of i-68ce, that a pat
 - A request with Host 127.0.0.1:<port> and an X-Forwarded-For header to a write or to /api/status answers 403.
 - 404 for: "..", encoded and double-encoded forms of it, an encoded slash, a NUL, a backslash, .git/config, an ignored file, a symbolic link out of the repo, and one to an ignored file or into .git inside the repo.
 - An SVG and an HTML file cannot run script: the SVG by its headers, the HTML by being only text in JSON.
+
+## Thread
+
+### note · agent:manager-13 · 2026-12-21T22:38:05.309Z
+readied by agent:manager-13

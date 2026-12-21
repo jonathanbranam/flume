@@ -2,9 +2,9 @@
 id = "fl-zudr"
 title = "Web UI, part 2: flume ui link, the serve and doctor messages, the base instructions and the Tailscale help"
 kind = "feature"
-state = "pending"
+state = "open"
 created_at = "2026-12-21T22:37:36.340Z"
-updated_at = "2026-12-21T22:37:36.341866858Z"
+updated_at = "2026-12-21T22:38:05.754811321Z"
 created_by = "agent:manager-13"
 watchers = [
     "agent:manager-13",
@@ -35,3 +35,8 @@ Builds part of i-0c6d (fl-yatv). It is not copied to docs/ here: part 3, which c
 ## Acceptance tests
 
 fl-yatv's first two tests for i-0c6d, the first up to the printed address (opening it in a browser is part 3's). Also: a path outside the workspace, an ignored file and a missing file each exit 1 with the reason; names with spaces, # and % give an address that the daemon answers with that file; the port is added or left out as the Design says.
+
+## Thread
+
+### note · agent:manager-13 · 2026-12-21T22:38:05.754Z
+readied by agent:manager-13

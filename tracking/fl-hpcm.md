@@ -2,9 +2,9 @@
 id = "fl-hpcm"
 title = "Web UI, part 3: the React pages for reading documents, and their Vite build"
 kind = "feature"
-state = "pending"
+state = "open"
 created_at = "2026-12-21T22:37:43.289Z"
-updated_at = "2026-12-21T22:37:43.291488706Z"
+updated_at = "2026-12-21T22:38:06.177587728Z"
 created_by = "agent:manager-13"
 watchers = [
     "agent:manager-13",
@@ -35,3 +35,8 @@ From fl-yatv, copied word for word to docs/intent/ui.md and docs/provenance/ui.m
 ## Acceptance tests
 
 fl-yatv's tests for i-68ce and i-0c6d, on the real daemon. The written checks on the human's own phone stay the human's; check them at phone size in a browser as far as that can show. Rule verify-ui-in-a-browser: screenshots at about 390px and 1280px, light and dark, named on the thread.
+
+## Thread
+
+### note · agent:manager-13 · 2026-12-21T22:38:06.177Z
+readied by agent:manager-13

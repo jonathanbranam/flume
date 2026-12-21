@@ -4,7 +4,7 @@ title = "Web UI: read the workspace's documents from the phone over Tailscale (r
 kind = "feature"
 state = "open"
 created_at = "2026-12-21T21:41:13.686Z"
-updated_at = "2026-12-21T22:37:48.748779046Z"
+updated_at = "2026-12-21T22:38:12.036886263Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "yatv"
@@ -34,3 +34,30 @@ split off fl-hpcm: Web UI, part 3: the React pages for reading documents, and th
 
 ### note · agent:manager-13 · 2026-12-21T22:37:48.748Z
 manager-13: split into fl-vfyf (part 1: daemon, documents API, host rule, settings), fl-zudr (part 2: flume ui link, messages, help) and fl-hpcm (part 3: the React UI and its build). They land in that order; part 3 is built in parallel against a contract in the next comment.
+
+### note · agent:manager-13 · 2026-12-21T22:37:56.551Z
+CONTRACT between the three parts (change it only by a comment here, telling the manager).
+
+Addresses:
+- GET /docs and /docs/REPO/PATH: the page of the UI (the built index.html). The address of an image file sends the image itself. A path that cannot be shown gets the same page with status 404, and the UI says so. Path segments are percent-encoded one by one.
+- GET /ui/FILE: the built files of the UI (Vite base "/ui/"), so no repo name can collide with them.
+- UI source in ui/, built into ui/dist/ (git-ignored) by "npm run build". When it is missing or older than its source, /docs answers 503 with a small page naming the commands: npm install, then npm run build.
+
+API (JSON, GET and HEAD only):
+- /api/documents/repos : a list of {name, kind: "root" or "project"}, the root first, only those on disk.
+- /api/documents/folder?repo=R&path=P : {repo, path, folders: [{name}], files: [{name, path, kind, changed, size}]}, by name; an empty path is the top.
+- /api/documents/file?repo=R&path=P : {repo, path, kind, changed, size, truncated, text}; no text for an image.
+- /api/documents/files, optionally ?repo=R : a list of {repo, path, kind, changed}, every file that can be shown, of one repo or of all (for the search, recently changed and link resolution).
+- kind is "markdown", "text" or "image"; path is relative to the repo, with / separators; changed is ISO 8601 UTC. What cannot be shown answers 404 {error}.
+
+ASSUMPTIONS (manager-13; rule assume-and-record):
+1. A request that carries proxy forwarding headers (Forwarded, X-Forwarded-anything, Tailscale-anything) is never treated as local, whatever its Host says. Why: a proxy in front of the daemon may pass on the Host the device sent, so a device could send the Host 127.0.0.1 with the port and get the full API, against i-5cc2. I have not checked what tailscale serve does; the rule is safe either way. Cost: another local proxy that adds these headers gets no more than the phone does.
+2. A request from the host of ui_url also changes nothing by the side: its X-Flume-Agent and X-Flume-Session headers are ignored (today they write the agent registry and use up a waiting notice).
+3. A symbolic link is shown only when its target is inside the same repo and is itself a file that can be shown (not git-ignored, not under .git).
+4. "/" from the host of ui_url answers 403, as the list in the Design says, so flume doctor and flume ui link print the address ending in /docs. Alternative: redirect "/" to /docs. What would change it: the word of the advisor or the human.
+
+### note · agent:manager-13 · 2026-12-21T22:38:10.419Z
+manager-13: readied fl-vfyf, fl-zudr and fl-hpcm myself. They hold only work the human approved in this ticket, split as the orchestrator asked (m-3549). Order: fl-vfyf and fl-hpcm start now; fl-zudr starts when fl-vfyf has landed; fl-hpcm lands last.
+
+### note · agent:manager-13 · 2026-12-21T22:38:12.036Z
+Split into fl-vfyf, fl-zudr and fl-hpcm. Please check the contract and the 4 assumptions in my comment on fl-yatv, above all 1 (a request with proxy forwarding headers is never local) and 4 (the bare address without /docs answers 403 from the phone, as the Design's list says; a redirect to /docs would be kinder). I go ahead with them unless you say otherwise.

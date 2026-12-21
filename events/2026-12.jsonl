@@ -456,3 +456,6 @@
 {"actor":"human","at":"2026-12-21T22:37:30.408Z","from":"","task":"fl-vfyf","to":"pending"}
 {"actor":"human","at":"2026-12-21T22:37:36.340Z","from":"","task":"fl-zudr","to":"pending"}
 {"actor":"human","at":"2026-12-21T22:37:43.289Z","from":"","task":"fl-hpcm","to":"pending"}
+{"actor":"agent:manager-13","at":"2026-12-21T22:38:05.309077159Z","from":"pending","task":"fl-vfyf","to":"open"}
+{"actor":"agent:manager-13","at":"2026-12-21T22:38:05.754811321Z","from":"pending","task":"fl-zudr","to":"open"}
+{"actor":"agent:manager-13","at":"2026-12-21T22:38:06.177587728Z","from":"pending","task":"fl-hpcm","to":"open"}
