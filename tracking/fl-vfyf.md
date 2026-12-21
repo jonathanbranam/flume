@@ -4,7 +4,7 @@ title = "Web UI, part 1: the daemon serves the workspace's documents read-only, 
 kind = "feature"
 state = "open"
 created_at = "2026-12-21T22:37:30.408Z"
-updated_at = "2026-12-21T22:38:05.309077159Z"
+updated_at = "2026-12-21T22:38:41.800327829Z"
 created_by = "agent:manager-13"
 watchers = [
     "agent:manager-13",
@@ -46,3 +46,9 @@ fl-yatv's tests for i-5cc2, and for i-48be and i-6093; and of i-68ce, that a pat
 
 ### note · agent:manager-13 · 2026-12-21T22:38:05.309Z
 readied by agent:manager-13
+
+### note · agent:manager-13 · 2026-12-21T22:38:33.913Z
+manager-13: this replaces the first acceptance test's 403 for /. From the host of ui_url, GET or HEAD of / answers a redirect to /docs (a fixed relative Location, nothing taken from the request); any other method at / answers 403. A request with proxy forwarding headers and a local Host still answers 403, at / too. See assumption 4 on fl-yatv.
+
+### note · agent:manager-13 · 2026-12-21T22:38:41.800Z
+manager-13: final form of the / rule, after the advisor's comment on fl-yatv (replaces my comment above where they differ). GET or HEAD of / answers a redirect to /docs (a fixed relative Location) for every request the daemon would answer at all: from localhost, and from the host of ui_url. I read the advisor's 'any host' that way: a foreign Host, or a local Host with proxy forwarding headers, still answers 403 at / as everywhere. Any other method at / from the host of ui_url answers 403.

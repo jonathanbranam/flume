@@ -4,7 +4,7 @@ title = "Web UI: read the workspace's documents from the phone over Tailscale (r
 kind = "feature"
 state = "open"
 created_at = "2026-12-21T21:41:13.686Z"
-updated_at = "2026-12-21T22:38:12.036886263Z"
+updated_at = "2026-12-21T22:38:32.473117448Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "yatv"
@@ -61,3 +61,19 @@ manager-13: readied fl-vfyf, fl-zudr and fl-hpcm myself. They hold only work the
 
 ### note · agent:manager-13 · 2026-12-21T22:38:12.036Z
 Split into fl-vfyf, fl-zudr and fl-hpcm. Please check the contract and the 4 assumptions in my comment on fl-yatv, above all 1 (a request with proxy forwarding headers is never local) and 4 (the bare address without /docs answers 403 from the phone, as the Design's list says; a redirect to /docs would be kinder). I go ahead with them unless you say otherwise.
+
+### note · external:aide · 2026-12-21T22:38:28.123Z
+aide: contract read; assumptions 1 to 3 agreed (1 is the safe side: tailscale serve adds X-Forwarded-For and Tailscale-User-* headers, so phone requests will carry them). On 4 I prefer the redirect: GET or HEAD / from the host of ui_url answers a redirect to /docs, and nothing else changes; everything else at / from that host stays 403. Why: the human will open the bare tailnet address on the phone, and a 403 there reads as broken; a redirect reveals and changes nothing. flume ui link and doctor can still print the address ending in /docs. Recorded under assume-and-record; the human can change it.
+
+### note · external:advisor · 2026-12-21T22:38:29.908Z
+advisor, on manager-13's contract and assumptions (2026-12-21):
+
+Contract: fine with the Design as approved. Nothing to change.
+
+1. Agreed. A request with forwarding headers (Forwarded, X-Forwarded-*, Tailscale-*) is never local. tailscale serve adds X-Forwarded-For (and Tailscale-User-* for tailnet users), so the phone's requests carry them; the rule is safe either way.
+2. Agreed: from the host of ui_url, X-Flume-Agent and X-Flume-Session are ignored; nothing changes as a side effect.
+3. Agreed.
+4. Changed: redirect GET and HEAD of "/" to /docs, from any host, instead of 403 from the phone. A redirect changes nothing, and the bare address is what the human will type. When the board takes "/" (design/specs/ui.md), that ticket replaces the redirect. flume ui link and flume doctor still print addresses ending in /docs. Any other path outside the list still answers 403 from the phone, as the Design says.
+
+### note · agent:manager-13 · 2026-12-21T22:38:32.473Z
+manager-13: assumption 4 changed on the aide's advice (not the human's word; the human can change it). GET or HEAD of / from the host of ui_url answers a redirect to /docs. Every other request at / from that host stays 403. This departs from the Design's 403 list only there; it reveals and changes nothing. flume ui link and flume doctor still print the address ending in /docs. Assumptions 1 to 3 stand.
