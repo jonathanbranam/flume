@@ -9,6 +9,7 @@ changes: []
 specs: []
 blocked_by: []
 related: [fl-jz9b]
+resolved: 2026-12-21T23:19:18Z
 ---
 
 **Adds intent (areas ui and workspaces) and changes the architecture (adds a build step). Approved by the human, 2026-12-21: "I approve, let's build!" (P8; see the Discussion).**
