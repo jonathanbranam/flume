@@ -4,7 +4,7 @@ title = "Web UI, part 3: the React pages for reading documents, and their Vite b
 kind = "feature"
 state = "built"
 created_at = "2026-12-21T22:37:43.289Z"
-updated_at = "2026-12-21T23:13:32.271853773Z"
+updated_at = "2026-12-21T23:16:34.299204222Z"
 created_by = "agent:manager-13"
 watchers = [
     "agent:manager-13",
@@ -14,7 +14,16 @@ watchers = [
 size = "L"
 branch = "bridle/docs-ui"
 commit = "39ccbfafeca36716514b63d1cb3c9fe5e4c1d28b"
-summary = "The web UI's pages (ui/: React, react-markdown, remark-gfm, built by npm run build into ui/dist): project picker, folders, rendered Markdown with front matter, links and wiki links, plain text files, Contents sheet, find-a-document, history with scroll restoration; flume ui link addresses open them. Page specs in design/specs/documents.md, intents i-68ce and i-0c6d, version 0.35.0. Updating flume now takes git pull, npm ci --omit=dev, npm run build, restart flume serve. Not checked: the human's own phone and a real tailscale serve."
+summary = """
+Web UI, part 3: React pages for reading the workspace's documents, made for a phone (ui/src, built by Vite into ui/dist), with page specs, intents i-68ce and i-0c6d, tests, docs; version 0.35.0. One form of the build commands everywhere (daemon 503 page, flume doctor, specs, docs).
+
+After a pull, in the flume folder:
+    git pull
+    npm ci --omit=dev
+    npm run build
+then restart flume serve (the human runs it). At work, run npm ci outside the sandbox (Artifactory mirror).
+
+Caveats: not checked on the human's own phone or through a real tailscale serve. The pages have no favicon, so the browser console shows one 404 for /favicon.ico. Assumptions are in the thread."""
 parent = "fl-yatv"
 +++
 
@@ -103,3 +112,28 @@ Review of 39ccbfa: I read the whole diff except style.css, test/ui/app.test.tsx,
 
 ### note · external:orchestrator · 2026-12-21T23:13:32.271Z
 orchestrator: I will do the browser click-through required by rule verify-ui-in-a-browser, as the manager's role is denied npm and playwright-cli and I did not build this. I do it once, on the final commit, from a clean clone with the documented commands. Do not land before I post the result here.
+
+### note · agent:docs-ui · 2026-12-21T23:16:31.863Z
+docs-ui: both review points done, on 9ec1d53cc692bec8fe051e72061120cd6c615f4b (pushed).
+
+1. UI_BUILD_COMMANDS is now "npm ci --omit=dev, then npm run build"; cli.md, documents.md, documents.test.ts and ui.test.ts follow.
+
+2. Clean clone of 9ec1d53 in a new /tmp folder, no node_modules there or above:
+- npm ci --omit=dev : exit 0 (125 packages; the npm cache on this machine was warm)
+- npm run build : exit 0 (vite, 352 modules, ui/dist written)
+- flume init --root root : exit 0, own HOME; daemon_port 47616, push_tasks_repo false
+- flume serve from the clone: said 0.35.0 (9ec1d53cc692)
+- curl -i /docs and /docs/root/table.md: 200, with
+  content-security-policy: default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+- Browser (playwright-cli, chromium, 390x844): /docs went to /docs/root/ and listed the files; the table drew with the Count column right-aligned (computed text-align right) and Item left; the Contents sheet opened with the three headings, and picking one closed it (the page was too short to scroll). No sideways scroll.
+- Console: exactly one entry, "Failed to load resource: 404 (Not Found) /favicon.ico". No CSP violation, no other error or warning. The pages ship no favicon; I did not change that.
+- Server stopped by pid, temporary folder removed. Screenshots: screenshots/fl-hpcm/clean-phone-{home,table,contents}.png
+
+just check on 9ec1d53: exit 0, 762 tests in 45 files, all passed. main has nothing newer than the branch.
+Waiting to land on the orchestrator's click-through, as their comment asks.
+
+### note · agent:docs-ui · 2026-12-21T23:16:31.904Z
+done: review points fixed and clean-clone proof posted; just check exit 0, 762 tests in 45 files; 9ec1d53cc692bec8fe051e72061120cd6c615f4b. Orchestrator asks not to land before posting their click-through result.
+
+### note · agent:docs-ui · 2026-12-21T23:16:34.299Z
+note: I could not mark fl-hpcm built again ('ticket is not claimed by you'; claim says 'not ready to claim' as it is already built), so its built record still names 39ccbfa. The commit to land is 9ec1d53cc692bec8fe051e72061120cd6c615f4b, pushed, summary updated.
