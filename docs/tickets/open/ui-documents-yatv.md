@@ -11,45 +11,185 @@ blocked_by: []
 related: [fl-jz9b]
 ---
 
+**Adds intent (new area, ui) and changes the architecture: waits for the human's explicit word (P8).**
+
 ## The ask
 
 Read a workspace's documents from the phone, over Tailscale: the documents in the flume root (the tasks repo) and in each project the workspace hosts. Read-only. Part of flume, served by the daemon. The human wants it prioritized.
 
 ## Design
 
-Not designed yet: the advisor works it out with the human. Settled so far:
+Draft by the advisor, 2026-12-21, for the human's word. The two points marked **(human)** are the choices that need it; the rest are assumptions recorded under Assumptions.
 
-- **In flume, served by the daemon**, not a separate project. One address per workspace is fine.
-- **Both**: the flume root's documents and each project's documents in the workspace.
-- **Read-only** from the phone: no comments, no review, no changes to tasks.
-- **Over Tailscale**, off by default: the daemon still listens only on this computer, with `tailscale serve` in front, and accepts the tailnet's host name only when the workspace's settings name it (today it refuses any host but localhost).
-- **Login is separate**: fl-7933, soon after.
-- **Markdown rendered properly is the primary thing.** Start from bridle-ui's solution (below).
+### What the human sees
 
-### Bridle-ui's solution, to start from
+- **Home page** `/docs`: the flume root first, then each project the root lists that is on disk, each a link.
+- **A folder** `/docs/<repo>/<folder>/`: its sub-folders, then its Markdown files, by name. Each line shows the
+  file's name and when it last changed on disk. A path line at the top links back up each level.
+- **A document** `/docs/<repo>/<path>.md`: the file rendered, under a path line like the folder's. `<repo>` is
+  the root's folder name or the project's name.
+- The pages are made for a phone first: one column, readable text size, no sideways scrolling of the page
+  itself. They follow the device's light or dark mode.
 
-Read on GitHub (jonathanbranam/bridle-ui), 2026-12-21:
+### Rendering (the primary thing)
 
-- **How**: React with `react-markdown` and `remark-gfm` (GFM: tables, task lists, strikethrough), styled with Tailwind, built with Vite. One component (`src/Md.tsx`) renders documents, tickets, tasks and specs.
-- **What its document page renders** (design/specs/document.md, r-4ac7): GFM; a leading `---` front matter block as a key/value table, for any file; URLs, `[[wiki links]]` (`target` or `target|label`) and `docs/...` paths as links to the document; a ticket ID as a link when it resolves.
-- **What went wrong there, to avoid**: the page cut the text into its own blocks for comment placement before rendering, so tables showed as raw pipes and blockquotes and numbered lists lost their form (bridle-ui tickets hqe4, kqsp). Tailwind's reset also stripped table borders and padding. Their own fix: parse the whole document once, and style every element (tables with borders and a header row, wide tables scrolling sideways in their own box on a phone, quotes, nested lists, code).
-- **For flume**: no comments, so the text goes to the renderer untouched. Flume has no build step (docs/design/stack.md), so React and Vite as in bridle-ui would add one; the alternative is the daemon rendering the HTML itself with one Markdown library (the same remark and GFM, or another), plus a small stylesheet. Choosing between them is the design's.
+- **Server-rendered HTML (human)**: the daemon renders each page itself and sends plain HTML and one small
+  stylesheet. No JavaScript, no React, no build step. Rejected: React and Vite as in bridle-ui, because flume has
+  no build step (docs/architecture.md: "no hooks, no build step, few dependencies") and pulling flume at work must
+  run with as little build as possible (rule built-for-the-work-sandbox). docs/design/stack.md says "the React
+  UI"; this ticket changes that line for the document pages only. The board's form (design/specs/ui.md) is decided
+  when it is built.
+- **One Markdown library with few dependencies** that parses the whole document once and gives GFM: tables,
+  task lists, strikethrough, fenced code, autolinked URLs. Suggestion: markdown-it (its plugins for task lists if
+  needed). The worker may pick another that meets this; record the choice on the ticket.
+- **The text goes to the renderer untouched**, the whole file at once (bridle-ui's bug was cutting it first).
+- **Front matter**: a leading `---` block is shown as a two-column key/value table above the body, for any file.
+- **Links**: relative links and repo-relative paths (`docs/...`) to a Markdown file of the same repo open its
+  page; `[[target]]` and `[[target|label]]` open the target's page when it resolves in the same repo, else show
+  as plain text; URLs open as links. A link to a missing file shows as text, not a broken page.
+- **Images** a document names in the same repo (png, jpg, gif, webp) are shown.
+- **Raw HTML in a document is shown as text, never run.** Every page is sent with a Content-Security-Policy that
+  allows no script and nothing from other sites.
+- **Styles to get right** (bridle-ui's lessons): tables with borders, padding and a header row, a wide table
+  scrolling sideways in its own box; code blocks the same; block quotes; nested and numbered lists keeping their
+  form; headings; task list boxes. One stylesheet, no CSS framework.
 
-### Assumptions (aide, to confirm in design)
+### Which files
 
-- "The flume repo itself" is read as the flume root (the tasks repo: tasks, workflow, roles, guides, roadmap), not flume's source code; flume's own source docs already open in the bridle gateway.
-- Plain pages the daemon renders (rendered Markdown, a file list per repo), made for a phone, with no build step (docs/design/stack.md has the UI in React; this may need the human's word).
-- Which files are shown: Markdown first. What else is open.
+- In each repo, the Markdown files (`.md`) git does not ignore: tracked ones and new ones not yet committed, as
+  they are on disk now (the current branch's working copy). Nothing under `.git/`, nothing git ignores.
+- Any other path answers 404, and so does a path that leads outside its repo (`..`, a symbolic link out).
+- The flume root is the tasks repo: tasks, workflow, roles, guides, roadmap. Flume's own source is not a part of
+  it unless the workspace lists flume as a project.
+
+### Reaching it from the phone
+
+- **The daemon still listens on 127.0.0.1 only.** The human puts `tailscale serve` in front of it, once, by hand
+  (e.g. `tailscale serve --bg --https=8443 http://127.0.0.1:<port>`). Flume never runs Tailscale. Each workspace
+  gets its own Tailscale port, so its own address.
+- **Allowed host names**: a new workspace setting `ui_allowed_hosts` (a list of host names, in
+  `.flume/config.yaml`, not in git), empty by default. A request whose Host header is one of them is served
+  **only** the document pages (GET and HEAD under `/docs`, and the stylesheet and images); anything else from
+  such a host, the API above all, answers 403. Requests from localhost are served as today. So the phone can read,
+  and nothing it sends can change anything, until the login (fl-7933).
+- **A fixed port (human)**: `tailscale serve` needs the daemon on the same port every time. The daemon picks a free
+  port today unless started with `flume serve --port <n>`. Assumed: the human always starts it with `--port`, and
+  `flume serve` says so when `ui_allowed_hosts` is set and no port was given. Alternative: a `daemon_port` setting
+  in `.flume/config.yaml`. Rule settings-read-true: a setting only when someone needs it.
+- `flume doctor` reports, when `ui_allowed_hosts` is set, the host names and the address to open on the phone
+  (the doctor check only reads settings; it does not call Tailscale).
+
+### Assumptions (advisor, 2026-12-21; rule assume-and-record)
+
+- Markdown only: YAML, code and other files are left out until asked for. Change it if the human wants task.yaml
+  or other text files readable too.
+- No search, no "recently changed" list, and task IDs are not turned into links (no task page exists yet). Each
+  is a small follow-up if the human misses it on the phone.
+- A folder with no Markdown file under it is not listed, so code-heavy projects stay short to scroll.
+- Images in SVG are left out: an SVG can carry script. Change it if a diagram needs one; the CSP would block the
+  script anyway.
+- Works at work on the same computer through localhost; Tailscale is the human's choice per machine and is off by
+  default (P4).
+
+### Architecture and docs changes
+
+- docs/architecture.md, the parts table: the web UI row becomes "shows the tasks, and the workspace's documents
+  read-only"; the daemon's "must not" keeps "listen beyond this computer", and adds after it: "answer another
+  host name than localhost, except those the workspace's settings allow, and then only for the read-only pages".
+- docs/architecture.md, "How the parts communicate": add "**Browser to daemon**: plain HTML pages on the same
+  address. From a host name the workspace allows (the human's Tailscale), only the read-only pages."
+- docs/design/stack.md: "the React UI" becomes "the web UI"; add that the document pages are HTML the daemon
+  renders, with no build step.
+- design/specs/api.md r-5e1b (foreign Host refused): it now allows the configured host names for the document
+  pages only. New spec file design/specs/documents.md for the pages (rule specs-for-every-surface).
+- User doc: how to put `tailscale serve` in front, with the setting.
+
+### Lessons from bridle-ui (read 2026-12-21, jonathanbranam/bridle-ui)
+
+- React with `react-markdown` and `remark-gfm`, Tailwind, Vite; one component (`src/Md.tsx`) renders everything.
+- Its document page (design/specs/document.md, r-4ac7): GFM; front matter as a key/value table; URLs,
+  `[[wiki links]]` and `docs/...` paths as links; a ticket ID as a link when it resolves.
+- What went wrong: the page cut the text into blocks for comments before rendering, so tables showed as raw pipes
+  and quotes and numbered lists lost their form (bridle-ui hqe4, kqsp); Tailwind's reset stripped table borders
+  and padding. Their fix: parse the whole document once and style every element.
 
 ### Not in this ticket
 
-The board, task and roadmap pages (design/specs/ui.md), agent management in the UI, comments and review, login.
+The board, task and roadmap pages (design/specs/ui.md), agent management in the UI, comments and review, login
+(fl-7933), search.
 
 ---
 
 ## Intent
 
-To be drafted with the advisor before readying (rule intent-as-we-build). Likely a new area, UI. Touches i-c3a7 (projects) and docs/architecture.md ("listen beyond this computer"; the web UI row).
+New area `ui`: new files docs/intent/ui.md and docs/provenance/ui.md. Touches i-65b3 (the workspace is one
+folder: the pages show its repositories) and i-7685 (the flume root).
+
+## i-68ce The human can read the workspace's documents from another device
+
+The human can read the documents of the flume root and of every project in the workspace from their phone or
+another device of theirs, rendered as they are meant to look: tables, lists, quotes, code and front matter. One
+address per workspace. Reading only: nothing on these pages changes anything.
+
+Why: the human reviews what agents write while away from the computer. Badly rendered Markdown (tables as raw
+pipes) makes a document unreadable on a phone, so rendering is the primary thing.
+
+## i-5cc2 Flume is reached from elsewhere only by the human's choice
+
+Flume answers only on this computer unless the workspace's settings name the other ways it may be reached, such as
+the human's private Tailscale network. What is reached that way is read-only until there is a login. Flume never
+opens itself to a network by itself.
+
+Why: the daemon has no login and trusts whatever reaches it on this computer. Opening it further is the human's
+decision, made per workspace and per machine, and must not let a device change the work.
+
+---
+
+## Provenance
+
+### i-68ce
+
+The human, 2026-12-21 (to the aide, verbatim): "One thing I'd like to prioritize is some form of flume UI that I
+can reach from my phone over tailscale to review documents in the flume repo itself, and also documents in a
+project hosted by the flume workspace; ideally both would be possible." And: "one address per workspace is fine,
+the issue with bridle is that i work across many repos that can't be combined." And: "it needs to render markdown
+properly, is the primary thing, and look at bridle's solution for how that has been implemented."
+
+Rejected: a separate project (the human chose flume, served by the daemon); one site for every workspace as in
+bridle's gateway ("bridle is a multiple-machine solution and flume is not that yet and may never will be");
+comments and review on the pages ("difficult to use effectively from a mobile device"); a React and Vite UI (a
+build step; see the Design).
+
+### i-5cc2
+
+The human, 2026-12-21 (verbatim): "Read-only for now is completely fine, but, yes, we'll need to add login
+sometime soon just to keep things relatively secure."
+
+Rejected: the daemon listening on the network address itself (Tailscale serve in front keeps it on localhost);
+reaching flume from a host name with no setting.
+
+---
+
+## Acceptance tests
+
+### i-68ce
+
+- With a workspace of a flume root and two projects, opening /docs on this computer lists the root and both
+  projects; following them reaches a Markdown file in each, and its page shows it rendered.
+- A document with a table, a block quote, a nested numbered list, a fenced code block, a task list and front
+  matter shows each in its form: a table with a header row, not pipes; the front matter as a key/value table.
+- A relative link and a `[[wiki link]]` to another document of the same repo open that document's page.
+- A document with a `<script>` in its text shows it as text; the page runs no script.
+- A path outside the repo, a file git ignores and a file that is not Markdown answer 404.
+- Written check: the human opens a long document with a wide table on their phone and reads it without the page
+  scrolling sideways.
+
+### i-5cc2
+
+- With no allowed hosts set, a request to the document pages with the Host header of a tailnet name answers 403.
+- With that name in the workspace's allowed hosts, the same request answers 200 with the page; an API request
+  and a POST with that Host answer 403 and change nothing.
+- The daemon still refuses a connection on the machine's non-loopback address.
 
 ---
 
@@ -68,3 +208,7 @@ Read-only for now is completely fine, but, yes, we'll need to add login sometime
 Earlier, docs/research/dogfooding.md (fl-jz9b) listed "Web UI: reading documents" as later, and "UI over Tailscale: opt-in allowed host and the access decision".
 
 The human, 2026-12-21 (verbatim): "it needs to render markdown properly, is the primary thing, and look at bridle's solution for how that has been implemented."
+
+The aide's assumptions before design, now settled in the Design: "the flume repo itself" read as the flume root (the tasks repo), not flume's source; plain pages the daemon renders, made for a phone, with no build step; Markdown first.
+
+Advisor, 2026-12-21: drafted the Design, Intent, Provenance and Acceptance tests. Open for the human: server-rendered HTML over React and Vite (changes stack.md's "React UI" for these pages), and `--port` versus a `daemon_port` setting.
