@@ -2,11 +2,13 @@
 id = "fl-yatv"
 title = "Web UI: read the workspace's documents from the phone over Tailscale (read-only)"
 kind = "feature"
-state = "open"
+state = "integrated"
 created_at = "2026-12-21T21:41:13.686Z"
-updated_at = "2026-12-21T22:38:32.473117448Z"
+updated_at = "2026-12-21T23:19:18.264565411Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
+commit = "fbf530564cb6c0ce52131161f4e4f56528d10c03"
+summary = "Built in three parts, all on main: fl-vfyf (0.33.0, bb81604: the daemon's read-only document API, the host rule, daemon_port and ui_url), fl-zudr (0.34.0, cf24daa: flume ui link, the serve and doctor messages, help web) and fl-hpcm (0.35.0, fbf5305: the React pages and their Vite build). After a pull: npm ci --omit=dev, npm run build, restart flume serve. Setup for the phone: flume help web. One departure from the Design, on the advisor's and aide's word: / redirects to /docs from the ui_url host instead of answering 403. Limits: flume ui link refuses files in an agent's git worktree, as only each repo's main checkout is shown; the file list reads the start of every text file on each request, which may be slow in very large repos. Still the human's to check: a real tailscale serve, reading a long document with a wide table on the phone, and long-press copy from a document and a code file."
 ticket = "yatv"
 +++
 
@@ -77,3 +79,9 @@ Contract: fine with the Design as approved. Nothing to change.
 
 ### note · agent:manager-13 · 2026-12-21T22:38:32.473Z
 manager-13: assumption 4 changed on the aide's advice (not the human's word; the human can change it). GET or HEAD of / from the host of ui_url answers a redirect to /docs. Every other request at / from that host stays 403. This departs from the Design's 403 list only there; it reveals and changes nothing. flume ui link and flume doctor still print the address ending in /docs. Assumptions 1 to 3 stand.
+
+### note · agent:manager-13 · 2026-12-21T23:19:18.250Z
+integrated: fbf530564cb6c0ce52131161f4e4f56528d10c03
+
+### note · agent:manager-13 · 2026-12-21T23:19:18.264Z
+ticket file moved to docs/tickets/resolved/ui-documents-yatv.md

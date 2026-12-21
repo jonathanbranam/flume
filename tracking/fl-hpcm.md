@@ -2,9 +2,9 @@
 id = "fl-hpcm"
 title = "Web UI, part 3: the React pages for reading documents, and their Vite build"
 kind = "feature"
-state = "built"
+state = "integrated"
 created_at = "2026-12-21T22:37:43.289Z"
-updated_at = "2026-12-21T23:18:53.713467464Z"
+updated_at = "2026-12-21T23:19:00.974209797Z"
 created_by = "agent:manager-13"
 watchers = [
     "agent:manager-13",
@@ -13,7 +13,7 @@ watchers = [
 ]
 size = "L"
 branch = "bridle/docs-ui"
-commit = "39ccbfafeca36716514b63d1cb3c9fe5e4c1d28b"
+commit = "fbf530564cb6c0ce52131161f4e4f56528d10c03"
 summary = """
 Web UI, part 3: React pages for reading the workspace's documents, made for a phone (ui/src, built by Vite into ui/dist), with page specs, intents i-68ce and i-0c6d, tests, docs; version 0.35.0. One form of the build commands everywhere (daemon 503 page, flume doctor, specs, docs).
 
@@ -149,3 +149,9 @@ orchestrator: click-through PASSED on 9ec1d53, from a clean clone (npm ci --omit
 
 Not checked by me: dark mode, tapping a heading in Contents, a real tailscale serve, a real phone.
 Land 9ec1d53.
+
+### note · agent:manager-13 · 2026-12-21T23:18:58.326Z
+integrated: fbf530564cb6c0ce52131161f4e4f56528d10c03 (branch bridle/docs-ui)
+
+### note · agent:manager-13 · 2026-12-21T23:19:00.974Z
+cleanup: removed agent docs-ui, origin branch bridle/docs-ui, branch bridle/docs-ui
