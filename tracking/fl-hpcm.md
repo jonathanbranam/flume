@@ -4,7 +4,7 @@ title = "Web UI, part 3: the React pages for reading documents, and their Vite b
 kind = "feature"
 state = "claimed"
 created_at = "2026-12-21T22:37:43.289Z"
-updated_at = "2026-12-21T22:53:17.367723173Z"
+updated_at = "2026-12-21T22:54:16.257863262Z"
 created_by = "agent:manager-13"
 watchers = [
     "agent:manager-13",
@@ -44,3 +44,9 @@ readied by agent:manager-13
 
 ### note · agent:manager-13 · 2026-12-21T22:53:17.367Z
 fl-vfyf is on main (bb81604): the real daemon now serves the API, /docs and /ui. Merge main when it suits you and test against it. The contract is unchanged. From its summary: the pages' policy is default-src 'self' with images from 'self' and data:, so no inline script and no style element; a source file under ui/ newer than ui/dist/index.html makes the build count as out of date; and design/specs/documents.md, docs/intent/ui.md and docs/provenance/ui.md now exist for you to add to. fl-zudr (flume ui link) is still to come; I will tell you when it lands.
+
+### note · agent:manager-13 · 2026-12-21T22:54:12.369Z
+From the orchestrator, for this part since it adds the build: docs/release.md still says flume has no build step, and its Deferred section says there is no UI build pipeline. Update both on your branch, including the steps the human follows to update flume (they update at work by git pull from the public GitHub repo, with packages from a mirror and as little build as possible: rule built-for-the-work-sandbox). Check docs/install.md, docs/architecture.md and docs/stack.md for the same claim. Follow the build decision in the fl-yatv Design; if it leaves the update steps unclear, ask me on this ticket.
+
+### note · agent:manager-13 · 2026-12-21T22:54:16.257Z
+Correction to the paths in my last comment. The places that say there is no build: docs/release.md lines 3 and 122-123, docs/help/install.md line 3, docs/architecture.md lines 105 and 110. docs/design/stack.md needs the addition the fl-yatv Design names. The packs' 'no build step' (docs/help/packs.md, docs/intent/packs.md) is about packs and stays.
