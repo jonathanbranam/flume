@@ -208,7 +208,7 @@ When GET /api/roadmap is requested, the daemon SHALL answer 200 with sections, a
 - **THEN** the status is 404 and the body has an error message
 
 ### Requirement: Prime text from the flume root  {#r-216d}
-When GET /api/prime is requested with the optional query parameters project and role, the daemon SHALL answer 200 with an object holding parts, an object with orientation (the merged orientation.md), workspace (the merged workspace.md), project (the merged project.md, "" with no project), workflow (the merged workflow.md) and role (the merged roles/ROLE.md, "" with no role), merged as the layers spec says with placeholders left as written, each "" when its document has nothing under its H1; text, the non-empty parts in that order separated by a blank line; and first_prompt, the text under the H1 of the merged first-prompt.md. A role with no file in any layer (base, packs, workspace or project) SHALL answer 404 with the error no role ROLE. A project or role that is not one plain name (letters, digits, dots, hyphens and underscores, starting with a letter or digit) SHALL answer 400 with an error message, and a merge error in one of these documents SHALL answer 422 with an error message holding every such error's file, line and heading.
+When GET /api/prime is requested with the optional query parameters project and role, the daemon SHALL answer 200 with an object holding parts, an object with orientation (the merged orientation.md), workspace (the merged workspace.md), project (the merged project.md, "" with no project), workflow (the merged workflow.md) and role (the merged roles/ROLE.md, "" with no role), merged as the layers spec says with placeholders left as written, each "" when its document has nothing under its H1; text, the non-empty parts in that order separated by a blank line; and first_prompt, the text under the H1 of the merged first-prompt.md. A role with no file in any layer (base, packs, workspace or project) SHALL answer 404 with the error no role ROLE (flume agent roles lists the roles). A project or role that is not one plain name (letters, digits, dots, hyphens and underscores, starting with a letter or digit) SHALL answer 400 with an error message, and a merge error in one of these documents SHALL answer 422 with an error message holding every such error's file, line and heading.
 
 #### Scenario: Layers in order  {#s-1581}
 *Verification*: **executable**
@@ -226,7 +226,7 @@ When GET /api/prime is requested with the optional query parameters project and 
 *Verification*: **executable**
 - **GIVEN** a flume root with no layered files
 - **WHEN** GET /api/prime is requested with role worker
-- **THEN** the status is 404 and the error is no role worker
+- **THEN** the status is 404 and the error is no role worker (flume agent roles lists the roles)
 
 #### Scenario: A broken layer  {#s-0f6e}
 *Verification*: **executable**

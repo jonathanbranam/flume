@@ -64,6 +64,7 @@ const SCOPED: string[][] = [
   ["workflow", "install", "light"],
   ["agent", "--name", "a"],
   ["agent", "list"],
+  ["agent", "roles"],
 ];
 
 beforeAll(async () => {
@@ -262,7 +263,9 @@ describe("the current project", () => {
       SCOPED.map((a) =>
         a
           .slice(0, ["task", "pack", "workflow"].includes(a[0] as string) ? 2 : 1)
-          .concat(a[1] === "list" && a[0] === "agent" ? ["list"] : [])
+          .concat(
+            a[0] === "agent" && ["list", "roles"].includes(a[1] as string) ? [a[1] as string] : [],
+          )
           .join(" "),
       ),
     );

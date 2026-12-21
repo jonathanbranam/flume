@@ -532,6 +532,47 @@ When the user runs "flume agent show <name>", flume SHALL print the entry, with 
 - **WHEN** the user runs flume agent show alpha --json
 - **THEN** standard output is one JSON object holding "project": "web" and the exit code is 0
 
+### Requirement: roles  {#r-73b1}
+When flume agent roles is run, flume SHALL list each role of the current project (the one the current project requirement of the cli spec names; none being the workspace) once, by name, with the columns NAME and LAYERS: the layers that have a file roles/NAME.md for it, lowest first and separated by a comma and a space, from base, workspace pack P, workspace, project pack P and project. These are the layers flume prime --role reads, so a disabled pack's roles are not listed. It SHALL take --project, --all-projects, --no-header and --json; with --json it SHALL print one array of objects with name and layers (an array of the same strings). With --all-projects it SHALL show, with a first column PROJECT (in --json the field project, empty for the workspace), the workspace's roles, then for each project of flume.yaml the roles that the project's own folder or packs have a file for; --all-projects with --project SHALL exit with code 2. With no role to list it SHALL print the header row alone (--json: an empty array), say on standard error that flume pack install --builtin coordinator adds some, and exit with code 0. It needs no daemon. It SHALL be a subcommand of flume agent: flume has no top-level command for roles.
+
+*Intent*: i-733d, i-c3a7, i-fe74
+
+#### Scenario: Roles of a project  {#s-9192}
+*Verification*: **executable**
+- **GIVEN** a workspace with the roles worker in the workspace and in project proj, wsrole in an enabled workspace pack wp, ghost only in a disabled workspace pack, lead in an enabled pack pp of project proj and otherrole in project other
+- **WHEN** flume agent roles is run in the repository of proj, with --project proj from the workspace folder, and in the workspace folder, each also with --no-header and --json
+- **THEN** in proj and with --project the roles lead (project pack pp), worker (workspace, project) and wsrole (workspace pack wp) are listed under the header NAME LAYERS, in the workspace folder only worker (workspace) and wsrole, --no-header drops the header and --json holds the same names and layers
+
+#### Scenario: Roles of every project  {#s-45c3}
+*Verification*: **executable**
+- **GIVEN** a workspace with the roles worker in the workspace and in project proj, wsrole in an enabled workspace pack wp, ghost only in a disabled workspace pack, lead in an enabled pack pp of project proj and otherrole in project other
+- **WHEN** flume agent roles --all-projects is run in the repository of proj, and again with --project proj
+- **THEN** the first lists the workspace's roles with an empty PROJECT, then those of proj and of other with their project, and the second exits 2
+
+#### Scenario: Every listed role can be used  {#s-3a6b}
+*Verification*: **executable**
+- **GIVEN** a workspace with the roles worker in the workspace and in project proj, wsrole in an enabled workspace pack wp, ghost only in a disabled workspace pack, lead in an enabled pack pp of project proj and otherrole in project other, and a running daemon
+- **WHEN** flume prime --name a --role R is run for every role R that flume agent roles lists for proj, and for ghost
+- **THEN** each listed role exits 0, ghost is not listed and ghost exits 1
+
+#### Scenario: No roles  {#s-9f14}
+*Verification*: **executable**
+- **GIVEN** a workspace with no role in any layer
+- **WHEN** flume agent roles is run, and again with --json
+- **THEN** the first prints the header row, standard error names flume pack install --builtin coordinator, the second prints [] and both exit 0
+
+#### Scenario: No new top-level command  {#s-0c6c}
+*Verification*: **executable**
+- **GIVEN** any folder
+- **WHEN** flume --help and flume agent --help are run
+- **THEN** flume --help lists no command role or roles and flume agent --help lists roles
+
+#### Scenario: A missing role with --layers  {#s-4698}
+*Verification*: **executable**
+- **GIVEN** a workspace with no role nope
+- **WHEN** flume prime --layers --role nope is run
+- **THEN** standard error holds flume: no role nope (flume agent roles lists the roles), standard output is empty and the exit code is 1
+
 ### Requirement: Last seen  {#r-e1c0}
 
 When the daemon receives a request carrying the header X-Flume-Agent with the name of an existing agent entry, the daemon SHALL set that entry's last_seen to the current time as an ISO 8601 UTC string, keeping the entry's other fields. The daemon SHALL NOT create an entry, and SHALL change nothing for a request without the header or naming an unknown agent. Every flume command that calls the daemon SHALL send that header with the actor of the command (AGENT_NAME when set; else agent-<first 8 characters of CLAUDE_CODE_SESSION_ID>, or agent-unknown, when CLAUDECODE is set; else human). flume agent show and flume agent list SHALL show last_seen.

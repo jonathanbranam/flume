@@ -672,7 +672,7 @@ When flume task show is run with an ID, flume SHALL print the task's task.yaml e
 - **THEN** the output is task.yaml as stored, a blank line and the line parts: body, and nothing more
 
 ### Requirement: Lists print a header row and aligned columns  {#r-cafd}
-Flume SHALL print every list of records as text as a header row naming each column in capitals, then one line per record, with each column starting at the same position on every line (padded with spaces and separated by at least two), no spaces at the end of a line, and a line break or tab inside a value shown as a space; with --no-header it SHALL print the same lines without the header row; an empty list SHALL print the header row alone, and nothing with --no-header, and exit with code 0; --no-header SHALL change nothing in what --json prints. The lists are task list, task history, agent list, project list, pack list, pack install with no path, guide with no name, workflow, workflow install --list and roadmap show.
+Flume SHALL print every list of records as text as a header row naming each column in capitals, then one line per record, with each column starting at the same position on every line (padded with spaces and separated by at least two), no spaces at the end of a line, and a line break or tab inside a value shown as a space; with --no-header it SHALL print the same lines without the header row; an empty list SHALL print the header row alone, and nothing with --no-header, and exit with code 0; --no-header SHALL change nothing in what --json prints. The lists are task list, task history, agent list, agent roles, project list, pack list, pack install with no path, guide with no name, workflow, workflow install --list and roadmap show.
 
 #### Scenario: Aligned columns  {#s-cde3}
 *Verification*: **executable**
@@ -804,7 +804,7 @@ When flume task list is run in the folder of a project named in flume.yaml (the 
 - **THEN** the output names --project and --all-projects and says that in a project's folder only that project's tasks are listed
 
 ### Requirement: Every command with a project scope has the same current project  {#r-d6e3}
-The current project of a command is, in this order: the one that --project names (or none, with --workspace); else the project of the current folder, which is a project named in flume.yaml whose repository of that name in the workspace folder, a folder inside it, or a git worktree of that repository the command is run in; else, for a flume agent, the project saved on its registry entry (the agent that AGENT_NAME names, or for flume prime and guide the one --name names, and for flume agent the agent being launched); else none, which is the workspace. The name of the tmux pane SHALL NOT choose a project. flume SHALL use the current project in: prime (also with --layers and --first-prompt), guide (the list, a guide's text and --layers), task new, task list, task template (also with --layers), pack list, install, update, remove, enable and disable, workflow, workflow install, agent (the launch) and agent list. Where the current project is none, task list and agent list SHALL show every record, task new SHALL create a task with no project, and the others SHALL use the workspace's files only. Commands that name a task, an agent or a project themselves, and check, doctor, roadmap, project, init, clone, serve, status and statusline, have no project scope.
+The current project of a command is, in this order: the one that --project names (or none, with --workspace); else the project of the current folder, which is a project named in flume.yaml whose repository of that name in the workspace folder, a folder inside it, or a git worktree of that repository the command is run in; else, for a flume agent, the project saved on its registry entry (the agent that AGENT_NAME names, or for flume prime and guide the one --name names, and for flume agent the agent being launched); else none, which is the workspace. The name of the tmux pane SHALL NOT choose a project. flume SHALL use the current project in: prime (also with --layers and --first-prompt), guide (the list, a guide's text and --layers), task new, task list, task template (also with --layers), pack list, install, update, remove, enable and disable, workflow, workflow install, agent (the launch), agent list and agent roles. Where the current project is none, task list and agent list SHALL show every record, task new SHALL create a task with no project, and the others SHALL use the workspace's files only. Commands that name a task, an agent or a project themselves, and check, doctor, roadmap, project, init, clone, serve, status and statusline, have no project scope.
 
 #### Scenario: The project's files from its folder  {#s-c494}
 *Verification*: **executable**
@@ -873,7 +873,7 @@ The commands that change things, which are task new, pack install, update, remov
 - **THEN** it exits with code 2 and changes nothing
 
 ### Requirement: --all-projects shows every project  {#r-3407}
-task list, guide (the list), pack list and agent list SHALL take --all-projects. task list and agent list SHALL then show every record; pack list SHALL show the workspace's packs and those of every project in flume.yaml; the guide list SHALL show, with the columns PROJECT, NAME and DESCRIPTION (and in --json the field project, empty for the workspace), the workspace's guides, then for each project of flume.yaml the guides that the project's own folder or packs have a file for. --all-projects with --project SHALL exit with code 2, and so SHALL --all-projects with a guide name.
+task list, guide (the list), pack list, agent list and agent roles SHALL take --all-projects (the agent spec says what agent roles shows). task list and agent list SHALL then show every record; pack list SHALL show the workspace's packs and those of every project in flume.yaml; the guide list SHALL show, with the columns PROJECT, NAME and DESCRIPTION (and in --json the field project, empty for the workspace), the workspace's guides, then for each project of flume.yaml the guides that the project's own folder or packs have a file for. --all-projects with --project SHALL exit with code 2, and so SHALL --all-projects with a guide name.
 
 #### Scenario: Every project's records  {#s-722b}
 *Verification*: **executable**
@@ -1216,13 +1216,13 @@ When the user runs "flume statusline --help", flume SHALL describe the command a
 - **THEN** the output holds "flume statusline" and "statusLine" and the exit code is 0
 
 ### Requirement: A name asked for that does not exist  {#r-5f3a}
-When flume guide NAME is run and no layer (base, packs, workspace or project) has a file of that name, flume SHALL print flume: no guide named 'NAME' (flume guide list shows the guides) to standard error, print nothing to standard output and exit with code 1. When flume prime --role ROLE is run and no layer has a role file of that name, flume SHALL print flume: no role ROLE to standard error, print nothing to standard output and exit with code 1.
+When flume guide NAME is run and no layer (base, packs, workspace or project) has a file of that name, flume SHALL print flume: no guide named 'NAME' (flume guide list shows the guides) to standard error, print nothing to standard output and exit with code 1. When flume prime --role ROLE is run and no layer has a role file of that name, flume SHALL print flume: no role ROLE (flume agent roles lists the roles) to standard error, print nothing to standard output and exit with code 1.
 
 #### Scenario: A missing guide and a missing role  {#s-e0b2}
 *Verification*: **executable**
 - **GIVEN** a running daemon and no guide nope and no role nope in any layer
 - **WHEN** flume guide nope and flume prime --name a --role nope are run
-- **THEN** standard error holds flume: no guide named 'nope' (flume guide list shows the guides) and flume: no role nope, standard output is empty and both exit with code 1
+- **THEN** standard error holds flume: no guide named 'nope' (flume guide list shows the guides) and flume: no role nope (flume agent roles lists the roles), standard output is empty and both exit with code 1
 
 ### Requirement: A daemon from another flume is warned about  {#r-ae9b}
 

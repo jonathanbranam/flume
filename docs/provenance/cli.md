@@ -15,3 +15,11 @@ Where each intent item in [cli](../intent/cli.md) came from. For reference only.
 
 - 2026-12-08 (fl-r868, to the aide): "also - bug report - I ran `flume guide` from within a project folder from my CLI and it seems like it only shows workspace guides. How can I list the project guides? This behavior seems to be endemic in flume and totally not expected. Whenver I'm inside a regustered fkyne project folder from the CLI and I run any flume command, flume should recognize that I'm inside of that project and apply those project overlays. Didn't we just fix this for flume tasks? This should apply to ALL flume commands. Also, the fix for tasks should apply to everything in flume. I should be able to specify the --project to scope the command to that project specifically from anywhere. If --all-projects makes sense for a command, then it should also be supported"
 - 2026-12-08 (fl-r868, via aide, on the wording of this item): "yes, I approve that"
+
+## i-733d Few top-level commands
+
+From fl-qnvy.
+
+- The human, 2026-12-21 (to the aide): "we need to avoid too many top-level commands in the CLI; this is related to an agent, so it should go into agents."
+- Earlier, on fl-fbg6: "i'm not sure, but i don't like a huge amount of top-level commands"
+- Rejected: `flume role list`, a new top-level command, which the aide had proposed.

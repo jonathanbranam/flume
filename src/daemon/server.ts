@@ -522,7 +522,7 @@ export function startDaemon(opts: {
         SEGMENT_RE.test(role) &&
         bad(() => documentFiles(root, project, `roles/${role}.md`)).length === 0
       )
-        throw new HttpError(404, `no role ${role}`);
+        throw new HttpError(404, `no role ${role} (flume agent roles lists the roles)`);
       const { first_prompt, ...parts } = bad(() => primeDocuments(root, project, role));
       return [
         200,

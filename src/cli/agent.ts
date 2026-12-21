@@ -19,6 +19,7 @@ import { documentText, type PrimeDocuments, primeDocuments } from "../core/docum
 import { ownGuideNames, RESERVED_GUIDE } from "../core/guides.ts";
 import { AGENT_NAME_RE } from "../core/handover.ts";
 import { xmlBlock, xmlOpen, xmlText } from "../core/prime.ts";
+import { listRoles, ownRoleNames, type RoleRow } from "../core/roles.ts";
 import { paneName, shq, tmux } from "../core/tmux.ts";
 import { daemonMismatch } from "../daemon/client.ts";
 import {
@@ -34,7 +35,7 @@ import { stageCommand } from "./agent-stage.ts";
 import { handoverCommand } from "./handover.ts";
 import { act, outcome, ScopeError, Usage } from "./program.ts";
 import { currentProject, defaultHelp, notBoth, registeredProjects } from "./project-scope.ts";
-import { taskRootOf } from "./root.ts";
+import { findRoot, taskRootOf } from "./root.ts";
 import { sessionCommands } from "./session.ts";
 import { type Doc, showLayers } from "./show-layers.ts";
 import { NO_HEADER, printTable } from "./table.ts";
@@ -379,6 +380,53 @@ function list(o: {
   return 0;
 }
 
+/**
+ * `flume agent roles`: the roles of a project (or the workspace), read from the files. With
+ * --all-projects, the workspace's and then those each project's own layers have a file for.
+ */
+function roles(o: {
+  project?: string;
+  allProjects?: boolean;
+  json?: boolean;
+  header: boolean;
+}): number {
+  notBoth(o);
+  const project = o.allProjects ? "" : currentProject(process.cwd(), { project: o.project });
+  let rows: (RoleRow & { project?: string })[];
+  try {
+    const root = findRoot(process.cwd());
+    rows = listRoles(root, project);
+    if (o.allProjects) {
+      rows = rows.map((r) => ({ project: "", ...r }));
+      for (const p of registeredProjects(process.cwd()) ?? []) {
+        const own = ownRoleNames(root, p.name);
+        for (const r of listRoles(root, p.name))
+          if (own.has(r.name)) rows.push({ project: p.name, ...r });
+      }
+    }
+  } catch (e) {
+    process.stderr.write(`flume: ${(e as Error).message}\n`);
+    return 1;
+  }
+  if (o.json) process.stdout.write(`${JSON.stringify(rows)}\n`);
+  else {
+    const line = (r: RoleRow) => [r.name, r.layers.join(", ")];
+    if (o.allProjects)
+      printTable(
+        ["PROJECT", "NAME", "LAYERS"],
+        rows.map((r) => [r.project ?? "", ...line(r)]),
+        o.header,
+      );
+    else printTable(["NAME", "LAYERS"], rows.map(line), o.header);
+    // On standard error, so standard output holds only rows.
+    if (rows.length === 0)
+      process.stderr.write(
+        "flume: there are no roles (flume pack install --builtin coordinator adds some)\n",
+      );
+  }
+  return 0;
+}
+
 /** `flume agent show <name> [--json]`: the entry as YAML, or as a JSON object with --json. */
 function show(name: string, json: boolean): number {
   const e = readEntry(name);
@@ -652,7 +700,7 @@ export async function agent(args: string[]): Promise<number> {
 export function agentCommand(): CommandUnknownOpts {
   const group = new Command("agent")
     .description(
-      "launch Claude as a named agent; list, show, stage, remove, prune, start, stop, restart, done, handover",
+      "launch Claude as a named agent; list, roles, show, stage, remove, prune, start, stop, restart, done, handover",
     )
     .usage(
       "[--name <name>] [--project <p> | --workspace] [--role <r>] [--model <m>] [--force] [<prompt>] [-- <claude-arg>...]",
@@ -682,6 +730,18 @@ export function agentCommand(): CommandUnknownOpts {
     .option("--json", "print JSON")
     .action(function (o) {
       return act(this, () => list(o));
+    });
+  group
+    .command("roles")
+    .helpOption("-h, --help")
+    .description("list the roles an agent can be given, with the layers each comes from")
+    .option("--project <p>", "this project's roles, from any folder")
+    .option("--all-projects", "the workspace's roles and every project's own")
+    .addHelpText("after", defaultHelp())
+    .option(...NO_HEADER)
+    .option("--json", "print JSON")
+    .action(function (o) {
+      return act(this, () => roles(o));
     });
   group
     .command("show")

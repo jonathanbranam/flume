@@ -112,7 +112,7 @@ describe("a pack's files are found by every command", () => {
     expect(g.stdout).toBe("");
     const r = flume("prime", "--name", "a", "--role", "nope");
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain("flume: no role nope");
+    expect(r.stderr).toContain("flume: no role nope (flume agent roles lists the roles)");
     expect(r.stdout).toBe("");
   });
 });

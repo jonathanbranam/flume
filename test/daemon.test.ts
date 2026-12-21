@@ -429,7 +429,7 @@ describe("daemon api", () => {
   it("s-6a1d a role with no file answers 404", async () => {
     const r = await call("GET", "/api/prime?role=worker");
     expect(r.status).toBe(404);
-    expect(r.body.error).toBe("no role worker");
+    expect(r.body.error).toBe("no role worker (flume agent roles lists the roles)");
   });
 
   it("s-0f6e a broken layer answers 422", async () => {

@@ -109,7 +109,11 @@ export function showLayers(docs: Doc[], o: LayerOptions): number {
       if (r.errors.length > 0) throw new BrokenLayers(r.errors);
       if (d.optional && (!r.doc || bareTitle(r.doc))) continue;
       if (!r.doc) {
-        process.stderr.write(`flume: no layer has ${doc}\n`);
+        const why =
+          d.target === "role"
+            ? `no role ${d.arg} (flume agent roles lists the roles)`
+            : `no layer has ${doc}`;
+        process.stderr.write(`flume: ${why}\n`);
         return 1;
       }
       json[d.key] = r.doc;

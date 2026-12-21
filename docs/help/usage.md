@@ -50,8 +50,8 @@ A role is a document that says how an agent works: `roles/<role>.md` in the work
 project's folder of the flume root (`flume help workspace`). Flume ships two, in the built-in pack `coordinator`
 (`flume pack install --builtin coordinator`): `coordinator` (plans an epic, starts and reviews
 workers) and `worker` (claims a task and works it). Your own `roles/<role>.md` overlays a pack's.
-Launch with `flume agent --name N --role R`; `flume prime --role R` prints the text. No command
-lists the roles; look in the `roles/` folders.
+`flume agent roles` lists a project's roles and the layers each comes from (`--all-projects`,
+`--json`). Launch with `flume agent --name N --role R`; `flume prime --role R` prints the text.
 
 ## Agents
 
@@ -59,6 +59,7 @@ lists the roles; look in the `roles/` folders.
 flume agent --name scout [--project P | --workspace] [--role R] ["a prompt"]   # launch Claude as scout
 flume agent list                  # agents, with live and last seen (--json too)
 flume agent show scout            # one agent's entry
+flume agent roles                 # the roles --role takes
 flume agent stage --name scout --project web "first task"   # pre-register an agent and its first prompt; launch with: flume agent --name scout
 flume agent remove scout [--force]   # delete an entry and its note; not if live or holding an open task
 flume agent prune [--older-than 7d] [--dry-run] [--json]   # remove every idle entry (needs the daemon)
