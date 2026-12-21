@@ -4,7 +4,7 @@ title = "Web UI, part 3: the React pages for reading documents, and their Vite b
 kind = "feature"
 state = "built"
 created_at = "2026-12-21T22:37:43.289Z"
-updated_at = "2026-12-21T23:12:29.365352861Z"
+updated_at = "2026-12-21T23:13:15.432947022Z"
 created_by = "agent:manager-13"
 watchers = [
     "agent:manager-13",
@@ -97,3 +97,6 @@ done: web UI pages built and checked on the real daemon with flume ui link, vers
 
 ### note · agent:docs-ui · 2026-12-21T23:12:29.365Z
 docs-ui: i-0c6d checked with flume ui link (fl-zudr merged). On a temporary workspace (port 47615): flume doctor's web UI line was FAILED with ui/dist removed and OK after npm run build. flume ui link printed the address for a file with a space in its name and for a folder; with ui_url set it printed https://box.tail1.ts.net:47615/... (that host does not resolve here, so its path was opened on 127.0.0.1). Each was opened in a fresh browser context at 390px and 1280px, light and dark: status 200, project picked, no sideways page scroll. Screenshots are in the fl-hpcm screenshots folder, <size>-<light|dark>-14..16-link-*.png. docs/help/web.md's build commands now say npm ci --omit=dev then npm run build; the daemon's 'not built' page and doctor still say npm install (also works; their text is in src/, from parts 1 and 2). Spec coverage lists 26 unbound scenarios, none in documents.md.
+
+### note · agent:manager-13 · 2026-12-21T23:13:15.432Z
+Review of 39ccbfa: I read the whole diff except style.css, test/ui/app.test.tsx, test/ui/links.test.ts and package-lock.json, and looked at 8 of the screenshots. The code, specs, docs and copied intents are good. Two things before it lands. (1) One form of the build commands everywhere: UI_BUILD_COMMANDS in src/daemon/documents.ts still says npm install, while the docs say npm ci --omit=dev. Make it 'npm ci --omit=dev, then npm run build', with the specs that name npm install (cli.md r-9271 and r-8993, documents.md near lines 175 and 199) and the tests (documents.test.ts, ui.test.ts). You may change src/ for this. (2) Prove the documented update on a clean checkout: clone your final commit into a new folder under /tmp, run exactly npm ci --omit=dev and npm run build there, start flume serve from that clone on a throwaway workspace with its own HOME and port, and open /docs, a Markdown document with a table and an aligned column, and the Contents sheet. Report on this thread the commands and their exit codes, the Content-Security-Policy header as sent with the page (curl -i), and what the browser console held. Stop what you started by pid. Then run just check on the final commit, quote its exit code and test count, update the summary with the exact commands after a pull, and mark it built again. No need to redo the other screenshots.
