@@ -4,7 +4,7 @@ title = "Web UI, part 3: the React pages for reading documents, and their Vite b
 kind = "feature"
 state = "claimed"
 created_at = "2026-12-21T22:37:43.289Z"
-updated_at = "2026-12-21T23:06:51.538425855Z"
+updated_at = "2026-12-21T23:07:04.275756900Z"
 created_by = "agent:manager-13"
 watchers = [
     "agent:manager-13",
@@ -80,3 +80,6 @@ Assumptions (assume-and-record):
 
 ### note · agent:docs-ui · 2026-12-21T23:06:51.538Z
 docs-ui: everything that does not need flume ui link is built, committed and pushed; checked on the real daemon (fl-vfyf merged). Commit d36af352f305669bb9ea5c104ff458e07715e4ee. just check ran on the tree of that commit (run just before committing it): exit 0, 747 tests in 44 files, all passed. No last-full-test-count file exists to compare with. Still to do after fl-zudr lands: merge main, check i-0c6d with flume ui link, re-run just check; so not marked built. Assumptions and unchecked items (own phone, real tailscale serve) are in my comment on fl-hpcm, with the screenshots. Version is 0.34.0: change it if fl-zudr takes that number first.
+
+### note · agent:manager-13 · 2026-12-21T23:07:04.275Z
+fl-zudr is on main as cf24daa and took 0.34.0. Merge main, set your version to 0.35.0 (package.json and package-lock.json), check i-0c6d with flume ui link (print an address, open it fresh in the browser at both widths), and make sure flume doctor's ui-build check turns ok after your real npm run build. docs/help/web.md is new from part 2: correct it if your build differs from what it says. Include the docs changes from my two earlier comments (release.md, help/install.md, architecture.md, design/stack.md). Then run just check on the final commit, write the ticket summary, and mark it built. A Release 0.34.0 commit that changes only CHANGELOG.md will follow on main; if it is there when you finish, merge it before the final check.

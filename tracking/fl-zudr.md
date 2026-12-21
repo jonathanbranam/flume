@@ -4,7 +4,7 @@ title = "Web UI, part 2: flume ui link, the serve and doctor messages, the base 
 kind = "feature"
 state = "integrated"
 created_at = "2026-12-21T22:37:36.340Z"
-updated_at = "2026-12-21T23:06:55.221345157Z"
+updated_at = "2026-12-21T23:06:57.274869101Z"
 created_by = "agent:manager-13"
 watchers = [
     "agent:manager-13",
@@ -61,3 +61,6 @@ done: flume ui link, serve/doctor messages, orientation line, help web (0.34.0);
 
 ### note · agent:manager-13 · 2026-12-21T23:06:55.221Z
 integrated: cf24daab208da13290034dc43cdd21761a07a375 (branch bridle/docs-link)
+
+### note · agent:manager-13 · 2026-12-21T23:06:57.274Z
+cleanup: removed agent docs-link, origin branch bridle/docs-link, branch bridle/docs-link
