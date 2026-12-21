@@ -23,7 +23,18 @@ Draft by the advisor, 2026-12-21, for the human's word. The two points marked **
 
 ### What the human sees
 
-- **Home page** `/docs`: the flume root first, then each project the root lists that is on disk, each a link.
+- **Project picker** in the top bar: the flume root, each project, and "All projects". Normally one project;
+  the choice is remembered on the device. It sets where the Docs pages start and what the search looks through.
+- **Find a document**, always at the top of the Docs pages, as bridle-ui's picker (ui-4a7d, research m2pz): type
+  a few letters of a file's name, in order with gaps allowed; up to 7 results on a phone, each the file name in bold
+  with its folder muted under it (and its project when on "All"); tapping a result opens it, with no Open button;
+  a ticket ID (`yatv` or `fl-yatv`) and Enter opens that ticket. Rows big enough for a finger, a 16px field, arrow
+  keys and Enter on a keyboard. When nothing matches in one project, it offers to search all projects. Names and
+  paths only, not the text inside documents.
+- **Recent**: a small dropdown off the search field lists the last few documents opened on this device. It never
+  fills the page.
+- **All projects** `/docs`: the flume root first, then each project the root lists that is on disk, each a link.
+  With one project picked, `/docs` opens that project's top folder.
 - **A folder** `/docs/<repo>/<folder>/`: its sub-folders, then its Markdown files, by name. Each line shows the
   file's name and when it last changed on disk. A path line at the top links back up each level.
 - **A document** `/docs/<repo>/<path>.md`: the file rendered, under a path line like the folder's. `<repo>` is
@@ -122,8 +133,8 @@ Draft by the advisor, 2026-12-21, for the human's word. The two points marked **
 
 ### Not in this ticket
 
-The board, task and roadmap pages (design/specs/ui.md), agent management in the UI, comments and review, login
-(fl-7933), search.
+The board, task and roadmap pages (design/specs/ui.md; the mockup shows them as greyed tabs), agent management in
+the UI, comments and review, login (fl-7933), searching the text inside documents.
 
 ---
 
@@ -223,3 +234,7 @@ The aide's assumptions before design, now settled in the Design: "the flume repo
 Advisor, 2026-12-21: drafted the Design, Intent, Provenance and Acceptance tests, recommending server-rendered HTML with no build step over React and Vite.
 
 The human, 2026-12-21 (to the advisor, verbatim): "nah, there's no reason for that. just add a build step" and "flume ui is going to be a full-featured solution eventually, no reason to short-change it now". The Design now has React and Vite. Still open for the human: `--port` versus a `daemon_port` setting, and their word on the intent.
+
+The human, 2026-12-21 (to the advisor, verbatim): "so, can we mock up what the UI would look like please and the interactions". And: "I'm not sure if bridle implemented the improved file search/picker but it was a sore point for a long time; also there should be a project dropdown picker. it can be set to \"all\" but normally would be a single project."
+
+Advisor, 2026-12-21: bridle-ui did build it: prototype A, the omnibox (ui-4a7d, resolved 2026-11-21; research docs/research/m2pz-long-list-picking.md in bridle-ui). The Design now has the project picker and that search. A clickable mockup was sent to the human (not committed; it is a scratch file).
