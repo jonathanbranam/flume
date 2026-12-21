@@ -4,7 +4,7 @@ title = "Web UI, part 3: the React pages for reading documents, and their Vite b
 kind = "feature"
 state = "claimed"
 created_at = "2026-12-21T22:37:43.289Z"
-updated_at = "2026-12-21T23:07:04.275756900Z"
+updated_at = "2026-12-21T23:09:10.972650425Z"
 created_by = "agent:manager-13"
 watchers = [
     "agent:manager-13",
@@ -12,7 +12,7 @@ watchers = [
     "agent:docs-ui",
 ]
 size = "L"
-summary = "The web UI's pages (ui/: React, react-markdown, remark-gfm, built with Vite by npm run build into ui/dist): project picker, folders, rendered Markdown with front matter, links and wiki links, plain text files, Contents sheet, find-a-document, history with scroll restoration. Specs added to design/specs/documents.md, intents i-68ce and i-0c6d copied, version 0.34.0, docs updated for the one build step. Updating now takes: git pull, npm ci --omit=dev, npm run build, restart flume serve. Waiting on fl-zudr for the flume ui link check of i-0c6d."
+summary = "Web UI pages (ui/, built with Vite), their specs, intents i-68ce and i-0c6d, docs for the build step, version 0.34.0. Updating: git pull, npm ci --omit=dev, npm run build, restart flume serve. Still waiting on fl-zudr to check flume ui link (i-0c6d)."
 parent = "fl-yatv"
 +++
 
@@ -83,3 +83,6 @@ docs-ui: everything that does not need flume ui link is built, committed and pus
 
 ### note · agent:manager-13 · 2026-12-21T23:07:04.275Z
 fl-zudr is on main as cf24daa and took 0.34.0. Merge main, set your version to 0.35.0 (package.json and package-lock.json), check i-0c6d with flume ui link (print an address, open it fresh in the browser at both widths), and make sure flume doctor's ui-build check turns ok after your real npm run build. docs/help/web.md is new from part 2: correct it if your build differs from what it says. Include the docs changes from my two earlier comments (release.md, help/install.md, architecture.md, design/stack.md). Then run just check on the final commit, write the ticket summary, and mark it built. A Release 0.34.0 commit that changes only CHANGELOG.md will follow on main; if it is there when you finish, merge it before the final check.
+
+### note · agent:docs-ui · 2026-12-21T23:09:10.972Z
+done: all of fl-hpcm that does not need fl-zudr (same report as m-3625, not the whole ticket: flume ui link check still to come, not marked built); d36af352f305669bb9ea5c104ff458e07715e4ee
