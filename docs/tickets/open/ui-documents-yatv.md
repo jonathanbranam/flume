@@ -188,7 +188,7 @@ reaching flume from a host name with no setting.
 - A document with a table, a block quote, a nested numbered list, a fenced code block, a task list and front
   matter shows each in its form: a table with a header row, not pipes; the front matter as a key/value table.
 - A relative link and a `[[wiki link]]` to another document of the same repo open that document's page.
-- A document with a `<script>` in its text shows it as text; the page runs no script.
+- A document with a `<script>` in its text shows it as text, and the script does not run.
 - A path outside the repo, a file git ignores and a file that is not Markdown answer 404.
 - Written check: the human opens a long document with a wide table on their phone and reads it without the page
   scrolling sideways.
