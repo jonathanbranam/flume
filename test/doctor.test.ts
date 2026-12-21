@@ -119,7 +119,7 @@ describe("flume doctor (fl-hjfb)", () => {
     expect(c.daemon?.status).toBe("failed");
     expect(c.daemon?.loses).not.toBe("");
     expect(c.files?.status).toBe("ok");
-    expect(Object.keys(c)).toHaveLength(8);
+    expect(Object.keys(c)).toHaveLength(9);
     expect(r.stdout).not.toContain(top);
     expect(
       readdirSync(join(plain, "raft-flume")).filter((n) => n.startsWith(".flume-doctor")),
@@ -209,7 +209,7 @@ describe("flume doctor (fl-hjfb)", () => {
       expect(f).toMatch(/^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\dZ-shell\.yaml$/);
       const y = parse(readFileSync(join(tasks, "environment", f), "utf8"));
       expect(y.kind).toBe("shell");
-      expect(y.checks).toHaveLength(8);
+      expect(y.checks).toHaveLength(9);
       expect(git(tasks, "log", "--format=%s", "-1", "--", `environment/${f}`)).toBe(
         "environment: shell result",
       );

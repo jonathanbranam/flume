@@ -20,9 +20,12 @@ import {
   NO_WORKSPACE,
   outsideWorkspace,
   request,
+  UI_BUILD_COMMANDS,
+  uiBuild,
 } from "../daemon/index.ts";
 import { act } from "./program.ts";
 import { findRoot, taskRootOf } from "./root.ts";
+import { uiNotes } from "./ui.ts";
 
 const out = (s: string) => process.stdout.write(s);
 
@@ -86,14 +89,19 @@ export async function doctor(cwd: string, o: { json: boolean; last: boolean }): 
     timeoutMs: limit(),
     daemon: async () =>
       outsideWorkspace(cwd) ? "no-workspace" : (await liveDaemon(cwd)) ? "up" : "down",
+    ui: () => ({ build: uiBuild(), commands: UI_BUILD_COMMANDS }),
   };
   if (!ws && !process.env.FLUME_URL)
     process.stderr.write(`flume: ${NO_WORKSPACE}; running the checks anyway\n`);
   const result = makeResult(ctx, version(), await runChecks(ctx));
   const s = await save(cwd, result, root);
-  if (o.json) out(`${JSON.stringify({ ...result, saved: s.saved, file: s.file ?? null })}\n`);
+  // The UI's address belongs to this computer (i-48be): printed, never part of the saved result.
+  const ui = uiNotes(ws);
+  if (o.json) out(`${JSON.stringify({ ...result, saved: s.saved, file: s.file ?? null, ui })}\n`);
   else {
     out(formatResult(result));
+    if (ui.address) out(`web UI: open on the phone: ${ui.address}\n`);
+    for (const problem of ui.problems) out(`web UI: ${problem}\n`);
     out(s.file ? `saved (${s.saved}): ${s.file}\n` : `not saved: ${s.why}\n`);
   }
   return 0;
@@ -102,7 +110,7 @@ export async function doctor(cwd: string, o: { json: boolean; last: boolean }): 
 export function doctorCommand(): Command {
   return new Command("doctor")
     .description(
-      "test which capabilities work in this environment or sandbox (node, git, the daemon, files, tmux, the agent's name, session and transcript) and save the result in the tasks repo; run it once in your shell and once as an agent. Not project-scoped",
+      "test which capabilities work in this environment or sandbox (node, git, the daemon, files, tmux, the agent's name, session and transcript, the web UI's build) and save the result in the tasks repo; run it once in your shell and once as an agent. Not project-scoped",
     )
     .option("--json", "print JSON")
     .option(

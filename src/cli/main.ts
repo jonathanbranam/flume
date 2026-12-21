@@ -16,6 +16,7 @@ import { roadmapCommand } from "./roadmap.ts";
 import { taskRootOf } from "./root.ts";
 import { statuslineCommand } from "./statusline.ts";
 import { taskCommand } from "./task.ts";
+import { uiCommand } from "./ui.ts";
 import { workflowCommand } from "./workflow.ts";
 
 /** The same settings on every command: usage after an error, errors thrown not exited. */
@@ -75,6 +76,7 @@ async function run(args: string[]): Promise<number> {
     .addCommand(workflowCommand())
     .addCommand(packCommand())
     .addCommand(roadmapCommand())
+    .addCommand(uiCommand())
     .addCommand(checkCommand())
     .addCommand(doctorCommand())
     .addCommand(agentCommand())

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Added: flume ui link prints a file's or folder's web UI address for you; flume serve and doctor say how to reach the UI; see flume help web (fl-zudr)
+
 ## 0.33.0 - 2026-12-21
 
 - Added: flume serve serves the workspace's documents read-only; ui_url and daemon_port in .flume/config.yaml open them to your own network (fl-vfyf)

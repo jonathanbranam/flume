@@ -205,6 +205,7 @@ describe("flume help guides", () => {
       "tasks",
       "layers",
       "packs",
+      "web",
       "bug",
       "changelog",
     ]);

@@ -49,6 +49,8 @@ export interface Context {
   daemon: () => Promise<"up" | "down" | "no-workspace">;
   env: NodeJS.ProcessEnv;
   timeoutMs: number;
+  /** The state of the built web UI and the commands that build it. */
+  ui: () => { build: "ready" | "missing" | "stale"; commands: string };
 }
 
 type Out = Pick<CheckResult, "status" | "reason" | "config">;
@@ -195,6 +197,13 @@ function statusline(c: Context): Out {
   );
 }
 
+function uiBuilt(c: Context): Out {
+  const { build, commands } = c.ui();
+  if (build === "ready") return ok("the web UI is built");
+  const why = build === "missing" ? "is not built" : "is older than its source";
+  return failed(`the web UI ${why}: in the flume folder, run ${commands}`);
+}
+
 const CHECKS: Check[] = [
   { id: "node-git", name: "node and git", loses: "everything: flume cannot run", run: nodeAndGit },
   {
@@ -240,6 +249,7 @@ const CHECKS: Check[] = [
     loses: "context from the status line",
     run: (c) => agentOnly(c) ?? statusline(c),
   },
+  { id: "ui-build", name: "the web UI is built", loses: "the web UI's pages", run: uiBuilt },
 ];
 
 /** Run one check with its time limit; whatever it does, a result comes back. */

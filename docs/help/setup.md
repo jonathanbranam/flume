@@ -70,7 +70,7 @@ flume project clone [names...]        # clone the named projects (default all)
 ## The daemon
 
 Task commands, `guide`, and `roadmap show` go through a local daemon. It listens on localhost only,
-commits each change in the tasks repo and pushes that repo. Only the human runs `flume serve`, in
+commits each change in the tasks repo and pushes that repo. It serves the web UI too (`flume help web`). Only the human runs `flume serve`, in
 the workspace folder, in its own pane; agents never do, and flume never starts it for you.
 
 ```sh
@@ -116,7 +116,7 @@ daemon also types them into its pane when idle.
 ## What works here (doctor)
 
 `flume doctor` tries each capability flume relies on (node and git, the daemon, files, tmux, the agent's
-name, session ID and transcript) and prints ok, failed, timed out or unknown for each, with what flume
+name, session ID and transcript, the web UI's build) and prints ok, failed, timed out or unknown for each, with what flume
 loses. Run it once in your shell and once as an agent: the answers differ in a sandbox. Each run is saved
 in the tasks repo (`environment/`); `flume doctor --last` prints the latest of each. It only suggests config.
 

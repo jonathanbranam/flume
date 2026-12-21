@@ -21,6 +21,7 @@ import {
 import { migrate } from "../migrations/run.ts";
 import { act, Usage } from "./program.ts";
 import { taskRootOf } from "./root.ts";
+import { uiNotes } from "./ui.ts";
 
 const err = (s: string) => process.stderr.write(`${s}\n`);
 
@@ -91,11 +92,15 @@ export async function serve(cwd: string, asked: number | undefined): Promise<num
     return 1;
   }
   writeRecord(ws, { url: daemon.url, pid: process.pid, root: taskRoot });
-  // Version line, then address line (the one starting http://).
-  process.stdout.write(`${version()}\n${daemon.url}\n`);
+  // Before anything is printed: who reads the address may stop the daemon at once.
   const onSignal = () => stopped();
   process.once("SIGINT", onSignal);
   process.once("SIGTERM", onSignal);
+  // Version line, then address line (the one starting http://).
+  process.stdout.write(`${version()}\n${daemon.url}\n`);
+  const notes = uiNotes(ws);
+  for (const problem of notes.problems) err(`flume: ${problem}`);
+  if (notes.address) err(`flume: the web UI's address to open on the phone: ${notes.address}`);
   await done;
   removeRecord(ws, process.pid);
   await daemon.close();

@@ -25,18 +25,18 @@ When --help (or -h) is given to flume, to any command or to any subcommand, flum
 - **THEN** each prints a usage line to standard output, nothing to standard error, exits with code 0, and flume help prints the same text as --help for the same command
 
 ### Requirement: Help prints guides  {#r-99ef}
-When flume help is run with no argument, flume SHALL print the list of help topics (install, setup, workspace, usage, tasks, layers, packs, bug and changelog), one line each with a one-line summary, and say how to print one, and exit with code 0; when flume help TOPIC is run, flume SHALL print that topic's guide to standard output and exit with code 0; when the argument is neither a topic nor a command, flume SHALL print the topic list to standard error and exit with code 1; and no topic name SHALL be the name of a command. The top-level help SHALL list the help command and say, before the command list, what flume is and that flume help setup is the place to start.
+When flume help is run with no argument, flume SHALL print the list of help topics (install, setup, workspace, usage, tasks, layers, packs, web, bug and changelog), one line each with a one-line summary, and say how to print one, and exit with code 0; when flume help TOPIC is run, flume SHALL print that topic's guide to standard output and exit with code 0; when the argument is neither a topic nor a command, flume SHALL print the topic list to standard error and exit with code 1; and no topic name SHALL be the name of a command. The top-level help SHALL list the help command and say, before the command list, what flume is and that flume help setup is the place to start.
 
 #### Scenario: The topic list  {#s-b8ca}
 *Verification*: **executable**
 - **GIVEN** any folder
 - **WHEN** flume help is run
-- **THEN** standard output names install, setup, workspace, usage, tasks, layers, packs, bug and changelog, each with a summary, and the exit code is 0
+- **THEN** standard output names install, setup, workspace, usage, tasks, layers, packs, web, bug and changelog, each with a summary, and the exit code is 0
 
 #### Scenario: Each topic prints  {#s-71b0}
 *Verification*: **executable**
 - **GIVEN** any folder
-- **WHEN** flume help install, flume help setup, flume help workspace, flume help usage, flume help tasks, flume help layers, flume help packs, flume help bug and flume help changelog are run
+- **WHEN** flume help install, flume help setup, flume help workspace, flume help usage, flume help tasks, flume help layers, flume help packs, flume help web, flume help bug and flume help changelog are run
 - **THEN** each prints a non-empty guide to standard output, nothing to standard error, and exits with code 0
 
 #### Scenario: An unknown topic  {#s-56a4}
@@ -136,7 +136,7 @@ When a command needs the daemon, flume SHALL use the address in the FLUME_URL en
 - **THEN** it prints the daemon's address and exits with code 0
 
 ### Requirement: Every command finds the same workspace  {#r-dd10}
-The workspace of a folder is the nearest folder at or above it that holds a .flume folder, where the home folder's own .flume (the agent registry) never counts. Every command and the daemon SHALL use that workspace; its task root is the root in its .flume/config.yaml, else the main checkout of the git repository it is in, and the flume root is the folder that the dir of the task root's flume.yaml names. When a command that needs a workspace (flume check, roadmap check and show, prime, guide and task template with --layers, guide, task, project, pack, workflow, status, serve, serve stop, agent start, stop, restart, done and handover) is run outside one, with FLUME_URL unset for a command that asks the daemon, flume SHALL print "flume: no flume workspace here: run flume init first" to standard error, nothing to standard output, exit with code 1, and read no files of the current folder in its place. When flume init is run in the home folder, flume SHALL change nothing, say so on standard error and exit with code 1.
+The workspace of a folder is the nearest folder at or above it that holds a .flume folder, where the home folder's own .flume (the agent registry) never counts. Every command and the daemon SHALL use that workspace; its task root is the root in its .flume/config.yaml, else the main checkout of the git repository it is in, and the flume root is the folder that the dir of the task root's flume.yaml names. When a command that needs a workspace (flume check, roadmap check and show, prime, guide and task template with --layers, guide, task, project, pack, workflow, status, serve, serve stop, agent start, stop, restart, done and handover, ui link) is run outside one, with FLUME_URL unset for a command that asks the daemon, flume SHALL print "flume: no flume workspace here: run flume init first" to standard error, nothing to standard output, exit with code 1, and read no files of the current folder in its place. When flume init is run in the home folder, flume SHALL change nothing, say so on standard error and exit with code 1.
 
 #### Scenario: Outside a workspace  {#s-8c42}
 *Verification*: **executable**
@@ -804,7 +804,7 @@ When flume task list is run in the folder of a project named in flume.yaml (the 
 - **THEN** the output names --project and --all-projects and says that in a project's folder only that project's tasks are listed
 
 ### Requirement: Every command with a project scope has the same current project  {#r-d6e3}
-The current project of a command is, in this order: the one that --project names (or none, with --workspace); else the project of the current folder, which is a project named in flume.yaml whose repository of that name in the workspace folder, a folder inside it, or a git worktree of that repository the command is run in; else, for a flume agent, the project saved on its registry entry (the agent that AGENT_NAME names, or for flume prime and guide the one --name names, and for flume agent the agent being launched); else none, which is the workspace. The name of the tmux pane SHALL NOT choose a project. flume SHALL use the current project in: prime (also with --layers and --first-prompt), guide (the list, a guide's text and --layers), task new, task list, task template (also with --layers), pack list, install, update, remove, enable and disable, workflow, workflow install, agent (the launch), agent list and agent roles. Where the current project is none, task list and agent list SHALL show every record, task new SHALL create a task with no project, and the others SHALL use the workspace's files only. Commands that name a task, an agent or a project themselves, and check, doctor, roadmap, project, init, clone, serve, status and statusline, have no project scope.
+The current project of a command is, in this order: the one that --project names (or none, with --workspace); else the project of the current folder, which is a project named in flume.yaml whose repository of that name in the workspace folder, a folder inside it, or a git worktree of that repository the command is run in; else, for a flume agent, the project saved on its registry entry (the agent that AGENT_NAME names, or for flume prime and guide the one --name names, and for flume agent the agent being launched); else none, which is the workspace. The name of the tmux pane SHALL NOT choose a project. flume SHALL use the current project in: prime (also with --layers and --first-prompt), guide (the list, a guide's text and --layers), task new, task list, task template (also with --layers), pack list, install, update, remove, enable and disable, workflow, workflow install, agent (the launch), agent list and agent roles. Where the current project is none, task list and agent list SHALL show every record, task new SHALL create a task with no project, and the others SHALL use the workspace's files only. Commands that name a task, an agent or a project themselves, and check, doctor, roadmap, project, init, clone, serve, status, statusline and ui link, have no project scope.
 
 #### Scenario: The project's files from its folder  {#s-c494}
 *Verification*: **executable**
@@ -1250,13 +1250,13 @@ When a flume command talks to the daemon and the daemon's version or commit diff
 - **THEN** standard output holds a daemon_version_mismatch element with the warning line
 
 ### Requirement: doctor runs the capability checks  {#r-9271}
-When the user runs "flume doctor", flume SHALL try each capability it relies on, each on its own with its own time limit, and print one line for each with its status (ok, failed, timed out or unknown) and the reason; for a status other than ok it SHALL also print what flume loses without the capability. The checks are: node and git are found with their versions; the daemon answers on localhost; the workspace and the tasks repo can be read and written; tmux answers and panes and their tags can be read; the agent's name (AGENT_NAME) reaches its commands; the Claude Code session ID reaches its commands; the session's transcript can be found and read; and flume statusline has run for this agent. A check that fails, hangs past its limit or crashes SHALL be a result (failed, timed out or failed), and the other checks SHALL still run. The first line SHALL say whether the run was by the human in a shell or by an agent (the actor of the command, as for task history), with the flume, Claude Code and operating system versions; the four checks that need an agent SHALL be unknown when run in a shell. The statusline check SHALL be ok when the agent's saved entry records that flume statusline reported for this session (a context figure read from the transcript does not count), failed, with a reason saying a brand-new session may not have reported yet, when the entry can be read and records no such report, and unknown when there is no agent name or session ID or the entry cannot be read. Where a config key fits a failed check, the line SHALL name it as a suggestion (for tmux: leave agents: managed off). The command SHALL change no setting, start no daemon, type nothing into a pane and remove its own test files, and its output SHALL hold no names, paths or task text. With --json it SHALL print one JSON object with the same data plus saved and file, and nothing else on standard output. The exit code is 0 when the checks ran. flume doctor has no project scope. Ticket: fl-hjfb.
+When the user runs "flume doctor", flume SHALL try each capability it relies on, each on its own with its own time limit, and print one line for each with its status (ok, failed, timed out or unknown) and the reason; for a status other than ok it SHALL also print what flume loses without the capability. The checks are: node and git are found with their versions; the daemon answers on localhost; the workspace and the tasks repo can be read and written; tmux answers and panes and their tags can be read; the agent's name (AGENT_NAME) reaches its commands; the Claude Code session ID reaches its commands; the session's transcript can be found and read; flume statusline has run for this agent; and the web UI is built and no older than its source, where a failed reason names the commands to run, npm install and npm run build. A check that fails, hangs past its limit or crashes SHALL be a result (failed, timed out or failed), and the other checks SHALL still run. The first line SHALL say whether the run was by the human in a shell or by an agent (the actor of the command, as for task history), with the flume, Claude Code and operating system versions; the four checks that need an agent SHALL be unknown when run in a shell. The statusline check SHALL be ok when the agent's saved entry records that flume statusline reported for this session (a context figure read from the transcript does not count), failed, with a reason saying a brand-new session may not have reported yet, when the entry can be read and records no such report, and unknown when there is no agent name or session ID or the entry cannot be read. Where a config key fits a failed check, the line SHALL name it as a suggestion (for tmux: leave agents: managed off). The command SHALL change no setting, start no daemon, type nothing into a pane and remove its own test files, and the checks' lines and the saved result SHALL hold no names, paths or task text (the web UI lines of the requirement "serve and doctor say how the web UI is reached" are printed only). With --json it SHALL print one JSON object with the same data plus saved, file and ui, and nothing else on standard output. The exit code is 0 when the checks ran. flume doctor has no project scope. Ticket: fl-hjfb.
 
 #### Scenario: Every check prints a line  {#s-ede3}
 *Verification*: **executable**
 - **GIVEN** a workspace with a running daemon and the human's shell (no agent name set)
 - **WHEN** the user runs flume doctor
-- **THEN** standard output has a line for each of the eight checks, the first line says shell run, the four agent checks say unknown, the daemon check says ok, and the exit code is 0
+- **THEN** standard output has a line for each of the nine checks, the first line says shell run, the four agent checks say unknown, the daemon check says ok, and the exit code is 0
 
 #### Scenario: Without a daemon the check fails and the rest run  {#s-11b5}
 *Verification*: **executable**
@@ -1373,3 +1373,145 @@ When daemon_port is set, flume serve with no --port SHALL listen on that port, a
 - **GIVEN** a workspace whose daemon_port is not a number, is 0 or is over 65535, or names a port in use
 - **WHEN** flume serve is run
 - **THEN** it exits 1 with a message naming daemon_port and no daemon.json is written
+
+### Requirement: ui link prints the address of a file or folder  {#r-2de9}
+
+When flume ui link PATH is run, flume SHALL read PATH from the current folder, or as absolute, and print one line holding the web UI's address of that file or folder: the address of the UI, then /docs, the repo's name and the path inside the repo, each name percent-encoded by itself, ending in / for a folder. With no PATH it SHALL print the address of the UI followed by /docs. The address of the UI is ui_url, with daemon_port added when ui_url names no port and daemon_port is not 80 or 443, else the address of the running daemon. Where repos lie inside one another, flume SHALL take the one that shows PATH. With --json it SHALL print one JSON object with the field url. It SHALL change nothing and has no project scope.
+
+*Intent*: i-5cc2
+
+#### Scenario: A document in a project  {#s-c559}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace whose ui_url is https://box.tail1.ts.net and daemon_port is 4517, with a project proj holding docs/one.md, and no daemon
+- **WHEN** flume ui link docs/one.md is run in proj, then with the absolute path from the workspace folder, then with --json
+- **THEN** the first two print https://box.tail1.ts.net:4517/docs/proj/docs/one.md and the third an object whose url is that address
+
+#### Scenario: Home, folders, images and the flume root  {#s-0444}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace with a ui_url, a project holding a folder and a PNG, and a file in the flume root
+- **WHEN** flume ui link is run with no path, and on the project's top folder, the folder, the PNG and the file of the flume root
+- **THEN** each prints its address under /docs, the two folders ending in /
+
+#### Scenario: Names are encoded one by one  {#s-9d5f}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon with a built UI, no ui_url, and a file whose folder and name hold spaces, # and %
+- **WHEN** flume ui link is run on it and the printed address's path is requested from the daemon
+- **THEN** the address is on 127.0.0.1 at the daemon's port, each segment is percent-encoded and the daemon answers 200
+
+#### Scenario: A repo inside another  {#s-fbe9}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace that is itself the tasks repo and holds the repository of a project
+- **WHEN** flume ui link is run on a file of the project and on a file of the tasks repo
+- **THEN** the first address names the project and the second the tasks repo
+
+#### Scenario: The port is added or left out  {#s-fa89}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace whose ui_url names a port, or has none with daemon_port unset, 80, 443 or 4517
+- **WHEN** flume ui link is run
+- **THEN** only the address of ui_url with no port and daemon_port 4517 gets a port added
+
+### Requirement: ui link says why it has no address  {#r-2deb}
+
+When the file or folder does not exist, is outside the workspace, or is one the web UI does not show, flume ui link SHALL print the reason on standard error and nothing on standard output, and exit with code 1. When ui_url is not set and no daemon is running it SHALL say that no address is configured, and when ui_url cannot be read it SHALL say why, each on standard error with exit code 1, with or without --json.
+
+#### Scenario: A path with no address  {#s-84b6}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace with a ui_url, a git-ignored file, a binary file, a file of .git, a folder with only ignored files, a file of the workspace in no repo, and a file outside the workspace
+- **WHEN** flume ui link is run on each of them and on a missing file
+- **THEN** each exits 1, prints nothing on standard output and names its reason on standard error
+
+#### Scenario: No address configured  {#s-fde0}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace with no ui_url and no daemon
+- **WHEN** flume ui link is run, with and without --json
+- **THEN** each exits 1, standard error says no address is configured and standard output is empty
+
+#### Scenario: A ui_url that cannot be read  {#s-87fa}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace whose ui_url has no scheme
+- **WHEN** flume ui link is run
+- **THEN** it exits 1 and standard error names ui_url
+
+### Requirement: serve and doctor say how the web UI is reached  {#r-2ba4}
+
+When ui_url is set, flume serve SHALL, on standard error after it has started, and flume doctor SHALL, after its checks, name the address to open on the phone (ui_url with its port, followed by /docs). When ui_url is set and daemon_port is not, both SHALL say to set daemon_port; when ui_url cannot be read, both SHALL say why, and flume serve SHALL still start. flume doctor SHALL print these and, with --json, give them in the field ui (address and problems), and SHALL NOT put them in the saved result. Neither runs Tailscale.
+
+*Intent*: i-5cc2, i-48be
+
+#### Scenario: Serve names the address  {#s-a21f}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace with ui_url and daemon_port
+- **WHEN** flume serve is run
+- **THEN** standard error holds the address with the port and /docs, and nothing about setting daemon_port
+
+#### Scenario: Serve with something missing  {#s-ce13}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace with ui_url and no daemon_port, and one whose ui_url has no scheme
+- **WHEN** flume serve is run in each
+- **THEN** both start, the first says to set daemon_port and the second names ui_url
+
+#### Scenario: Doctor prints the address and keeps it out of the file  {#s-16c3}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace with ui_url and daemon_port
+- **WHEN** flume doctor and flume doctor --json are run
+- **THEN** both give the address with /docs, and the saved files hold neither the host name nor the port
+
+### Requirement: doctor checks the build of the web UI  {#r-8993}
+
+flume doctor SHALL report the built web UI as ok when it is there and no older than its source, and else as failed, naming npm install and npm run build.
+
+#### Scenario: Missing, out of date and current  {#s-bfea}
+
+*Verification*: **executable**
+
+- **GIVEN** a flume whose web UI has no build, then a build older than its source, then a current one
+- **WHEN** flume doctor --json is run each time
+- **THEN** the check is failed naming the commands, failed naming the commands, then ok
+
+### Requirement: Agents are told how to hand the human a file  {#r-1fa2}
+
+flume's built-in orientation SHALL tell an agent that, when it names a file or folder for the human to read, it gives the address flume ui link prints for it.
+
+#### Scenario: The line is in the prime text  {#s-41b4}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace
+- **WHEN** flume prime --name alpha is run
+- **THEN** the orientation names flume ui link
+
+### Requirement: help web  {#r-425f}
+
+When flume help web is run, flume SHALL print a guide that says how to build the web UI, what flume ui link does, the settings daemon_port and ui_url, the tailscale serve command the human types once, that flume never runs Tailscale, and that what is reached that way is read-only and has no login yet.
+
+*Intent*: i-5cc2
+
+#### Scenario: The guide names them  {#s-5473}
+
+*Verification*: **executable**
+
+- **GIVEN** any folder
+- **WHEN** flume help web is run
+- **THEN** standard output holds npm run build, flume ui link, daemon_port, ui_url, tailscale serve, never runs Tailscale, read-only and no login, and the exit code is 0
