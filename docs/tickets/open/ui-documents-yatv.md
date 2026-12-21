@@ -94,14 +94,15 @@ Draft by the advisor, 2026-12-21, for the human's word. The two points marked **
 
 ### Reaching it from the phone
 
-- **A fixed port**: a new setting `daemon_port` in the flume root's `flume.yaml`, beside `ui_url`. When set, the
+- **A fixed port**: a new setting `daemon_port` in the workspace's `.flume/config.yaml` (this computer's, not in git; i-48be),
+  beside `ui_url`. When set, the
   daemon always listens on that port and `flume serve` needs no `--port` (`--port` still overrides it for one run).
   Unset, the daemon picks a free port, as today. Each workspace on the computer sets its own.
 - **The daemon still listens on 127.0.0.1 only.** The human puts `tailscale serve` in front of it, once, by hand,
   on the same port number on the tailnet side: `tailscale serve --bg --https=<daemon_port>
   http://127.0.0.1:<daemon_port>` (the tailnet address and 127.0.0.1 are different addresses, so the same number
   works). Flume never runs Tailscale.
-- **The UI's address**: a new setting `ui_url` in the flume root's `flume.yaml` (in git, as the human asked), the
+- **The UI's address**: a new setting `ui_url` in the workspace's `.flume/config.yaml` (i-48be), the
   address the human opens on the phone, e.g. `https://remus.tailbc91f5.ts.net`. The port can be left out: when
   `ui_url` has no port and `daemon_port` is not 80 or 443, flume adds `:<daemon_port>` to it. A port written in
   `ui_url` is used as written. Unset by default: then the
@@ -150,7 +151,7 @@ Draft by the advisor, 2026-12-21, for the human's word. The two points marked **
 
 - docs/architecture.md, the parts table: the web UI row becomes "shows the tasks, and the workspace's documents
   read-only"; the daemon's "must not" keeps "listen beyond this computer", and adds after it: "answer another
-  host name than localhost, except the UI's address in the flume root's settings, and then only for the read-only
+  host name than localhost, except the UI's address in the workspace's settings, and then only for the read-only
   pages".
 - docs/architecture.md, "How the parts communicate": add "**Browser to daemon**: the web UI's built files and
   the API, on the same address. From a host name the workspace allows (the human's Tailscale), only what the
@@ -160,8 +161,8 @@ Draft by the advisor, 2026-12-21, for the human's word. The two points marked **
 - docs/design/stack.md: add that the web UI is built with Vite, and how the build is run after a pull.
 - design/specs/api.md r-5e1b (foreign Host refused): it now allows the configured host names for the document
   pages only. New spec file design/specs/documents.md for the pages (rule specs-for-every-surface).
-- design/specs/cli.md: `flume link`, with `--json` (rules cli-json-output, cli-current-project). The `ui_url`
-  setting in the spec of flume.yaml. The base instructions: the line on giving the human `flume link`.
+- design/specs/cli.md: `flume link`, with `--json` (rules cli-json-output, cli-current-project). The `ui_url` and
+  `daemon_port` settings of `.flume/config.yaml`, in the cli spec beside the others. The base instructions: the line on giving the human `flume link`.
 - User doc: how to put `tailscale serve` in front, with the setting.
 
 ### Lessons from bridle-ui (read 2026-12-21, jonathanbranam/bridle-ui)
@@ -182,7 +183,8 @@ the UI, comments and review, login (fl-7933), searching the text inside document
 
 ## Intent
 
-New area `ui`: new files docs/intent/ui.md and docs/provenance/ui.md, items i-68ce, i-0c6d and i-5cc2. Touches i-65b3 (the workspace is one
+New area `ui`: new files docs/intent/ui.md and docs/provenance/ui.md, items i-68ce, i-0c6d and i-5cc2. Area
+`workspaces` (docs/intent/workspaces.md and its provenance): new items i-48be and i-6093. Touches i-65b3 (the workspace is one
 folder: the pages show its repositories) and i-7685 (the flume root).
 
 ## i-68ce The human can read the workspace's documents from another device
@@ -199,7 +201,7 @@ review the tasks and files in the flume root and the design documents of each pr
 ## i-0c6d An agent can hand the human a link to any file
 
 An agent can find the address at which the human opens any file or folder of the workspace, and give it to the
-human, who opens that file directly. The address the human uses is set in the flume root. The pages behave as web
+human, who opens that file directly. The address the human uses is set in the workspace's settings on this computer. The pages behave as web
 pages do: back and forward go through the files and folders opened, and text can be selected, copied and pasted.
 
 Why: the human, working from the phone, reviews what an agent points them to; a link that opens the file itself,
@@ -213,6 +215,27 @@ opens itself to a network by itself.
 
 Why: the daemon has no login and trusts whatever reaches it on this computer. Opening it further is the human's
 decision, made per workspace and per machine, and must not let a device change the work.
+
+## i-48be The computer's own settings live in the workspace folder, outside git
+
+The workspace folder's `.flume/config.yaml` holds what belongs to this computer and this copy of the workspace:
+which repository is the flume root, and values that may differ from one computer to the next, such as the daemon's
+port, the address the human opens the UI at, whether the daemon pushes, and how many agents may run. It is never
+in git and never travels with a clone: a new computer writes its own.
+
+Why: these values are true of one machine, not of the work. Free ports vary between machines, each machine has its
+own host name, and what one machine may do another may not. A value carried in git would be wrong on the next
+computer that clones the root.
+
+## i-6093 What the work needs is configured in the flume root, in git
+
+Settings that describe the work and how it is done, and are the same on every computer, live in the flume root and
+are kept in git: the projects and where to clone them from, the workflows and which project follows which, packs,
+roles and guides. The test for a new setting: if it would be the same on another computer that clones the root, it
+goes in the root; if it could differ, it goes in `.flume/config.yaml` (i-48be).
+
+Why: the root is the record (P6) and rebuilds the workspace on a new computer (i-c81d), so what the work depends on
+must travel with it and keep its history.
 
 ---
 
@@ -250,8 +273,9 @@ Files should support normal system selection for copying and pasting.
 The UI should use the browser history and forward and backward buttons should work properly and open previous
 files or folders."
 
-Rejected: the address kept only in the computer's local settings (`ui_allowed_hosts` in `.flume/config.yaml`, the
-advisor's first draft); the human said "configured in the repo".
+Rejected: a list of allowed host names (`ui_allowed_hosts`, the advisor's first draft), for one address that both
+lets the phone in and builds the links; the address in the flume root's `flume.yaml`, in git (it differs from
+computer to computer; i-48be).
 
 ### i-5cc2
 
@@ -260,6 +284,19 @@ sometime soon just to keep things relatively secure."
 
 Rejected: the daemon listening on the network address itself (Tailscale serve in front keeps it on localhost);
 reaching flume from a host name with no setting.
+
+### i-48be and i-6093
+
+The human, 2026-12-21 (to the advisor, verbatim), on where `ui_url` and `daemon_port` go: "right, I think
+.flume/config.yaml is better b/c of these reasons. Can we add an intent explaining what this file is used for and
+why config lives there and then another intent describing what config should go in the git repo?" And: "REasoning
+here: free ports vary between machines".
+
+The reasons the human agreed with (advisor, 2026-12-21): they describe this computer, not the work (its tailnet name,
+a port free of the other workspaces on it); i-65b3 says machine-local settings must not travel with a clone; and
+i-c81d rebuilds a workspace on a new computer from the root, which would carry the old machine's address.
+
+Rejected: `ui_url` and `daemon_port` in the flume root's `flume.yaml`, in git (the advisor's draft).
 
 ---
 
@@ -281,7 +318,7 @@ reaching flume from a host name with no setting.
 
 ### i-0c6d
 
-- With the UI address set in the flume root, `flume link` on a document in a project prints that address followed
+- With the UI address set in the workspace's settings, `flume link` on a document in a project prints that address followed
   by the document's path; opening it in a fresh browser shows that document, with its project picked.
 - With no UI address set and no daemon running, `flume link` exits 1 and says no address is configured.
 - Opening a folder, then a file, then another file, then pressing back twice shows the folder again; forward shows
@@ -295,6 +332,13 @@ reaching flume from a host name with no setting.
 - With the UI address set to that name, the same request answers 200 with the page; an API request
   and a POST with that Host answer 403 and change nothing.
 - The daemon still refuses a connection on the machine's non-loopback address.
+
+### i-48be and i-6093
+
+- Written check: docs/intent/workspaces.md and the cli spec list the same settings in `.flume/config.yaml`, and
+  each passes the test in i-6093 (it could differ on another computer).
+- Cloning the flume root into a new workspace brings no `ui_url` or `daemon_port`; the new workspace's
+  `.flume/config.yaml` has its own.
 
 ---
 
@@ -337,3 +381,5 @@ The UI should use the browser history and forward and backward buttons should wo
 Advisor: that statement is i-68ce's provenance and its Why; the link, selection and history are a new item, i-0c6d. "Configured in the repo" is read as the flume root's flume.yaml (`ui_url`), which also replaces the draft's `ui_allowed_hosts`: the daemon answers the host of that one address.
 
 The human, 2026-12-21 (verbatim): "I think we should set a fixed port, it seems much easier. And the port ideally can be left out of the URL and will be added automatically if the port is not 80 or 443". Advisor: `daemon_port` put in flume.yaml beside `ui_url` (assumed; the human said the URL is "configured in the repo"), and `tailscale serve` on the same port number keeps the daemon on localhost. Asked the human whether they would rather the daemon listen on the Tailscale address itself, with no `tailscale serve`.
+
+The human, 2026-12-21 (verbatim): "where do these settings go? in the <work>/.flume/config.yml or in <work>/flume-root/config somewhere?" The advisor recommended `.flume/config.yaml`. The human: "right, I think .flume/config.yaml is better b/c of these reasons. Can we add an intent explaining what this file is used for and why config lives there and then another intent describing what config should go in the git repo?" and "REasoning here: free ports vary between machines". Both settings moved there; intents i-48be and i-6093 added in area workspaces.
