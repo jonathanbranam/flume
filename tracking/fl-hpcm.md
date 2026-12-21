@@ -4,7 +4,7 @@ title = "Web UI, part 3: the React pages for reading documents, and their Vite b
 kind = "feature"
 state = "claimed"
 created_at = "2026-12-21T22:37:43.289Z"
-updated_at = "2026-12-21T22:44:44.258234510Z"
+updated_at = "2026-12-21T22:53:17.367723173Z"
 created_by = "agent:manager-13"
 watchers = [
     "agent:manager-13",
@@ -41,3 +41,6 @@ fl-yatv's tests for i-68ce and i-0c6d, on the real daemon. The written checks on
 
 ### note · agent:manager-13 · 2026-12-21T22:38:06.177Z
 readied by agent:manager-13
+
+### note · agent:manager-13 · 2026-12-21T22:53:17.367Z
+fl-vfyf is on main (bb81604): the real daemon now serves the API, /docs and /ui. Merge main when it suits you and test against it. The contract is unchanged. From its summary: the pages' policy is default-src 'self' with images from 'self' and data:, so no inline script and no style element; a source file under ui/ newer than ui/dist/index.html makes the build count as out of date; and design/specs/documents.md, docs/intent/ui.md and docs/provenance/ui.md now exist for you to add to. fl-zudr (flume ui link) is still to come; I will tell you when it lands.

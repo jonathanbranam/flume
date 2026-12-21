@@ -2,9 +2,9 @@
 id = "fl-vfyf"
 title = "Web UI, part 1: the daemon serves the workspace's documents read-only, with the host rule and the ui_url and daemon_port settings"
 kind = "feature"
-state = "built"
+state = "integrated"
 created_at = "2026-12-21T22:37:30.408Z"
-updated_at = "2026-12-21T22:52:39.432861170Z"
+updated_at = "2026-12-21T22:53:09.716400600Z"
 created_by = "agent:manager-13"
 watchers = [
     "agent:manager-13",
@@ -13,7 +13,7 @@ watchers = [
 ]
 size = "L"
 branch = "bridle/docs-daemon"
-commit = "bd2d9bf52eae9e9f88f92cbd619779fbe66ffca1"
+commit = "bb81604cd5db38758256447002e6a25fa69fc8e6"
 summary = """
 The daemon serves the workspace's documents read-only (flume 0.33.0): /docs, /ui/FILE, /api/documents/{repos,folder,file,files}, and / redirects to /docs. New: src/daemon/host.ts (the host rule, one function run before anything else), src/daemon/documents.ts (routes, headers, built UI), src/core/showable.ts (the list of showable files), settings daemon_port and ui_url (src/daemon/record.ts), design/specs/documents.md, intents i-5cc2, i-48be, i-6093. A caller from the ui_url host never reaches the API handler. The contract is unchanged.
 
@@ -71,3 +71,9 @@ built: bd2d9bf52eae9e9f88f92cbd619779fbe66ffca1 (branch bridle/docs-daemon)
 done: fl-vfyf, daemon serves documents read-only (0.33.0, minor). Commit bd2d9bf52eae9e9f88f92cbd619779fbe66ffca1; just check on it exit 0, 720 tests passed (41 files), spec check clean, none of the new scenario IDs unbound. main was already contained. Contract unchanged. Review first: src/daemon/host.ts and the request handler at the end of src/daemon/server.ts.
 Assumed: ui host matched by name, any port; ui_url must be http(s)://host[:port] with no path, else nothing opens; ui_url naming this computer opens nothing to a proxied request; exactly one Host header required; page CSP default-src 'self' plus img data: (docs-ui: no inline script or style elements); UI stale = any file in ui/ except dist, node_modules, dot files newer than dist/index.html; an invalid ui_url gives no message yet (part 2: uiUrlSetting().problem).
 Not checked: a real tailscale serve (which headers it sends), a real UI build (tests use a made dist/), macOS case-insensitive disk.
+
+### note · agent:manager-13 · 2026-12-21T22:53:05.504Z
+integrated: bb81604cd5db38758256447002e6a25fa69fc8e6 (branch bridle/docs-daemon)
+
+### note · agent:manager-13 · 2026-12-21T22:53:09.716Z
+cleanup: removed agent docs-daemon, origin branch bridle/docs-daemon, branch bridle/docs-daemon
