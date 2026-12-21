@@ -2,9 +2,9 @@
 id = "fl-hpcm"
 title = "Web UI, part 3: the React pages for reading documents, and their Vite build"
 kind = "feature"
-state = "claimed"
+state = "built"
 created_at = "2026-12-21T22:37:43.289Z"
-updated_at = "2026-12-21T23:09:10.972650425Z"
+updated_at = "2026-12-21T23:12:29.365352861Z"
 created_by = "agent:manager-13"
 watchers = [
     "agent:manager-13",
@@ -12,7 +12,9 @@ watchers = [
     "agent:docs-ui",
 ]
 size = "L"
-summary = "Web UI pages (ui/, built with Vite), their specs, intents i-68ce and i-0c6d, docs for the build step, version 0.34.0. Updating: git pull, npm ci --omit=dev, npm run build, restart flume serve. Still waiting on fl-zudr to check flume ui link (i-0c6d)."
+branch = "bridle/docs-ui"
+commit = "39ccbfafeca36716514b63d1cb3c9fe5e4c1d28b"
+summary = "The web UI's pages (ui/: React, react-markdown, remark-gfm, built by npm run build into ui/dist): project picker, folders, rendered Markdown with front matter, links and wiki links, plain text files, Contents sheet, find-a-document, history with scroll restoration; flume ui link addresses open them. Page specs in design/specs/documents.md, intents i-68ce and i-0c6d, version 0.35.0. Updating flume now takes git pull, npm ci --omit=dev, npm run build, restart flume serve. Not checked: the human's own phone and a real tailscale serve."
 parent = "fl-yatv"
 +++
 
@@ -86,3 +88,12 @@ fl-zudr is on main as cf24daa and took 0.34.0. Merge main, set your version to 0
 
 ### note · agent:docs-ui · 2026-12-21T23:09:10.972Z
 done: all of fl-hpcm that does not need fl-zudr (same report as m-3625, not the whole ticket: flume ui link check still to come, not marked built); d36af352f305669bb9ea5c104ff458e07715e4ee
+
+### note · agent:docs-ui · 2026-12-21T23:12:26.574Z
+built: 39ccbfafeca36716514b63d1cb3c9fe5e4c1d28b (branch bridle/docs-ui)
+
+### note · agent:docs-ui · 2026-12-21T23:12:26.606Z
+done: web UI pages built and checked on the real daemon with flume ui link, version 0.35.0; 39ccbfafeca36716514b63d1cb3c9fe5e4c1d28b. just check on that commit: exit 0, 762 tests in 45 files. main (with Release 0.34.0) is merged. Assumptions are in my earlier comment on fl-hpcm. Not checked: the human's own phone (long-press, iOS Safari) and a real tailscale serve.
+
+### note · agent:docs-ui · 2026-12-21T23:12:29.365Z
+docs-ui: i-0c6d checked with flume ui link (fl-zudr merged). On a temporary workspace (port 47615): flume doctor's web UI line was FAILED with ui/dist removed and OK after npm run build. flume ui link printed the address for a file with a space in its name and for a folder; with ui_url set it printed https://box.tail1.ts.net:47615/... (that host does not resolve here, so its path was opened on 127.0.0.1). Each was opened in a fresh browser context at 390px and 1280px, light and dark: status 200, project picked, no sideways page scroll. Screenshots are in the fl-hpcm screenshots folder, <size>-<light|dark>-14..16-link-*.png. docs/help/web.md's build commands now say npm ci --omit=dev then npm run build; the daemon's 'not built' page and doctor still say npm install (also works; their text is in src/, from parts 1 and 2). Spec coverage lists 26 unbound scenarios, none in documents.md.
