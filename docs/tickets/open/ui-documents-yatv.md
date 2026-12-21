@@ -38,10 +38,13 @@ Draft by the advisor, 2026-12-21, for the human's word. The two points marked **
   newest first, each with when it changed. "Changed on disk" is enough: no git history is read.
 - **All projects** `/docs`: the flume root first, then each project the root lists that is on disk, each a link.
   With one project picked, `/docs` opens that project's top folder.
-- **A folder** `/docs/<repo>/<folder>/`: its sub-folders, then its Markdown files, by name. Each line shows the
+- **A folder** `/docs/<repo>/<folder>/`: its sub-folders, then its files that can be shown (below), by name. Each line shows the
   file's name and when it last changed on disk. A path line at the top links back up each level.
 - **A document** `/docs/<repo>/<path>.md`: the file rendered, under a path line like the folder's. `<repo>` is
   the root's folder name or the project's name.
+- **Another text file** (`/docs/<repo>/<path>`): its text as it is, in a fixed-width font, unstyled for now (no
+  syntax colours), long lines scrolling sideways in their own box, under the same path line.
+- **An image**: tapping it in a folder opens the image by itself, as the browser shows it. Not embedded in a page.
 - **Contents**: a button on a document opens a sheet of its headings; tapping one jumps to it.
 - The pages are made for a phone first: one column, readable text size, no sideways scrolling of the page
   itself. They follow the device's light or dark mode.
@@ -67,7 +70,7 @@ Draft by the advisor, 2026-12-21, for the human's word. The two points marked **
 - **Links**: relative links and repo-relative paths (`docs/...`) to a Markdown file of the same repo open its
   page; `[[target]]` and `[[target|label]]` open the target's page when it resolves in the same repo, else show
   as plain text; URLs open as links. A link to a missing file shows as text, not a broken page.
-- **Images** a document names in the same repo (png, jpg, gif, webp) are shown.
+- **Images** a document names in the same repo are shown in place.
 - **Raw HTML in a document is shown as text, never run.** Every page is sent with a Content-Security-Policy that
   allows only flume's own scripts and nothing from other sites.
 - **Styles to get right** (bridle-ui's lessons): tables with borders, padding and a header row, a wide table
@@ -76,9 +79,16 @@ Draft by the advisor, 2026-12-21, for the human's word. The two points marked **
 
 ### Which files
 
-- In each repo, the Markdown files (`.md`) git does not ignore: tracked ones and new ones not yet committed, as
-  they are on disk now (the current branch's working copy). Nothing under `.git/`, nothing git ignores.
-- Any other path answers 404, and so does a path that leads outside its repo (`..`, a symbolic link out).
+- In each repo, the files git does not ignore: tracked ones and new ones not yet committed, as they are on disk
+  now (the current branch's working copy). Nothing under `.git/`, nothing git ignores. Of those:
+  - **Markdown** (`.md`), rendered.
+  - **Common text and code files**, as plain text: e.g. `.txt`, `.yaml`/`.yml`, `.json`, `.csv`, `.toml`, `.ts`,
+    `.tsx`, `.js`, `.py`, `.sh`, `.css`, `.html` (shown as text, never as a page), and files with no extension that
+    are text. The worker keeps the list in one place; adding a type is a one-line change.
+  - **Images** (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg`), opened on their own. An SVG is sent with a
+    Content-Security-Policy that runs no script.
+  - A text file over 1 MB shows its size and the first 1 MB, with a note that it is cut.
+- Any other file (other binaries) is not listed. Any other path answers 404, and so does a path that leads outside its repo (`..`, a symbolic link out).
 - The flume root is the tasks repo: tasks, workflow, roles, guides, roadmap. Flume's own source is not a part of
   it unless the workspace lists flume as a project.
 
@@ -102,13 +112,11 @@ Draft by the advisor, 2026-12-21, for the human's word. The two points marked **
 
 ### Assumptions (advisor, 2026-12-21; rule assume-and-record)
 
-- Markdown only: YAML, code and other files are left out until asked for. Change it if the human wants task.yaml
-  or other text files readable too.
 - Task IDs in a document's text are not turned into links (no task page exists yet); the search opens a ticket
   by its ID. A small follow-up if the human misses it.
-- A folder with no Markdown file under it is not listed, so code-heavy projects stay short to scroll.
-- Images in SVG are left out: an SVG can carry script. Change it if a diagram needs one; the CSP would block the
-  script anyway.
+- A folder with no file that can be shown under it is not listed.
+- The search looks through every file that can be shown, not only Markdown.
+- Images in a Markdown document are still shown in place, as before (png, jpg, gif, webp, svg).
 - Works at work on the same computer through localhost; Tailscale is the human's choice per machine and is off by
   default (P4).
 
@@ -151,7 +159,8 @@ folder: the pages show its repositories) and i-7685 (the flume root).
 ## i-68ce The human can read the workspace's documents from another device
 
 The human can read the documents of the flume root and of every project in the workspace from their phone or
-another device of theirs, rendered as they are meant to look: tables, lists, quotes, code and front matter. One
+another device of theirs, rendered as they are meant to look: tables, lists, quotes, code and front matter. Their
+other text files, code and images can be read there too. One
 address per workspace. Reading only: nothing on these pages changes anything.
 
 Why: the human reviews what agents write while away from the computer. Badly rendered Markdown (tables as raw
@@ -177,6 +186,10 @@ can reach from my phone over tailscale to review documents in the flume repo its
 project hosted by the flume workspace; ideally both would be possible." And: "one address per workspace is fine,
 the issue with bridle is that i work across many repos that can't be combined." And: "it needs to render markdown
 properly, is the primary thing, and look at bridle's solution for how that has been implemented."
+
+The human, 2026-12-21 (to the advisor, verbatim): "it should show common text file types and code as well,
+unstyled for now: yaml, json, csv, python, typescript, txt, things like that. Ideally also allow viewing images by
+opening them separately, doesn't have to be embedded, could just open separately."
 
 Rejected: a separate project (the human chose flume, served by the daemon); one site for every workspace as in
 bridle's gateway ("bridle is a multiple-machine solution and flume is not that yet and may never will be");
@@ -205,7 +218,9 @@ reaching flume from a host name with no setting.
   matter shows each in its form: a table with a header row, not pipes; the front matter as a key/value table.
 - A relative link and a `[[wiki link]]` to another document of the same repo open that document's page.
 - A document with a `<script>` in its text shows it as text, and the script does not run.
-- A path outside the repo, a file git ignores and a file that is not Markdown answer 404.
+- A YAML file and a TypeScript file open as their plain text, unchanged; a PNG in a folder opens as the image by
+  itself.
+- A path outside the repo, a file git ignores and a binary file that is not an image answer 404.
 - Written check: the human opens a long document with a wide table on their phone and reads it without the page
   scrolling sideways.
 
@@ -245,3 +260,5 @@ The human, 2026-12-21 (to the advisor, verbatim): "so, can we mock up what the U
 Advisor, 2026-12-21: bridle-ui did build it: prototype A, the omnibox (ui-4a7d, resolved 2026-11-21; research docs/research/m2pz-long-list-picking.md in bridle-ui). The Design now has the project picker and that search. A clickable mockup was sent to the human (not committed; it is a scratch file).
 
 The human, 2026-12-21, on the mockup (verbatim): "it looks fantastic". On front matter folded or open: "folded by default". On a "Recently changed" list: "yes, just changed on disk is good enough". On the default project on a new device: "the flume root project whatever is configured". On the "Contents" sheet: "yes, contents is very, very nice".
+
+The human, 2026-12-21 (verbatim): "it should show common text file types and code as well, unstyled for now: yaml, json, csv, python, typescript, txt, things like that. Ideally also allow viewing images by opening them separately, doesn't have to be embedded, could just open separately."
