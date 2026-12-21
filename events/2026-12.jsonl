@@ -462,3 +462,4 @@
 {"actor":"agent:manager-13","at":"2026-12-21T22:44:10.768153328Z","from":"open","task":"fl-vfyf","to":"planned"}
 {"actor":"agent:manager-13","at":"2026-12-21T22:44:11.335738475Z","from":"open","task":"fl-hpcm","to":"planned"}
 {"actor":"agent:manager-13","at":"2026-12-21T22:44:11.769257719Z","from":"open","task":"fl-zudr","to":"planned"}
+{"actor":"agent:docs-daemon","at":"2026-12-21T22:52:39.352518396Z","from":"claimed","task":"fl-vfyf","to":"built"}
