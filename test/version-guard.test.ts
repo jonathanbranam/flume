@@ -71,6 +71,15 @@ describe("version guard", () => {
     expect(checkVersionGuard(dir).ok).toBe(false);
   });
 
+  it("fails on main when ui/ changed after the last bump", () => {
+    const dir = repo();
+    writeFile(dir, "package.json", '{\n  "version": "0.0.2",\n  "dependencies": {}\n}\n');
+    commitAll(dir, "bump");
+    writeFile(dir, "ui/src/a.ts", "export const a = 1;\n");
+    commitAll(dir, "add ui");
+    expect(checkVersionGuard(dir).ok).toBe(false);
+  });
+
   it("passes on main when only docs changed after the last bump", () => {
     const dir = repo();
     writeFile(dir, "docs/x.md", "# x\n");

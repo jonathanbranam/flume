@@ -20,7 +20,7 @@ The guides live in `docs/help/`. Releases and how they are cut are in `docs/rele
 
 ## Develop
 
-Needs Node 22.18 or later (it runs the TypeScript sources directly, so there is no build step; run `npm ci --omit=dev` after a clone or update for the runtime dependency).
+Needs Node 22.18 or later (it runs the TypeScript sources directly; after a clone or update run `npm ci --omit=dev` for the dependencies and `npm run build` for the web UI).
 
 - Install: `npm ci`
 - Check (typecheck, lint, tests, bridle spec check): `npm run check` or `just check`

@@ -12,5 +12,6 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src", "test", "bin"]
+  "include": ["src", "test", "bin"],
+  "exclude": ["test/ui"]
 }

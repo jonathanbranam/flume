@@ -7,10 +7,10 @@ On the computer flume runs on, open the address `flume serve` prints, with `/doc
 
 ## Build it
 
-The UI is built in the flume folder, after you install or update flume:
+The UI is built in the flume folder, after you install or update flume (`flume help install`):
 
 ```sh
-npm install
+npm ci --omit=dev
 npm run build
 ```
 

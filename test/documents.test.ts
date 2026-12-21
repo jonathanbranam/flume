@@ -546,7 +546,7 @@ describe("the pages (r-00b8, r-e41a)", () => {
     const missing = await ask("/docs/proj/docs/one.md");
     for (const a of [stale, missing]) {
       expect(a.status).toBe(503);
-      expect(a.text).toContain("npm install, then npm run build");
+      expect(a.text).toContain("npm ci --omit=dev, then npm run build");
     }
     expect(await statusOf(ask("/docs/proj/secret.txt"))).toBe(404);
     expect(await statusOf(ask("/api/documents/repos"))).toBe(200);

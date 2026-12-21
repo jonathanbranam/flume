@@ -1,0 +1,48 @@
+// The UI's build, as `npm run build` makes it, into a folder of the test's own.
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const flume = fileURLToPath(new URL("../..", import.meta.url));
+const out = mkdtempSync(join(tmpdir(), "flume-ui-build-"));
+
+beforeAll(() => {
+  const vite = join(flume, "node_modules/vite/bin/vite.js");
+  execFileSync("node", [vite, "build", "ui", "--outDir", out, "--emptyOutDir"], {
+    cwd: flume,
+    // Vitest's own NODE_ENV would make it a development build.
+    env: { ...process.env, NODE_ENV: "production" },
+    stdio: "ignore",
+  });
+});
+afterAll(() => rmSync(out, { recursive: true, force: true }));
+
+describe("the built UI", () => {
+  // s-802a
+  it("has a page that loads only its own built files, with nothing inline", () => {
+    const page = readFileSync(join(out, "index.html"), "utf8");
+    const addresses = [...page.matchAll(/(?:src|href)="([^"]*)"/g)].map((match) => match[1] ?? "");
+    expect(addresses.length).toBeGreaterThan(1);
+    const built = readdirSync(out);
+    for (const address of addresses) {
+      expect(address.startsWith("/ui/")).toBe(true);
+      expect(built).toContain(address.slice("/ui/".length));
+    }
+    expect(page).not.toMatch(/<style|\sstyle=/);
+    expect(page).not.toMatch(/<script(?![^>]*\ssrc=)/);
+  });
+
+  // s-fc5e
+  it("does not turn off selecting or copying text", () => {
+    const read = (end: string) =>
+      readdirSync(out)
+        .filter((name) => name.endsWith(end))
+        .map((name) => readFileSync(join(out, name), "utf8"))
+        .join("");
+    expect(read(".css")).not.toMatch(/user-select\s*:\s*none/);
+    expect(read(".js")).not.toMatch(/addEventListener\(\W(selectstart|copy|contextmenu)\W/);
+  });
+});

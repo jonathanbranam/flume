@@ -1,8 +1,8 @@
 # Releases and updating
 
-Flume has no build step: `bin/flume.js` runs the TypeScript in `src/` directly (Node type stripping,
-Node 22.18 or newer). A git checkout of a tag plus `npm ci --omit=dev` (for the one runtime
-dependency, `yaml`) is the whole install.
+`bin/flume.js` runs the TypeScript in `src/` directly (Node type stripping, Node 22.18 or newer). The
+one build step is the web UI's. A git checkout of a tag, `npm ci --omit=dev` and `npm run build` are the
+whole install.
 Updates reach the work machine by `git clone` / `git pull` from the public GitHub repo only.
 
 ## Every landing bumps the version (semver, fl-67cy)
@@ -42,8 +42,8 @@ Going to `1.0.0` is the human's call.
    the bullets into the dated `## <version> - <date>` section, so released sections have no
    subheadings.
 
-`just check` runs `scripts/version-guard.js`. On `main` it fails when `src/`, `base/`, `workflows/` or
-`bin/` changed since the last commit that changed the version in `package.json`. Other branches are
+`just check` runs `scripts/version-guard.js`. On `main` it fails when `src/`, `base/`, `workflows/`,
+`bin/` or `ui/` changed since the last commit that changed the version in `package.json`. Other branches are
 skipped, so a worker's mid-work check does not fail for not having bumped yet; the bump is checked when
 the change reaches `main`. The guard only checks that the version changed; it does not check which bump
 was chosen (that is the worker's and the manager's judgement, above).
@@ -96,7 +96,7 @@ No tags are cut for now.
 - First install: `git clone <public flume repo>`, then `git checkout v<version>` (or stay on `main`).
 - Update: `git fetch --tags`, then `git checkout v<new version>` (or `git pull` on `main`).
 - After each clone or update, run `npm ci --omit=dev` (from the Artifactory mirror, outside the
-  sandbox) to install the runtime dependencies (`yaml`).
+  sandbox) to install the runtime dependencies, then `npm run build` for the web UI.
 - First run in a workspace: `flume init [--root <task-repo>] [--dir <name>]`, then `flume serve`. An update needs no refresh step: flume's built-in text ships inside flume, and `flume serve` migrates the task repo's files when their form changed (`flume help workspace`).
 - Run: `node bin/flume.js` (or `npm run flume`). `flume --version` prints `<version> (<commit>)`.
 
@@ -116,8 +116,3 @@ that files the issue keeps the file and updates its front matter as flume answer
 goes drafted, submitted, accepted, fixed, verified (or dropped); the note `flume help bug` prints says
 what sets each, and how to close a resolved report (commit the final status, then `git rm` the file in
 a separate commit). See `design/specs/releases.md`.
-
-## Deferred
-
-No UI build pipeline: there is no UI yet (YAGNI). When one exists, ship its built output in the
-repo or the tag so the work machine needs no build.

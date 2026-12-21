@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Added: web pages to read the workspace's documents, made for a phone; after a pull run `npm ci --omit=dev` then `npm run build` (fl-hpcm)
+
 ## 0.34.0 - 2026-12-21
 
 - Added: flume ui link prints a file's or folder's web UI address for you; flume serve and doctor say how to reach the UI; see flume help web (fl-zudr)

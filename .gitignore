@@ -11,3 +11,4 @@
 node_modules/
 .bridle/check.log
 .bridle/check.exit
+ui/dist/

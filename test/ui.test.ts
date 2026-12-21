@@ -223,7 +223,7 @@ describe("flume serve and doctor on the web UI's address", () => {
       );
     };
     expect(check()).toMatchObject({ status: "failed" });
-    expect(check()?.reason).toContain("not built: in the flume folder, run npm install");
+    expect(check()?.reason).toContain("not built: in the flume folder, run npm ci --omit=dev");
     write(join(flume, "ui"), { "src/main.tsx": "//\n", "dist/index.html": "<title>ui</title>\n" });
     const later = new Date(Date.now() + 60_000);
     utimesSync(join(flume, "ui", "src", "main.tsx"), later, later);

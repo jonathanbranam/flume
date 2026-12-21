@@ -8,6 +8,13 @@ Flume is built in **TypeScript on Node**: the daemon ([[docs/design/daemon]]), t
 
 **Go** was the runner-up and is the recorded alternative (see below).
 
+## The web UI's build
+
+The web UI (`ui/`) is React, built with Vite, and Markdown is rendered with `react-markdown` and
+`remark-gfm` (fl-yatv). It is flume's one build step: after a clone or a pull, run `npm ci --omit=dev`
+and then `npm run build`, which writes `ui/dist/` (not in git). What the build needs is therefore among
+the runtime dependencies in `package.json`. The CLI and daemon still run from source.
+
 ## Context
 
 The install path did not decide this. Node, Python, Go, Rust, Java and Scala all work at work,

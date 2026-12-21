@@ -12,7 +12,7 @@ A change to what this page says is the human's decision.
 ## The picture
 
 ```
- human            agents (Claude Code)          web UI (planned)
+ human            agents (Claude Code)             web UI
    |                     |                           |
    +-------- CLI --------+                           |
        |          |                                  |
@@ -32,7 +32,7 @@ The files are the record. Everything else reads and writes them, and can be repl
 | **The files** | hold the tasks, their history and the agents' instructions, as Markdown and YAML in git | need flume to be read |
 | **The CLI** | the only way agents use flume, and the human's main way; sets up the workspace, launches agents, prints their instructions | change a task itself, or start the daemon |
 | **The daemon** | makes every change to a task, commits it, pushes the tasks repo, and serves the API to the CLI and the web UI; optionally manages agents' sessions | keep a record of its own, push anything but the tasks repo, pull, merge or force, listen beyond this computer, or answer another host name than localhost, except the UI's address in the workspace's settings, and then only for the read-only pages |
-| **The web UI** (planned) | shows the tasks | read or write the files except through the daemon |
+| **The web UI** | shows the tasks, and the workspace's documents read-only | read or write the files except through the daemon |
 | **Documents** | what agents are told: the base ones flume ships, packs, the workspace's, the project's | run code |
 | **Migrations** | bring older files to the current form, once, when the daemon starts | leave code for the old form elsewhere |
 
@@ -102,12 +102,12 @@ Intent is the same everywhere; these limits decide how it is met.
 | Getting flume | `git pull` from public GitHub; packages from a mirror | `git pull` |
 | Pushing | the tasks repo, by the daemon, where the remote allows it | the tasks repo by the daemon; the rest by the human |
 
-So everywhere: no hooks, no build step, few dependencies, and nothing that only works with the daemon
+So everywhere: no hooks, one build step, for the web UI, few dependencies, and nothing that only works with the daemon
 managing agents.
 
 ## The implementation today
 
-TypeScript on Node, run from source with no build step. Why, and when to revisit:
+TypeScript on Node, run from source with no build step, all but the web UI. Why, and when to revisit:
 [design/stack.md](design/stack.md). In `src/`:
 
 - `core/`: the files and the rules about them, git and flume's version. Imports nothing from the other folders.
@@ -116,3 +116,6 @@ TypeScript on Node, run from source with no build step. Why, and when to revisit
 - `migrations/`: one file for each change of form.
 
 `base/` holds the documents flume ships and `packs/` its built-in packs.
+
+`ui/` holds the web UI: React, built with Vite by `npm run build` into `ui/dist/`, which is not in git
+and which the daemon serves. It reads documents only through the daemon's API.

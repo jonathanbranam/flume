@@ -1,6 +1,6 @@
 {
   "name": "flume",
-  "version": "0.34.0",
+  "version": "0.35.0",
   "description": "A workflow tool for agents",
   "private": true,
   "type": "module",
@@ -11,23 +11,32 @@
     "flume": "bin/flume.js"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p ui",
     "lint": "biome check .",
     "test": "vitest run",
     "spec": "node scripts/spec-check.js",
     "version-guard": "node scripts/version-guard.js",
-    "check": "npm run typecheck && npm run lint && npm run test && npm run spec && npm run version-guard",
-    "flume": "node bin/flume.js"
+    "check": "npm run typecheck && npm run lint && npm run test && npm run build && npm run spec && npm run version-guard",
+    "flume": "node bin/flume.js",
+    "build": "vite build ui"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",
     "@types/node": "^26.6.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "jsdom": "^27.4.0",
     "typescript": "^7.0.2",
     "vitest": "^5.1.0"
   },
   "dependencies": {
     "@commander-js/extra-typings": "^15.1.0",
     "commander": "^15.1.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "vite": "^8.4.5",
     "yaml": "^2.9.1"
   }
 }

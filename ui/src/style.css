@@ -1,0 +1,384 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: grouped by part; no pair overrides. */
+/* flume's own styles: no framework, and every element of a document is styled. */
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --fg: #1c1e21;
+  --muted: #5d646d;
+  --line: #c9ced6;
+  --soft: #f3f4f6;
+  --link: #0a58c2;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16181c;
+    --fg: #e4e6ea;
+    --muted: #a0a7b1;
+    --line: #434955;
+    --soft: #22262c;
+    --link: #7db4ff;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    1rem / 1.55 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  overflow-wrap: break-word;
+}
+a {
+  color: var(--link);
+}
+button,
+select,
+input {
+  font: inherit;
+  font-size: 1rem; /* 16px: a phone does not zoom in on the field */
+  color: var(--fg);
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+}
+
+.top,
+main {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 0.5rem;
+}
+.top select {
+  min-width: 0;
+  max-width: 70%;
+}
+.brand {
+  font-weight: 700;
+  text-decoration: none;
+  color: var(--fg);
+}
+main {
+  padding-bottom: 6rem;
+}
+
+search {
+  display: block;
+  margin: 0.75rem 0;
+}
+.findbar {
+  display: flex;
+  gap: 0.5rem;
+}
+.findbar input {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg);
+}
+.findbar .recent {
+  width: 6.5rem;
+  color: var(--muted);
+}
+.results {
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  margin-top: 0.25rem;
+  padding: 0 0.75rem;
+}
+.results .list > li:last-child {
+  border-bottom: 0;
+}
+.results a.active {
+  background: var(--soft);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.list > li {
+  border-bottom: 1px solid var(--line);
+}
+.list a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 3rem;
+  padding: 0.4rem 0;
+  text-decoration: none;
+  color: var(--fg);
+}
+.list a > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.list time {
+  flex: none;
+}
+.name {
+  display: flex;
+  flex-direction: column;
+}
+.muted {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+h1.section,
+h2.section {
+  font-size: 1.1rem;
+  margin: 1.25rem 0 0.25rem;
+}
+.path {
+  margin: 0.75rem 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.note {
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--soft);
+}
+
+.front {
+  margin: 0.75rem 0;
+}
+.front summary {
+  cursor: pointer;
+  color: var(--muted);
+  min-height: 2.25rem;
+  line-height: 2.25rem;
+}
+
+/* A document */
+.markdown :is(h1, h2, h3, h4, h5, h6) {
+  line-height: 1.25;
+  margin: 1.4em 0 0.6em;
+  scroll-margin-top: 0.5rem;
+}
+.markdown > :first-child {
+  margin-top: 0;
+}
+.markdown h1 {
+  font-size: 1.6rem;
+}
+.markdown h2 {
+  font-size: 1.35rem;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.2em;
+}
+.markdown h3 {
+  font-size: 1.15rem;
+}
+.markdown h4 {
+  font-size: 1rem;
+}
+.markdown :is(h5, h6) {
+  font-size: 0.9rem;
+}
+.markdown h6 {
+  color: var(--muted);
+}
+.markdown :is(p, ul, ol, blockquote, pre, .scroll) {
+  margin: 0 0 0.9em;
+}
+.markdown ul {
+  list-style: disc;
+  padding-left: 1.4rem;
+}
+.markdown ol {
+  list-style: decimal;
+  padding-left: 1.8rem;
+}
+.markdown ul ul {
+  list-style: circle;
+}
+.markdown ol ol {
+  list-style: lower-alpha;
+}
+.markdown ol ol ol {
+  list-style: lower-roman;
+}
+.markdown li {
+  margin: 0.2em 0;
+}
+.markdown li > :is(ul, ol) {
+  margin: 0;
+}
+.markdown .contains-task-list {
+  padding-left: 0.25rem;
+}
+.markdown .task-list-item {
+  list-style: none;
+}
+.markdown .task-list-item input {
+  min-height: 0;
+  width: 1rem;
+  height: 1rem;
+  margin: 0 0.4rem 0 0;
+  vertical-align: -0.15rem;
+}
+.markdown blockquote {
+  border-left: 0.25rem solid var(--line);
+  padding: 0 0 0 0.9rem;
+  color: var(--muted);
+}
+.markdown blockquote > :last-child {
+  margin-bottom: 0;
+}
+.markdown code,
+.text {
+  font-family: var(--mono);
+  font-size: 0.875em;
+}
+.markdown code {
+  background: var(--soft);
+  border-radius: 0.25rem;
+  padding: 0.1em 0.3em;
+}
+/* Wide code, text and tables scroll in their own box, never the page. */
+pre,
+.scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+pre {
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  overflow-wrap: normal;
+  line-height: 1.45;
+}
+.markdown pre code {
+  background: none;
+  padding: 0;
+  font-size: 0.875rem;
+}
+.text {
+  font-size: 0.875rem;
+}
+table {
+  border-collapse: collapse;
+}
+th,
+td {
+  border: 1px solid var(--line);
+  padding: 0.35rem 0.6rem;
+  vertical-align: top;
+  text-align: left;
+  overflow-wrap: normal;
+}
+th {
+  background: var(--soft);
+}
+/* A column keeps a readable width; the table scrolls before it is crushed. */
+.markdown :is(th, td) {
+  min-width: 6rem;
+}
+.front th {
+  white-space: nowrap;
+}
+.front td {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+/* A table wider than the screen is scrolled in its box, not squeezed into it. */
+.markdown table {
+  width: max-content;
+  max-width: max(100%, 40rem);
+}
+.markdown img {
+  max-width: 100%;
+  height: auto;
+}
+.markdown hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 1.5em 0;
+}
+.markdown .footnotes {
+  font-size: 0.9rem;
+  border-top: 1px solid var(--line);
+}
+.markdown .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.missing {
+  text-decoration: none;
+}
+
+.contents-button {
+  position: fixed;
+  right: 1rem;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+}
+.sheet {
+  width: 100%;
+  max-width: 48rem;
+  max-height: 70dvh;
+  margin: auto auto 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem 0.75rem 0 0;
+  background: var(--bg);
+  color: var(--fg);
+  overscroll-behavior: contain;
+}
+.sheet::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+.sheet > div {
+  padding: 0 1rem 1rem;
+}
+.sheet header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0;
+  background: var(--bg);
+}
+.sheet ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sheet li button {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  padding: 0.5rem 0;
+}

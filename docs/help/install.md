@@ -1,7 +1,7 @@
 # Installing flume
 
-Flume has no build step. It runs its TypeScript sources directly, so an install is a git checkout
-plus one `npm ci`. You need Node 22.18 or later, and git.
+Flume runs its TypeScript sources directly; only the web UI is built. An install is a git checkout,
+one `npm ci` and one build. You need Node 22.18 or later, and git.
 
 At work, run the clone and `npm ci` outside the Claude Code sandbox: public package registries are
 blocked there, and `npm ci` fetches through the Artifactory npm mirror.
@@ -19,14 +19,16 @@ Optionally check out a release tag instead of staying on `main` (`git tag` lists
 git checkout v<version>
 ```
 
-## 2. Install the runtime dependencies
+## 2. Install the runtime dependencies and build the web UI
 
 ```sh
 npm ci --omit=dev
+npm run build
 ```
 
-This installs `commander`, `@commander-js/extra-typings` and `yaml`, the only runtime
-dependencies. Run it again after every clone, checkout or update.
+This installs `commander`, `@commander-js/extra-typings` and `yaml`, which flume runs on, and `vite`,
+`react`, `react-dom`, `react-markdown` and `remark-gfm`, which the web UI is built from. The build
+writes `ui/dist/`. Run both again after every clone, checkout or update.
 
 ## 3. Put flume on your PATH
 
@@ -57,6 +59,7 @@ checkout (first: `flume serve` now pushes the tasks repo; in a one-repo workspac
 ```sh
 git pull                          # or: git fetch --tags && git checkout v<version>
 npm ci --omit=dev
+npm run build
 ```
 
 Then restart the daemon so it runs the new code: `flume serve stop`, then `flume serve` (the human runs

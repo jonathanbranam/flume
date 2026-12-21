@@ -19,7 +19,7 @@ import {
 export const UI_DIR = fileURLToPath(new URL("../../ui", import.meta.url));
 
 /** The commands that build the UI. */
-export const UI_BUILD_COMMANDS = "npm install, then npm run build";
+export const UI_BUILD_COMMANDS = "npm ci --omit=dev, then npm run build";
 
 /** When the newest source file under `dir` changed; dist, node_modules and dot files are not source. */
 function newestSource(dir: string): number {
