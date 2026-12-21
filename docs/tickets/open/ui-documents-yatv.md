@@ -42,8 +42,7 @@ Draft by the advisor, 2026-12-21, for the human's word. The two points marked **
   file's name and when it last changed on disk. A path line at the top links back up each level.
 - **A document** `/docs/<repo>/<path>.md`: the file rendered, under a path line like the folder's. `<repo>` is
   the root's folder name or the project's name.
-- **Contents**: a button on a document opens a sheet of its headings; tapping one jumps to it. (Assumed in, as in
-  the mockup; small to drop.)
+- **Contents**: a button on a document opens a sheet of its headings; tapping one jumps to it.
 - The pages are made for a phone first: one column, readable text size, no sideways scrolling of the page
   itself. They follow the device's light or dark mode.
 
@@ -245,4 +244,4 @@ The human, 2026-12-21 (to the advisor, verbatim): "so, can we mock up what the U
 
 Advisor, 2026-12-21: bridle-ui did build it: prototype A, the omnibox (ui-4a7d, resolved 2026-11-21; research docs/research/m2pz-long-list-picking.md in bridle-ui). The Design now has the project picker and that search. A clickable mockup was sent to the human (not committed; it is a scratch file).
 
-The human, 2026-12-21, on the mockup (verbatim): "it looks fantastic". On front matter folded or open: "folded by default". On a "Recently changed" list: "yes, just changed on disk is good enough". On the default project on a new device: "the flume root project whatever is configured". Whether the "Contents" sheet is in the first version: not answered; assumed in (advisor).
+The human, 2026-12-21, on the mockup (verbatim): "it looks fantastic". On front matter folded or open: "folded by default". On a "Recently changed" list: "yes, just changed on disk is good enough". On the default project on a new device: "the flume root project whatever is configured". On the "Contents" sheet: "yes, contents is very, very nice".
