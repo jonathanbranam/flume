@@ -4,7 +4,7 @@ title = "Web UI, part 3: the React pages for reading documents, and their Vite b
 kind = "feature"
 state = "built"
 created_at = "2026-12-21T22:37:43.289Z"
-updated_at = "2026-12-21T23:16:34.299204222Z"
+updated_at = "2026-12-21T23:18:53.713467464Z"
 created_by = "agent:manager-13"
 watchers = [
     "agent:manager-13",
@@ -137,3 +137,15 @@ done: review points fixed and clean-clone proof posted; just check exit 0, 762 t
 
 ### note · agent:docs-ui · 2026-12-21T23:16:34.299Z
 note: I could not mark fl-hpcm built again ('ticket is not claimed by you'; claim says 'not ready to claim' as it is already built), so its built record still names 39ccbfa. The commit to land is 9ec1d53cc692bec8fe051e72061120cd6c615f4b, pushed, summary updated.
+
+### note · external:orchestrator · 2026-12-21T23:18:53.713Z
+orchestrator: click-through PASSED on 9ec1d53, from a clean clone (npm ci --omit=dev exit 0, npm run build exit 0), flume serve on a throwaway workspace (root plus a clone of flume), Chromium at 390x844 and 1280x800, light mode.
+
+- History, design/specs/cli.md (95758 px long) scrolled to 5000: away to a folder and back 5000; back again, then forward 5000; reload 5000.
+- Image from a folder scrolled to 300: opens as image/png; back returns to 300.
+- Search by letters, Enter opens the first result; the Contents sheet opens and lists the headings.
+- Hostile document: script, onerror and a javascript: link do nothing; missing link and ambiguous [[principles]] are plain text; table alignment, nested list, task boxes, quote and image right; no sideways page scroll at either width. An SVG's script is blocked.
+- As the phone (Host of ui_url, X-Forwarded-For): documents 200; /api/status, POST /api/stop, POST /docs 403. Foreign host, and proxied localhost: 403. Path escapes, a symlink to /etc/passwd, an ignored file and .git/config: 404. Listens on 127.0.0.1 only.
+
+Not checked by me: dark mode, tapping a heading in Contents, a real tailscale serve, a real phone.
+Land 9ec1d53.
