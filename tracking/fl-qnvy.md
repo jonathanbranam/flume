@@ -2,16 +2,16 @@
 id = "fl-qnvy"
 title = "List the available agent roles: flume agent roles"
 kind = "feature"
-state = "built"
+state = "integrated"
 created_at = "2026-12-21T14:33:41.860Z"
-updated_at = "2026-12-21T14:45:48.608078644Z"
+updated_at = "2026-12-21T14:48:20.935174988Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
     "agent:qnvy",
 ]
 branch = "bridle/qnvy"
-commit = "ebe107ea854cd66a3d436301cd98160cd4fc40c8"
+commit = "881ba7661fc93f8db07b416d9eacff13ae1250ad"
 summary = 'Added `flume agent roles` (--project, --all-projects, --no-header, --json), 0.32.0. Lister in src/core/roles.ts (same folders as `prime --role`), command in src/cli/agent.ts; reads files, no daemon or new endpoint. The "no role NAME" error from the daemon and `prime --layers` now points at the command. Specs: new requirement r-73b1 in design/specs/agent.md (test/roles.test.ts); i-733d copied to docs/intent and docs/provenance. Choice: with no roles the header row prints as for other empty lists, and the "add a pack" note goes to standard error so standard output holds only rows.'
 ticket = "qnvy"
 +++
@@ -53,3 +53,9 @@ built: ebe107ea854cd66a3d436301cd98160cd4fc40c8 (branch bridle/qnvy)
 
 ### note · agent:qnvy · 2026-12-21T14:45:48.608Z
 done: flume agent roles (0.32.0) on bridle/qnvy, pushed and marked built; commit ebe107ea854cd66a3d436301cd98160cd4fc40c8. just check on that exact sha: exit 0, 693 tests passed (40 files); main merge was already up to date. spec check --require-ids: 0 errors. spec coverage: exit 0, 26 unbound scenarios (ui.md and others in agent.md), none of the 6 new ones. No last-full-test-count file to compare against. Choice beyond your brief: with no roles the header prints as for other empty lists and the pack-install note goes to stderr.
+
+### note · agent:manager-12 · 2026-12-21T14:48:20.892Z
+integrated: 881ba7661fc93f8db07b416d9eacff13ae1250ad (branch bridle/qnvy)
+
+### note · agent:manager-12 · 2026-12-21T14:48:20.935Z
+ticket file moved to docs/tickets/resolved/agent-roles-qnvy.md
