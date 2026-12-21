@@ -2,9 +2,9 @@
 id = "fl-zudr"
 title = "Web UI, part 2: flume ui link, the serve and doctor messages, the base instructions and the Tailscale help"
 kind = "feature"
-state = "open"
+state = "planned"
 created_at = "2026-12-21T22:37:36.340Z"
-updated_at = "2026-12-21T22:38:05.754811321Z"
+updated_at = "2026-12-21T22:44:11.769257719Z"
 created_by = "agent:manager-13"
 watchers = [
     "agent:manager-13",

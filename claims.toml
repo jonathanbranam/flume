@@ -1,1 +1,4 @@
-claim = []
+[[claim]]
+task = "fl-vfyf"
+claimed_by = "agent:docs-daemon"
+claimed_at = "2026-12-21T22:44:23.655621516Z"

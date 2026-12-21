@@ -2,13 +2,14 @@
 id = "fl-vfyf"
 title = "Web UI, part 1: the daemon serves the workspace's documents read-only, with the host rule and the ui_url and daemon_port settings"
 kind = "feature"
-state = "open"
+state = "claimed"
 created_at = "2026-12-21T22:37:30.408Z"
-updated_at = "2026-12-21T22:38:41.800327829Z"
+updated_at = "2026-12-21T22:44:23.655621516Z"
 created_by = "agent:manager-13"
 watchers = [
     "agent:manager-13",
     "external:aide",
+    "agent:docs-daemon",
 ]
 size = "L"
 parent = "fl-yatv"
