@@ -24,7 +24,8 @@ Draft by the advisor, 2026-12-21, for the human's word. The two points marked **
 ### What the human sees
 
 - **Project picker** in the top bar: the flume root, each project, and "All projects". Normally one project;
-  the choice is remembered on the device. It sets where the Docs pages start and what the search looks through.
+  the choice is remembered on the device. On a new device it starts on the flume root (the one the workspace's
+  settings name). It sets where the Docs pages start and what the search looks through.
 - **Find a document**, always at the top of the Docs pages, as bridle-ui's picker (ui-4a7d, research m2pz): type
   a few letters of a file's name, in order with gaps allowed; up to 7 results on a phone, each the file name in bold
   with its folder muted under it (and its project when on "All"); tapping a result opens it, with no Open button;
@@ -33,12 +34,16 @@ Draft by the advisor, 2026-12-21, for the human's word. The two points marked **
   paths only, not the text inside documents.
 - **Recent**: a small dropdown off the search field lists the last few documents opened on this device. It never
   fills the page.
+- **Recently changed**: a list of the documents most recently changed on disk, in the picked project (or all),
+  newest first, each with when it changed. "Changed on disk" is enough: no git history is read.
 - **All projects** `/docs`: the flume root first, then each project the root lists that is on disk, each a link.
   With one project picked, `/docs` opens that project's top folder.
 - **A folder** `/docs/<repo>/<folder>/`: its sub-folders, then its Markdown files, by name. Each line shows the
   file's name and when it last changed on disk. A path line at the top links back up each level.
 - **A document** `/docs/<repo>/<path>.md`: the file rendered, under a path line like the folder's. `<repo>` is
   the root's folder name or the project's name.
+- **Contents**: a button on a document opens a sheet of its headings; tapping one jumps to it. (Assumed in, as in
+  the mockup; small to drop.)
 - The pages are made for a phone first: one column, readable text size, no sideways scrolling of the page
   itself. They follow the device's light or dark mode.
 
@@ -58,7 +63,8 @@ Draft by the advisor, 2026-12-21, for the human's word. The two points marked **
   autolinked URLs), the whole document parsed once. Plain CSS of flume's own, no CSS framework (Tailwind's reset
   stripped bridle-ui's tables).
 - **The text goes to the renderer untouched**, the whole file at once (bridle-ui's bug was cutting it first).
-- **Front matter**: a leading `---` block is shown as a two-column key/value table above the body, for any file.
+- **Front matter**: a leading `---` block is shown above the body, for any file, folded by default into a
+  "Details" line; tapping it opens a two-column key/value table.
 - **Links**: relative links and repo-relative paths (`docs/...`) to a Markdown file of the same repo open its
   page; `[[target]]` and `[[target|label]]` open the target's page when it resolves in the same repo, else show
   as plain text; URLs open as links. A link to a missing file shows as text, not a broken page.
@@ -99,8 +105,8 @@ Draft by the advisor, 2026-12-21, for the human's word. The two points marked **
 
 - Markdown only: YAML, code and other files are left out until asked for. Change it if the human wants task.yaml
   or other text files readable too.
-- No search, no "recently changed" list, and task IDs are not turned into links (no task page exists yet). Each
-  is a small follow-up if the human misses it on the phone.
+- Task IDs in a document's text are not turned into links (no task page exists yet); the search opens a ticket
+  by its ID. A small follow-up if the human misses it.
 - A folder with no Markdown file under it is not listed, so code-heavy projects stay short to scroll.
 - Images in SVG are left out: an SVG can carry script. Change it if a diagram needs one; the CSP would block the
   script anyway.
@@ -238,3 +244,5 @@ The human, 2026-12-21 (to the advisor, verbatim): "nah, there's no reason for th
 The human, 2026-12-21 (to the advisor, verbatim): "so, can we mock up what the UI would look like please and the interactions". And: "I'm not sure if bridle implemented the improved file search/picker but it was a sore point for a long time; also there should be a project dropdown picker. it can be set to \"all\" but normally would be a single project."
 
 Advisor, 2026-12-21: bridle-ui did build it: prototype A, the omnibox (ui-4a7d, resolved 2026-11-21; research docs/research/m2pz-long-list-picking.md in bridle-ui). The Design now has the project picker and that search. A clickable mockup was sent to the human (not committed; it is a scratch file).
+
+The human, 2026-12-21, on the mockup (verbatim): "it looks fantastic". On front matter folded or open: "folded by default". On a "Recently changed" list: "yes, just changed on disk is good enough". On the default project on a new device: "the flume root project whatever is configured". Whether the "Contents" sheet is in the first version: not answered; assumed in (advisor).
