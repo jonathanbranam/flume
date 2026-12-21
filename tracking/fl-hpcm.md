@@ -2,13 +2,14 @@
 id = "fl-hpcm"
 title = "Web UI, part 3: the React pages for reading documents, and their Vite build"
 kind = "feature"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-21T22:37:43.289Z"
-updated_at = "2026-12-21T22:44:11.335738475Z"
+updated_at = "2026-12-21T22:44:44.258234510Z"
 created_by = "agent:manager-13"
 watchers = [
     "agent:manager-13",
     "external:aide",
+    "agent:docs-ui",
 ]
 size = "L"
 parent = "fl-yatv"
