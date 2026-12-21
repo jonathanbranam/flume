@@ -11,7 +11,7 @@ blocked_by: []
 related: [fl-jz9b]
 ---
 
-**Adds intent (new area, ui) and changes the architecture: waits for the human's explicit word (P8).**
+**Adds intent (new area, ui) and changes the architecture (adds a build step): waits for the human's explicit word (P8).**
 
 ## The ask
 
@@ -33,15 +33,19 @@ Draft by the advisor, 2026-12-21, for the human's word. The two points marked **
 
 ### Rendering (the primary thing)
 
-- **Server-rendered HTML (human)**: the daemon renders each page itself and sends plain HTML and one small
-  stylesheet. No JavaScript, no React, no build step. Rejected: React and Vite as in bridle-ui, because flume has
-  no build step (docs/architecture.md: "no hooks, no build step, few dependencies") and pulling flume at work must
-  run with as little build as possible (rule built-for-the-work-sandbox). docs/design/stack.md says "the React
-  UI"; this ticket changes that line for the document pages only. The board's form (design/specs/ui.md) is decided
-  when it is built.
-- **One Markdown library with few dependencies** that parses the whole document once and gives GFM: tables,
-  task lists, strikethrough, fenced code, autolinked URLs. Suggestion: markdown-it (its plugins for task lists if
-  needed). The worker may pick another that meets this; record the choice on the ticket.
+- **A React UI built with Vite**, as in bridle-ui and as docs/design/stack.md already says ("the React UI"). The
+  human decided this (Discussion, 2026-12-21). This adds flume's first build step.
+- **The build**: the UI's source and its build live in the flume repo; the daemon serves the built files and
+  answers every `/docs` path with the UI's page. Assumed: the built files are not committed; after a pull the
+  human runs one command (`npm install`, then the build script), the same at home and at work, where packages come
+  through the mirror. When the built UI is missing or older than its source, `flume serve` still starts, the API
+  works, and the pages and `flume doctor` say which command to run. Alternative: commit the built files so a pull
+  needs no build, at the cost of generated files in git.
+- **The data**: the UI reads the documents through new read-only API requests: the list of repos, a folder's
+  entries, and a file's text. The daemon reads the files; the UI never reads them itself.
+- **Markdown**: `react-markdown` with `remark-gfm` (GFM: tables, task lists, strikethrough, fenced code,
+  autolinked URLs), the whole document parsed once. Plain CSS of flume's own, no CSS framework (Tailwind's reset
+  stripped bridle-ui's tables).
 - **The text goes to the renderer untouched**, the whole file at once (bridle-ui's bug was cutting it first).
 - **Front matter**: a leading `---` block is shown as a two-column key/value table above the body, for any file.
 - **Links**: relative links and repo-relative paths (`docs/...`) to a Markdown file of the same repo open its
@@ -49,10 +53,10 @@ Draft by the advisor, 2026-12-21, for the human's word. The two points marked **
   as plain text; URLs open as links. A link to a missing file shows as text, not a broken page.
 - **Images** a document names in the same repo (png, jpg, gif, webp) are shown.
 - **Raw HTML in a document is shown as text, never run.** Every page is sent with a Content-Security-Policy that
-  allows no script and nothing from other sites.
+  allows only flume's own scripts and nothing from other sites.
 - **Styles to get right** (bridle-ui's lessons): tables with borders, padding and a header row, a wide table
   scrolling sideways in its own box; code blocks the same; block quotes; nested and numbered lists keeping their
-  form; headings; task list boxes. One stylesheet, no CSS framework.
+  form; headings; task list boxes.
 
 ### Which files
 
@@ -69,9 +73,10 @@ Draft by the advisor, 2026-12-21, for the human's word. The two points marked **
   gets its own Tailscale port, so its own address.
 - **Allowed host names**: a new workspace setting `ui_allowed_hosts` (a list of host names, in
   `.flume/config.yaml`, not in git), empty by default. A request whose Host header is one of them is served
-  **only** the document pages (GET and HEAD under `/docs`, and the stylesheet and images); anything else from
-  such a host, the API above all, answers 403. Requests from localhost are served as today. So the phone can read,
-  and nothing it sends can change anything, until the login (fl-7933).
+  **only** what reading needs: GET and HEAD of the `/docs` pages, the built UI's files, the read-only document
+  API requests and the images. Anything else from such a host answers 403: every other API request, and any
+  request that is not GET or HEAD. Requests from localhost are served as today. So the phone can read, and
+  nothing it sends can change anything, until the login (fl-7933).
 - **A fixed port (human)**: `tailscale serve` needs the daemon on the same port every time. The daemon picks a free
   port today unless started with `flume serve --port <n>`. Assumed: the human always starts it with `--port`, and
   `flume serve` says so when `ui_allowed_hosts` is set and no port was given. Alternative: a `daemon_port` setting
@@ -96,10 +101,12 @@ Draft by the advisor, 2026-12-21, for the human's word. The two points marked **
 - docs/architecture.md, the parts table: the web UI row becomes "shows the tasks, and the workspace's documents
   read-only"; the daemon's "must not" keeps "listen beyond this computer", and adds after it: "answer another
   host name than localhost, except those the workspace's settings allow, and then only for the read-only pages".
-- docs/architecture.md, "How the parts communicate": add "**Browser to daemon**: plain HTML pages on the same
-  address. From a host name the workspace allows (the human's Tailscale), only the read-only pages."
-- docs/design/stack.md: "the React UI" becomes "the web UI"; add that the document pages are HTML the daemon
-  renders, with no build step.
+- docs/architecture.md, "How the parts communicate": add "**Browser to daemon**: the web UI's built files and
+  the API, on the same address. From a host name the workspace allows (the human's Tailscale), only what the
+  read-only pages need."
+- docs/architecture.md, "What the environments allow": "no build step" becomes "one build step, for the web UI";
+  "The implementation today" adds the UI's folder and its build.
+- docs/design/stack.md: add that the web UI is built with Vite, and how the build is run after a pull.
 - design/specs/api.md r-5e1b (foreign Host refused): it now allows the configured host names for the document
   pages only. New spec file design/specs/documents.md for the pages (rule specs-for-every-surface).
 - User doc: how to put `tailscale serve` in front, with the setting.
@@ -157,8 +164,10 @@ properly, is the primary thing, and look at bridle's solution for how that has b
 
 Rejected: a separate project (the human chose flume, served by the daemon); one site for every workspace as in
 bridle's gateway ("bridle is a multiple-machine solution and flume is not that yet and may never will be");
-comments and review on the pages ("difficult to use effectively from a mobile device"); a React and Vite UI (a
-build step; see the Design).
+comments and review on the pages ("difficult to use effectively from a mobile device"); pages the daemon renders
+as plain HTML with no build step, proposed by the aide and the advisor to keep flume free of a build (the human,
+2026-12-21: "nah, there's no reason for that. just add a build step" and "flume ui is going to be a full-featured
+solution eventually, no reason to short-change it now").
 
 ### i-5cc2
 
@@ -211,4 +220,6 @@ The human, 2026-12-21 (verbatim): "it needs to render markdown properly, is the 
 
 The aide's assumptions before design, now settled in the Design: "the flume repo itself" read as the flume root (the tasks repo), not flume's source; plain pages the daemon renders, made for a phone, with no build step; Markdown first.
 
-Advisor, 2026-12-21: drafted the Design, Intent, Provenance and Acceptance tests. Open for the human: server-rendered HTML over React and Vite (changes stack.md's "React UI" for these pages), and `--port` versus a `daemon_port` setting.
+Advisor, 2026-12-21: drafted the Design, Intent, Provenance and Acceptance tests, recommending server-rendered HTML with no build step over React and Vite.
+
+The human, 2026-12-21 (to the advisor, verbatim): "nah, there's no reason for that. just add a build step" and "flume ui is going to be a full-featured solution eventually, no reason to short-change it now". The Design now has React and Vite. Still open for the human: `--port` versus a `daemon_port` setting, and their word on the intent.
