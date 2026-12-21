@@ -11,7 +11,7 @@ blocked_by: []
 related: [fl-jz9b]
 ---
 
-**Adds intent (new area, ui) and changes the architecture (adds a build step): waits for the human's explicit word (P8).**
+**Adds intent (areas ui and workspaces) and changes the architecture (adds a build step). Approved by the human, 2026-12-21: "I approve, let's build!" (P8; see the Discussion).**
 
 ## The ask
 
@@ -19,7 +19,7 @@ Read a workspace's documents from the phone, over Tailscale: the documents in th
 
 ## Design
 
-Draft by the advisor, 2026-12-21, for the human's word. The two points marked **(human)** are the choices that need it; the rest are assumptions recorded under Assumptions.
+By the advisor with the human, 2026-12-21; approved by the human. What is not the human's word is recorded under Assumptions.
 
 ### What the human sees
 
@@ -120,13 +120,14 @@ Draft by the advisor, 2026-12-21, for the human's word. The two points marked **
 
 - **Every folder and file has its own address** (a deep link): opening it fresh, on the phone, goes straight to
   that file or folder, with the project picker set to its project.
-- **`flume link <path>`** prints that address for a file or folder, so an agent can hand it to the human. `<path>`
+- **`flume ui link [<path>]`** prints that address for a file or folder, so an agent can hand it to the human;
+  with no path, the UI's home address. `ui` is a new command group, a place for the UI's commands to come. `<path>`
   is a path to a file or folder in the workspace, as the agent sees it from where it runs (relative to the current
   folder, or absolute). It uses `ui_url`; with `--json`, one object with the url. With no `ui_url` set, it prints
   the address on this computer (`http://127.0.0.1:<port>/...`) when the daemon is running, else says on standard
   error that no address is configured and exits 1. A path outside the workspace, or one the UI does not show,
   exits 1 with the reason. It reads the settings and the daemon's address; it changes nothing.
-- **Agents are told** (P5): the base instructions say to give the human `flume link <path>` when they name a file
+- **Agents are told** (P5): the base instructions say to give the human `flume ui link <path>` when they name a file
   for the human to read.
 
 ### Behaving like a web page
@@ -161,8 +162,8 @@ Draft by the advisor, 2026-12-21, for the human's word. The two points marked **
 - docs/design/stack.md: add that the web UI is built with Vite, and how the build is run after a pull.
 - design/specs/api.md r-5e1b (foreign Host refused): it now allows the configured host names for the document
   pages only. New spec file design/specs/documents.md for the pages (rule specs-for-every-surface).
-- design/specs/cli.md: `flume link`, with `--json` (rules cli-json-output, cli-current-project). The `ui_url` and
-  `daemon_port` settings of `.flume/config.yaml`, in the cli spec beside the others. The base instructions: the line on giving the human `flume link`.
+- design/specs/cli.md: `flume ui link`, with `--json` (rules cli-json-output, cli-current-project). The `ui_url` and
+  `daemon_port` settings of `.flume/config.yaml`, in the cli spec beside the others. The base instructions: the line on giving the human `flume ui link`.
 - User doc: how to put `tailscale serve` in front, with the setting.
 
 ### Lessons from bridle-ui (read 2026-12-21, jonathanbranam/bridle-ui)
@@ -318,9 +319,9 @@ Rejected: `ui_url` and `daemon_port` in the flume root's `flume.yaml`, in git (t
 
 ### i-0c6d
 
-- With the UI address set in the workspace's settings, `flume link` on a document in a project prints that address followed
+- With the UI address set in the workspace's settings, `flume ui link` on a document in a project prints that address followed
   by the document's path; opening it in a fresh browser shows that document, with its project picked.
-- With no UI address set and no daemon running, `flume link` exits 1 and says no address is configured.
+- With no UI address set and no daemon running, `flume ui link` exits 1 and says no address is configured.
 - Opening a folder, then a file, then another file, then pressing back twice shows the folder again; forward shows
   the first file.
 - Written check: on the phone, the human long-presses text in a document and a code file, selects a passage,
@@ -383,3 +384,7 @@ Advisor: that statement is i-68ce's provenance and its Why; the link, selection 
 The human, 2026-12-21 (verbatim): "I think we should set a fixed port, it seems much easier. And the port ideally can be left out of the URL and will be added automatically if the port is not 80 or 443". Advisor: `daemon_port` put in flume.yaml beside `ui_url` (assumed; the human said the URL is "configured in the repo"), and `tailscale serve` on the same port number keeps the daemon on localhost. Asked the human whether they would rather the daemon listen on the Tailscale address itself, with no `tailscale serve`.
 
 The human, 2026-12-21 (verbatim): "where do these settings go? in the <work>/.flume/config.yml or in <work>/flume-root/config somewhere?" The advisor recommended `.flume/config.yaml`. The human: "right, I think .flume/config.yaml is better b/c of these reasons. Can we add an intent explaining what this file is used for and why config lives there and then another intent describing what config should go in the git repo?" and "REasoning here: free ports vary between machines". Both settings moved there; intents i-48be and i-6093 added in area workspaces.
+
+The human, 2026-12-21 (verbatim), on the command's name (`flume link`, `flume ui link`, `flume serve link`, `flume docs link`): "ok, let's start with `flume ui link` it's a place to nest things in the future; we can always revisit it."
+
+The human, 2026-12-21 (to the advisor, verbatim), approving the ticket and its intents i-68ce, i-0c6d, i-5cc2, i-48be and i-6093: "I approve, let's build! Thank you!" The open question of the daemon listening on the Tailscale address itself was not taken up; the Design keeps `tailscale serve` in front of a daemon on localhost, as the architecture has it.
