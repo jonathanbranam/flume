@@ -447,3 +447,4 @@
 {"actor":"agent:manager-11","at":"2026-12-15T03:45:14.942801376Z","from":"built","task":"fl-cptg","to":"integrated"}
 {"actor":"human","at":"2026-12-21T14:33:41.860Z","from":"","task":"fl-qnvy","to":"pending"}
 {"actor":"external:aide","at":"2026-12-21T14:35:43.401909176Z","from":"pending","task":"fl-qnvy","to":"open"}
+{"actor":"agent:manager-12","at":"2026-12-21T14:41:05.945391807Z","from":"open","task":"fl-qnvy","to":"planned"}

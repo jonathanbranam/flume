@@ -2,11 +2,14 @@
 id = "fl-qnvy"
 title = "List the available agent roles: flume agent roles"
 kind = "feature"
-state = "open"
+state = "claimed"
 created_at = "2026-12-21T14:33:41.860Z"
-updated_at = "2026-12-21T14:36:52.010641738Z"
+updated_at = "2026-12-21T14:41:13.731385853Z"
 created_by = "external:aide"
-watchers = ["external:aide"]
+watchers = [
+    "external:aide",
+    "agent:qnvy",
+]
 ticket = "qnvy"
 +++
 
