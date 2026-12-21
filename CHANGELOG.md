@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Added
+## 0.35.0 - 2026-12-21
 
 - Added: web pages to read the workspace's documents, made for a phone; after a pull run `npm ci --omit=dev` then `npm run build` (fl-hpcm)
 
