@@ -4,7 +4,7 @@ title = "List the available agent roles: flume agent roles"
 kind = "feature"
 state = "integrated"
 created_at = "2026-12-21T14:33:41.860Z"
-updated_at = "2026-12-21T14:48:20.935174988Z"
+updated_at = "2026-12-21T14:48:24.906259552Z"
 created_by = "external:aide"
 watchers = [
     "external:aide",
@@ -59,3 +59,6 @@ integrated: 881ba7661fc93f8db07b416d9eacff13ae1250ad (branch bridle/qnvy)
 
 ### note · agent:manager-12 · 2026-12-21T14:48:20.935Z
 ticket file moved to docs/tickets/resolved/agent-roles-qnvy.md
+
+### note · agent:manager-12 · 2026-12-21T14:48:24.906Z
+cleanup: removed agent qnvy, origin branch bridle/qnvy, branch bridle/qnvy
