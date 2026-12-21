@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Added: flume serve serves the workspace's documents read-only; ui_url and daemon_port in .flume/config.yaml open them to your own network (fl-vfyf)
+
 ## 0.32.0 - 2026-12-21
 
 - Added: `flume agent roles` lists the roles a project can use and the layers each comes from (fl-qnvy)

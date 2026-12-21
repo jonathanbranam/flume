@@ -283,7 +283,7 @@ When flume --version is run, it SHALL print the Flume version and git commit on 
 - **THEN** standard error holds a usage message and the exit code is 2
 
 ### Requirement: Serve starts the daemon  {#r-495d}
-When flume serve is run in a folder (the workspace) that holds a .flume folder (made by flume init), it SHALL start the daemon on the local machine only, write its address to .flume/daemon.json in that folder, print on standard output first the line that flume --version prints and then one line stating the address, and keep running until stopped, removing daemon.json when it stops; with --port N it SHALL listen on port N, and otherwise on a free port. The workspace folder need not be a git repository, and flume SHALL NOT run git init or create a repository.
+When flume serve is run in a folder (the workspace) that holds a .flume folder (made by flume init), it SHALL start the daemon on the local machine only, write its address to .flume/daemon.json in that folder, print on standard output first the line that flume --version prints and then one line stating the address, and keep running until stopped, removing daemon.json when it stops; with --port N it SHALL listen on port N, otherwise on the daemon_port of .flume/config.yaml, and with neither on a free port. The workspace folder need not be a git repository, and flume SHALL NOT run git init or create a repository.
 
 #### Scenario: Serve prints its address  {#s-a4db}
 *Verification*: **executable**
@@ -1329,3 +1329,47 @@ When the user runs "flume doctor --last", flume SHALL print the latest saved res
 - **GIVEN** a workspace with a saved shell result, then a later one, and no agent result
 - **WHEN** the user runs flume doctor --last, and flume doctor --last --json
 - **THEN** the text holds the later result's time and "no saved agent result", the object has the later shell result and agent null, and no check ran (no new file)
+
+### Requirement: The settings of .flume/config.yaml  {#r-a90a}
+
+The file .flume/config.yaml of the workspace folder SHALL hold what belongs to this computer and this copy of the workspace, and is never in git: root (the tasks repo), push_tasks_repo, agents, agents_max, remote_control, context_notice_tokens, context_final_tokens, context_restart_minutes, daemon_port (the port flume serve listens on) and ui_url (the address the human opens the web UI at, as http or https with a host and perhaps a port, and no path; its host is answered as the documents spec says). flume clone SHALL give a new workspace no daemon_port and no ui_url. A ui_url that is not such an address opens nothing.
+
+*Intent*: i-48be, i-6093
+
+#### Scenario: A clone carries no setting of the other computer  {#s-5334}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace whose config.yaml holds daemon_port and ui_url, with a tasks repo
+- **WHEN** flume clone of the tasks repo is run in a new folder
+- **THEN** the new config.yaml holds neither daemon_port nor ui_url
+
+#### Scenario: A ui_url that is not an address  {#s-3227}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace whose ui_url has a path, or no scheme
+- **WHEN** the daemon is asked for /docs with that host name
+- **THEN** the status is 403
+
+### Requirement: The daemon's port can be set  {#r-6b69}
+
+When daemon_port is set, flume serve with no --port SHALL listen on that port, and --port SHALL override it for that run. When the port to use is not a port number (1 to 65535 for daemon_port) or is in use, flume serve SHALL say so on standard error and exit with code 1.
+
+*Intent*: i-48be
+
+#### Scenario: Serve listens on daemon_port  {#s-84b8}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace whose daemon_port names a free port
+- **WHEN** flume serve is run, and later flume serve --port 0
+- **THEN** the first prints an address with that port, and the second one with another port
+
+#### Scenario: A daemon_port that cannot be used  {#s-cc18}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace whose daemon_port is not a number, is 0 or is over 65535, or names a port in use
+- **WHEN** flume serve is run
+- **THEN** it exits 1 with a message naming daemon_port and no daemon.json is written

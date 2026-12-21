@@ -1,0 +1,645 @@
+// Reading the workspace's documents (fl-vfyf): design/specs/documents.md and the settings of
+// design/specs/cli.md. Requests are raw HTTP: fetch cleans up paths and will not send another Host.
+import { spawn } from "node:child_process";
+import {
+  appendFileSync,
+  existsSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
+import { type IncomingHttpHeaders, request } from "node:http";
+import { type AddressInfo, createConnection, createServer } from "node:net";
+import { networkInterfaces } from "node:os";
+import { join } from "node:path";
+import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { parse } from "yaml";
+import { entryFile, writeEntry } from "../src/core/agents.ts";
+import { type Daemon, startDaemon, uiAddress, uiBuild } from "../src/daemon/index.ts";
+import { startText } from "../src/migrations/format.ts";
+import { bin, git, register, repo, run, sandbox, write } from "./layout-fixture.ts";
+import { serveAddress } from "./serve-ready.ts";
+
+const UI_HOST = "box.tail1.ts.net";
+const PAGE = "<!doctype html><title>the built UI</title>\n";
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>\n';
+const DOC = "---\ntitle: One\n---\n\n| a | b |\n|---|---|\n\n<script>alert(1)</script>\n";
+
+const { top, env } = sandbox("flume-documents-");
+// The agent registry and the commits of the in-process daemon stay in the sandbox.
+const before = { ...process.env };
+Object.assign(process.env, {
+  HOME: env.HOME,
+  GIT_AUTHOR_NAME: "t",
+  GIT_AUTHOR_EMAIL: "t@example.com",
+  GIT_COMMITTER_NAME: "t",
+  GIT_COMMITTER_EMAIL: "t@example.com",
+});
+afterAll(() => {
+  process.env.HOME = before.HOME;
+  rmSync(top, { recursive: true, force: true });
+});
+
+let n = 0;
+let ws: string;
+let root: string;
+let proj: string;
+let ui: string;
+let d: Daemon;
+
+const config = (more = "") =>
+  write(ws, { ".flume/config.yaml": `root: raft-flume\npush_tasks_repo: false\n${more}` });
+const withUiUrl = () => config(`ui_url: https://${UI_HOST}\n`);
+
+/** A built UI as the daemon sees one: source and, in dist/, what the build made of it. */
+function builtUi(dir: string): string {
+  write(dir, {
+    "src/main.tsx": "// source\n",
+    "dist/index.html": PAGE,
+    "dist/assets/app.js": "console.log(1);\n",
+  });
+  const old = new Date(Date.now() - 60_000);
+  utimesSync(join(dir, "src/main.tsx"), old, old);
+  return dir;
+}
+
+beforeEach(async () => {
+  ws = join(top, `ws${++n}`);
+  root = join(ws, "raft-flume");
+  proj = join(ws, "proj");
+  repo(root, { "flume/migrations.yaml": startText(), "README.md": "root\n" });
+  register(root, "proj", "other", "absent");
+  repo(join(ws, "other"), { "notes.md": "other\n" });
+  repo(proj, {
+    ".gitignore": "ignored/\nsecret.txt\n",
+    "docs/one.md": DOC,
+    "docs/two words.md": "two\n",
+    "src/a.ts": "export const a = 1;\n",
+  });
+  write(proj, {
+    "new.yaml": "a: 1\n",
+    Makefile: "all:\n",
+    "secret.txt": "THE SECRET\n",
+    "ignored/deep.md": "THE SECRET\n",
+    "data.bin": "x\u0000y",
+    blob: "x\u0000y",
+    "page.html": "<script>alert(1)</script>\n",
+    "pic.svg": SVG,
+  });
+  writeFileSync(join(proj, "pic.png"), PNG);
+  config();
+  ui = builtUi(join(top, `ui${n}`));
+  d = await startDaemon({ root, workspace: ws, uiDir: ui });
+});
+afterEach(async () => {
+  await d.close();
+});
+
+interface Answer {
+  status: number;
+  headers: IncomingHttpHeaders;
+  text: string;
+  json: any;
+}
+
+/** One request, its path and headers sent exactly as given. */
+function ask(path: string, o: { method?: string; headers?: Record<string, string> } = {}) {
+  const u = new URL(d.url);
+  // A write carries a body; its length is given, as Node frames none for a DELETE by itself.
+  const writes = !["GET", "HEAD"].includes(o.method ?? "GET");
+  const body = writes ? '{"title":"x"}' : "";
+  const headers = { ...o.headers, ...(writes ? { "content-length": String(body.length) } : {}) };
+  return new Promise<Answer>((resolve, reject) => {
+    const req = request(
+      { host: u.hostname, port: u.port, path, method: o.method ?? "GET", headers },
+      (res) => {
+        let text = "";
+        res.setEncoding("utf8");
+        res.on("data", (c) => {
+          text += c;
+        });
+        res.on("end", () => {
+          const type = res.headers["content-type"] ?? "";
+          const json = type.startsWith("application/json") && text ? JSON.parse(text) : undefined;
+          resolve({ status: res.statusCode ?? 0, headers: res.headers, text, json });
+        });
+      },
+    );
+    req.on("error", reject);
+    req.end(body);
+  });
+}
+/** As the phone asks through the human's proxy. */
+const phone = (path: string, o: { method?: string; headers?: Record<string, string> } = {}) =>
+  ask(path, {
+    ...o,
+    headers: { host: UI_HOST, "x-forwarded-for": "100.64.0.1", ...o.headers },
+  });
+const statusOf = async (a: Promise<Answer>) => (await a).status;
+
+/** The status of a request written by hand (for headers a client library will not send). */
+function byHand(head: string): Promise<number> {
+  const u = new URL(d.url);
+  return new Promise((resolve, reject) => {
+    const socket = createConnection(Number(u.port), u.hostname, () => socket.write(head));
+    let got = "";
+    socket.on("data", (c) => {
+      got += c;
+      const m = /^HTTP\/1\.[01] (\d{3})/.exec(got);
+      if (m) {
+        socket.destroy();
+        resolve(Number(m[1]));
+      }
+    });
+    socket.on("error", reject);
+  });
+}
+
+const listed = async (query = "?repo=proj") =>
+  (await ask(`/api/documents/files${query}`)).json.map((f: any) => `${f.kind} ${f.path}`);
+const fileUrl = (path: string, name = "proj") =>
+  `/api/documents/file?repo=${name}&path=${encodeURIComponent(path)}`;
+
+describe("who the daemon answers (r-c991)", () => {
+  it("s-8a6e: refuses a tailnet name with no ui_url", async () => {
+    expect(await statusOf(ask("/docs", { headers: { host: UI_HOST } }))).toBe(403);
+    expect(await statusOf(phone("/api/documents/repos"))).toBe(403);
+    expect(await statusOf(phone("/"))).toBe(403);
+  });
+
+  it("s-336c: answers the host of ui_url, and reads the setting on each request", async () => {
+    withUiUrl();
+    for (const host of [UI_HOST, `${UI_HOST}:4300`, UI_HOST.toUpperCase()]) {
+      const a = await ask("/docs", { headers: { host } });
+      expect([a.status, a.text]).toEqual([200, PAGE]);
+    }
+    for (const host of [`x.${UI_HOST}`, `${UI_HOST}.evil.example`, `${UI_HOST}@evil.example`])
+      expect(await statusOf(ask("/docs", { headers: { host } }))).toBe(403);
+    config();
+    expect(await statusOf(ask("/docs", { headers: { host: UI_HOST } }))).toBe(403);
+  });
+
+  it("refuses a request without exactly one Host header", async () => {
+    const own = new URL(d.url).host;
+    expect(await byHand(`GET /api/status HTTP/1.1\r\nHost: ${own}\r\nHost: ${own}\r\n\r\n`)).toBe(
+      403,
+    );
+    expect(await byHand("GET /api/status HTTP/1.0\r\n\r\n")).toBe(403);
+    expect(await byHand(`GET /api/status HTTP/1.1\r\nHost: ${own}\r\n\r\n`)).toBe(200);
+  });
+
+  it("s-a92c: a request a proxy passed on is never local", async () => {
+    withUiUrl();
+    const host = new URL(d.url).host;
+    const port = new URL(d.url).port;
+    for (const proxy of [
+      "x-forwarded-for",
+      "x-forwarded-host",
+      "forwarded",
+      "tailscale-user-login",
+    ])
+      for (const h of [host, `localhost:${port}`]) {
+        const headers = { host: h, [proxy]: "someone" };
+        for (const path of ["/api/status", "/", "/docs", "/api/documents/repos"])
+          expect(await statusOf(ask(path, { headers }))).toBe(403);
+        expect(await statusOf(ask("/api/tasks", { method: "POST", headers }))).toBe(403);
+      }
+    expect((await ask("/api/tasks")).json).toEqual([]);
+  });
+
+  it("s-4765: a ui_url naming this computer opens nothing to a proxy", async () => {
+    for (const url of ["http://127.0.0.1", "http://localhost:8080"]) {
+      config(`ui_url: ${url}\n`);
+      const headers = { host: new URL(url).host, "x-forwarded-for": "100.64.0.1" };
+      expect(await statusOf(ask("/api/status", { headers }))).toBe(403);
+      expect(await statusOf(ask("/docs", { headers }))).toBe(403);
+    }
+  });
+
+  it("s-48e4: refuses a connection on a non-loopback address", async () => {
+    withUiUrl();
+    const outside = Object.values(networkInterfaces())
+      .flatMap((i) => i ?? [])
+      .find((i) => i.family === "IPv4" && !i.internal);
+    if (!outside) return;
+    const code = await new Promise((resolve) => {
+      const s = createConnection(Number(new URL(d.url).port), outside.address);
+      s.on("connect", () => {
+        s.destroy();
+        resolve("connected");
+      });
+      s.on("error", (e: NodeJS.ErrnoException) => resolve(e.code));
+    });
+    expect(code).toBe("ECONNREFUSED");
+  });
+
+  it("s-3227: a ui_url that is not an address opens nothing", async () => {
+    for (const url of [
+      `https://${UI_HOST}/docs`,
+      UI_HOST,
+      `ftp://${UI_HOST}`,
+      `https://a@${UI_HOST}`,
+      `[${UI_HOST}]`,
+    ]) {
+      config(`ui_url: "${url}"\n`);
+      expect(await statusOf(phone("/docs"))).toBe(403);
+    }
+  });
+});
+
+describe("the host of ui_url only reads (r-64d1)", () => {
+  /** Register agent a and leave it a notice to collect. */
+  async function owedNotice() {
+    const at = "2026-01-01T00:00:00.000Z";
+    writeEntry({ name: "a", pane: "", project: "", role: "", created: at, last_launch: at });
+    const res = await fetch(`${d.url}/api/agents/a/context`, {
+      method: "POST",
+      body: JSON.stringify({ tokens: 210_000, session: "s" }),
+    });
+    expect(res.status).toBe(200);
+  }
+  const agent = { "x-flume-agent": "a", "x-flume-session": "new-session" };
+
+  it("s-9dc3: answers GET and HEAD of the reading addresses", async () => {
+    withUiUrl();
+    for (const method of ["GET", "HEAD"])
+      for (const path of ["/docs", "/ui/assets/app.js", "/api/documents/repos"])
+        expect(await statusOf(phone(path, { method }))).toBe(200);
+  });
+
+  it("s-96e5: forbids every other path and method, and nothing changes", async () => {
+    withUiUrl();
+    const made = await fetch(`${d.url}/api/tasks`, {
+      method: "POST",
+      body: JSON.stringify({ area: "misc", title: "kept" }),
+    });
+    const { id } = (await made.json()) as { id: string };
+    await owedNotice();
+    const entry = readFileSync(entryFile("a"), "utf8");
+    const head = git(root, "rev-parse", "HEAD");
+
+    const forbidden = [
+      "/api/status",
+      "/api/tasks",
+      `/api/tasks/${id}`,
+      "/api/agents",
+      "/api/roadmap",
+      "/api/documents",
+      "/api/documents/other",
+      "/api/documents/repos/",
+      "/docsx",
+      "/uix",
+      "/favicon.ico",
+      "//evil.example/api/documents/repos",
+      `${d.url}/api/status`,
+      "/x/../docs",
+    ];
+    for (const path of forbidden)
+      expect([path, await statusOf(phone(path, { headers: agent }))]).toEqual([path, 403]);
+    const writes = ["/", "/docs", "/api/documents/repos", "/api/tasks", `/api/tasks/${id}`];
+    for (const method of ["POST", "PATCH", "PUT", "DELETE", "OPTIONS"])
+      for (const path of [...writes, `/api/tasks/${id}/close`, "/api/agents/a", "/api/stop"])
+        expect([method, path, await statusOf(phone(path, { method, headers: agent }))]).toEqual([
+          method,
+          path,
+          403,
+        ]);
+
+    expect(readFileSync(entryFile("a"), "utf8")).toBe(entry);
+    expect(git(root, "rev-parse", "HEAD")).toBe(head);
+    expect(git(root, "status", "--porcelain")).toBe("");
+    const next = await ask("/api/status", { headers: { "x-flume-agent": "a" } });
+    expect(next.headers["x-flume-notice"]).toContain("handover");
+  });
+
+  it("s-f7a7: ignores the agent headers when reading", async () => {
+    withUiUrl();
+    await owedNotice();
+    const entry = readFileSync(entryFile("a"), "utf8");
+    const a = await phone("/api/documents/repos", { headers: agent });
+    expect(a.status).toBe(200);
+    expect(a.headers["x-flume-notice"]).toBeUndefined();
+    expect(readFileSync(entryFile("a"), "utf8")).toBe(entry);
+  });
+
+  it("s-8f9b: redirects the bare address to /docs", async () => {
+    withUiUrl();
+    for (const get of [ask, phone])
+      for (const method of ["GET", "HEAD"]) {
+        const a = await get("/?to=https://evil.example", { method });
+        expect([a.status, a.headers.location]).toEqual([302, "/docs"]);
+      }
+  });
+});
+
+describe("which files can be shown (r-52ec)", () => {
+  it("s-dccc: lists Markdown, text and images that git does not ignore", async () => {
+    expect(await listed()).toEqual([
+      "text .gitignore",
+      "text .keep",
+      "markdown docs/one.md",
+      "markdown docs/two words.md",
+      "text Makefile",
+      "text new.yaml",
+      "text page.html",
+      "image pic.png",
+      "image pic.svg",
+      "text src/a.ts",
+    ]);
+  });
+
+  it("s-02c5: answers 404 for everything else, locally and from the phone", async () => {
+    withUiUrl();
+    write(top, { [`outside${n}/out.md`]: "THE SECRET\n" });
+    symlinkSync(join(top, `outside${n}/out.md`), join(proj, "out.md"));
+    symlinkSync("secret.txt", join(proj, "to-ignored.txt"));
+    symlinkSync(".git/config", join(proj, "to-git.txt"));
+    symlinkSync("ignored", join(proj, "to-folder"));
+    const hidden = [
+      "secret.txt",
+      "ignored/deep.md",
+      "data.bin",
+      "blob",
+      "out.md",
+      "to-ignored.txt",
+      "to-git.txt",
+      "to-folder",
+      "to-folder/deep.md",
+      ".git/config",
+      "nothing.md",
+    ];
+    const paths = [
+      ...hidden,
+      "..",
+      "../raft-flume/README.md",
+      "docs/../secret.txt",
+      "docs/../docs/one.md",
+      "./docs/one.md",
+      "docs//one.md",
+      `${proj}/docs/one.md`,
+    ];
+    const encoded = [
+      "%2e%2e/secret.txt",
+      "%2E%2E/raft-flume/README.md",
+      "docs/%2e%2e/docs/one.md",
+      "%252e%252e/secret.txt",
+      "docs%2fone.md",
+      "..%2fraft-flume%2fREADME.md",
+      "docs%252fone.md",
+      "docs/one.md%00",
+      "docs\\one.md",
+      "docs%5cone.md",
+      "..\\raft-flume\\README.md",
+      "%zz",
+      "docs/one.md/",
+    ];
+    const requests = [
+      ...paths.flatMap((p) => [`/docs/proj/${p}`, fileUrl(p)]),
+      ...encoded.map((p) => `/docs/proj/${p}`),
+      // A query value is decoded once: what is still encoded after that names no file.
+      ...["%252e%252e/secret.txt", "docs%252fone.md", "docs%00", "docs%5cone.md"].map(
+        (p) => `/api/documents/file?repo=proj&path=${p}`,
+      ),
+      "/docs/proj/../../etc/passwd",
+      "/docs/%2e%2e/proj",
+      "/docs/nope/docs/one.md",
+      "/docs/proj%2fdocs/one.md",
+      "/ui/../src/main.tsx",
+      "/ui/%2e%2e/src/main.tsx",
+      "/ui/assets%2fapp.js",
+      "/api/documents/folder?repo=proj&path=..",
+      "/api/documents/folder?repo=proj&path=ignored",
+      "/api/documents/folder?repo=proj&path=.git",
+      "/api/documents/folder?repo=proj&path=docs/",
+      "/api/documents/folder?repo=proj&path=to-folder",
+      "/api/documents/files?repo=nope",
+      "/api/documents/file?path=docs/one.md",
+    ];
+    for (const get of [ask, phone])
+      for (const path of requests) {
+        const a = await get(path);
+        expect([path, a.status]).toEqual([path, 404]);
+        expect(a.text).not.toContain("THE SECRET");
+        expect(a.text).not.toContain("[core]");
+      }
+    const all = await listed("");
+    expect(all.filter((l: string) => hidden.some((h) => l.endsWith(` ${h}`)))).toEqual([]);
+  });
+
+  it("s-0403: follows a link to a file of the repo, and no folder that leads out", async () => {
+    symlinkSync("docs/one.md", join(proj, "link.md"));
+    const away = join(top, `away${n}`);
+    renameSync(join(proj, "docs"), away);
+    symlinkSync(away, join(proj, "docs"));
+    expect((await listed()).filter((l: string) => l.includes(".md"))).toEqual([]);
+    expect(await statusOf(ask(fileUrl("docs/one.md")))).toBe(404);
+    expect(await statusOf(ask("/docs/proj/docs/one.md"))).toBe(404);
+    rmSync(join(proj, "docs"));
+    renameSync(away, join(proj, "docs"));
+    const a = await ask(fileUrl("link.md"));
+    expect([a.status, a.json.kind, a.json.text]).toEqual([200, "markdown", DOC]);
+  });
+});
+
+describe("the documents API (r-4808)", () => {
+  it("s-81cf: lists the root first, then the projects on disk", async () => {
+    expect((await ask("/api/documents/repos")).json).toEqual([
+      { name: "raft-flume", kind: "root" },
+      { name: "proj", kind: "project" },
+      { name: "other", kind: "project" },
+    ]);
+    const all = (await ask("/api/documents/files")).json;
+    expect(all).toContainEqual(expect.objectContaining({ repo: "other", path: "notes.md" }));
+    expect(all).toContainEqual(expect.objectContaining({ repo: "raft-flume", path: "README.md" }));
+  });
+
+  it("s-eebf: lists a folder", async () => {
+    const at = new Date("2026-02-03T04:05:06.000Z");
+    utimesSync(join(proj, "src/a.ts"), at, at);
+    const topFolder = (await ask("/api/documents/folder?repo=proj&path=")).json;
+    expect(topFolder.folders).toEqual([{ name: "docs" }, { name: "src" }]);
+    expect(topFolder.files.map((f: any) => f.name)).toEqual([
+      ".gitignore",
+      ".keep",
+      "Makefile",
+      "new.yaml",
+      "page.html",
+      "pic.png",
+      "pic.svg",
+    ]);
+    expect((await ask("/api/documents/folder?repo=proj&path=src")).json).toEqual({
+      repo: "proj",
+      path: "src",
+      folders: [],
+      files: [
+        { name: "a.ts", path: "src/a.ts", kind: "text", changed: at.toISOString(), size: 20 },
+      ],
+    });
+  });
+
+  it("s-7f93: sends a file's text unchanged, and none for an image", async () => {
+    const one = (await ask(fileUrl("docs/one.md"))).json;
+    expect(one).toMatchObject({ repo: "proj", path: "docs/one.md", kind: "markdown" });
+    expect([one.text, one.truncated, one.size]).toEqual([DOC, false, DOC.length]);
+    const html = await ask(fileUrl("page.html"));
+    expect(html.headers["content-type"]).toContain("application/json");
+    expect(html.json.text).toBe("<script>alert(1)</script>\n");
+    const png = (await ask(fileUrl("pic.png"))).json;
+    expect([png.kind, png.truncated, "text" in png]).toEqual(["image", false, false]);
+  });
+
+  it("s-9f72: cuts a long text file between characters", async () => {
+    const start = "a".repeat(1024 * 1024 - 1);
+    write(proj, { "big.txt": start });
+    appendFileSync(join(proj, "big.txt"), "\u00e9 and more\n");
+    const big = (await ask(fileUrl("big.txt"))).json;
+    expect([big.truncated, big.size]).toEqual([true, 1024 * 1024 + 11]);
+    expect(big.text).toBe(start);
+  });
+
+  it("s-4e64: takes GET and HEAD only", async () => {
+    expect(await statusOf(ask("/api/documents/repos", { method: "POST" }))).toBe(405);
+    expect(await statusOf(ask("/api/documents/repos", { method: "HEAD" }))).toBe(200);
+  });
+});
+
+describe("the pages (r-00b8, r-e41a)", () => {
+  it("s-c349: answers the UI's page for repos, folders and files", async () => {
+    for (const path of [
+      "/docs",
+      "/docs/",
+      "/docs/proj",
+      "/docs/proj/",
+      "/docs/proj/docs",
+      "/docs/proj/docs/",
+      "/docs/proj/docs/one.md",
+      "/docs/proj/docs/two%20words.md?x=1",
+      "/docs/proj/src/a.ts",
+    ]) {
+      const a = await ask(path);
+      expect([path, a.status, a.text]).toEqual([path, 200, PAGE]);
+    }
+    const missing = await ask("/docs/proj/docs/three.md");
+    expect([missing.status, missing.text]).toEqual([404, PAGE]);
+  });
+
+  it("s-1a94: sends the built files", async () => {
+    const a = await ask("/ui/assets/app.js");
+    expect([a.status, a.text]).toEqual([200, "console.log(1);\n"]);
+    expect(a.headers["content-type"]).toContain("text/javascript");
+    for (const path of ["/ui/assets/none.js", "/ui/src/main.tsx", "/ui/assets", "/ui", "/ui/"])
+      expect(await statusOf(ask(path))).toBe(404);
+  });
+
+  it("s-3cb2: says how to build a UI that is missing or out of date", async () => {
+    expect(uiBuild(ui)).toBe("ready");
+    const later = new Date(Date.now() + 60_000);
+    utimesSync(join(ui, "src/main.tsx"), later, later);
+    expect(uiBuild(ui)).toBe("stale");
+    const stale = await ask("/docs");
+    rmSync(join(ui, "dist"), { recursive: true });
+    expect(uiBuild(ui)).toBe("missing");
+    const missing = await ask("/docs/proj/docs/one.md");
+    for (const a of [stale, missing]) {
+      expect(a.status).toBe(503);
+      expect(a.text).toContain("npm install, then npm run build");
+    }
+    expect(await statusOf(ask("/docs/proj/secret.txt"))).toBe(404);
+    expect(await statusOf(ask("/api/documents/repos"))).toBe(200);
+  });
+
+  it("s-fec6: sends nothing of a document that could run", async () => {
+    const svg = await ask("/docs/proj/pic.svg");
+    expect([svg.status, svg.text]).toEqual([200, SVG]);
+    expect(svg.headers["content-type"]).toBe("image/svg+xml");
+    expect(svg.headers["content-security-policy"]).toContain("default-src 'none'");
+    expect(svg.headers["content-security-policy"]).toContain("sandbox");
+    expect(svg.headers["content-security-policy"]).not.toContain("script-src");
+    const html = await ask("/docs/proj/page.html");
+    expect(html.text).toBe(PAGE);
+    for (const a of [html, svg, await ask("/ui/assets/app.js"), await ask(fileUrl("page.html"))])
+      expect(a.headers["x-content-type-options"]).toBe("nosniff");
+    expect(html.headers["content-security-policy"]).toContain("default-src 'self'");
+    expect(html.headers["content-security-policy"]).not.toContain("unsafe");
+    const png = await ask("/docs/proj/pic.png");
+    expect(png.headers["content-type"]).toBe("image/png");
+  });
+});
+
+/** A port nothing listens on just now. */
+async function freePort(): Promise<number> {
+  const s = createServer();
+  await new Promise<void>((r) => s.listen(0, "127.0.0.1", r));
+  const { port } = s.address() as AddressInfo;
+  await new Promise((r) => s.close(r));
+  return port;
+}
+
+/** Run flume serve, give the address it prints, and stop it. */
+async function served(...args: string[]): Promise<string> {
+  const child = spawn("node", [bin, "serve", ...args], { cwd: ws, env });
+  const exited = new Promise((r) => child.once("exit", r));
+  try {
+    return await serveAddress(child);
+  } finally {
+    child.kill("SIGTERM");
+    await exited;
+  }
+}
+
+describe("the settings daemon_port and ui_url (r-6b69, r-a90a)", () => {
+  it("s-84b8: serve listens on daemon_port, and --port overrides it", async () => {
+    const port = await freePort();
+    config(`daemon_port: ${port}\n`);
+    expect(await served()).toBe(`http://127.0.0.1:${port}`);
+    expect(await served("--port", "0")).not.toBe(`http://127.0.0.1:${port}`);
+  });
+
+  it("s-cc18: serve exits 1 on a daemon_port it cannot use", () => {
+    const taken = new URL(d.url).port;
+    for (const value of ["web", "0", "65536", "-1", "80.5", taken]) {
+      config(`daemon_port: ${value}\n`);
+      const r = run(env, ws, ["serve"]);
+      expect([value, r.status]).toEqual([value, 1]);
+      expect(r.stderr).toContain("daemon_port");
+      expect(existsSync(join(ws, ".flume/daemon.json"))).toBe(false);
+    }
+  });
+
+  it("s-5334: flume clone brings no daemon_port and no ui_url", () => {
+    config(`daemon_port: 4300\nui_url: https://${UI_HOST}\n`);
+    const into = join(top, `clone${n}`);
+    const src = join(top, `tasks${n}`);
+    repo(src, { "flume.yaml": "dir: flume\n", "flume/migrations.yaml": startText() });
+    const r = run(env, top, ["clone", src, into]);
+    expect([r.status, r.stderr]).toEqual([0, ""]);
+    const cfg = parse(readFileSync(join(into, ".flume/config.yaml"), "utf8"));
+    expect(cfg).toHaveProperty("root");
+    expect(cfg).not.toHaveProperty("daemon_port");
+    expect(cfg).not.toHaveProperty("ui_url");
+  });
+
+  it("gives the UI's address, adding daemon_port where the address names no port", () => {
+    const address = (lines: string) => {
+      config(lines);
+      return uiAddress(ws);
+    };
+    expect(address("")).toBeUndefined();
+    expect(address("ui_url: https://h.example\n")).toBe("https://h.example");
+    expect(address("ui_url: https://h.example/\ndaemon_port: 4300\n")).toBe(
+      "https://h.example:4300",
+    );
+    expect(address("ui_url: https://h.example\ndaemon_port: 443\n")).toBe("https://h.example");
+    expect(address("ui_url: http://h.example\ndaemon_port: 80\n")).toBe("http://h.example");
+    expect(address("ui_url: https://h.example:443\ndaemon_port: 4300\n")).toBe(
+      "https://h.example:443",
+    );
+    expect(address("ui_url: http://h.example:8080\ndaemon_port: 4300\n")).toBe(
+      "http://h.example:8080",
+    );
+  });
+});

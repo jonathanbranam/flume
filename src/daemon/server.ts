@@ -67,8 +67,10 @@ import {
 import { gitCommit, packageVersion, version } from "../core/version.ts";
 import { requireCurrentForm } from "../migrations/format.ts";
 import { createContext } from "./context.ts";
+import { answerRead, readRoute, UI_DIR } from "./documents.ts";
+import { type Caller, callerOf } from "./host.ts";
 import { pushFacts, startPusher } from "./push.ts";
-import { agentsManaged, agentsMax } from "./record.ts";
+import { agentsManaged, agentsMax, uiHost } from "./record.ts";
 import { doneAgent, restartAgent, SessionError, startAgent, stopAgent } from "./sessions.ts";
 
 /**
@@ -109,6 +111,8 @@ export function startDaemon(opts: {
   port?: number;
   /** How often to read running agents' transcripts, in ms (default 30000; fl-2b5x). */
   contextPollMs?: number;
+  /** The UI's folder, with its build in dist/ (default: ui/ in the flume repo). */
+  uiDir?: string;
   onStop?: () => void;
 }): Promise<Daemon> {
   const { root } = opts;
@@ -907,31 +911,57 @@ export function startDaemon(opts: {
   };
 
   // Browser attacks: DNS rebinding (foreign Host) and cross-site writes (foreign Origin).
-  const guard = (req: IncomingMessage) => {
+  const guard = (req: IncomingMessage): Caller => {
     const { port } = server.address() as AddressInfo;
-    const own = [`127.0.0.1:${port}`, `localhost:${port}`];
-    if (!own.includes(req.headers.host ?? "")) throw new HttpError(403, "foreign Host header");
+    const caller = callerOf(req, port, () => uiHost(opts.workspace));
+    if (!caller) throw new HttpError(403, "foreign Host header");
     const origin = req.headers.origin;
     if (origin !== undefined && req.method !== "GET" && req.method !== "HEAD") {
-      if (!own.some((h) => origin === `http://${h}`))
-        throw new HttpError(403, "foreign Origin header");
+      const own = [`http://127.0.0.1:${port}`, `http://localhost:${port}`];
+      if (!own.includes(origin)) throw new HttpError(403, "foreign Origin header");
     }
+    return caller;
   };
+
+  const documents = { root, workspace: opts.workspace, uiDir: opts.uiDir ?? UI_DIR };
 
   const server = createServer((req: IncomingMessage, res: ServerResponse) => {
     const chunks: Buffer[] = [];
     req.on("data", (d: Buffer) => chunks.push(d));
     req.on("end", () => {
+      let caller: Caller | undefined;
       try {
-        guard(req);
-        const who = req.headers["x-flume-agent"];
+        // First: who asks. Nothing of the request is acted on before this.
+        caller = guard(req);
+        const method = req.method ?? "GET";
+        // The path as sent, never cleaned up: the reading addresses are matched against it.
+        const target = req.url ?? "/";
+        const cut = target.indexOf("?");
+        const route = readRoute(cut < 0 ? target : target.slice(0, cut));
+        const reading = method === "GET" || method === "HEAD";
+        // The host of ui_url gets the reading addresses and nothing else; it never reaches handle.
+        if (caller !== "local" && !(route && reading))
+          throw new HttpError(403, "only reading the documents is allowed from this address");
+        const who = caller === "local" ? req.headers["x-flume-agent"] : undefined;
         if (typeof who === "string" && who) {
           try {
             const sess = req.headers["x-flume-session"];
             touchSeen(who, typeof sess === "string" ? sess : undefined);
           } catch {}
         }
-        const url = new URL(req.url ?? "/", "http://127.0.0.1");
+        if (route) {
+          if (!reading) throw new HttpError(405, `${method} not allowed here`);
+          const query = new URLSearchParams(cut < 0 ? "" : target.slice(cut + 1));
+          const r = answerRead(documents, route, query);
+          res.writeHead(r.status, {
+            ...r.headers,
+            "x-flume-version": startVersion,
+            "content-length": Buffer.byteLength(r.body),
+          });
+          res.end(r.body);
+          return;
+        }
+        const url = new URL(target, "http://127.0.0.1");
         const raw = Buffer.concat(chunks).toString("utf8");
         let body: Json = {};
         if (raw.trim() !== "") {
@@ -943,7 +973,7 @@ export function startDaemon(opts: {
             throw new HttpError(400, "the request body is not a JSON object");
           }
         }
-        const [status, payload] = handle(req.method ?? "GET", url, body, actorOf(req));
+        const [status, payload] = handle(method, url, body, actorOf(req));
         if (url.pathname === "/api/stop") {
           res.on("finish", () => opts.onStop?.());
         }
@@ -956,7 +986,9 @@ export function startDaemon(opts: {
         send(res, status, payload, notice);
       } catch (e) {
         if (e instanceof HttpError) send(res, e.status, { error: e.message });
-        else send(res, 500, { error: (e as Error).message });
+        // What went wrong inside (it can name folders) is for this computer only.
+        else if (caller === "local") send(res, 500, { error: (e as Error).message });
+        else send(res, 500, { error: "the daemon could not read that" });
       }
     });
   });

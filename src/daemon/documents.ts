@@ -1,0 +1,240 @@
+// What the web UI reads (fl-vfyf, design/specs/documents.md): /, /docs, /ui and /api/documents.
+// Everything here only reads, and is all that the host of ui_url may ask for (host.ts).
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { extname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  IMAGE_TYPES,
+  listRepos,
+  type Repo,
+  readText,
+  repoPaths,
+  type Shown,
+  shownFile,
+  shownFiles,
+  shownFolder,
+} from "../core/showable.ts";
+
+/** The UI's source folder in the flume repo; its build is in dist/ inside it. */
+export const UI_DIR = fileURLToPath(new URL("../../ui", import.meta.url));
+
+/** The commands that build the UI. */
+export const UI_BUILD_COMMANDS = "npm install, then npm run build";
+
+/** When the newest source file under `dir` changed; dist, node_modules and dot files are not source. */
+function newestSource(dir: string): number {
+  let newest = 0;
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    if (e.name.startsWith(".") || e.name === "node_modules" || e.name === "dist") continue;
+    const path = join(dir, e.name);
+    if (e.isDirectory()) newest = Math.max(newest, newestSource(path));
+    else if (e.isFile()) newest = Math.max(newest, statSync(path).mtimeMs);
+  }
+  return newest;
+}
+
+/** Whether the built UI is there and no older than its source (flume doctor and serve ask too). */
+export function uiBuild(uiDir = UI_DIR): "ready" | "missing" | "stale" {
+  const page = join(uiDir, "dist", "index.html");
+  if (!existsSync(page)) return "missing";
+  return statSync(page).mtimeMs < newestSource(uiDir) ? "stale" : "ready";
+}
+
+export type ReadRoute =
+  | { at: "home" }
+  | { at: "docs"; rest: string[] }
+  | { at: "ui"; rest: string[] }
+  | { at: "api"; what: "repos" | "folder" | "file" | "files" };
+
+const API = /^\/api\/documents\/(repos|folder|file|files)$/;
+
+/**
+ * The route of a request path, as sent: undefined when it is not one of the reading addresses.
+ * `rest` holds the segments after /docs or /ui, still percent-encoded.
+ */
+export function readRoute(path: string): ReadRoute | undefined {
+  if (path === "/") return { at: "home" };
+  const api = API.exec(path);
+  if (api) return { at: "api", what: api[1] as "repos" | "folder" | "file" | "files" };
+  const [empty, first, ...rest] = path.split("/");
+  if (empty !== "" || (first !== "docs" && first !== "ui")) return undefined;
+  return { at: first, rest };
+}
+
+/**
+ * The path segments, each decoded once; undefined when one is not a plain name: empty, ".", "..",
+ * badly encoded, or holding a slash, a backslash or a NUL once decoded.
+ */
+function names(segments: string[]): string[] | undefined {
+  const out: string[] = [];
+  for (const s of segments) {
+    let name: string;
+    try {
+      name = decodeURIComponent(s);
+    } catch {
+      return undefined;
+    }
+    if (name === "" || name === "." || name === ".." || /[/\\\0]/.test(name)) return undefined;
+    out.push(name);
+  }
+  return out;
+}
+
+export interface DocumentReply {
+  status: number;
+  headers: Record<string, string>;
+  body: Buffer | string;
+}
+
+/** Only flume's own scripts and styles, and nothing from another site. */
+const PAGE_CSP =
+  "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+/** An SVG opened on its own runs no script. */
+const SVG_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox";
+
+const reply = (
+  status: number,
+  type: string,
+  body: Buffer | string,
+  more: Record<string, string> = {},
+): DocumentReply => ({
+  status,
+  headers: {
+    "content-type": type,
+    "content-security-policy": PAGE_CSP,
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "no-referrer",
+    "cache-control": "no-store",
+    ...more,
+  },
+  body,
+});
+
+const json = (status: number, value: unknown) =>
+  reply(status, "application/json; charset=utf-8", JSON.stringify(value));
+const gone = () => json(404, { error: "there is nothing to show at that address" });
+const HTML = "text/html; charset=utf-8";
+
+const BUILD_PAGE = `<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>flume</title>
+<h1>The web UI is not built</h1>
+<p>In the flume folder, run ${UI_BUILD_COMMANDS}.</p>
+`;
+
+/** The UI's page with `status`; without a current build, the page naming the commands. */
+function page(uiDir: string, status: 200 | 404): DocumentReply {
+  if (uiBuild(uiDir) !== "ready") return reply(status === 200 ? 503 : status, HTML, BUILD_PAGE);
+  return reply(status, HTML, readFileSync(join(uiDir, "dist", "index.html")));
+}
+
+const UI_TYPES: Readonly<Record<string, string>> = {
+  ".html": HTML,
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".map": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json",
+  ".ico": "image/x-icon",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ...IMAGE_TYPES,
+};
+
+/** A built file of the UI: only one whose exact path is a file under dist/ (no links). */
+function builtFile(uiDir: string, segments: string[]): DocumentReply {
+  const wanted = names(segments)?.join("/");
+  const dist = join(uiDir, "dist");
+  if (!wanted || !existsSync(dist)) return gone();
+  const built = readdirSync(dist, { recursive: true, withFileTypes: true }).find(
+    (e) => e.isFile() && join(e.parentPath, e.name) === join(dist, wanted),
+  );
+  if (!built) return gone();
+  const type = UI_TYPES[extname(wanted).toLowerCase()] ?? "application/octet-stream";
+  return reply(200, type, readFileSync(join(dist, wanted)));
+}
+
+export interface Workspace {
+  /** The flume root. */
+  root: string;
+  workspace?: string | undefined;
+  uiDir: string;
+}
+
+/** /docs and below: the UI's page, or an image itself. */
+function document(ws: Workspace, segments: string[]): DocumentReply {
+  // One trailing slash is how a folder's address ends; /docs and /docs/ are the list of repos.
+  const trailing = segments.at(-1) === "";
+  const parts = names(trailing ? segments.slice(0, -1) : segments);
+  if (!parts) return page(ws.uiDir, 404);
+  if (parts.length === 0) return page(ws.uiDir, 200);
+  const [name, ...rest] = parts as [string, ...string[]];
+  const repo = listRepos(ws.root, ws.workspace).find((r) => r.name === name);
+  if (!repo) return page(ws.uiDir, 404);
+  if (rest.length === 0) return page(ws.uiDir, 200);
+  const path = rest.join("/");
+  const paths = repoPaths(repo.dir);
+  const file = trailing ? undefined : shownFile(repo.dir, paths, path);
+  if (file?.kind === "image") return image(file);
+  return page(ws.uiDir, file || shownFolder(repo.dir, path, paths) ? 200 : 404);
+}
+
+function image(file: Shown): DocumentReply {
+  const ext = extname(file.file).toLowerCase();
+  const csp: Record<string, string> = ext === ".svg" ? { "content-security-policy": SVG_CSP } : {};
+  return reply(200, IMAGE_TYPES[ext] as string, readFileSync(file.file), csp);
+}
+
+const facts = ({ path, kind, changed, size }: Shown) => ({ path, kind, changed, size });
+
+/** The read-only requests under /api/documents. */
+function api(ws: Workspace, what: string, query: URLSearchParams): DocumentReply {
+  const repos = listRepos(ws.root, ws.workspace);
+  if (what === "repos")
+    return json(
+      200,
+      repos.map(({ name, kind }) => ({ name, kind })),
+    );
+  const asked = query.get("repo");
+  const repo: Repo | undefined = repos.find((r) => r.name === asked);
+  if (what === "files") {
+    if (asked !== null && !repo) return gone();
+    return json(
+      200,
+      (repo ? [repo] : repos).flatMap((r) =>
+        shownFiles(r.dir).map(({ path, kind, changed }) => ({
+          repo: r.name,
+          path,
+          kind,
+          changed,
+        })),
+      ),
+    );
+  }
+  if (!repo) return gone();
+  const path = query.get("path") ?? "";
+  if (what === "folder") {
+    const found = shownFolder(repo.dir, path);
+    if (!found) return gone();
+    return json(200, {
+      repo: repo.name,
+      path,
+      folders: found.folders.map((name) => ({ name })),
+      files: found.files.map((f) => ({ name: f.name, ...facts(f) })),
+    });
+  }
+  const file = shownFile(repo.dir, repoPaths(repo.dir), path);
+  if (!file) return gone();
+  const content = file.kind === "image" ? { truncated: false } : readText(file);
+  return json(200, { repo: repo.name, ...facts(file), ...content });
+}
+
+/** Answer one GET or HEAD of a reading address. */
+export function answerRead(ws: Workspace, route: ReadRoute, query: URLSearchParams): DocumentReply {
+  if (route.at === "home")
+    return reply(302, "text/plain; charset=utf-8", "", { location: "/docs" });
+  if (route.at === "ui") return builtFile(ws.uiDir, route.rest);
+  if (route.at === "docs") return document(ws, route.rest);
+  return api(ws, route.what, query);
+}

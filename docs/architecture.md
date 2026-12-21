@@ -31,7 +31,7 @@ The files are the record. Everything else reads and writes them, and can be repl
 |---|---|---|
 | **The files** | hold the tasks, their history and the agents' instructions, as Markdown and YAML in git | need flume to be read |
 | **The CLI** | the only way agents use flume, and the human's main way; sets up the workspace, launches agents, prints their instructions | change a task itself, or start the daemon |
-| **The daemon** | makes every change to a task, commits it, pushes the tasks repo, and serves the API to the CLI and the web UI; optionally manages agents' sessions | keep a record of its own, push anything but the tasks repo, pull, merge or force, or listen beyond this computer |
+| **The daemon** | makes every change to a task, commits it, pushes the tasks repo, and serves the API to the CLI and the web UI; optionally manages agents' sessions | keep a record of its own, push anything but the tasks repo, pull, merge or force, listen beyond this computer, or answer another host name than localhost, except the UI's address in the workspace's settings, and then only for the read-only pages |
 | **The web UI** (planned) | shows the tasks | read or write the files except through the daemon |
 | **Documents** | what agents are told: the base ones flume ships, packs, the workspace's, the project's | run code |
 | **Migrations** | bring older files to the current form, once, when the daemon starts | leave code for the old form elsewhere |
@@ -64,6 +64,7 @@ Exceptions, as built:
 
 - **CLI to daemon**: HTTP with JSON on 127.0.0.1. One request is one complete change and, when it
   changes the tasks repo, one commit.
+- **Browser to daemon**: the web UI's built files and the API, on the same address. From a host name the workspace allows (the human's Tailscale), only what the read-only pages need.
 - **Agent to flume**: only by running the CLI. Flume's text reaches an agent in its prompt at launch
   and in command output, never through Claude Code hooks.
 - **Daemon to agent**: by typing into the agent's tmux pane, only when the workspace switches

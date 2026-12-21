@@ -99,3 +99,24 @@ Why: the tasks repo is the record of the work (P6). Combining two versions takes
 The tasks repo's record is kept on one branch. The workspace can say which, as it can for each project; when it does not, it is the repository's own default branch, or main when that is not known.
 
 Why: every project can already name its branch, and the tasks repo could not. Flume must know the branch to push the right one, and to notice work that is being recorded somewhere else.
+
+## i-48be The computer's own settings live in the workspace folder, outside git
+
+The workspace folder's `.flume/config.yaml` holds what belongs to this computer and this copy of the workspace:
+which repository is the flume root, and values that may differ from one computer to the next, such as the daemon's
+port, the address the human opens the UI at, whether the daemon pushes, and how many agents may run. It is never
+in git and never travels with a clone: a new computer writes its own.
+
+Why: these values are true of one machine, not of the work. Free ports vary between machines, each machine has its
+own host name, and what one machine may do another may not. A value carried in git would be wrong on the next
+computer that clones the root.
+
+## i-6093 What the work needs is configured in the flume root, in git
+
+Settings that describe the work and how it is done, and are the same on every computer, live in the flume root and
+are kept in git: the projects and where to clone them from, the workflows and which project follows which, packs,
+roles and guides. The test for a new setting: if it would be the same on another computer that clones the root, it
+goes in the root; if it could differ, it goes in `.flume/config.yaml` (i-48be).
+
+Why: the root is the record (P6) and rebuilds the workspace on a new computer (i-c81d), so what the work depends on
+must travel with it and keep its history.

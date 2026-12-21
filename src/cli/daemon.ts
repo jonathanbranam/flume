@@ -4,6 +4,8 @@ import { inRepo } from "../core/git.ts";
 import { readDir } from "../core/index.ts";
 import { version } from "../core/version.ts";
 import {
+  type Daemon,
+  daemonPort,
   daemonUrl,
   findWorkspace,
   isWorkspace,
@@ -26,7 +28,7 @@ const err = (s: string) => process.stderr.write(`${s}\n`);
 const HUMAN_ONLY = "Only the human runs flume serve, in its own pane. Agents never start it.";
 
 /** `flume serve`: run the daemon in the foreground until stopped. */
-export async function serve(cwd: string, port: number): Promise<number> {
+export async function serve(cwd: string, asked: number | undefined): Promise<number> {
   // The workspace is the folder serve runs in; its .flume/ holds daemon.json and config.yaml.
   const ws = resolve(cwd);
   if (!isWorkspace(ws)) {
@@ -39,6 +41,13 @@ export async function serve(cwd: string, port: number): Promise<number> {
     err(`flume: a daemon is already running at ${running.url}`);
     return 1;
   }
+  // --port is for one run; else the workspace's daemon_port, else any free port (fl-vfyf).
+  const setting = asked === undefined ? daemonPort(ws) : { port: asked };
+  if (setting.problem) {
+    err(`flume: ${setting.problem}`);
+    return 1;
+  }
+  const port = setting.port ?? 0;
   const taskRoot = taskRootOf(ws);
   if (!taskRoot) {
     err(
@@ -66,12 +75,21 @@ export async function serve(cwd: string, port: number): Promise<number> {
   const done = new Promise<void>((r) => {
     stopped = r;
   });
-  const daemon = await startDaemon({
-    root: taskRoot,
-    workspace: ws,
-    port,
-    onStop: () => stopped(),
-  });
+  let daemon: Daemon;
+  try {
+    daemon = await startDaemon({
+      root: taskRoot,
+      workspace: ws,
+      port,
+      onStop: () => stopped(),
+    });
+  } catch (e) {
+    const { code, message } = e as NodeJS.ErrnoException;
+    const from = asked === undefined ? "daemon_port in .flume/config.yaml" : "--port";
+    const why = code === "EADDRINUSE" ? "is already in use" : `cannot be used: ${message}`;
+    err(`flume: port ${port} (${from}) ${why}`);
+    return 1;
+  }
   writeRecord(ws, { url: daemon.url, pid: process.pid, root: taskRoot });
   // Version line, then address line (the one starting http://).
   process.stdout.write(`${version()}\n${daemon.url}\n`);
@@ -147,13 +165,16 @@ export async function stop(cwd: string): Promise<number> {
 export function daemonCommands(): Command[] {
   const serveCmd = new Command("serve")
     .description("run the daemon in the foreground (the human runs this; agents never do)")
-    .option("--port <n>", "the port to listen on (default: any free port)")
+    .option(
+      "--port <n>",
+      "the port to listen on (default: daemon_port of .flume/config.yaml, else any free port)",
+    )
     .addHelpText("after", `\n${HUMAN_ONLY}`)
     .action(function (o) {
       return act(this, () => {
         if (o.port !== undefined && (!/^\d+$/.test(o.port) || Number(o.port) > 65535))
           throw new Usage("--port needs a port number");
-        return serve(process.cwd(), o.port === undefined ? 0 : Number(o.port));
+        return serve(process.cwd(), o.port === undefined ? undefined : Number(o.port));
       });
     });
   const statusCmd = new Command("status")

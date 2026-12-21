@@ -118,6 +118,61 @@ export function setConfig(ws: string, key: string, value: string | boolean): voi
   writeFileSync(file, String(doc));
 }
 
+/**
+ * The setting `daemon_port` (fl-vfyf): the port the daemon listens on. Unset gives neither field;
+ * a value that is not a port number gives `problem`.
+ */
+export function daemonPort(ws: string | undefined): { port?: number; problem?: string } {
+  const value = ws ? readConfig(ws).daemon_port : undefined;
+  if (ws === undefined || value === undefined || value === "") return {};
+  const port = typeof value === "string" && /^\d+$/.test(value) ? Number(value) : 0;
+  if (port >= 1 && port <= 65535) return { port };
+  const file = join(ws, DIR, "config.yaml");
+  return { problem: `daemon_port in ${file} is not a port number (1 to 65535): '${value}'` };
+}
+
+/**
+ * The setting `ui_url` (fl-vfyf): the address the human opens the UI at, as written. Unset gives
+ * neither field; one that is not an http or https address of a host, with no path, gives `problem`.
+ */
+export function uiUrlSetting(ws: string | undefined): {
+  url?: URL;
+  text?: string;
+  problem?: string;
+} {
+  const value = ws ? readConfig(ws).ui_url : undefined;
+  if (ws === undefined || value === undefined || value === "") return {};
+  if (typeof value === "string" && /^https?:\/\/[^/?#@\\]+\/?$/i.test(value)) {
+    try {
+      return { url: new URL(value), text: value };
+    } catch {}
+  }
+  const file = join(ws, DIR, "config.yaml");
+  return {
+    problem: `ui_url in ${file} is not an address like https://name.example or http://name:8080: '${value}'`,
+  };
+}
+
+/** The one other host name the daemon answers: that of `ui_url`, in lower case. */
+export function uiHost(ws: string | undefined): string | undefined {
+  return uiUrlSetting(ws).url?.hostname;
+}
+
+/**
+ * The address of the UI to give the human, with no trailing slash: `ui_url`, with `:daemon_port`
+ * added when it names no port and `daemon_port` is not 80 or 443. Undefined when `ui_url` is not set
+ * or cannot be read.
+ */
+export function uiAddress(ws: string | undefined): string | undefined {
+  const { url, text } = uiUrlSetting(ws);
+  if (!url || !text) return undefined;
+  const address = text.replace(/\/$/, "");
+  // A port written in ui_url is used as written (URL would drop :80 and :443).
+  if (/:\d+$/.test(address)) return address;
+  const { port } = daemonPort(ws);
+  return port === undefined || port === 80 || port === 443 ? address : `${address}:${port}`;
+}
+
 /** Whether `<ws>/.flume/config.yaml` says `agents: managed` (agent session management is on). */
 export function agentsManaged(ws: string): boolean {
   return readConfig(ws).agents === "managed";

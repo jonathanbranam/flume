@@ -103,3 +103,22 @@ Ticket fl-ecce.
 
 - The human, 2026-12-12 (to the advisor, verbatim): "we might as well, for the tasks for our other projects in Flume, record the branch, but for the tasks repo, we don't. Let's go ahead and add that to this ticket as well. I forget how the default should be. If you can read the default branch, it's the default branch, or it should just be `main` unless specified as something else."
 - The advisor's proposal, not the human's words: when another branch is checked out, flume keeps working, pushes nothing from it and tells the human.
+
+## i-48be The computer's own settings live in the workspace folder, outside git
+
+Ticket fl-yatv; shared with i-6093.
+
+The human, 2026-12-21 (to the advisor, verbatim), on where `ui_url` and `daemon_port` go: "right, I think
+.flume/config.yaml is better b/c of these reasons. Can we add an intent explaining what this file is used for and
+why config lives there and then another intent describing what config should go in the git repo?" And: "REasoning
+here: free ports vary between machines".
+
+The reasons the human agreed with (advisor, 2026-12-21): they describe this computer, not the work (its tailnet name,
+a port free of the other workspaces on it); i-65b3 says machine-local settings must not travel with a clone; and
+i-c81d rebuilds a workspace on a new computer from the root, which would carry the old machine's address.
+
+Rejected: `ui_url` and `daemon_port` in the flume root's `flume.yaml`, in git (the advisor's draft).
+
+## i-6093 What the work needs is configured in the flume root, in git
+
+Ticket fl-yatv. See i-48be above.
