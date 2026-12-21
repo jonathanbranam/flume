@@ -1,9 +1,4 @@
 [[claim]]
-task = "fl-zudr"
-claimed_by = "agent:docs-link"
-claimed_at = "2026-12-21T22:53:31.728926762Z"
-
-[[claim]]
 task = "fl-hpcm"
 claimed_by = "agent:docs-ui"
 claimed_at = "2026-12-21T22:44:44.258234510Z"

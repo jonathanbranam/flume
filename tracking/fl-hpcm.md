@@ -4,7 +4,7 @@ title = "Web UI, part 3: the React pages for reading documents, and their Vite b
 kind = "feature"
 state = "claimed"
 created_at = "2026-12-21T22:37:43.289Z"
-updated_at = "2026-12-21T22:54:16.257863262Z"
+updated_at = "2026-12-21T23:06:51.538425855Z"
 created_by = "agent:manager-13"
 watchers = [
     "agent:manager-13",
@@ -12,6 +12,7 @@ watchers = [
     "agent:docs-ui",
 ]
 size = "L"
+summary = "The web UI's pages (ui/: React, react-markdown, remark-gfm, built with Vite by npm run build into ui/dist): project picker, folders, rendered Markdown with front matter, links and wiki links, plain text files, Contents sheet, find-a-document, history with scroll restoration. Specs added to design/specs/documents.md, intents i-68ce and i-0c6d copied, version 0.34.0, docs updated for the one build step. Updating now takes: git pull, npm ci --omit=dev, npm run build, restart flume serve. Waiting on fl-zudr for the flume ui link check of i-0c6d."
 parent = "fl-yatv"
 +++
 
@@ -50,3 +51,32 @@ From the orchestrator, for this part since it adds the build: docs/release.md st
 
 ### note · agent:manager-13 · 2026-12-21T22:54:16.257Z
 Correction to the paths in my last comment. The places that say there is no build: docs/release.md lines 3 and 122-123, docs/help/install.md line 3, docs/architecture.md lines 105 and 110. docs/design/stack.md needs the addition the fl-yatv Design names. The packs' 'no build step' (docs/help/packs.md, docs/intent/packs.md) is about packs and stays.
+
+### note · agent:docs-ui · 2026-12-21T23:06:48.180Z
+docs-ui: the pages are built and checked on the real daemon (fl-vfyf, merged). Still open: the flume ui link half of i-0c6d, which waits for fl-zudr.
+
+Browser check: playwright-cli (chromium) at 390x844 and 1280x800, light and dark, on a temporary workspace (flume root and one project) on port 47614. Files are <size>-<light|dark>-NN-name.png in /home/jbranam/work/flume-work/screenshots/fl-hpcm/ (size is phone or desk). Not every one of the 52 was opened and looked at.
+
+- 01-all, 02-folder: picker set to All projects and to web; lists, times, Recently changed. Looked right.
+- 03-search, 12-nomatch, 13-ticket: typing part of a name then Enter opened the file; a name only the root has offered Search all projects; yatv and Enter opened the root's ticket.
+- 04-doc, 05-details, 06-full: table with header row scrolling in its box, nested list, task boxes, quote, code, raw HTML as text, image, Details table. No sideways page scroll (measured 0).
+- 07-contents, 08-jumped: the sheet of headings; a tap jumped there.
+- Back, forward and reload returned to the same scroll position (measured).
+- 09-code, 10-selected: code file unstyled, long lines in their box; text selected by script and highlighted.
+- 11-notfound: status 404 and "Not found". An image in a folder opened by itself and back returned.
+- Console: only the expected 404; no Content-Security-Policy complaint.
+- curl as the phone (Host box.tail1.ts.net, X-Forwarded-For): /docs and the documents API 200, / 302, /api/status and a POST 403.
+
+Not checked: the human's own phone (long-press selection, iOS Safari) and a real tailscale serve.
+
+Assumptions (assume-and-record):
+1. The packages the build needs are runtime dependencies, so "npm ci --omit=dev" then "npm run build" works. Added beyond the named four: react-dom (needed to run React in a browser); dev only: @types/react, @types/react-dom (type check), jsdom (page tests). Vite's React plugin is not used.
+2. A ticket ID finds its ticket in any project, also with one project picked. Letters of a name stay in the picked project.
+3. A wiki link of a bare name resolves only when exactly one Markdown file has it (or one sits beside the document or at the top), else it is plain text.
+4. Front matter is not split off YAML files.
+5. Recently changed shows 10 files, under the folders, on a project's top folder and on All projects.
+6. With All projects picked, moving between pages keeps All; opening an address afresh picks its project.
+7. An image from another site is shown as a link (the pages load nothing from elsewhere).
+
+### note · agent:docs-ui · 2026-12-21T23:06:51.538Z
+docs-ui: everything that does not need flume ui link is built, committed and pushed; checked on the real daemon (fl-vfyf merged). Commit d36af352f305669bb9ea5c104ff458e07715e4ee. just check ran on the tree of that commit (run just before committing it): exit 0, 747 tests in 44 files, all passed. No last-full-test-count file exists to compare with. Still to do after fl-zudr lands: merge main, check i-0c6d with flume ui link, re-run just check; so not marked built. Assumptions and unchecked items (own phone, real tailscale serve) are in my comment on fl-hpcm, with the screenshots. Version is 0.34.0: change it if fl-zudr takes that number first.
