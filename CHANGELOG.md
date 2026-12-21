@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Added
+## 0.32.0 - 2026-12-21
 
 - Added: `flume agent roles` lists the roles a project can use and the layers each comes from (fl-qnvy)
 
