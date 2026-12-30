@@ -76,7 +76,7 @@ Markdown); the model is docs/research/openspec.md.
 ## Intent
 
 **Approved by the human, 2026-12-30: i-2c86, i-891f, i-77c8, i-0818 and i-1b83** ("I approve those currently
-written"). **Not approved yet (P8):** i-bab1, i-b805, i-dbb9, and the words "if any" added to i-891f after the approval. New area: workflows. Builds on i-6c44
+written"), and i-bab1 ("I approve BAB1"). **Not approved yet (P8):** i-2d0b, i-b805, i-dbb9, and the words "if any" added to i-891f after the approval. New area: workflows. Builds on i-6c44
 (choosing a workflow is apart from writing one), which stays as it is.
 
 ### i-2c86 The workflow belongs to the user
@@ -121,16 +121,23 @@ steps can repeat, one after the other, until the later one is satisfied.
 
 Why: a review is only useful if what it finds is fixed and looked at again; work does not only move forward.
 
+### i-2d0b A step ends as complete or sent back
+
+A step ends in one of two ways, in every workflow: complete, and the task moves on; or sent back, and the task goes to
+an earlier step. When a step is complete, flume works out what comes next; the agent does not need to know.
+
+Why: two outcomes fit every step, so neither flume nor a workflow's author has to list more. Words such as accepted and
+rejected are about reviews, and leave unclear whether the review or the work was rejected.
+
 ### i-b805 An agent says what it did when it finishes a step
 
-A step ends in one of two ways: complete, and the task moves on; or sent back, and the task goes to an earlier step. An
-agent ends a step by marking which, and saying briefly what was done, in one action. Without the comment the step is not marked. Flume adds the comment to the task with the time, the agent, the
-step and how it ended. This holds in every workflow: it is the one thing flume itself asks for (compare i-77c8). Where the step wrote a document, the comment says it is written and does not repeat it. The comment names another
-step only when the agent sends the task back to an earlier one, and then says why.
+An agent that ends a step says briefly what was done, in the same action; without that the step does not end. This
+holds in every workflow: it is the one thing flume itself asks for (compare i-77c8). Flume keeps it as a dated comment
+on the task, and itself puts at the top which step ended, whether it was complete or sent back, and the step the task
+is at next. Where the step wrote a document, the agent says it is written and does not repeat it.
 
-Why: whoever opens the task can follow how it moved from step to step without reading every document. Two outcomes
-fit every step; words such as accepted and rejected are about reviews, and leave unclear whether the review or the
-work was rejected. The description carries the detail.
+Why: whoever opens the task can follow how it moved from step to step in one place, the comments, without reading the
+history or every document. Flume writes the part it knows, so the agent cannot get it wrong.
 
 ### i-dbb9 Discussion of a task is kept on the task
 
@@ -183,6 +190,19 @@ or why the work changed.
 - Same day: "initially, we would just leave it open: any previous state it can be sent back to."
 - Rejected for now: a workflow limiting which steps a task may be sent back to.
 
+### i-2d0b
+
+- The human, 2026-12-30 (to the advisor): "I don't want Flume to have to enumerate all the possible states, and I'm not
+  sure I want to leave that to the workflow authors either." And: "there's one official state, official outcome, that
+  says this step passed and we're moving on in the workflow, and then a different outcome that says this step is not
+  moving on in the workflow. Instead, it's moving somewhere else." And: "I want to avoid accepted and rejected, I
+  think, because that's about reviews, and it gets kind of confusing." And, choosing two outcomes: "Let's go with A for
+  now".
+- Same day: "I don't want the agent to have to know what step is next."
+- Same day, making this an intent of its own: "B805 covers two different intents. It covers both how a step ends and
+  the intent in the title".
+- Rejected: outcomes named by each workflow; accepted and rejected as outcomes.
+
 ### i-b805
 
 - The human, 2026-12-30 (to the advisor): "when an agent has completed a workflow step, it should always add a comment
@@ -190,20 +210,17 @@ or why the work changed.
   some cases, a workflow like for planning might write a plan, so the agent should not reproduce the plan in the
   comment, but it should indicate the plan has been written and is moving on to implementation, or something along
   those lines."
-- Same day, changing the last part: "I'm actually not sure on that last comment: if the agent comment should
-  indicate what it's moving on to next. That maybe is something that does not need to be written there, unless the
-  agent is specifically sending it back to an earlier step."
-- Same day, on whether flume requires it: "When the agent marks a step complete, rejected, returned for review, or
-  whatever, that should require a comment." and "If we do that, then the comment is always required and always added
-  automatically."
-- Same day, on the outcomes: "I don't want Flume to have to enumerate all the possible states, and I'm not sure I want
-  to leave that to the workflow authors either." And: "there's one official state, official outcome, that says this
-  step passed and we're moving on in the workflow, and then a different outcome that says this step is not moving on
-  in the workflow. Instead, it's moving somewhere else." And: "I want to avoid accepted and rejected, I think, because
-  that's about reviews, and it gets kind of confusing." And, choosing two outcomes: "Let's go with A for now".
-- Rejected: outcomes named by each workflow; accepted and rejected as outcomes; every comment naming the next step; a separate comment the agent has to remember to add; requiring it only
+- Same day: "When the agent marks a step complete, rejected, returned for review, or whatever, that should require a
+  comment." and "If we do that, then the comment is always required and always added automatically."
+- Same day, on the next step, first: "I'm actually not sure on that last comment: if the agent comment should indicate
+  what it's moving on to next. That maybe is something that does not need to be written there, unless the agent is
+  specifically sending it back to an earlier step." Then: "I'd like Flume itself to insert text into the comment
+  explaining that it was accepted or sent back, and the step that was next. I don't want the agent to have to know what
+  step is next. That's the main reason I don't want the agent to enter that, but I'd like Flume to have it in the
+  comment, maybe at the top. I know that information is also captured in the log file, but I want to be able to see it
+  in one place, in the comment."
+- Rejected: the agent writing which step is next; a separate comment the agent has to remember to add; requiring it only
   where the workflow asks.
-- The why, and saying why a task is sent back, are the advisor's wording, for the human to confirm.
 
 ### i-dbb9
 
@@ -254,12 +271,18 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
 - *Any earlier step*: a task can be sent back to each of the steps before the current one, not only the last.
 - *Round again*: the task goes from coding to review and back more than once, and its history shows each time.
 
+**i-2d0b**
+- *Complete moves on*: an agent marks a step complete without naming another step; the task is at the next step of its
+  workflow.
+- *Only two outcomes*: any other outcome is refused, and the message names the two.
+
 **i-b805**
-- *Step comment*: after an agent marks a step, the task has one new comment with the time, the agent, the step, how it
-  ended and the agent's description, with no other command run.
-- *No comment, no mark*: an agent marking a step with no comment is refused, whatever the workflow, and the task stays
+- *Step comment*: after an agent ends a step, the task has one new comment with the time, the agent and the agent's
+  description, with no other command run.
+- *Written by flume*: the top of that comment names the step that ended, complete or sent back, and the step the task is
+  at next, though the agent's text had none of these.
+- *No comment, no end*: an agent ending a step with no description is refused, whatever the workflow, and the task stays
   at its step.
-- *Sent back with a reason*: when an agent sends a task back, the comment names the earlier step and says why.
 - *No repeated document*: a written check: comments on finished planning steps say the plan is written and do not copy it.
 
 **i-dbb9**
@@ -274,6 +297,11 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
 ### Open points, 2026-12-30
 
 - Whether a project may add or remove one step, or only replace the list (i-2c86; the assumption is in Architecture).
+- How an agent sends a task to the human within a workflow. The human, 2026-12-30: "an agent should be able to send a task
+  to the human somehow. I'm not exactly sure how that fits into our workflow." Today flume task ask lends the task to
+  the human, saying what for, and return gives it back; it knows nothing of steps.
+- The human wants a more flexible definition of a workflow than the workflow.yaml drafted under Architecture, and to
+  settle its intent first.
 - Whether the human, too, must give a comment when marking a step. The advisor's draft asks it of agents only.
 - Going back (i-bab1): whether anything limits how often two steps repeat. A graph of dependencies alone (Design,
   step 4) does not cover going back.
