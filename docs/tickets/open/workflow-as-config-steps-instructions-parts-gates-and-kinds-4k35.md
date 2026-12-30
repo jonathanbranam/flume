@@ -54,11 +54,28 @@ advisor:
 
 ```
 workflows/feature/
-  workflow.yaml            name, description, the steps in order and the documents each writes
+  workflow.yaml            name, description, the steps, what each needs and writes
   instructions/STEP.md     one for each step
   templates/DOCUMENT.md    one for each document a step writes
 ```
 
+- The steps are a graph. `needs` names the immediate prior steps; a step without it can start at once. The order in the file
+  means nothing. OpenSpec's flow:
+
+  ```yaml
+  steps:
+    proposal: { writes: [body] }
+    design:   { needs: [proposal], writes: [design] }
+    specs:    { needs: [proposal], writes: [spec] }
+    tasks:    { needs: [design, specs], writes: [plan] }
+    apply:    { needs: [tasks] }
+  ```
+
+- A task can be at several steps at once, so each step has its own state and its own agent. Today a task has one
+  assignee.
+- Proposed, not agreed: when a step is sent back, the steps that depend on it, directly or not, are to be done again;
+  a parallel branch that does not depend on it stays as it is. An optional step that is switched off is passed over: what needs it
+  then needs the steps it needed.
 - A workspace's or project's workflows/feature/ holds only the files it overrides. A file that is not there comes from
   the layer below.
 - Instructions and templates layer as every flume document does: merged by heading, with the same tags, and
@@ -92,7 +109,7 @@ Markdown); the model is docs/research/openspec.md.
 
 **Approved by the human, 2026-12-30:** i-2c86, i-891f (with "if any"), i-77c8, i-0818, i-1b83, i-bab1, i-2d0b, i-b805,
 i-dbb9, i-3ef3, i-0618, i-2a28, i-c8a1, i-c49f, i-dd12 and i-5981; the words are in the Discussion. **Not approved yet
-(P8):** i-9457. New area: workflows. Builds on i-6c44
+(P8):** i-9457 and i-91b1. New area: workflows. Builds on i-6c44
 (choosing a workflow is apart from writing one), which stays as it is.
 
 ### i-2c86 The workflow belongs to the user
@@ -109,6 +126,15 @@ A workflow says what its steps are and, for each step, the instructions the agen
 write, if any, the template for each, and the steps it depends on. An agent is told what its current step asks for.
 
 Why: flume can only guide an agent through a workflow, or check it, when the workflow says what its steps are.
+
+### i-91b1 A workflow can branch and run steps in parallel
+
+A workflow may contain branches and parallel sections. Each step in the workflow says which steps immediately before it
+must be completed for it to start. Steps whose prior steps are all complete can be done at the same time, by different
+agents.
+
+Why: some steps do not depend on each other, such as the design and the specs, which both need only the proposal.
+Putting them in a line makes one wait for the other for no reason.
 
 ### i-77c8 Flume enforces what the workflow asks it to, and no more
 
@@ -171,7 +197,8 @@ step does not have to tell anyone. How far flume goes depends on two things the 
 
 - **Managing agents and notifications both on**: flume notifies the agent when the right one is already running, and
   otherwise starts one, with the task already assigned to it.
-- **Only managing agents on**: flume always starts an agent, since it cannot reach a running one.
+- **Only managing agents on**: flume starts an agent. When the right one is still running, flume cannot reach it, so the
+  human is shown that it has a task waiting (i-5981).
 - **Only notifications on**: flume notifies the right agent when it is running. When none is, flume gets an agent ready
   and the human starts it (i-5981).
 - **Both off**: flume gets an agent ready and the human starts it (i-5981).
@@ -261,6 +288,16 @@ way, and does not depend on an agent remembering or judging it.
 - The human, 2026-12-30 (to the advisor): "our workflow steps may or may not produce an artifact".
 - 2026-11-25: "in the future, valid phases will be configured per workflow" and "The workflow-as-config would list
   the required parts and templates".
+
+### i-91b1
+
+- The human, 2026-12-30 (to the advisor): "the workflow is not a linear sequence, some steps can go in parallel. OpenSpec
+  specifically allows this and we should too so the design of the yaml flow needs to be different. Add an intent first:
+  A workflow may contain branches and parallel sections. Each step in the workflow specifies which immediate prior step
+  must be completed for it to execute." With OpenSpec's flow as the example: proposal; design and specs, each depending
+  on proposal; tasks, on design and specs; apply, on tasks.
+- The why, and that different agents can do the steps, are the advisor's wording, for the human to confirm.
+- Rejected: steps as an ordered list, each depending on the one before it (the advisor's draft).
 
 ### i-77c8
 
@@ -427,6 +464,14 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
 - *Step with no document*: a step that names no document can be finished without writing one.
 - *Unknown step*: moving a task to a step its workflow does not have is refused, and the message lists the steps.
 
+**i-91b1**
+- *Two at once*: when the proposal is complete, design and specs can both be started, and two agents work on them at the
+  same time.
+- *Waits for both*: a step that needs design and specs cannot start when only one is complete, and flume says which it
+  waits for.
+- *Bad workflow*: flume's check reports a step that needs one the workflow does not have, and steps that wait for each
+  other in a circle.
+
 **i-77c8**
 - *Gate holds*: where the workflow asks for it, an agent moving on before a step's conditions are met is refused and
   told what is missing.
@@ -472,7 +517,8 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
 - *Told when sent back*: the same, when the task is sent back to an earlier step.
 - *Agent started*: with managing agents on and no right agent running, one is started, and the task is already assigned to
   it when it starts.
-- *Only managing on*: an agent is started though one with the role is running.
+- *Only managing on*: an agent is started; when the right one is still running, none is, and the human is shown that it
+  has a task waiting.
 - *Only notifications on*: a running agent is notified; with none running, nothing is started and an agent is ready for
   the human to start.
 - *Both off*: nothing is started or sent, and an agent is ready for the human to start.
@@ -540,8 +586,7 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
 - How the human is notified, beyond asking flume (i-5981): flume has no notifications to the human.
 - i-9457 needs notifications, which are not built; what a notification is, is i-652f on fl-z6gj, not approved yet.
 - Whether the human, too, must give a comment when marking a step. The advisor's draft asks it of agents only.
-- Going back (i-bab1): whether anything limits how often two steps repeat. A graph of dependencies alone (Design,
-  step 4) does not cover going back.
+- Going back (i-bab1): whether anything limits how often two steps repeat.
 
 ### Approvals of the intent, 2026-12-30 (the human, to the advisor, verbatim)
 
