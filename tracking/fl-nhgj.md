@@ -2,11 +2,14 @@
 id = "fl-nhgj"
 title = "Workflow steps, two small gaps: flume check on a folder with no workflow.md, and flume --help on enforcement"
 kind = "fix"
-state = "open"
+state = "claimed"
 created_at = "2026-12-30T23:04:05.385Z"
-updated_at = "2026-12-30T23:04:11.627848073Z"
+updated_at = "2026-12-30T23:09:47.404313431Z"
 created_by = "external:advisor"
-watchers = ["external:aide"]
+watchers = [
+    "external:aide",
+    "agent:steps-gaps",
+]
 ticket = "nhgj"
 +++
 

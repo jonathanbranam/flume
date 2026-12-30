@@ -1,1 +1,4 @@
-claim = []
+[[claim]]
+task = "fl-nhgj"
+claimed_by = "agent:steps-gaps"
+claimed_at = "2026-12-30T23:09:47.404313431Z"

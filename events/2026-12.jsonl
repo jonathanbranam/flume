@@ -500,3 +500,4 @@
 {"actor":"agent:manager-14","at":"2026-12-30T22:58:57.038079534Z","from":"open","task":"fl-3x9c","to":"integrated"}
 {"actor":"human","at":"2026-12-30T23:04:05.385Z","from":"","task":"fl-nhgj","to":"pending"}
 {"actor":"external:advisor","at":"2026-12-30T23:04:11.557282495Z","from":"pending","task":"fl-nhgj","to":"open"}
+{"actor":"agent:manager-15","at":"2026-12-30T23:09:32.218078309Z","from":"open","task":"fl-nhgj","to":"planned"}
