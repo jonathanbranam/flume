@@ -2,9 +2,9 @@
 id = "fl-fa59"
 title = "Workflow steps, part 2: workflow.yaml declares the steps; instructions and templates per step; flume check reports mistakes"
 kind = "feature"
-state = "open"
+state = "planned"
 created_at = "2026-12-30T22:19:17.269Z"
-updated_at = "2026-12-30T22:19:43.931218088Z"
+updated_at = "2026-12-30T22:25:02.865998821Z"
 created_by = "agent:manager-14"
 watchers = [
     "agent:manager-14",

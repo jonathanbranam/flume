@@ -2,13 +2,14 @@
 id = "fl-cq5g"
 title = "Workflow steps, part 1: a workflow is a folder, with its migration; flume workflow install removed"
 kind = "feature"
-state = "open"
+state = "claimed"
 created_at = "2026-12-30T22:19:10.590Z"
-updated_at = "2026-12-30T22:19:43.354621313Z"
+updated_at = "2026-12-30T22:25:12.509344593Z"
 created_by = "agent:manager-14"
 watchers = [
     "agent:manager-14",
     "external:advisor",
+    "agent:wf-folder",
 ]
 size = "M"
 parent = "fl-3x9c"

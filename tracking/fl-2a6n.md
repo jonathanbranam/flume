@@ -2,9 +2,9 @@
 id = "fl-2a6n"
 title = "Workflow steps, part 4: light's steps, the orientation, and help on steps and writing a workflow"
 kind = "feature"
-state = "open"
+state = "planned"
 created_at = "2026-12-30T22:19:31.214Z"
-updated_at = "2026-12-30T22:19:44.714539011Z"
+updated_at = "2026-12-30T22:25:02.926613119Z"
 created_by = "agent:manager-14"
 watchers = [
     "agent:manager-14",

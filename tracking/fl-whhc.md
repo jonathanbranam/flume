@@ -2,9 +2,9 @@
 id = "fl-whhc"
 title = "Workflow steps, part 3: a task is at a step; flume task step, complete, back and go; closing at the end"
 kind = "feature"
-state = "open"
+state = "planned"
 created_at = "2026-12-30T22:19:25.041Z"
-updated_at = "2026-12-30T22:19:44.285584095Z"
+updated_at = "2026-12-30T22:25:02.896500674Z"
 created_by = "agent:manager-14"
 watchers = [
     "agent:manager-14",
