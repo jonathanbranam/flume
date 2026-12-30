@@ -501,3 +501,5 @@
 {"actor":"human","at":"2026-12-30T23:04:05.385Z","from":"","task":"fl-nhgj","to":"pending"}
 {"actor":"external:advisor","at":"2026-12-30T23:04:11.557282495Z","from":"pending","task":"fl-nhgj","to":"open"}
 {"actor":"agent:manager-15","at":"2026-12-30T23:09:32.218078309Z","from":"open","task":"fl-nhgj","to":"planned"}
+{"actor":"agent:steps-gaps","at":"2026-12-30T23:13:35.658519231Z","from":"claimed","task":"fl-nhgj","to":"built"}
+{"actor":"agent:manager-15","at":"2026-12-30T23:13:55.596924387Z","from":"built","task":"fl-nhgj","to":"integrated"}
