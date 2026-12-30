@@ -59,8 +59,7 @@ workflows/feature/
   templates/DOCUMENT.md    one for each document a step writes
 ```
 
-- The steps are a graph. `needs` names the immediate prior steps; a step without it can start at once. The order in the file
-  means nothing. OpenSpec's flow:
+- The steps are a graph. `needs` names the immediate prior steps; a step without it can start at once. OpenSpec's flow:
 
   ```yaml
   steps:
@@ -71,8 +70,9 @@ workflows/feature/
     apply:    { needs: [tasks] }
   ```
 
-- A task can be at several steps at once, so each step has its own state and its own agent. Today a task has one
-  assignee.
+- A task is at one step, with one assignee, as today; it also records which steps are complete. The command that completes a
+  step takes an option naming the next one (the human, 2026-12-30). Without it, flume takes the first step in the file
+  that can start and is not complete (the advisor's proposal).
 - Proposed, not agreed: when a step is sent back, the steps that depend on it, directly or not, are to be done again;
   a parallel branch that does not depend on it stays as it is. An optional step that is switched off is passed over: what needs it
   then needs the steps it needed.
@@ -129,14 +129,15 @@ write, if any, the template for each, and the steps it depends on. An agent is t
 
 Why: flume can only guide an agent through a workflow, or check it, when the workflow says what its steps are.
 
-### i-91b1 A workflow can branch and run steps in parallel
+### i-91b1 A workflow can branch
 
 A workflow may contain branches and parallel sections. Each step in the workflow says which steps immediately before it
-must be completed for it to start. Steps whose prior steps are all complete can be done at the same time, by different
-agents.
+must be completed for it to start. A task is still at one step at a time, with one agent. Where more than one step could
+come next, whoever completes a step, the human or an agent, can choose which; when they do not, flume chooses. The
+others are done after it, before any step that needs them.
 
-Why: some steps do not depend on each other, such as the design and the specs, which both need only the proposal.
-Putting them in a line makes one wait for the other for no reason.
+Why: some steps do not depend on each other, such as the design and the specs, which both need only the proposal, so
+their order should be free. One step at a time keeps it clear where a task is and who has it.
 
 ### i-77c8 Flume enforces what the workflow asks it to, and no more
 
@@ -298,8 +299,11 @@ way, and does not depend on an agent remembering or judging it.
   A workflow may contain branches and parallel sections. Each step in the workflow specifies which immediate prior step
   must be completed for it to execute." With OpenSpec's flow as the example: proposal; design and specs, each depending
   on proposal; tasks, on design and specs; apply, on tasks.
-- The why, and that different agents can do the steps, are the advisor's wording, for the human to confirm.
-- Rejected: steps as an ordered list, each depending on the one before it (the advisor's draft).
+- Same day, on the advisor's draft: "a task can only be in one state at a time, with one agent, but the human or previous
+  agent can choose which step is next for a branch. If not specified, flume advances. This means when a step is marked
+  "completed" since a branch is possible, that command should allow an option to choose which step to do next."
+- The why is the advisor's wording, for the human to confirm.
+- Rejected: a task at several steps at once, with an agent on each (the advisor's reading of the first request); steps as an ordered list, each depending on the one before it (the advisor's draft).
 
 ### i-77c8
 
@@ -471,8 +475,12 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
 - *Unknown step*: moving a task to a step its workflow does not have is refused, and the message lists the steps.
 
 **i-91b1**
-- *Two at once*: when the proposal is complete, design and specs can both be started, and two agents work on them at the
-  same time.
+- *Chosen next*: when the proposal is complete, whoever completes it chooses specs; the task is at specs, and at no other
+  step.
+- *Not chosen*: the same with no choice made; the task is at design or specs, the same one every time.
+- *Both get done*: after specs is complete, the task goes to design, and only then to tasks.
+- *Not ready*: choosing a step whose prior steps are not all complete is refused, and the message lists the steps that can
+  be chosen.
 - *Waits for both*: a step that needs design and specs cannot start when only one is complete, and flume says which it
   waits for.
 - *Bad workflow*: flume's check reports a step that needs one the workflow does not have, and steps that wait for each
