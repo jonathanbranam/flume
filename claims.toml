@@ -1,4 +1,1 @@
-[[claim]]
-task = "fl-whhc"
-claimed_by = "agent:wf-task-step"
-claimed_at = "2026-12-30T22:42:04.364066564Z"
+claim = []

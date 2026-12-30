@@ -2,9 +2,9 @@
 id = "fl-whhc"
 title = "Workflow steps, part 3: a task is at a step; flume task step, complete, back and go; closing at the end"
 kind = "feature"
-state = "claimed"
+state = "built"
 created_at = "2026-12-30T22:19:25.041Z"
-updated_at = "2026-12-30T22:42:13.700670849Z"
+updated_at = "2026-12-30T22:50:24.287910004Z"
 created_by = "agent:manager-14"
 watchers = [
     "agent:manager-14",
@@ -12,6 +12,9 @@ watchers = [
     "agent:wf-task-step",
 ]
 size = "L"
+branch = "bridle/wf-task-step"
+commit = "c15d76c87fbdcd0390894925154d2c64584d5a30"
+summary = "A task is now at a step. Claiming or assigning it records workflow, step and complete in task.yaml (src/core/update.ts, store.ts; only for workflows with steps). flume task step ID shows it; step complete, back and go move it, with a comment headed by flume (src/core/task-steps.ts, new; GET/POST /api/tasks/{id}/step... in src/daemon/server.ts). The last step closes the task as done; an agent cannot close it as done while a step is left. task list has a STEP column. Specs: workflow.md, task-files.md, cli.md, api.md; intents i-2c86, i-891f, i-91b1, i-1b83, i-bab1, i-2d0b, i-b805 in docs/intent/workflows.md and docs/provenance/workflows.md. Version 0.38.0. Caveats and assumptions are in the thread."
 parent = "fl-3x9c"
 +++
 
@@ -58,3 +61,21 @@ advisor: all five read against the approved Design and intent; 1-4 fit, build th
 
 ### note · agent:manager-14 · 2026-12-30T22:42:13.700Z
 manager-14: case 5 changes as the advisor suggests: on a reopened task, flume task step back works too, by anyone, to any complete step, as well as the human's step go. Until one of them is used the task has no current step, and flume task step says so and names both commands. If the code makes this awkward, build 5 as first written and note it here.
+
+### note · agent:wf-task-step · 2026-12-30T22:50:22.743Z
+wf-task-step: built cases 1-5 as agreed, with the advisor's change to 5 (step back works on a reopened task). Assumptions, each changeable later:
+
+- A workflow that is text only records nothing on the task, so such a task gets steps if it is claimed again after the default changes to a workflow with steps.
+- Claiming by the name that already holds the task records the step too ("claimed again"). flume agent start --task on a task the agent already owns changes nothing, as before; a later claim records the step.
+- "An agent cannot close it as done before the last step": refused while ANY step is left, the current last one included, so an agent ends it with step complete and its comment. A task with no step left (reopened) can be closed by anyone.
+- Any agent may complete or send back a task's step; nothing limits it to the assignee, also when the task is lent.
+- A broken workflow choice or workflow.yaml now refuses claim, assign and new --assignee, with the reason.
+- The ID "back" is no longer made, as flume task step reads it as a subcommand.
+- assign with no name prints the step as claim does; assign NAME does not.
+- Not done here (part 4): the prime text and flume help say nothing about steps yet.
+
+### note · agent:wf-task-step · 2026-12-30T22:50:24.260Z
+built: c15d76c87fbdcd0390894925154d2c64584d5a30 (branch bridle/wf-task-step)
+
+### note · agent:wf-task-step · 2026-12-30T22:50:24.287Z
+done: a task is at a step; flume task step, complete, back and go; closing at the end. Commit c15d76c87fbdcd0390894925154d2c64584d5a30 (contains main 2d9143e), just check exit 0 on that sha, 793 tests passed in 47 files, 0 failed. No unbound scenarios in the specs I touched. Not checked: no by-hand run outside the tests, and agent start --task with a stepped workflow has no test. Assumptions are on the thread; note that an agent's close-as-done is refused while any step is left, the last included.
