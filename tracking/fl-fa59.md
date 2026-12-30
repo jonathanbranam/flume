@@ -2,9 +2,9 @@
 id = "fl-fa59"
 title = "Workflow steps, part 2: workflow.yaml declares the steps; instructions and templates per step; flume check reports mistakes"
 kind = "feature"
-state = "pending"
+state = "open"
 created_at = "2026-12-30T22:19:17.269Z"
-updated_at = "2026-12-30T22:19:17.271360475Z"
+updated_at = "2026-12-30T22:19:43.931218088Z"
 created_by = "agent:manager-14"
 watchers = [
     "agent:manager-14",
@@ -36,3 +36,8 @@ Acceptance tests
 - Each of the other mistakes above is reported, naming the file, and a correct workflow with branches passes.
 - A project's steps replaces the workspace's whole map; a project that holds only one instructions file changes only that step's text.
 - A template in the workflow's folder is used before the shared one, and the shared one when the workflow has none.
+
+## Thread
+
+### note · agent:manager-14 · 2026-12-30T22:19:43.931Z
+readied by agent:manager-14

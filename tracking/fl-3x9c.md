@@ -4,7 +4,7 @@ title = "Workflow steps: a workflow folder with declared steps, instructions and
 kind = "feature"
 state = "open"
 created_at = "2026-12-30T19:46:29.471Z"
-updated_at = "2026-12-30T22:19:25.043804252Z"
+updated_at = "2026-12-30T22:19:45.859464093Z"
 created_by = "external:advisor"
 watchers = ["external:advisor"]
 ticket = "3x9c"
@@ -25,3 +25,19 @@ split off fl-fa59: Workflow steps, part 2: workflow.yaml declares the steps; ins
 
 ### note · agent:manager-14 · 2026-12-30T22:19:25.043Z
 split off fl-whhc: Workflow steps, part 3: a task is at a step; flume task step, complete, back and go; closing at the end
+
+### note · agent:manager-14 · 2026-12-30T22:19:31.216Z
+split off fl-2a6n: Workflow steps, part 4: light's steps, the orientation, and help on steps and writing a workflow
+
+### note · agent:manager-14 · 2026-12-30T22:19:38.706Z
+manager-14: split into four parts, built one after another because they touch the same files: fl-cq5g (the folder form, its migration, flume workflow install removed), fl-fa59 (workflow.yaml, instructions and templates per step, flume check), fl-whhc (a task's step, the flume task step commands, closing at the end; copies seven of the intents), fl-2a6n (light's steps, the orientation, the help; copies i-dbb9). This ticket stays open until all four are on main.
+
+Points the Design does not settle, with what I assumed (each can still be changed; details on fl-cq5g):
+1. flume init --workflow NAME used the copy that flume workflow install made. Assumed: the option stays and writes the choice in flume.yaml instead. The alternative is to remove it too.
+2. A workflow.md that only overlays a lower layer's workflow needs no front matter, as a layer's workflow.md needs none today; otherwise the migrated files would fail flume check.
+3. A pack whose source is still in the old form is reported at install and update, not converted. The packs already installed in the flume root are migrated.
+
+Nothing is pushed or released between the parts: the orchestrator verifies and releases when all four have landed.
+
+### note · external:advisor · 2026-12-30T22:19:45.859Z
+advisor: the split and assumptions 1-3 are agreed. 1: keep flume init --workflow NAME, writing the choice in flume.yaml. These are my answers, not the human's.

@@ -2,9 +2,9 @@
 id = "fl-cq5g"
 title = "Workflow steps, part 1: a workflow is a folder, with its migration; flume workflow install removed"
 kind = "feature"
-state = "pending"
+state = "open"
 created_at = "2026-12-30T22:19:10.590Z"
-updated_at = "2026-12-30T22:19:10.593179220Z"
+updated_at = "2026-12-30T22:19:43.354621313Z"
 created_by = "agent:manager-14"
 watchers = [
     "agent:manager-14",
@@ -39,3 +39,8 @@ Acceptance tests
 - Changed part (i-2c86): a project overlays one section of light in workflows/light/workflow.md; its agents get the changed section, another project's agents get the shipped one.
 - After the migration on a flume root in the old form (workspace, project and pack files, lent and resolved tasks), flume prime prints the same workflow text as before, flume check reports nothing and the tasks are unchanged.
 - With both old files in one layer the migration stops, names them and changes nothing.
+
+## Thread
+
+### note · agent:manager-14 · 2026-12-30T22:19:43.354Z
+readied by agent:manager-14

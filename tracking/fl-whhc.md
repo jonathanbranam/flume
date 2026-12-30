@@ -2,9 +2,9 @@
 id = "fl-whhc"
 title = "Workflow steps, part 3: a task is at a step; flume task step, complete, back and go; closing at the end"
 kind = "feature"
-state = "pending"
+state = "open"
 created_at = "2026-12-30T22:19:25.041Z"
-updated_at = "2026-12-30T22:19:25.043804252Z"
+updated_at = "2026-12-30T22:19:44.285584095Z"
 created_by = "agent:manager-14"
 watchers = [
     "agent:manager-14",
@@ -35,3 +35,8 @@ Specs: task-files.md, workflow.md, cli.md, api.md. Read only the requirements yo
 Intent: i-2c86, i-891f, i-91b1, i-1b83, i-bab1, i-2d0b and i-b805, approved on fl-4k35. As the last step copy their text word for word from there to docs/intent/workflows.md, their provenance with the ticket ID fl-4k35 to docs/provenance/workflows.md (both new, in the form of workspaces.md), and their IDs to docs/intent/.ids. Copy no other item of fl-4k35.
 
 Acceptance tests: those on fl-4k35 under these seven items, each a scenario with a test, except "No repeated document" (i-b805), a written check that belongs to part 4's text. Also: only the human can use step go; an agent cannot close as done early and the human can; anyone can drop at any step; changing the project's default workflow does not move a task that has one.
+
+## Thread
+
+### note · agent:manager-14 · 2026-12-30T22:19:44.285Z
+readied by agent:manager-14
