@@ -92,7 +92,7 @@ Markdown); the model is docs/research/openspec.md.
 **Approved by the human, 2026-12-30: i-2c86, i-891f, i-77c8, i-0818 and i-1b83** ("I approve those currently
 written"), i-bab1 ("I approve BAB1") and i-dbb9 ("I approve DBB9 as
 well"). i-2d0b and i-b805 ("accept") were approved the
-same day. **Not approved yet (P8):** i-9457, i-0618, i-2a28, i-c8a1, i-c49f, i-dd12, i-5981, and the words "if any" added to i-891f after the approval. New area: workflows. Builds on i-6c44
+same day. **Not approved yet (P8):** i-9457, i-0618, i-2a28, i-c8a1, i-c49f, i-dd12, i-5981, i-3ef3, and the words "if any" added to i-891f after the approval. New area: workflows. Builds on i-6c44
 (choosing a workflow is apart from writing one), which stays as it is.
 
 ### i-2c86 The workflow belongs to the user
@@ -228,6 +228,16 @@ exactly what to type for each, and which running agents have a task waiting for 
 
 Why: at work flume may not start agents. The human does it by hand, and today a coordinator agent has to prepare each
 one, ask the human and follow the work through messages.
+
+### i-3ef3 Flume checks that a document follows its template
+
+When an agent finishes a step, flume itself, not an agent, checks each document the step wrote against its template.
+Every section of the template must be there and have something in it; a section that is not needed stays, and says why
+it is not needed. More sections are allowed. A document that does not pass does not finish the step: the agent is told
+what is missing and goes on with it. The workflow says whether the check is made (i-77c8); the ones flume ships do.
+
+Why: a section that was left out looks the same as one that was forgotten. A check in code is made every time, the same
+way, and does not depend on an agent remembering or judging it.
 
 ---
 
@@ -379,6 +389,17 @@ one, ask the human and follow the work through messages.
   who's doing agent management, which agents need started, and they should already be pre-staged. We should always use
   that staging capability with Flume."
 
+### i-3ef3
+
+- The human, 2026-12-30 (to the advisor): "we want to ensure that the documents that are written have at least the same
+  headings as the template. In the resulting document, if a section isn't needed, it needs to be included and then
+  explained why it's not needed, and not simply removed." And: "I want this linting or checking step to not be an agent.
+  It should be in code, just an enforced step by Flume. If the document doesn't pass the template (this linting check),
+  then it's sent back to the agent."
+- The human first described it as "a linting step at the end of the workflow". Checking as each step ends, and that an
+  empty section does not pass, are the advisor's proposal, for the human to confirm.
+- Rejected: an agent making the check.
+
 ---
 
 ## Acceptance tests
@@ -478,6 +499,14 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
 - *Picks up the task*: the human types that; the agent starts with its role and model and works on the task with nothing
   more said.
 - *Already running*: with notifications off, a task sent back to a running agent is listed as waiting for that agent.
+
+**i-3ef3**
+- *Missing section*: an agent finishes a step whose document lacks a section of its template; it is refused, told which
+  section, and the task stays at the step.
+- *Not needed, and why*: the same document with that section saying why it is not needed passes.
+- *Empty section*: a section with only its heading, or only the template's own hint, does not pass.
+- *More sections*: a document with every section of the template and some of its own passes.
+- *The project's template*: where a project changed the template, the document is checked against the changed one.
 
 ---
 
