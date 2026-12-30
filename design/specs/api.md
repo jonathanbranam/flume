@@ -88,7 +88,7 @@ When POST /api/tasks is requested with title (required), kind (default feature),
 - **THEN** both requests answer 400, no task folder is written and the git history gained no commit
 
 ### Requirement: Read a task  {#r-0645}
-When GET /api/tasks/{id} is requested, the daemon SHALL answer 200 with the task object, which holds area and slug (empty when the task has none), finding it among the open and resolved tasks of every project and of none, and 404 when no task has that ID.
+When GET /api/tasks/{id} is requested, the daemon SHALL answer 200 with the task object, which holds area and slug (empty when the task has none) and workflow, step (empty when it has none) and complete (a list), finding it among the open and resolved tasks of every project and of none, and 404 when no task has that ID.
 
 #### Scenario: Read a resolved task  {#s-34d3}
 *Verification*: **executable**
@@ -480,3 +480,15 @@ The daemon SHALL send the header x-flume-version on every reply, holding "<versi
 - **GIVEN** a running daemon
 - **WHEN** GET /api/status is requested
 - **THEN** the reply has an x-flume-version header equal to the body's version followed by the commit in parentheses
+
+### Requirement: Step endpoints  {#r-2c19}
+When GET /api/tasks/{id}/step, or POST /api/tasks/{id}/step/complete (JSON optional comment and next), /step/back (JSON step and optional comment) or /step/go (JSON step) is requested, the daemon SHALL do as flume task step does for the actor of the X-Flume-Agent header (human without it), commit each change as one commit naming the task, and answer 200 with id, state, workflow, step, complete, instructions and documents (each part and template), a POST also with ended (the step left) and blocks (the open tasks that list a task it closed in blocked_by); a refused request SHALL answer 400 and change nothing, an unknown task 404, and POST /api/tasks/{id}/close with no dropped by an actor other than human on a task with a step left to do 409.
+
+*Intent*: i-891f, i-2d0b, i-b805
+
+#### Scenario: Steps over HTTP  {#s-9ec0}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task assigned over the API with a workflow that has steps
+- **WHEN** the step is read, completed by scout with no comment and then with one, sent back, moved by scout and then with no actor header, and the task closed by scout
+- **THEN** the read answers 200 with the instructions, the completion with no comment answers 400, with one 200 with ended and the next step in one commit, the move answers 400 for scout and 200 without the header, and the close answers 409
+

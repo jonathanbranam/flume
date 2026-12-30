@@ -7,7 +7,7 @@ import { BrokenLayers } from "./layers.ts";
 import { flumeRoot, rel } from "./layout.ts";
 import { chainFolders } from "./packs.ts";
 import { SEGMENT_RE } from "./prime.ts";
-import { workflowNames } from "./workflows.ts";
+import { chosenWorkflow, workflowNames } from "./workflows.ts";
 
 export interface Step {
   name: string;
@@ -105,6 +105,24 @@ export function stepInstructions(
   step: string,
 ): string {
   return documentText(root, project, instructionsDoc(workflow, step));
+}
+
+/**
+ * The workflow and first step a task of `kind` in `project` gets when it is first held; undefined
+ * for an epic and for a workflow that is text only. Throws BrokenLayers.
+ */
+export function startOf(
+  root: string,
+  project: string,
+  kind: string,
+): { workflow: string; step: string } | undefined {
+  if (kind === "epic") return undefined;
+  const workflow = chosenWorkflow(root, project);
+  const steps = workflowSteps(root, project, workflow);
+  if (steps.length === 0) return undefined;
+  const first = startableSteps(steps, [])[0];
+  if (!first) throw new BrokenSteps(stepsDoc(workflow), "no step can start; run flume check");
+  return { workflow, step: first.name };
 }
 
 /** Each circle of steps that need each other, as their names in the file's order. */

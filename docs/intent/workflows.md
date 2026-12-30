@@ -1,0 +1,59 @@
+# Intent: workflows
+
+A workflow is the steps a task goes through and what each asks for. Builds on i-6c44 (choosing a workflow is apart from writing one).
+
+## i-2c86 The workflow belongs to the user
+
+Flume ships several workflows. A workspace or a project can change any part of one, or replace it with its own.
+Flume does not assume which steps a workflow has.
+
+Why: the built-in phases worked but were too rigid. Projects and tasks differ, so one fixed way of working
+cannot fit them all.
+
+## i-891f A workflow declares its steps
+
+A workflow says what its steps are and, for each step, the instructions the agent gets, the documents it must
+write, if any, the template for each, and the steps it depends on. An agent is told what its current step asks for.
+
+Why: flume can only guide an agent through a workflow, or check it, when the workflow says what its steps are.
+
+## i-91b1 A workflow can branch
+
+A workflow may contain branches and parallel sections. Each step in the workflow says which steps immediately before it
+must be completed for it to start. A task is still at one step at a time, with one agent. Where more than one step could
+come next, whoever completes a step, the human or an agent, can choose which; when they do not, flume chooses. The
+others are done after it, before any step that needs them.
+
+Why: some steps do not depend on each other, such as the design and the specs, which both need only the proposal, so
+their order should be free. One step at a time keeps it clear where a task is and who has it.
+
+## i-1b83 A task can hold documents its workflow does not ask for
+
+An agent or the human can add any document to a task, beside the ones the workflow requires.
+
+Why: a workflow cannot foresee everything a task will need to record.
+
+## i-bab1 Work can go back to an earlier step
+
+A step can send the task back to any earlier step, as when a code review asks for the code to be revised. The two
+steps can repeat, one after the other, until the later one is satisfied.
+
+Why: a review is only useful if what it finds is fixed and looked at again; work does not only move forward.
+
+## i-2d0b A step ends as complete or sent back
+
+A step ends in one of two ways, in every workflow: complete, and the task moves on; or sent back, and the task goes to
+an earlier step. When a step is complete, flume works out what comes next; the agent does not need to know.
+
+Why: two outcomes fit every step, so neither flume nor a workflow's author has to list more. Words such as accepted and
+rejected are about reviews, and leave unclear whether the review or the work was rejected.
+
+## i-b805 An agent says what it did when it finishes a step
+
+An agent that ends a step says briefly what was done, in the same action; without that the step does not end. This
+holds in every workflow: it is the one thing flume itself asks for (compare i-77c8). Flume keeps it as a dated comment
+on the task, and itself puts at the top which step ended, whether it was complete or sent back, and the step the task
+is at next. Where the step wrote a document, the agent says it is written and does not repeat it.
+
+Why: whoever opens the task can follow how it moved from step to step in one place, the comments, without reading the
+history or every document. Flume writes the part it knows, so the agent cannot get it wrong.

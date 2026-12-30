@@ -4,7 +4,7 @@ A task is a folder holding task.yaml (its fields), body.md (the ask), comments.m
 
 In this spec the flume root is the folder named by the dir key of flume.yaml at the top of the tasks repository (flume, or . for the repository top itself); flume uses flume when there is no flume.yaml. Where a command finds the flume root and the workspace from any folder (the sibling project repo, the workspace folder or a subfolder of either) is the requirement "The flume root is found the same way from any folder" (r-6728) and "Every command finds the same workspace" (r-dd10) in the cli spec. The tasks repository root is called the project root below.
 
-Assumptions (recorded on fl-47b8 and fl-3pfa): the unit is a task; a project's task folders are in projects/PROJECT/tasks (open) and projects/PROJECT/archive/tasks (resolved) of the flume root, and those of no project in tasks and archive/tasks (fl-rpz9); the names of tasks are computed from their fields and never read back, except the ID; every file with fields is flat YAML; a change of the format ships with a migration (see the migrations spec), and the layout before migrations (one Markdown file per task with front matter) is not read; an area is at most 10 characters, a slug 20, and an epic's slug 10; IDs have no project prefix (YAGNI); kinds are feature, bug, chore, docs, research and epic; the task format has no steps or workflow fields yet.
+Assumptions (recorded on fl-47b8 and fl-3pfa): the unit is a task; a project's task folders are in projects/PROJECT/tasks (open) and projects/PROJECT/archive/tasks (resolved) of the flume root, and those of no project in tasks and archive/tasks (fl-rpz9); the names of tasks are computed from their fields and never read back, except the ID; every file with fields is flat YAML; a change of the format ships with a migration (see the migrations spec), and the layout before migrations (one Markdown file per task with front matter) is not read; an area is at most 10 characters, a slug 20, and an epic's slug 10; IDs have no project prefix (YAGNI); kinds are feature, bug, chore, docs, research and epic; a task at a step has the fields workflow, step and complete (the workflow spec), which are optional, so they need no migration.
 
 ## Requirements
 
@@ -87,13 +87,13 @@ When a task is created without a slug, flume SHALL take it from the title: accen
 - **THEN** the slugs are cafe-uber, dont-cut and task
 
 ### Requirement: The ID is four characters from a fixed alphabet  {#r-24f3}
-Every task ID SHALL be 4 characters from the alphabet abcdefghjkmnpqrstuvwxyz23456789 (lowercase letters and digits without i, l, o, 0 and 1), and the ID xxxx SHALL never be given to a task.
+Every task ID SHALL be 4 characters from the alphabet abcdefghjkmnpqrstuvwxyz23456789 (lowercase letters and digits without i, l, o, 0 and 1), and the ID xxxx, and the ID back (which flume task step reads as a command), SHALL never be given to a task.
 
 #### Scenario: A new ID is well formed  {#s-7ceb}
 *Verification*: **executable**
 - **GIVEN** a project with no tasks
 - **WHEN** 50 tasks are created
-- **THEN** every ID is 4 characters, each in the alphabet, and none is xxxx
+- **THEN** every ID is 4 characters, each in the alphabet, and none is xxxx or back
 
 ### Requirement: A new ID is unique among open and resolved tasks  {#r-d0f5}
 When a task is created, flume SHALL give it an ID that no open or resolved task in the project has, and an ID SHALL never change or be reused.

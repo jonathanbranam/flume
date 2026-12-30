@@ -96,7 +96,7 @@ describe("task files", () => {
     for (const e of listTaskFiles(root)) {
       expect(e.nameId).toHaveLength(4);
       expect([...e.nameId].every((c) => ID_ALPHABET.includes(c))).toBe(true);
-      expect(e.nameId).not.toBe("xxxx");
+      expect(["xxxx", "back"]).not.toContain(e.nameId);
     }
     expect(isValidId("xxxx")).toBe(false);
     expect(isValidId("a0bc")).toBe(false);

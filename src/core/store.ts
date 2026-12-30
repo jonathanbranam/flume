@@ -16,6 +16,7 @@ import { isValidId, mintId } from "./ids.ts";
 import { rel } from "./layout.ts";
 import { listParts } from "./parts.ts";
 import { areaError, folderName, slugError, slugFromTitle } from "./slug.ts";
+import { startOf } from "./steps.ts";
 import {
   deleteField,
   fields,
@@ -191,7 +192,14 @@ export function createTask(root: string, t: NewTask): TaskEntry {
   setField(file, "slug", slug);
   setField(file, "created", (t.now ?? new Date()).toISOString().slice(0, 10));
   if (t.project) setField(file, "project", t.project);
-  if (t.assignee !== undefined) holdTask(file, t.assignee);
+  if (t.assignee !== undefined) {
+    holdTask(file, t.assignee);
+    const start = startOf(root, t.project ?? "", t.kind);
+    if (start) {
+      setField(file, "workflow", start.workflow);
+      setField(file, "step", start.step);
+    }
+  }
   if (t.parent !== undefined) setField(file, "parent", bare(entries, t.parent));
   if (t.blockedBy?.length)
     setField(

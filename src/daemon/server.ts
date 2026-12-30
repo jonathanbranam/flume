@@ -23,9 +23,11 @@ import {
   assignTask,
   BrokenLayers,
   checkProject,
+  completeStep,
   createTask,
   documentFiles,
   formatGroup,
+  goStep,
   groupGuides,
   type Handover,
   type HistoryData,
@@ -55,8 +57,12 @@ import {
   roadmapPath,
   roadmapView,
   SEGMENT_RE,
+  type StepMove,
+  sendBack,
+  stepsLeft,
   type TaskEntry,
   taskObject,
+  taskStep,
   templateFor,
   unblockTask,
   updateTask,
@@ -147,6 +153,10 @@ export function startDaemon(opts: {
     }
   };
 
+  /** The history line of a task that got its first step. */
+  const logStart = (e: TaskEntry, by: string, step: string) =>
+    appendHistory(root, e.path, by, "step_start", { field: "step", from: "", to: step });
+
   const context = createContext(opts.workspace, root, opts.contextPollMs);
 
   /** POST /api/agents/{name}/context (fl-22rj): the agent's context use, from `flume statusline`. */
@@ -225,14 +235,14 @@ export function startDaemon(opts: {
           const t = assignTo;
           const from = taskObject(t).assignee;
           const r = assignTask(root, t.stem, name, by === "human" ? undefined : by, false);
-          if (r.changed) {
+          if (r.changed)
             appendHistory(root, r.entry.path, by, "assign", {
               field: "assignee",
               from,
               to: name,
             });
-            commit(t.nameId, `assign to ${name}`, [t.path]);
-          }
+          if (r.start) logStart(r.entry, by, r.start.step);
+          if (r.changed || r.start) commit(t.nameId, `assign to ${name}`, [t.path]);
         }
         return [200, started];
       }
@@ -640,6 +650,8 @@ export function startDaemon(opts: {
         // Held from the start: the history reads as create, then assign from nobody.
         if (assignTo !== undefined)
           log(e, "assign", { field: "assignee", from: "", to: assignTo as string });
+        const { step } = taskObject(e);
+        if (step !== "") logStart(e, by, step);
         commit(e.nameId, `create ${title}`, [e.path]);
         return [201, view(e)];
       }
@@ -681,6 +693,60 @@ export function startDaemon(opts: {
       allow("GET");
       const e = find(id as string);
       return [200, bad(() => readHistory(root, e.nameId))];
+    }
+    if (parts.length === 4 && c === "step") {
+      allow("GET");
+      const e = find(id as string);
+      return [200, bad(() => taskStep(root, e.nameId))];
+    }
+    if (parts.length === 5 && c === "step") {
+      const what = parts[4];
+      if (what !== "complete" && what !== "back" && what !== "go")
+        throw new HttpError(404, `no such path ${url.pathname}`);
+      allow("POST");
+      const e = find(id as string);
+      const { comment, next, step } = body;
+      for (const [k, v] of [
+        ["comment", comment],
+        ["next", next],
+        ["step", step],
+      ] as const)
+        if (v !== undefined && typeof v !== "string")
+          throw new HttpError(400, `${k} must be a string`);
+      if (what !== "complete" && step === undefined) throw new HttpError(400, "step is required");
+      const actor = by === "human" ? undefined : by;
+      const o = { comment, actor, author: actor ?? userInfo().username };
+      const move: StepMove = bad(() =>
+        what === "complete"
+          ? completeStep(root, e.nameId, { ...o, next: next as string | undefined })
+          : what === "back"
+            ? sendBack(root, e.nameId, step as string, o)
+            : goStep(root, e.nameId, step as string, actor),
+      );
+      const u = move.entry;
+      const done = u.state === "resolved";
+      log(u, `step_${what}`, { field: "step", from: move.from, to: move.to });
+      if (what !== "go") log(u, "comment");
+      if (done) log(u, "close", { resolution: "done" });
+      commit(
+        u.nameId,
+        `step ${what} ${what === "complete" ? move.from : move.to}`,
+        done ? [e.path, u.path] : [u.path],
+      );
+      const blocks = done ? openDependents(listTaskFiles(root), u.nameId).map((d) => d.nameId) : [];
+      // The change is made: a step that cannot be read now is reported by GET, not here.
+      const reply = done
+        ? {
+            id: u.nameId,
+            state: u.state,
+            workflow: taskObject(u).workflow,
+            step: "",
+            complete: taskObject(u).complete,
+            instructions: "",
+            documents: [],
+          }
+        : bad(() => taskStep(root, u.nameId));
+      return [200, { ...reply, ended: move.from, blocks }];
     }
     if (parts.length === 5 && c === "plan") {
       const e = find(id as string);
@@ -781,14 +847,14 @@ export function startDaemon(opts: {
         if (actor !== undefined && typeof actor !== "string")
           throw new HttpError(400, "actor must be a string");
         const r = bad(() => assignTask(root, ref, assignee, actor, force === true));
-        if (r.changed) {
+        if (r.changed)
           log(r.entry, "assign", {
             field: "assignee",
             from: taskObject(e).assignee,
             to: assignee,
           });
-          commit(e.nameId, `assign to ${assignee}`, [e.path]);
-        }
+        if (r.start) logStart(r.entry, by, r.start.step);
+        if (r.changed || r.start) commit(e.nameId, `assign to ${assignee}`, [e.path]);
         return [200, view(r.entry)];
       }
       if (c === "ask" || c === "return") {
@@ -857,6 +923,14 @@ export function startDaemon(opts: {
         }
         if (c === "close" && body.unblock !== undefined && typeof body.unblock !== "boolean")
           throw new HttpError(400, "unblock must be true or false");
+        if (c === "close" && dropped === undefined && by !== "human") {
+          const left = bad(() => stepsLeft(root, e));
+          if (left.length > 0)
+            throw new HttpError(
+              409,
+              `an agent cannot close task ${e.nameId} as done with steps left to do: ${left.join(", ")}. End your step with flume task step complete ${e.nameId} --comment TEXT (the last one closes the task), or drop it: flume task close ${e.nameId} --dropped REASON`,
+            );
+        }
         if (dropped !== undefined) {
           const author =
             typeof body.author === "string" && body.author.trim() !== ""

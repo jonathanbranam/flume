@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { Command } from "@commander-js/extra-typings";
 import { historyColumns } from "../core/history.ts";
 import { guideBlocks } from "../core/plan-guides.ts";
+import type { StepView } from "../core/task-steps.ts";
 import { actorName, isAgent } from "../daemon/actor.ts";
 import { daemonUrl, findWorkspace, noDaemon, request } from "../daemon/index.ts";
 import { act, Usage } from "./program.ts";
@@ -65,6 +66,8 @@ interface Opts {
   text?: string;
   force?: boolean;
   for?: string;
+  comment?: string;
+  next?: string;
   unblock?: boolean;
   layers?: boolean;
   json?: boolean;
@@ -198,6 +201,8 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
         const blocked = list.some((t) => t.blocked_by.length > 0);
         // The OWNER column is there only when a listed task is lent (fl-jde4).
         const lent = list.some((t) => t.asked_for);
+        // The STEP column is there only when a listed task is at a step (fl-whhc).
+        const stepped = list.some((t) => t.step);
         printTable(
           [
             "ID",
@@ -205,6 +210,7 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
             "AREA",
             "PROJECT",
             "STATE",
+            ...(stepped ? ["STEP"] : []),
             ...(lent ? ["OWNER"] : []),
             "ASSIGNEE",
             "TITLE",
@@ -216,6 +222,7 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
             t.area,
             t.project ?? "",
             t.state,
+            ...(stepped ? [t.step] : []),
             ...(lent ? [t.owner] : []),
             waitingText(t),
             t.title,
@@ -241,6 +248,24 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       });
       warnBlocked(t);
       if (json) out(JSON.stringify(t));
+      // Claiming prints the step too (fl-whhc). The task is taken whether or not it can be read.
+      else if (t.step && (sub === "claim" || pos[1] === undefined)) {
+        const r = await request(url as string, "GET", `/api/tasks/${enc(t.id)}/step`);
+        if (r?.status === 200) out(stepText(r.body as StepView));
+        else err(`warning: ${r?.body?.error ?? "the step could not be read"}`);
+      }
+    } else if (sub === "step") {
+      const r: StepView = await call("GET", `/api/tasks/${enc(pos[0] as string)}/step`);
+      show(r, stepText(r));
+    } else if (sub.startsWith("step ")) {
+      const what = sub.slice(5);
+      const r = await call("POST", `/api/tasks/${enc(pos[0] as string)}/step/${what}`, {
+        ...(pos[1] !== undefined ? { step: pos[1] } : {}),
+        ...(o.comment !== undefined ? { comment: o.comment } : {}),
+        ...(o.next !== undefined ? { next: o.next } : {}),
+      });
+      if (r.blocks.length > 0) err(dependentsText(r.id, r.blocks));
+      show(r, r.state === "resolved" ? `task ${r.id} is done` : stepText(r));
     } else if (sub === "ask") {
       const t = await call("POST", `/api/tasks/${enc(pos[0] as string)}/ask`, {
         assignee: pos[1],
@@ -285,10 +310,7 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
             }
           : undefined;
       const t = await call("POST", `/api/tasks/${enc(pos[0] as string)}/${sub}`, payload);
-      if (t.blocks?.length > 0)
-        err(
-          `${t.blocks.length} open ${t.blocks.length === 1 ? "task lists" : "tasks list"} ${t.id} as blocked-by: ${t.blocks.join(", ")}`,
-        );
+      if (t.blocks?.length > 0) err(dependentsText(t.id, t.blocks));
       if (t.unblocked?.length > 0)
         err(`removed ${t.id} from blocked-by of: ${t.unblocked.join(", ")}`);
       if (json) out(JSON.stringify(t));
@@ -307,6 +329,29 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
 }
 
 class Failure extends Error {}
+
+const dependentsText = (id: string, blocks: string[]): string =>
+  `${blocks.length} open ${blocks.length === 1 ? "task lists" : "tasks list"} ${id} as blocked-by: ${blocks.join(", ")}`;
+
+/** A step as an agent reads it: instructions, what to write with its template, how to end it. */
+function stepText(s: StepView): string {
+  const documents = s.documents.map(
+    ({ part, template }) =>
+      `Document to write: ${part} (flume task write ${s.id} ${part} --file PATH)\n${
+        template === ""
+          ? "It has no template."
+          : `<template part="${part}">\n${template.trimEnd()}\n</template>`
+      }`,
+  );
+  return [
+    `Task ${s.id} is at step ${s.step} (workflow ${s.workflow}).`,
+    s.instructions.trimEnd(),
+    ...documents,
+    `To end the step: flume task step complete ${s.id} --comment TEXT (say briefly what you did; for a document say that it is written, do not repeat it). To send it back: flume task step back ${s.id} STEP --comment TEXT.`,
+  ]
+    .filter((x) => x !== "")
+    .join("\n\n");
+}
 
 /** Who has the task, and what they are asked for when it is lent: "human, for decision". */
 const waitingText = (t: Task): string =>
@@ -351,10 +396,55 @@ action (a step only they can do: a login, a permission, a command outside the sa
 short text is accepted: use review, or <kind>-review (security-review) when the kind matters.
 Anything longer than 40 characters, or on more than one line, goes in [details].`;
 
+/** `flume task step`: the current step, and the commands that end it. */
+function stepCommand() {
+  const step = new Command("step")
+    .description("the task's current step; complete it, send it back, or (the human) move it")
+    .argument("<id>")
+    .argument("[more...]")
+    .usage("[options] ID | complete ID | back ID STEP | go ID STEP")
+    .option("--json", "print the daemon's JSON")
+    .action(function (id, more, o) {
+      return act(this, () => {
+        if (more.length > 0)
+          throw new Usage(
+            "a step ends in one of two ways: flume task step complete ID, or flume task step back ID STEP",
+          );
+        return task(process.cwd(), "step", [id], o);
+      });
+    });
+  const end = (name: string, description: string) => {
+    const c = new Command(name).description(description).argument("<id>");
+    step.addCommand(c);
+    return c.option("--json", "print the daemon's JSON");
+  };
+  // --json given to `step` itself is read by it, so the subcommands take the options of both.
+  const run = (c: Command, name: string, pos: string[]) =>
+    act(c, () => task(process.cwd(), `step ${name}`, pos, c.optsWithGlobals() as Opts));
+  end("complete", "end the current step; the last one closes the task as done")
+    .option("--comment <text>", "what you did (an agent must give it)")
+    .option("--next <step>", "the step to do next (default: the first in the file that can start)")
+    .action(function (id) {
+      return run(this as unknown as Command, "complete", [id]);
+    });
+  end("back", "send the task back to a complete step")
+    .argument("<step>")
+    .option("--comment <text>", "why it goes back (an agent must give it)")
+    .action(function (id, to) {
+      return run(this as unknown as Command, "back", [id, to]);
+    });
+  end("go", "put the task at any step (only the human)")
+    .argument("<step>")
+    .action(function (id, to) {
+      return run(this as unknown as Command, "go", [id, to]);
+    });
+  return step;
+}
+
 /** The `flume task` group: every subcommand declares its arguments and options here. */
 export function taskCommand(): Command {
   const group = new Command("task").description(
-    "new, show, list, update, comment, assign, claim, ask, return, write, ...",
+    "new, show, list, update, comment, assign, claim, ask, return, write, step, ...",
   );
   group.addHelpText(
     "after",
@@ -430,6 +520,7 @@ export function taskCommand(): Command {
     .action(function (id, items, o) {
       return run(this, "skip", [id, ...items], o);
     });
+  group.addCommand(stepCommand());
   sub("template", "print the template to start a part from")
     .argument("<part>")
     .option("--project <p>", "this project's template, from any folder")

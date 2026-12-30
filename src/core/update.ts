@@ -12,6 +12,7 @@ import { checkProject } from "./check.ts";
 import { validProjectName } from "./projects.ts";
 import { type MayRewrite, type Renamed, settle } from "./rename.ts";
 import { areaError, slugError } from "./slug.ts";
+import { startOf } from "./steps.ts";
 import {
   COMMENTS_MD,
   listTaskFiles,
@@ -206,7 +207,7 @@ export function planAssign(
   assignee: string,
   actor: string | undefined,
   force: boolean,
-): { entry: TaskEntry; changed: boolean } {
+): { entry: TaskEntry; changed: boolean; start?: ReturnType<typeof startOf> } {
   checkAssigneeName(assignee);
   const e = load(root, ref);
   if (actor !== undefined && assignee === actor)
@@ -219,10 +220,16 @@ export function planAssign(
       `task ${e.nameId} is lent${owner === "" ? "" : ` by ${owner}`} to ${holder} for ${askedForName(e)}; the one who has it gives it back with flume task return ${e.nameId} "<result>"; --force takes it from its owner`,
     );
   }
-  if (!lent && holder === assignee) return { entry: e, changed: false };
+  // A task with no workflow recorded gets one when it is claimed or assigned, also by its holder.
+  const f = fields(parseOrThrow(e));
+  const start =
+    e.state === "open" && f.workflow === undefined
+      ? startOf(root, projectOf(e), String(f.kind))
+      : undefined;
+  if (!lent && holder === assignee) return { entry: e, changed: false, start };
   if (actor !== undefined && holder !== "" && holder !== actor && !force)
     throw new Error(`task ${e.nameId} is held by ${holder}; use --force to take it over`);
-  return { entry: e, changed: true };
+  return { entry: e, changed: true, start };
 }
 
 /**
@@ -235,11 +242,17 @@ export function assignTask(
   assignee: string,
   actor: string | undefined,
   force: boolean,
-): { entry: TaskEntry; changed: boolean } {
+): { entry: TaskEntry; changed: boolean; start?: ReturnType<typeof startOf> } {
   const p = planAssign(root, ref, assignee, actor, force);
-  if (!p.changed) return p;
-  const entry = editYaml(root, ref, (file) => holdTask(file, assignee));
-  return { entry, changed: true };
+  if (!p.changed && !p.start) return p;
+  const entry = editYaml(root, ref, (file) => {
+    if (p.changed) holdTask(file, assignee);
+    if (p.start) {
+      setField(file, "workflow", p.start.workflow);
+      setField(file, "step", p.start.step);
+    }
+  });
+  return { ...p, entry };
 }
 
 /**
@@ -347,6 +360,9 @@ export function taskObject(e: TaskEntry) {
     owner: ownerOf(f),
     asked_for: askedForOf(f),
     agent: typeof f.agent === "string" ? f.agent : "",
+    workflow: typeof f.workflow === "string" ? f.workflow : "",
+    step: typeof f.step === "string" ? f.step : "",
+    complete: list("complete"),
     parent: typeof f.parent === "string" ? f.parent : null,
     blocked_by: list("blocked_by"),
     related: list("related"),

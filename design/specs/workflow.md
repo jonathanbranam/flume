@@ -1,6 +1,6 @@
 # Workflow
 
-A task records who holds it and is made of parts, one of which may be a plan that flume feeds to an agent one group at a time. This spec covers the task fields owner, assignee, asked_for and agent and the commands that change them (assign, claim, ask, return), the parts and their templates, the plan and the guides its groups name, and the history of changes. The steps a workflow declares are in the layers spec; a task does not record one yet. Tickets: fl-fu3v, fl-eg2q, fl-4tx8, fl-94yx, fl-jde4.
+A task records who holds it and is made of parts, one of which may be a plan that flume feeds to an agent one group at a time. This spec covers the task fields owner, assignee, asked_for and agent and the commands that change them (assign, claim, ask, return), the parts and their templates, the plan and the guides its groups name, and the history of changes. The steps a workflow declares are in the layers spec. Tickets: fl-fu3v, fl-eg2q, fl-4tx8, fl-94yx, fl-jde4.
 
 Assumptions (recorded on fl-fu3v, widened by fl-6hkt): an agent is a command run with AGENT_NAME set, or run under Claude Code (CLAUDECODE set) without it; the human is a command run with neither; flume task assign with no name and no AGENT_NAME is a usage error (exit 2). (Recorded on fl-94yx): a part name is a plain name; templates are asked for by part name alone; a task made by an earlier version keeps the fields flume no longer uses.
 
@@ -424,3 +424,184 @@ When an agent (AGENT_NAME set, with an agent entry) runs flume task claim, or fl
 - **GIVEN** an open task in project web and an agent scout registered in project api
 - **WHEN** the human, with no AGENT_NAME, runs flume task assign with the task ID and the name scout
 - **THEN** it exits with code 0 and the task is assigned to scout
+
+### Requirement: A task records its workflow and step when it is first held  {#r-fbea}
+When a task that is not an epic and records no workflow is claimed or assigned (also by the name that holds it already, also with flume task new --assignee), and the workflow chosen for its project has steps, flume SHALL record in task.yaml that workflow and, as its step, the first step in the file that needs none, and flume task claim (and assign with no name) SHALL print the step as flume task step does; otherwise flume SHALL record neither, a recorded workflow SHALL NOT change when the chosen workflow does, and flume task show and flume task list SHALL show the step.
+
+*Intent*: i-891f, i-2c86
+
+#### Scenario: Claim records the step and prints it  {#s-4c9f}
+*Verification*: **executable**
+- **GIVEN** a workspace whose default workflow has steps draft, writing body, and then ship, and a new task
+- **WHEN** an agent claims it, then flume task show and flume task list are run
+- **THEN** the claim prints the step draft, its instructions and the body template, task.yaml holds the workflow and the step draft, and show and list name draft
+
+#### Scenario: A later default does not move the task  {#s-cd68}
+*Verification*: **executable**
+- **GIVEN** a task claimed under a workflow with steps
+- **WHEN** flume.yaml chooses another workflow and the task is claimed again
+- **THEN** the task keeps its workflow and step
+
+#### Scenario: Tasks with no steps  {#s-0008}
+*Verification*: **executable**
+- **GIVEN** a task claimed while the chosen workflow is text only, and an epic
+- **WHEN** the default changes to a workflow with steps and both are claimed again
+- **THEN** the task gets the first step and the epic has no step
+
+### Requirement: Task step prints what the current step asks for  {#r-38bc}
+When flume task step ID is run, flume SHALL print the current step, its merged instructions for the task's project, each document it writes with the workflow's template for it, and how to end the step, with --json the same as one JSON document; and if the task records no workflow, is an epic or resolved, has no current step, or is at a step its workflow no longer has, then flume SHALL exit with code 1 saying which, naming the steps or commands to choose from, and change nothing.
+
+*Intent*: i-891f, i-2c86, i-1b83
+
+#### Scenario: The current step  {#s-bf8f}
+*Verification*: **executable**
+- **GIVEN** a task at a step draft that writes body, in a workflow with a template of its own for body
+- **WHEN** flume task step is run, also with --json
+- **THEN** both hold the step, its instructions, the document body and that template
+
+#### Scenario: A project changes one part  {#s-2163}
+*Verification*: **executable**
+- **GIVEN** a workflow of the workspace, one of whose instruction files project web replaces
+- **WHEN** flume task step is run for a task of web and for one of another project
+- **THEN** the first holds the changed instructions and the second the unchanged ones
+
+#### Scenario: An extra document stops nothing  {#s-b7d1}
+*Verification*: **executable**
+- **GIVEN** a task at a step that writes nothing
+- **WHEN** a document the workflow does not name is written to it, read back, and the step is completed
+- **THEN** the document is as written and the task is at the next step
+
+#### Scenario: A step the workflow no longer has  {#s-e25e}
+*Verification*: **executable**
+- **GIVEN** a task at a step that is then removed from the workflow
+- **WHEN** flume task step and flume task step complete are run, and then the human runs flume task step go
+- **THEN** the first two exit with code 1 naming the steps and leave the task as it was, and the third moves it
+
+### Requirement: Completing a step moves the task on  {#r-7df5}
+When flume task step complete ID is run, flume SHALL end the current step as complete and put the task at the step --next names, or else at the first step in the file that is not complete and whose needs all are, print that step as flume task step does, and add to the history a step_complete entry; and if --next names a step the workflow does not have, one that is complete, or one that needs a step that is not complete, then flume SHALL exit with code 1, name the steps it waits for and those that can start, and change nothing.
+
+*Intent*: i-91b1, i-2d0b, i-891f
+
+#### Scenario: Complete moves on  {#s-f03a}
+*Verification*: **executable**
+- **GIVEN** a task at a step that writes a document, which is not written
+- **WHEN** an agent completes it with a comment and no --next
+- **THEN** the task is at the next step
+
+#### Scenario: A chosen next step  {#s-059b}
+*Verification*: **executable**
+- **GIVEN** a workflow where design and specs each need only proposal and tasks needs both
+- **WHEN** the proposal is completed with --next specs, then specs is completed
+- **THEN** the task is at specs, then at design, and at tasks only after design is complete
+
+#### Scenario: No choice made  {#s-33da}
+*Verification*: **executable**
+- **GIVEN** two tasks at proposal in that workflow
+- **WHEN** each proposal is completed with no --next
+- **THEN** both are at design, the first of the two in the file
+
+#### Scenario: A step that cannot start  {#s-02f3}
+*Verification*: **executable**
+- **GIVEN** a task at proposal in that workflow
+- **WHEN** it is completed with --next tasks, and then with --next none-such, and after specs is chosen, with --next tasks again
+- **THEN** each is refused, the first and third saying what tasks waits for and the steps that can start, the second listing the steps, and the task has not moved
+
+### Requirement: Ending a step takes a comment, and flume heads it  {#r-2dd3}
+When a step is completed or sent back, flume SHALL add one comment to the task by the actor, whose first line is Step NAME: complete or sent back (Task reopened in place of Step NAME when it had none), followed by Next: NAME, or The task is done, and then the text of --comment; and if an agent gives no --comment or an empty one, then flume SHALL exit with code 1 and change nothing, while the human MAY leave it out.
+
+*Intent*: i-b805
+
+#### Scenario: The step comment  {#s-69ca}
+*Verification*: **executable**
+- **GIVEN** a task at a step
+- **WHEN** an agent completes it with a comment that names no step
+- **THEN** the task has one new comment with the time, the agent, the line Step draft: complete. Next: ship. and then the agent's text
+
+#### Scenario: No comment, no end  {#s-30a8}
+*Verification*: **executable**
+- **GIVEN** a task at a step
+- **WHEN** an agent, and an unnamed Claude Code agent, complete it and send it back with no comment or an empty one, and then the human completes it with none
+- **THEN** the agents are refused and the task stays at its step, and the human's ends the step with a comment holding only flume's line
+
+#### Scenario: The document is not repeated  {#s-f00a}
+*Verification*: **executable**
+- **GIVEN** a step that writes a document
+- **WHEN** flume task step is run
+- **THEN** it says to say in the comment that the document is written and not to repeat it
+
+### Requirement: A step can be sent back to any complete step  {#r-895f}
+When flume task step back ID STEP is run and STEP is complete, flume SHALL put the task at STEP, count STEP and every step that needs it, directly or not, as not complete, leave the other complete steps as they are, print the step as flume task step does, and add to the history a step_back entry, also for a reopened task with no current step; and if STEP is not complete or is not a step of the workflow, then flume SHALL exit with code 1, list the steps that can be chosen and change nothing; and flume task step with further words SHALL exit with code 2 naming complete and back as the two ways a step ends.
+
+*Intent*: i-bab1, i-2d0b
+
+#### Scenario: Sent back  {#s-3dea}
+*Verification*: **executable**
+- **GIVEN** a task at review after code is complete
+- **WHEN** review sends it back to code with a comment
+- **THEN** the task is at code, the command prints the instructions of code, and the history has step_back
+
+#### Scenario: Any earlier step  {#s-093b}
+*Verification*: **executable**
+- **GIVEN** a task at the last of four steps in a row
+- **WHEN** it is sent back to the first, and three tasks like it to the others
+- **THEN** each is at the step named, with only the steps before it complete
+
+#### Scenario: Round again  {#s-a8db}
+*Verification*: **executable**
+- **GIVEN** a task at code
+- **WHEN** it is completed to review and sent back to code twice
+- **THEN** the history shows each time and the task is at code
+
+#### Scenario: A branch stays  {#s-7328}
+*Verification*: **executable**
+- **GIVEN** a workflow where design and specs each need proposal, and a task at tasks with all three complete
+- **WHEN** it is sent back to design
+- **THEN** design is to be done again and specs stays complete
+
+#### Scenario: Only complete steps  {#s-46be}
+*Verification*: **executable**
+- **GIVEN** a task at code
+- **WHEN** it is sent back to code, to review and to none-such
+- **THEN** each is refused listing the steps that can be chosen, and the task has not moved
+
+#### Scenario: Only two outcomes  {#s-80b7}
+*Verification*: **executable**
+- **GIVEN** a task at a step
+- **WHEN** flume task step reject ID is run
+- **THEN** it exits with code 2 and names flume task step complete and flume task step back
+
+### Requirement: Only the human puts a task at any step  {#r-51ae}
+When the human runs flume task step go ID STEP, flume SHALL put the task at STEP, count STEP and every step that needs it as not complete and every step STEP needs, directly or not, as complete, add no comment, and add to the history a step_go entry; and if an agent, named or not, runs it, then flume SHALL exit with code 1 and change nothing.
+
+#### Scenario: The human skips ahead  {#s-ce29}
+*Verification*: **executable**
+- **GIVEN** a task at the first of four steps in a row
+- **WHEN** the human runs flume task step go to the third and completes it
+- **THEN** the task is then at the fourth, and it has no comment from the move
+
+#### Scenario: Agents are refused  {#s-8dce}
+*Verification*: **executable**
+- **GIVEN** a task at a step
+- **WHEN** an agent and an unnamed Claude Code agent run flume task step go
+- **THEN** both exit with code 1 and the task has not moved
+
+### Requirement: The last step closes the task, and only the human closes it early as done  {#r-3f22}
+When the last step that was left to do is completed, flume SHALL close the task as done, leaving it no current step; if an agent, named or not, runs flume task close with no --dropped on a task with a step left to do, then flume SHALL exit with code 1 and change nothing, while anyone MAY drop it and the human MAY close it as done; and a task reopened after its last step SHALL keep its steps complete and have no current step until flume task step back or go is used.
+
+#### Scenario: Completing the last step  {#s-3aaa}
+*Verification*: **executable**
+- **GIVEN** a workflow where design and specs each need proposal, and a task with only specs left of the two
+- **WHEN** specs is completed
+- **THEN** the task is resolved as done, its comment says the task is done, and finishing design earlier did not close it
+
+#### Scenario: Closing early  {#s-4934}
+*Verification*: **executable**
+- **GIVEN** three tasks at their first step
+- **WHEN** an agent and an unnamed agent close one as done, an agent drops one and the human closes one
+- **THEN** the closes as done by agents are refused naming the steps left, and the other two succeed
+
+#### Scenario: Reopened after the last step  {#s-57e1}
+*Verification*: **executable**
+- **GIVEN** a task closed by completing its last step
+- **WHEN** it is reopened, flume task step is run and it is sent back to a step by an agent
+- **THEN** flume task step exits with code 1 naming flume task step back and flume task step go, and the task is then at the step named

@@ -1,0 +1,75 @@
+# Provenance: workflows
+
+Where each intent item in [workflows](../intent/workflows.md) came from. For reference only. All from fl-4k35.
+
+## i-2c86
+
+- The human, 2026-11-25 (to the advisor): "flume ships several workflows, but the user can fully override any part
+  of the workflow system and replace it with their own. That means that flume cannot make strong assumptions about
+  the workflow itself."
+- Same day, on the built-in phases: "The solution as-built is not incorrect, it is just too rigid."
+- Rejected: phases fixed in flume (removed by fl-94yx).
+
+## i-891f
+
+- The human, 2026-11-25 (to the advisor): "openspec has a standard workflow driven by its artifacts which declare
+  their instructions, templates, and dependencies, but all of which can be replaced by a different "scheme"".
+- The human, 2026-12-30 (to the advisor): "our workflow steps may or may not produce an artifact".
+- 2026-11-25: "in the future, valid phases will be configured per workflow" and "The workflow-as-config would list
+  the required parts and templates".
+
+## i-91b1
+
+- The human, 2026-12-30 (to the advisor): "the workflow is not a linear sequence, some steps can go in parallel. OpenSpec
+  specifically allows this and we should too so the design of the yaml flow needs to be different. Add an intent first:
+  A workflow may contain branches and parallel sections. Each step in the workflow specifies which immediate prior step
+  must be completed for it to execute." With OpenSpec's flow as the example: proposal; design and specs, each depending
+  on proposal; tasks, on design and specs; apply, on tasks.
+- Same day, on the advisor's draft: "a task can only be in one state at a time, with one agent, but the human or previous
+  agent can choose which step is next for a branch. If not specified, flume advances. This means when a step is marked
+  "completed" since a branch is possible, that command should allow an option to choose which step to do next."
+- The why is the advisor's wording, for the human to confirm.
+- Rejected: a task at several steps at once, with an agent on each (the advisor's reading of the first request); steps as an ordered list, each depending on the one before it (the advisor's draft).
+
+## i-1b83
+
+- The human, 2026-11-25 (to the advisor): "even in destination state, a user of flume can create adhoc task parts."
+
+## i-bab1
+
+- The human, 2026-12-30 (to the advisor): "the workflow steps can also move backwards. An agent, a code review step, can
+  trigger another step to go back to write the code or revise the code, and those two steps can operate in a loop."
+- Same day: "initially, we would just leave it open: any previous state it can be sent back to."
+- Rejected for now: a workflow limiting which steps a task may be sent back to.
+
+## i-2d0b
+
+- The human, 2026-12-30 (to the advisor): "I don't want Flume to have to enumerate all the possible states, and I'm not
+  sure I want to leave that to the workflow authors either." And: "there's one official state, official outcome, that
+  says this step passed and we're moving on in the workflow, and then a different outcome that says this step is not
+  moving on in the workflow. Instead, it's moving somewhere else." And: "I want to avoid accepted and rejected, I
+  think, because that's about reviews, and it gets kind of confusing." And, choosing two outcomes: "Let's go with A for
+  now".
+- Same day: "I don't want the agent to have to know what step is next."
+- Same day, making this an intent of its own: "B805 covers two different intents. It covers both how a step ends and
+  the intent in the title".
+- Rejected: outcomes named by each workflow; accepted and rejected as outcomes.
+
+## i-b805
+
+- The human, 2026-12-30 (to the advisor): "when an agent has completed a workflow step, it should always add a comment
+  explaining what was done and the step that it's finished, giving a timestamp to that and a short description. In
+  some cases, a workflow like for planning might write a plan, so the agent should not reproduce the plan in the
+  comment, but it should indicate the plan has been written and is moving on to implementation, or something along
+  those lines."
+- Same day: "When the agent marks a step complete, rejected, returned for review, or whatever, that should require a
+  comment." and "If we do that, then the comment is always required and always added automatically."
+- Same day, on the next step, first: "I'm actually not sure on that last comment: if the agent comment should indicate
+  what it's moving on to next. That maybe is something that does not need to be written there, unless the agent is
+  specifically sending it back to an earlier step." Then: "I'd like Flume itself to insert text into the comment
+  explaining that it was accepted or sent back, and the step that was next. I don't want the agent to have to know what
+  step is next. That's the main reason I don't want the agent to enter that, but I'd like Flume to have it in the
+  comment, maybe at the top. I know that information is also captured in the log file, but I want to be able to see it
+  in one place, in the comment."
+- Rejected: the agent writing which step is next; a separate comment the agent has to remember to add; requiring it only
+  where the workflow asks.
