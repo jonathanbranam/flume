@@ -61,7 +61,11 @@ workflows/feature/
 
 - A workspace's or project's workflows/feature/ holds only the files it overrides. A file that is not there comes from
   the layer below.
-- The steps list in workflow.yaml is replaced whole by a layer that has one (not answered yet).
+- Instructions and templates layer as every flume document does: merged by heading, with the same tags, and
+  `@replace` on the H1 for a file that stands alone. A copied file whose headings do not fit is an error that says how
+  to fix it. No special rule for workflow files (the human, 2026-12-30).
+- workflow.yaml layers key by key, as the workflows setting in flume.yaml does: a project's `steps` replaces the
+  workspace's whole list, and a key it leaves out comes from the layer below (the advisor's assumption, not confirmed).
 
 Open, to settle in step 1 or later: whether users can configure plans (the plan form stays as
 flume defines it for now); the workflow file's format (YAML like OpenSpec's schema.yaml, or
@@ -269,8 +273,7 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
 
 ### Open points, 2026-12-30
 
-- Changing part of a workflow (i-2c86): the advisor proposed that a project replaces the list of steps whole and can
-  override each step's instructions and template one at a time. Asked, not answered yet.
+- Whether a project may add or remove one step, or only replace the list (i-2c86; the assumption is in Architecture).
 - Whether the human, too, must give a comment when marking a step. The advisor's draft asks it of agents only.
 - Going back (i-bab1): whether anything limits how often two steps repeat. A graph of dependencies alone (Design,
   step 4) does not cover going back.
@@ -288,6 +291,13 @@ The human, 2026-12-30 (to the advisor), on a proposal to keep a workflow's steps
 > quickly, and also, because they're separate files, the Flume layers overlay would work just specifically for that
 > step. It would be really obvious then: if there are no files in the folder for this workflow, then those steps are
 > defaults.
+
+Then, on the advisor's proposal that a project's step file replace the whole file by default (rejected):
+
+> I don't know about this suggestion to make a project file replace the whole file by default. I want to stick with
+> Flume layering unless and until it becomes a major problem. Yes, if you copy in the review from another project, it's
+> going to say, "Hey, this isn't a proper layer. Decide which sections you want to keep or whatever," or add "replace"
+> at the very top.
 
 The human, 2026-11-25 (to advisor), verbatim:
 
