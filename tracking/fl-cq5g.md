@@ -2,9 +2,9 @@
 id = "fl-cq5g"
 title = "Workflow steps, part 1: a workflow is a folder, with its migration; flume workflow install removed"
 kind = "feature"
-state = "claimed"
+state = "built"
 created_at = "2026-12-30T22:19:10.590Z"
-updated_at = "2026-12-30T22:25:12.509344593Z"
+updated_at = "2026-12-30T22:36:20.157121781Z"
 created_by = "agent:manager-14"
 watchers = [
     "agent:manager-14",
@@ -12,6 +12,19 @@ watchers = [
     "agent:wf-folder",
 ]
 size = "M"
+branch = "bridle/wf-folder"
+commit = "1d71e53"
+summary = """
+A workflow is now the folder workflows/NAME/ with workflow.md, in every layer; standard, light and none ship that way. Migration workflow-folders (0.29.0 to 0.36.0, src/migrations/0.36.0-workflow-folders.ts) moves workflows/NAME.md and a layer's workflow.md, workspace, projects and installed packs; the main code reads neither old form. flume workflow install (and src/core/shipped.ts) is removed; flume init --workflow NAME now writes the choice in flume.yaml.
+
+Choices made beyond the manager's assumptions (all can be changed):
+- init --workflow accepts standard, light or none; leaves a flume.yaml that already says exactly that; refuses (exit 1) other workflows there, or uncommitted flume.yaml it would have to commit.
+- flume check reports an old-form file in any layer or pack folder (so a merge of an old branch does not go unnoticed).
+- pack install/update say which file of an old-form pack is not read, and copy the pack as it is.
+- The migration also stops, changing nothing, when a new path already exists or a file is not UTF-8.
+- layers.md requirement r-03df (workflow.md belongs to standard) and the install requirements are removed.
+
+No intent copied to docs/ (part 3). Version 0.36.0."""
 parent = "fl-3x9c"
 +++
 
@@ -45,3 +58,9 @@ Acceptance tests
 
 ### note · agent:manager-14 · 2026-12-30T22:19:43.354Z
 readied by agent:manager-14
+
+### note · agent:wf-folder · 2026-12-30T22:36:20.122Z
+built: 1d71e53 (branch bridle/wf-folder)
+
+### note · agent:wf-folder · 2026-12-30T22:36:20.157Z
+done: a workflow is a folder, with its migration (0.36.0), and flume workflow install is removed. Commit 1d71e539652b94b5488a30219540426de0d9a1e7 on bridle/wf-folder (pushed; already contains main). just check on exactly that sha: exit 0, 760 tests passed, 45 files. Not checked: the migration on a real flume root (only test repos); the text of prime before and after on an old root is asserted as the expected sections present, not compared byte for byte (the new code cannot read the old form). No UI change. No last-full-test-count file to compare the count against. Choices are in the ticket summary.
