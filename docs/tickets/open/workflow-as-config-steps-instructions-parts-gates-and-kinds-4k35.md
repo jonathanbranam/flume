@@ -101,6 +101,9 @@ workflows/feature/
   with flume's default body template for a workflow that has none (the human, 2026-12-30: "definitely every workflow
   should have its own body template"). A kind gets its own through its workflow (i-0818). The human would make it a separate file if the body is a problem.
 
+Not in this ticket: several steps of one task running at once. The human, 2026-12-30: "The only parallel execution that I
+would expect in the future would be to run multiple reviews at once. But let's not implement or define that for now."
+
 Open, to settle in step 1 or later: whether users can configure plans (the plan form stays as
 flume defines it for now); the workflow file's format (YAML like OpenSpec's schema.yaml, or
 Markdown); the model is docs/research/openspec.md.
@@ -110,8 +113,8 @@ Markdown); the model is docs/research/openspec.md.
 ## Intent
 
 **Approved by the human, 2026-12-30:** i-2c86, i-891f (with "if any"), i-77c8, i-0818, i-1b83, i-bab1, i-2d0b, i-b805,
-i-dbb9, i-3ef3, i-0618, i-2a28, i-c8a1, i-c49f, i-dd12 and i-5981; the words are in the Discussion. **Not approved yet
-(P8):** i-9457 and i-91b1. New area: workflows. Builds on i-6c44
+i-dbb9, i-3ef3, i-0618, i-2a28, i-c8a1, i-c49f, i-dd12, i-5981, i-91b1 and i-9457: all of the items below. The words are in
+the Discussion. New area: workflows. Builds on i-6c44
 (choosing a workflow is apart from writing one), which stays as it is.
 
 ### i-2c86 The workflow belongs to the user
@@ -610,6 +613,7 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
 - "Approved: 0618, 2a28, c8a1, c49f - clarify: the human can add or remove their review for a particular task; dd12, 5981,
   3ef3 - clarify: "an agent or human finishes a step" - the document is linted at the step transition regardless of who
   owned the step, 891f - approved". Both clarifications are in the text.
+- i-91b1 and i-9457: "Yes approve 91b1 and 9457 as written."
 
 ### The human's words
 
