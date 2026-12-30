@@ -73,3 +73,15 @@ Where each intent item in [workflows](../intent/workflows.md) came from. For ref
   in one place, in the comment."
 - Rejected: the agent writing which step is next; a separate comment the agent has to remember to add; requiring it only
   where the workflow asks.
+
+## i-dbb9
+
+- The human, 2026-12-30 (to the advisor): "when two agents are communicating about a task, or when an agent is
+  communicating with the user about a task, they should do that through comments and not through messaging, so that
+  there's a trail of the discussion that's happened."
+- Same message: "Instead of the review agent sending the results of the review back in a flume, like an agent
+  message, they should go either on a comment or on a document that's part of the task. Either way, perhaps reviews
+  may be their own document type, and that's perfectly acceptable. What we want to avoid is having agents send
+  messages to each other that are then lost and not tracked in the task history."
+- Rejected: review results sent as a message between agents.
+- That a message may still point someone to the task is the advisor's addition, for the human to confirm.

@@ -4,6 +4,7 @@
 
 ### Added
 
+- Added: light has the steps proposal, plan, code and land, with instructions and templates; agents are told to discuss a task on the task and how to end a step; flume help layers and usage cover steps (fl-2a6n)
 - Added: a task is at a step of its workflow: flume task step shows it, and step complete, back and go (the human) move it with a comment; the last step closes the task, and an agent cannot close it as done before that (fl-whhc)
 - Added: a workflow can declare its steps in workflow.yaml, with instructions for each step and templates of its own; flume check reports mistakes in them (fl-fa59)
 

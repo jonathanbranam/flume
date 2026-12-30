@@ -7,6 +7,8 @@
   that `flume ui link <path>` prints for it.
 - Read and change tasks only with flume commands. Never read or edit task
   files directly.
+- Discuss a task on the task, not in messages: a comment (`flume task comment ID`) or a document of the task, such as a review. A message may only point to it.
+- A task may be at a step of its workflow (`flume task step ID`). End your step as complete (`flume task step complete ID --comment TEXT`) or send it back (`flume task step back ID STEP --comment TEXT`).
 - A new task needs `--area`, one word for the part of the work it is about, or
   `--parent` with an epic. Reuse an area that `flume task list` shows. Give a
   `--slug` too: two or three short words that tell the task apart in a list.

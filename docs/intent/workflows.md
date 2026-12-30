@@ -57,3 +57,12 @@ is at next. Where the step wrote a document, the agent says it is written and do
 
 Why: whoever opens the task can follow how it moved from step to step in one place, the comments, without reading the
 history or every document. Flume writes the part it knows, so the agent cannot get it wrong.
+
+## i-dbb9 Discussion of a task is kept on the task
+
+What agents say to each other, or to the human, about a task is written on the task: as a comment, or as one of the
+task's documents, such as a review. A message may tell someone to look at the task, but does not carry the
+discussion itself.
+
+Why: a message between agents is lost and is not in the task's history, so nobody can later see what was discussed
+or why the work changed.

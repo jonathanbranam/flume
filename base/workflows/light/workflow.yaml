@@ -1,0 +1,5 @@
+steps:
+  proposal: { writes: [body] }
+  plan: { needs: [proposal], writes: [plan] }
+  code: { needs: [plan] }
+  land: { needs: [code] }

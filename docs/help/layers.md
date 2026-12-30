@@ -9,7 +9,7 @@ What flume tells an agent is made of Markdown documents. Each one is read from t
 order, and the later layer wins where they overlap:
 
 1. **base**: the documents flume ships with (`orientation.md`, `workspace.md`, `project.md`, `first-prompt.md`,
-   `templates/{body,design,spec,plan}.md`, `workflows/{standard,light,none}/workflow.md`). You never edit these.
+   `templates/{body,design,spec,plan}.md`, the folders `workflows/{standard,light,none}/`). You never edit these.
 2. **workspace packs**: the enabled packs in the workspace's `packs/` folder, in the order of
    `packs/packs.yaml`.
 3. **workspace**: `workspace/` in the flume root (the `flume/` folder of the tasks repo by default).
@@ -89,7 +89,7 @@ its file and line, and every guide whose front matter is bad. It needs no daemon
 flume prime --layers --project P --role worker   # prime's documents, each section preceded by the file it came from
 flume prime --first-prompt --layers              # the first prompt, the same way
 flume guide NAME --layers                        # a guide, with the file each section came from
-flume task template PART --layers                # a part's template
+flume task template PART --layers                # a part's template, from the chosen workflow
 flume guide NAME --layers --json                 # the sections as JSON, each with its sources
 flume guide NAME                                 # a guide as an agent would get it (needs the daemon)
 ```
@@ -155,6 +155,47 @@ description: a review before a task is closed
 
 A file that only changes a lower layer's workflow needs no front matter. To replace a built-in
 workflow outright, tag its H1: `# Flume workflow @replace`.
+
+### Steps
+
+A workflow with no steps is text only (`standard`, `none`). One with steps (`light`) has, beside
+`workflow.md`, which agents get at every step:
+
+```
+workflows/<name>/workflow.yaml          the steps
+workflows/<name>/instructions/<step>.md what an agent is told at that step
+workflows/<name>/templates/<part>.md    optional: a template for a part a step writes
+```
+
+```yaml
+steps:
+  proposal: { writes: [body] }
+  design: { needs: [proposal], writes: [design] }
+  specs: { needs: [proposal], writes: [spec] }
+  code: { needs: [design, specs] }
+```
+
+`needs` lists the steps immediately before a step, `writes` the parts it writes; leave out what is
+empty. `design` and `specs` here are a branch: whoever completes `proposal` may choose with
+`--next`, else the first in the file comes first. Completing the last step closes the task.
+
+A task gets its workflow and first step when it is first claimed or assigned. `flume task step ID`
+prints the step: its instructions, then each part to write and its template, then how to end it.
+So instructions say only what to do in the step; they name no next step, as flume works that out.
+A template not in the workflow's folder is taken from the shared `templates/<part>.md`.
+
+To change one part, put only that file in the folder of a higher layer. Instructions and templates
+merge by heading: `projects/<project>/workflows/light/instructions/code.md`:
+
+```markdown
+# Code @append
+
+Run `npm test` before you complete the step.
+```
+
+A higher `workflow.yaml` replaces the whole `steps` map. `flume check` reports a `workflow.yaml`
+not in this form, a step in `needs` that does not exist, steps that need each other in a circle, a
+step with no instructions, and instructions for no step.
 
 Before 0.36.0 the files were `workflows/<name>.md`, and `workflow.md` in a layer for `standard`.
 `flume serve` moves them; `flume check` reports any that turn up later, such as from a merge.

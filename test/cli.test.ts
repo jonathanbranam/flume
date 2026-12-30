@@ -259,6 +259,27 @@ describe("flume help guides", () => {
     ])
       expect(out, text).toContain(text);
   });
+  it("s-0a59 the help covers workflow steps", () => {
+    const layers = go("help", "layers").stdout;
+    for (const text of [
+      "workflow.yaml",
+      "needs",
+      "writes",
+      "instructions/",
+      "templates/",
+      "flume check",
+    ])
+      expect(layers, text).toContain(text);
+    const usage = go("help", "usage").stdout;
+    for (const text of [
+      "flume task step",
+      "step complete",
+      "step back",
+      "step go",
+      "flume help layers",
+    ])
+      expect(usage.replace(/\s+/g, " "), text).toContain(text);
+  });
   it("s-6577 flume guide --help shows both forms", () => {
     const r = go("guide", "--help");
     expect(r.status).toBe(0);

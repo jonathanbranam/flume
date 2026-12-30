@@ -1135,7 +1135,7 @@ When flume task template is run with --layers and a name that is not a plain nam
 - **THEN** standard error names it, standard output is empty and the exit code is 1
 
 ### Requirement: help layers  {#r-32c3}
-When flume help layers is run, flume SHALL print a guide to standard output and exit with code 0, and the guide SHALL name the layers in their merge order (base, workspace packs, workspace, project packs, project) and say that the later layer wins; SHALL say that a heading in an overlay is placed by its name and list the tags add, append, remove and replace; SHALL say that flume check reports layer errors and bad guide front matter; and SHALL give the steps to write a guide: the file workspace/guides/NAME.md or projects/PROJECT/guides/NAME.md of the flume root, its front matter fields name (equal to the file name) and description, running flume check, viewing it with flume guide NAME --layers, and committing the file yourself. When flume guide --help is run, its output SHALL name flume help layers.
+When flume help layers is run, flume SHALL print a guide to standard output and exit with code 0, and the guide SHALL name the layers in their merge order (base, workspace packs, workspace, project packs, project) and say that the later layer wins; SHALL say that a heading in an overlay is placed by its name and list the tags add, append, remove and replace; SHALL say that flume check reports layer errors and bad guide front matter; and SHALL give the steps to write a guide: the file workspace/guides/NAME.md or projects/PROJECT/guides/NAME.md of the flume root, its front matter fields name (equal to the file name) and description, running flume check, viewing it with flume guide NAME --layers, and committing the file yourself. It SHALL also say how to write a workflow with steps: the folder workflows/NAME, workflow.yaml with needs and writes, instructions/STEP.md, templates/PART.md, changing one part in a higher layer, and what flume check reports. flume help usage SHALL name flume task step, step complete, step back and step go, and point to flume help layers. When flume guide --help is run, its output SHALL name flume help layers.
 
 #### Scenario: The layers guide names the layers in order  {#s-83c3}
 *Verification*: **executable**
@@ -1148,6 +1148,12 @@ When flume help layers is run, flume SHALL print a guide to standard output and 
 - **GIVEN** any folder
 - **WHEN** flume help layers is run
 - **THEN** standard output holds workspace/guides/NAME.md, projects/PROJECT/guides/NAME.md, flume check, flume guide NAME --layers and the word commit, and the exit code is 0
+
+#### Scenario: The help covers workflow steps  {#s-0a59}
+*Verification*: **executable**
+- **GIVEN** any folder
+- **WHEN** flume help layers and flume help usage are run
+- **THEN** the first holds workflow.yaml, needs, writes, instructions/, templates/ and flume check, the second holds flume task step, step complete, step back, step go and flume help layers, and each exit code is 0
 
 #### Scenario: Guide help names the layers guide  {#s-1ce5}
 *Verification*: **executable**

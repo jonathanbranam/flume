@@ -129,6 +129,21 @@ describe("prime prints the workflow", () => {
     flume(w, "serve", "stop");
   });
 
+  it("s-493f the orientation says to discuss on the task and how to end a step", async () => {
+    const w = workspace();
+    await serve(w);
+    const out = flume(w, "prime", "--name", "a").stdout;
+    const orientation = out.slice(0, out.indexOf("</flume_orientation>"));
+    for (const text of [
+      "not in messages",
+      "flume task comment",
+      "flume task step complete",
+      "flume task step back",
+    ])
+      expect(orientation).toContain(text);
+    flume(w, "serve", "stop");
+  });
+
   it("s-7add a project overrides the shared documents", async () => {
     const w = workspace();
     put(w, "workspace/workspace.md", "# Workspace\n\nSHARED\n");

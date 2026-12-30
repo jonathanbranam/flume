@@ -23,11 +23,17 @@ only that. The other topics answer the rest:
   run `flume serve`. `task claim` and `task assign` warn about open `blocked-by` tasks, but do not
   stop the claim (`flume help tasks`).
 
-Agents are expected to be launched from the workspace folder. That is best practice, not a
-requirement: launched there, Claude can see the whole workspace (`flume help workspace`). The daemon must be running first.
+Agents are expected to be launched from the workspace folder, as best practice, not a
+requirement: there Claude sees the whole workspace (`flume help workspace`). The daemon must be running first.
 
 Run commands from any folder inside the workspace. Set `AGENT_NAME` to the agent's name (`flume
 agent` does this); with neither it nor Claude Code set, a command counts as the human's.
+
+## Steps
+
+With a workflow of steps (`light`), `flume task step ID` prints the current one; `step complete
+ID` or `step back ID STEP`, with `--comment`, ends it; the last closes the task. `step go` is the
+human's. To write one: `flume help layers`.
 
 ## The daemon
 

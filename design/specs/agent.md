@@ -356,6 +356,18 @@ flume SHALL tell every agent, in the orientation part of its prime text, to writ
 - **WHEN** the user runs flume prime --name a
 - **THEN** the flume_orientation element holds the command flume agent handover write and the words the next launch reads only the handover note
 
+### Requirement: Orientation says where a task is discussed and how a step ends  {#r-3b64}
+
+flume SHALL tell every agent, in the orientation part of its prime text, to discuss a task on the task (a comment or one of its documents) and not in messages, and to end its step of a task as complete or sent back, with a comment, naming flume task step complete and flume task step back.
+
+*Intent*: i-dbb9, i-2d0b, i-b805
+
+#### Scenario: Prime text says to discuss on the task and how to end a step  {#s-493f}
+*Verification*: **executable**
+- **GIVEN** a running daemon with no layered files
+- **WHEN** the user runs flume prime --name a
+- **THEN** the flume_orientation element holds the words not in messages and the commands flume task comment, flume task step complete and flume task step back
+
 ### Requirement: Identity lines  {#r-1d7e}
 flume SHALL print, in every prime text, first inside the flume_prime element and before every other element, the line "You are agent NAME, stored in $AGENT_NAME." (NAME being the agent's name), and, when a project is known, the line "You are working on project PROJECT, stored in $AGENT_PROJECT." (PROJECT being the project's name), each followed by a blank line. flume SHALL build these lines itself and SHALL NOT take them from any layered document, so that no layer can replace, remove or change them.
 
@@ -1095,6 +1107,13 @@ When the user runs flume agent start --name N --task ID and the agent starts, fl
 - **GIVEN** a running daemon with agents managed, a staged agent alpha that owns a task lent to human for decision
 - **WHEN** the agent alpha is started with --task and that task
 - **THEN** the exit code is 0 and the task is still lent to human for decision with owner alpha
+
+#### Scenario: A started agent's task is at its first step  {#s-2482}
+*Verification*: **executable**
+- **GIVEN** a running daemon with agents managed, a staged agent alpha, a workflow with steps chosen and an open task with no assignee
+- **WHEN** the user runs flume agent start --name alpha --task with the task's ID
+- **THEN** the task is at the workflow's first step, its history holds a step_start line, and the tasks repository has one new commit
+
 
 ### Requirement: Restart and the handover note  {#r-5e20}
 

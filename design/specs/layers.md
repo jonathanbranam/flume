@@ -115,6 +115,29 @@ flume SHALL have the built-in named workflows standard, light and none, availabl
 - **WHEN** flume.yaml chooses standard, light and none in turn and flume prime is run for each
 - **THEN** each prime holds that workflow's text and none of the others', and flume check passes
 
+### Requirement: The light workflow has four steps  {#r-fe06}
+The built-in workflow light SHALL declare the steps proposal (writes body), plan (needs proposal, writes plan), code (needs plan) and land (needs code), each with instructions of its own, and SHALL have its own templates for body and plan; its general text SHALL say that a task with steps is ended with flume task step complete and not flume task close. No instructions of a step SHALL name another step. The built-in workflows standard and none SHALL declare no steps.
+
+*Intent*: i-891f, i-2d0b, i-b805
+
+#### Scenario: A light task goes through its steps  {#s-cbb1}
+*Verification*: **executable**
+- **GIVEN** a new workspace whose flume.yaml chooses light, and a task claimed by an agent
+- **WHEN** the agent completes proposal, plan, code and land with flume task step complete, sending the task back once from land to code with a comment
+- **THEN** the claim and each move print that step's instructions and the templates of what it writes, the comment can be read on the task, and after land the task is closed as done
+
+#### Scenario: A new workspace with light passes check  {#s-e736}
+*Verification*: **executable**
+- **GIVEN** a workspace set up with flume init --workflow light
+- **WHEN** flume check is run
+- **THEN** it exits with code 0 and reports nothing
+
+#### Scenario: The plan of light is in the plan form  {#s-f7d9}
+*Verification*: **executable**
+- **GIVEN** a task in a workspace that chooses light
+- **WHEN** the plan template as printed is written as the task's plan
+- **THEN** flume task write accepts it
+
 ### Requirement: Init can choose a workflow  {#r-00d6}
 When flume init --workflow NAME is run, NAME being standard, light or none, flume SHALL write workflows with the default list holding NAME into flume.yaml of the tasks repository, keeping what else it holds, commit it and copy no file; when flume.yaml already says exactly that, it SHALL leave it as it is. When NAME is not a built-in workflow (exit code 2), or flume.yaml already has other workflows or uncommitted changes that would be committed with the choice (exit code 1, naming flume.yaml), flume SHALL set up and change nothing.
 

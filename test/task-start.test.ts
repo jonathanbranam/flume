@@ -137,6 +137,19 @@ describe("agent start --task assigns the task (fl-jde4)", () => {
     expect(keys()).toContain("new-window");
   });
 
+  it("s-2482 a started agent's task is at its first step", async () => {
+    writeFileSync(join(ws, "flume.yaml"), "dir: flume\nworkflows:\n  default: [light]\n");
+    stage("alpha");
+    const id = await task();
+    const before = commits();
+    expect((await flume(["agent", "start", "--name", "alpha", "--task", id])).code).toBe(0);
+    const t = await get(id);
+    expect([t.workflow, t.step]).toEqual(["light", "proposal"]);
+    const actions = (await get(`${id}/history`)).map((h: { action: string }) => h.action);
+    expect(actions).toContain("step_start");
+    expect(commits() - before).toBe(1);
+  });
+
   it("s-1c49 a refused assignment starts nothing and changes nothing", async () => {
     stage("alpha");
     const id = await task("scout");
