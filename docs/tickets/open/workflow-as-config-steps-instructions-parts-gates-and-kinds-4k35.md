@@ -67,9 +67,10 @@ workflows/feature/
 - A task is at one step, with one assignee, as today; it also records which steps are complete. The command that completes a
   step takes an option naming the next one (the human, 2026-12-30). Without it, flume takes the first step in the file
   that can start and is not complete (the advisor's proposal).
-- Proposed, not agreed: when a step is sent back, the steps that depend on it, directly or not, are to be done again;
-  a parallel branch that does not depend on it stays as it is. An optional step that is switched off is passed over: what needs it
-  then needs the steps it needed.
+- When a step is sent back, the steps that depend on it, directly or not, are to be done again; a branch that does not
+  depend on it stays as it is (approved by the human with fl-3x9c, 2026-12-30).
+- Proposed, not agreed: an optional step that is switched off is passed over: what needs it then needs the steps it
+  needed.
 - A workspace's or project's workflows/feature/ holds only the files it overrides. A file that is not there comes from
   the layer below.
 - Instructions and templates layer as every flume document does: merged by heading, with the same tags, and

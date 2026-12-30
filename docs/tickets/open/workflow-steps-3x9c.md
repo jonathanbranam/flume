@@ -18,7 +18,7 @@ Part 1 of fl-4k35 (workflow as config). A workflow is a folder that declares its
 
 ## Design
 
-Draft for the human, 2026-12-30.
+Approved by the human, 2026-12-30.
 
 ### A workflow is a folder
 
@@ -96,7 +96,7 @@ workflows/light/
 Checking that documents are there and follow their templates (fl-6765); reviews and optional steps (fl-j6sy); roles and
 starting agents (fl-4kck, fl-25q3); a workflow per kind or task (fl-h8ty). One agent does every step, started as today.
 
-### Assumed, for the human to change
+### Decided by the advisor, approved by the human with the design
 
 - The sending-back rule; `flume task step go`; removing `flume workflow install`; the names of the commands; that the
   human may leave the comment out.
@@ -121,3 +121,7 @@ The human, 2026-12-30 (to the advisor), on closing after the last step, closing 
 > 3. sure, light is a good start
 
 (Flume's word for it is "dropped". The steps for `light` were the advisor's suggestion in the same question.)
+
+The human, 2026-12-30 (to the advisor), asked to approve the design for building, with five points named (sending back;
+the human moving a task to any step; only the human closing early as done; the human leaving the comment out; removing
+flume workflow install): "Yes. Approved"
