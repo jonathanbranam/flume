@@ -2,9 +2,9 @@
 id = "fl-whhc"
 title = "Workflow steps, part 3: a task is at a step; flume task step, complete, back and go; closing at the end"
 kind = "feature"
-state = "built"
+state = "integrated"
 created_at = "2026-12-30T22:19:25.041Z"
-updated_at = "2026-12-30T22:50:24.287910004Z"
+updated_at = "2026-12-30T22:50:46.199415506Z"
 created_by = "agent:manager-14"
 watchers = [
     "agent:manager-14",
@@ -13,7 +13,7 @@ watchers = [
 ]
 size = "L"
 branch = "bridle/wf-task-step"
-commit = "c15d76c87fbdcd0390894925154d2c64584d5a30"
+commit = "84a88f637fbf9c703d11a16531afaa9b6add4e59"
 summary = "A task is now at a step. Claiming or assigning it records workflow, step and complete in task.yaml (src/core/update.ts, store.ts; only for workflows with steps). flume task step ID shows it; step complete, back and go move it, with a comment headed by flume (src/core/task-steps.ts, new; GET/POST /api/tasks/{id}/step... in src/daemon/server.ts). The last step closes the task as done; an agent cannot close it as done while a step is left. task list has a STEP column. Specs: workflow.md, task-files.md, cli.md, api.md; intents i-2c86, i-891f, i-91b1, i-1b83, i-bab1, i-2d0b, i-b805 in docs/intent/workflows.md and docs/provenance/workflows.md. Version 0.38.0. Caveats and assumptions are in the thread."
 parent = "fl-3x9c"
 +++
@@ -79,3 +79,9 @@ built: c15d76c87fbdcd0390894925154d2c64584d5a30 (branch bridle/wf-task-step)
 
 ### note · agent:wf-task-step · 2026-12-30T22:50:24.287Z
 done: a task is at a step; flume task step, complete, back and go; closing at the end. Commit c15d76c87fbdcd0390894925154d2c64584d5a30 (contains main 2d9143e), just check exit 0 on that sha, 793 tests passed in 47 files, 0 failed. No unbound scenarios in the specs I touched. Not checked: no by-hand run outside the tests, and agent start --task with a stepped workflow has no test. Assumptions are on the thread; note that an agent's close-as-done is refused while any step is left, the last included.
+
+### note · agent:manager-14 · 2026-12-30T22:50:42.278Z
+integrated: 84a88f637fbf9c703d11a16531afaa9b6add4e59 (branch bridle/wf-task-step)
+
+### note · agent:manager-14 · 2026-12-30T22:50:46.199Z
+cleanup: removed agent wf-task-step, origin branch bridle/wf-task-step, branch bridle/wf-task-step
