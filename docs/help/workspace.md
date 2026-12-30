@@ -42,7 +42,7 @@ In `todo-work/todo-flume/flume/` (or `todo-api/flume/`):
 - `projects/PROJECT/tasks/`: the open tasks of a project, a folder each (`flume help tasks` has the
   names). `projects/PROJECT/archive/tasks/`: its resolved ones.
 - `tasks/` and `archive/tasks/`: the tasks of no project.
-- `workspace/`: the workspace's own text (`workspace.md`, `workflow.md`, `orientation.md`,
+- `workspace/`: the workspace's own text (`workspace.md`, `orientation.md`,
   `first-prompt.md`), with `roles/`, `guides/`, `templates/`, `workflows/` and `packs/` folders
   beside them.
 - `projects/<project>/`: the same kinds of files for one project, beside its tasks.
@@ -53,8 +53,8 @@ In `todo-work/todo-flume/flume/` (or `todo-api/flume/`):
 Who writes what:
 
 - **The CLI writes and commits**: every `tasks/` and `archive/tasks/`, handover notes, `flume.yaml` when a
-  project is added, the packs listed in `packs/packs.yaml`, and a workflow copied by
-  `flume workflow install`.
+  project is added or `flume init --workflow` chooses a workflow, and the packs listed in
+  `packs/packs.yaml`.
 - **You write and commit**: the text in `workspace/` and `projects/`, roles, guides, templates and
   `roadmap.md`. Flume does not commit them for you, with one exception: when a task's folder is
   renamed, it changes the links to it in `roadmap.md` and commits that file. Run `flume check` after

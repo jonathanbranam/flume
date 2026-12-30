@@ -88,7 +88,7 @@ describe("named workflows", () => {
       expect(element(out, "workspace")).toContain("FILEBUGS");
     }
     const layers = flume(d, "prime", "--layers", "--project", "web");
-    expect(layers.stdout).toContain("<!-- from: flume's own base/workflows/light.md -->");
+    expect(layers.stdout).toContain("<!-- from: flume's own base/workflows/light/workflow.md -->");
   });
 
   it("s-a0b4 the workspace's choice, replaced by a project", async () => {
@@ -102,11 +102,11 @@ describe("named workflows", () => {
 
   it("s-3ab6 a workspace changes a built-in workflow and adds its own", async () => {
     const d = project(projects({ web: "{ default: [light] }", docs: "{ default: [review] }" }), {
-      "workspace/workflows/light.md": workflow(
+      "workspace/workflows/light/workflow.md": workflow(
         "light",
         "# Flume workflow\n\n## Working a task @append\n\nEXTRA\n",
       ),
-      "workspace/workflows/review.md": workflow("review", "# Review\n\nREVIEWTEXT\n"),
+      "workspace/workflows/review/workflow.md": workflow("review", "# Review\n\nREVIEWTEXT\n"),
     });
     await serve(d);
     const web = element(prime(d, "web").stdout, "workflow");
@@ -119,38 +119,46 @@ describe("named workflows", () => {
 
   it("s-9650 bad front matter", async () => {
     const d = project("workflows:\n  default: [review]\n", {
-      "workspace/workflows/review.md": workflow("other", "# Review\n\ntext\n"),
+      "workspace/workflows/review/workflow.md": workflow("other", "# Review\n\ntext\n"),
     });
     await serve(d);
     for (const r of [flume(d, "check"), prime(d)]) {
       expect(r.status).toBe(1);
-      expect(r.stdout + r.stderr).toContain("workflows/review.md");
+      expect(r.stdout + r.stderr).toContain("workflows/review/workflow.md");
       expect(r.stdout + r.stderr).toContain("front matter name other");
     }
   });
 
-  it("s-1be5 existing overlays with and without a choice", async () => {
-    const files = {
-      "workspace/workflow.md": "# Flume workflow @replace\n\n## Ours\n\nOLDTEXT\n",
-      "projects/web/workflows/standard.md": workflow(
-        "standard",
-        "# Flume workflow\n\n## Ours @append\n\nNEWTEXT\n",
-      ),
-    };
-    const d = project(projects({ web: "{}" }), files);
+  it("s-0207 a project changes one section of a workflow", async () => {
+    const d = project("workflows:\n  default: [light]\nprojects:\n  web: {}\n  docs: {}\n", {
+      "projects/web/workflows/light/workflow.md":
+        "# Flume workflow\n\n## Working a task\n\nWEBSTEPS\n",
+    });
     await serve(d);
-    const before = element(prime(d, "web").stdout, "workflow");
-    expect(before).toContain("OLDTEXT");
-    expect(before).toContain("NEWTEXT");
-    expect(flume(d, "check").status).toBe(0);
-    put(d, "flume.yaml", `dir: flume\n${projects({ web: "{ default: [light] }" })}`);
-    const after = element(prime(d, "web").stdout, "workflow");
-    expect(after).toContain(LIGHT);
-    expect(after).not.toContain("OLDTEXT");
-    expect(after).not.toContain("NEWTEXT");
-    const install = flume(d, "workflow", "install", "none", "--project", "web");
-    expect(install.status).toBe(0);
-    expect(install.stderr).toContain("is not used");
+    const web = element(prime(d, "web").stdout, "workflow");
+    expect(web).toContain("WEBSTEPS");
+    expect(web).not.toContain(LIGHT);
+    const docs = element(prime(d, "docs").stdout, "workflow");
+    expect(docs).toContain(LIGHT);
+    expect(docs).not.toContain("WEBSTEPS");
+    const check = flume(d, "check");
+    expect(check.status, check.stdout).toBe(0);
+  });
+
+  it("s-4115 a file in the old form is not read and check names it", async () => {
+    const d = project("projects:\n  web: {}\n", {
+      "workspace/workflow.md": "# Flume workflow\n\n## Mine @add\n\nOLDTOP\n",
+      "projects/web/packs/p/workflows/light.md": workflow("light", "# Flume workflow\n\nx\n"),
+      "projects/web/packs/packs.yaml": "packs:\n  - name: p\n",
+    });
+    await serve(d);
+    expect(prime(d, "web").stdout).not.toContain("OLDTOP");
+    const check = flume(d, "check");
+    expect(check.status).toBe(1);
+    expect(check.stdout).toContain("flume/workspace/workflow.md");
+    expect(check.stdout).toContain("move it to flume/workspace/workflows/standard/workflow.md");
+    expect(check.stdout).toContain("flume/projects/web/packs/p/workflows/light.md");
+    expect(check.stdout).toContain("flume/projects/web/packs/p/workflows/light/workflow.md");
   });
 
   it("s-34e2 check flags an unknown name", async () => {
@@ -182,7 +190,11 @@ describe("named workflows", () => {
 
   it("s-4d4c the choice and the available workflows", () => {
     const d = project(projects({ web: "{ default: [light, review] }" }), {
-      "workspace/workflows/review.md": workflow("review", "# Review\n\ntext\n", "read it first"),
+      "workspace/workflows/review/workflow.md": workflow(
+        "review",
+        "# Review\n\ntext\n",
+        "read it first",
+      ),
     });
     const web = flume(d, "workflow", "--project", "web");
     expect(web.status, web.stderr).toBe(0);

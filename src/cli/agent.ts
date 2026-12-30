@@ -253,7 +253,7 @@ interface Prime {
 /**
  * The prime text: one flume_prime element holding the identity lines (built here, first, outside
  * every layer) and then one element per document (orientation.md, workspace.md, project.md,
- * workflow.md and the role, which the daemon builds from the built-in files and the flume-root's),
+ * the workflow and the role, which the daemon builds from the built-in files and the flume-root's),
  * then the guides. With no daemon (or a refusal) the elements hold the base documents
  * alone, followed by a server_not_running element (a workspace was found), a flume_not_set_up
  * element (none was) or a workflow_missing element (refused) saying why the rest is missing.

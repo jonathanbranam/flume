@@ -11,9 +11,9 @@ import {
   sectionBody,
 } from "./layers.ts";
 import { flumeRoot, rel } from "./layout.ts";
-import { chainFolders, ownLayerFolders } from "./packs.ts";
+import { chainFolders, layerFolder, ownLayerFolders, packFolders, packsFolder } from "./packs.ts";
 import { SEGMENT_RE } from "./prime.ts";
-import { chosenWorkflow, STANDARD, workflowDoc } from "./workflows.ts";
+import { chosenWorkflow, STANDARD, workflowDoc, workflowFolders } from "./workflows.ts";
 
 /** The base layer: the documents flume ships, read at run time. */
 export const SHIPPED_DIR = fileURLToPath(new URL("../../base", import.meta.url));
@@ -52,40 +52,25 @@ const readLayer = (f: { path: string; file: string }): Layer => ({
 const readLayers = (root: string | undefined, project: string, doc: string): Layer[] =>
   documentFiles(root, project, doc).map(readLayer);
 
-/** A workflows/NAME.md as a layer: its front matter checked and taken off. */
-function workflowLayer(name: string, f: { path: string; file: string }): Layer {
-  const r = parseGuide(name, readFileSync(f.path, "utf8"));
+/**
+ * A workflow's workflow.md as a layer: its front matter checked and taken off. A file that
+ * overlays a lower layer's needs none.
+ */
+function workflowLayer(name: string, f: { path: string; file: string }, overlay: boolean): Layer {
+  const text = readFileSync(f.path, "utf8");
+  if (overlay && !/^---[ \t]*\r?\n/.test(text)) return { file: f.file, text };
+  const r = parseGuide(name, text);
   if (!r.ok) return { file: f.file, text: "", error: r.error };
   return { file: f.file, text: r.guide.body, lineOffset: r.offset };
 }
 
-/**
- * The layers of the workflow `name`, lowest first. The standard workflow also reads each folder's
- * workflow.md, just before the folder's workflows/standard.md.
- */
-function workflowLayers(root: string | undefined, project: string, name: string): Layer[] {
-  const doc = workflowDoc(name);
-  const files = documentFiles(root, project, doc);
-  if (name !== STANDARD || root === undefined) return files.map((f) => workflowLayer(name, f));
-
-  const old = documentFiles(root, project, "workflow.md");
-  const out = files
-    .filter((f) => f.path === join(SHIPPED_DIR, doc))
-    .map((f) => workflowLayer(name, f));
-  for (const folder of chainFolders(root, project)) {
-    const dir = join(flumeRoot(root), folder);
-    const workflow = old.find((f) => f.path === join(dir, "workflow.md"));
-    if (workflow) out.push(readLayer(workflow));
-    out.push(...files.filter((f) => f.path === join(dir, doc)).map((f) => workflowLayer(name, f)));
-  }
-  return out;
-}
-
 /** The layers of a document as they are merged: a workflow's as above, the others as written. */
 export function layersOf(root: string | undefined, project: string, doc: string): Layer[] {
-  const workflow = /^workflows\/(.+)\.md$/.exec(doc);
-  if (workflow) return workflowLayers(root, project, workflow[1] as string);
-  return readLayers(root, project, doc);
+  const workflow = /^workflows\/([^/]+)\/workflow\.md$/.exec(doc);
+  if (!workflow) return readLayers(root, project, doc);
+  return documentFiles(root, project, doc).map((f, i) =>
+    workflowLayer(workflow[1] as string, f, i > 0),
+  );
 }
 
 /** The merged document, or undefined when no layer has it. Throws BrokenLayers. */
@@ -173,7 +158,7 @@ export function listFiles(dir: string): string[] {
 export const projectNames = (root: string): string[] =>
   listFiles(join(flumeRoot(root), "projects")).filter((p) => SEGMENT_RE.test(p));
 
-const TOP = ["orientation.md", "workspace.md", "project.md", "workflow.md", "first-prompt.md"];
+const TOP = ["orientation.md", "workspace.md", "project.md", "first-prompt.md"];
 
 /**
  * Every layered document file of the tasks repo (in each layer folder, packs included), by the name
@@ -193,7 +178,7 @@ export function layeredDocs(root: string): { project: string; doc: string; folde
         ...TOP,
         ...inFolder("roles"),
         ...inFolder("templates"),
-        ...inFolder("workflows"),
+        ...workflowFolders(dir).map(workflowDoc),
       ];
       for (const doc of docs) if (existsSync(join(dir, doc))) out.push({ project, doc, folder });
     }
@@ -205,9 +190,32 @@ export function checkDocuments(root: string): { file: string; errors: BrokenLaye
   return layeredDocs(root).map(({ project, doc, folder }) => {
     // Report each file's own errors only: lower files are checked in their own turn.
     const file = rel(root, folder, doc);
-    // A workflow.md may hold a section that is merged into orientation.md.
-    const docs = doc === "workflow.md" ? [workflowDoc(STANDARD), "orientation.md"] : [doc];
-    const errors = docs.flatMap((d) => mergeLayers(layersOf(root, project, d)).errors);
+    const { errors } = mergeLayers(layersOf(root, project, doc));
     return { file, errors: errors.filter((e) => e.file === file) };
   });
+}
+
+/** The files of a layer folder `dir` (absolute) in the form before 0.36.0, with their new paths. */
+export function oldWorkflowFiles(dir: string): { file: string; to: string }[] {
+  const named = listFiles(join(dir, "workflows"))
+    .filter((f) => f.endsWith(".md") && SEGMENT_RE.test(f))
+    .map((f) => ({ file: `workflows/${f}`, to: workflowDoc(f.slice(0, -3)) }));
+  const top = existsSync(join(dir, "workflow.md"))
+    ? [{ file: "workflow.md", to: workflowDoc(STANDARD) }]
+    : [];
+  return [...top, ...named];
+}
+
+/** One problem per workflow file still in the old form, in any layer folder, every pack included. */
+export function checkOldWorkflows(root: string): { path: string; message: string }[] {
+  const layers = ["", ...projectNames(root)].flatMap((p) => [
+    layerFolder(p),
+    ...packFolders(root, p).map((n) => `${packsFolder(p)}/${n}`),
+  ]);
+  return layers.flatMap((folder) =>
+    oldWorkflowFiles(join(flumeRoot(root), folder)).map(({ file, to }) => ({
+      path: rel(root, folder, file),
+      message: `an old form of workflow file, which flume does not read; move it to ${rel(root, folder, to)}`,
+    })),
+  );
 }

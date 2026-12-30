@@ -253,7 +253,7 @@ describe("layers through the commands", () => {
   it("s-0df4 shipped documents alone come out word for word", async () => {
     const w = await workspace({});
     const out = w.flume("prime", "--name", "a", "--project", "web").stdout;
-    const base = shipped("workflows/standard.md").replaceAll("{name}", "a");
+    const base = shipped("workflows/standard/workflow.md").replaceAll("{name}", "a");
     const project = shipped("project.md").replaceAll("{project}", "web");
     expect(out).toContain(
       `<flume_orientation>\n${shipped("orientation.md")}</flume_orientation>\n\n<project>\n${project}</project>\n\n<workflow>\n${base}</workflow>\n`,
@@ -268,8 +268,8 @@ describe("layers through the commands", () => {
 
   it("s-47cb a project can replace or extend the workflow and set the first prompt", async () => {
     const w = await workspace({
-      "projects/docs/workflow.md": DOCS,
-      "projects/web/workflow.md": WEB,
+      "projects/docs/workflows/standard/workflow.md": DOCS,
+      "projects/web/workflows/standard/workflow.md": WEB,
       "projects/web/first-prompt.md": "# First prompt\n\nHello {name} of {project}.\n",
     });
     const out = w.flume("prime", "--name", "a", "--project", "docs").stdout;
@@ -292,12 +292,18 @@ describe("layers through the commands", () => {
     const w = await workspace({
       "workspace/guides/g.md": GUIDE,
       "projects/web/guides/g.md": "---\nname: g\ndescription: d\n---\n# G\n\n## Nope\n\ny\n",
-      "projects/web/workflow.md": "# Flume workflow\n\n## Nope\n\ny\n",
+      "projects/web/workflows/standard/workflow.md": "# Flume workflow\n\n## Nope\n\ny\n",
       "projects/web/templates/body.md": "# Body\n\n## Nope\n\ny\n",
     });
     const cases: [string[], string][] = [
-      [["prime", "--name", "a", "--project", "web"], "projects/web/workflow.md: line 3"],
-      [["agent", "--name", "a", "--project", "web"], "projects/web/workflow.md: line 3"],
+      [
+        ["prime", "--name", "a", "--project", "web"],
+        "projects/web/workflows/standard/workflow.md: line 3",
+      ],
+      [
+        ["agent", "--name", "a", "--project", "web"],
+        "projects/web/workflows/standard/workflow.md: line 3",
+      ],
       [["task", "template", "body", "--project", "web"], "projects/web/templates/body.md: line 3"],
       [["guide", "g", "--project", "web"], "projects/web/guides/g.md: line 7"],
     ];
@@ -313,7 +319,7 @@ describe("layers through the commands", () => {
   it("s-4703 check reports every layered file's errors with file, line and heading", async () => {
     const x = "# X\n\n## Nope @append\n\ny\n";
     const w = await workspace({
-      "workspace/workflow.md": "no heading\n",
+      "workspace/workflows/standard/workflow.md": "no heading\n",
       "workspace/roles/worker.md": x,
       "projects/web/project.md": "# Project\n\n## Nope\n\ny\n",
       "projects/web/first-prompt.md": "# First prompt @bogus\n\ny\n",
@@ -327,7 +333,7 @@ describe("layers through the commands", () => {
     );
     expect(found).toEqual(
       expect.arrayContaining([
-        "flume/workspace/workflow.md line 1",
+        "flume/workspace/workflows/standard/workflow.md line 1",
         "flume/workspace/roles/worker.md line 3",
         "flume/projects/web/project.md line 3",
         "flume/projects/web/first-prompt.md line 1",

@@ -34,8 +34,8 @@ const flume = (d: string, ...args: string[]) =>
 
 /** The workspace layer adds Extra; the acme project replaces it. */
 const OVERRIDE = {
-  "workspace/workflow.md": "# Flume workflow\n\n## Extra @add\n\nBase text.\n",
-  "projects/acme/workflow.md": "# Flume workflow\n\n## Extra\n\nProject text.\n",
+  "workspace/workflows/standard/workflow.md": "# Flume workflow\n\n## Extra @add\n\nBase text.\n",
+  "projects/acme/workflows/standard/workflow.md": "# Flume workflow\n\n## Extra\n\nProject text.\n",
 };
 
 describe("--layers prints a merged document", () => {
@@ -78,8 +78,10 @@ describe("--layers prints a merged document", () => {
     const d = repo(OVERRIDE);
     const r = flume(d, "prime", "--layers", "--project", "acme");
     expect(r.status).toBe(0);
-    expect(r.stdout).toContain("<!-- from: flume/projects/acme/workflow.md -->\n## Extra");
-    expect(r.stdout).toContain("<!-- from: flume's own base/workflows/standard.md -->");
+    expect(r.stdout).toContain(
+      "<!-- from: flume/projects/acme/workflows/standard/workflow.md -->\n## Extra",
+    );
+    expect(r.stdout).toContain("<!-- from: flume's own base/workflows/standard/workflow.md -->");
   });
 
   it("s-abcd layers as JSON with each section's sources", () => {
@@ -93,18 +95,19 @@ describe("--layers prints a merged document", () => {
     ).workflow;
     expect(root.name).toBe("Flume workflow");
     const extra = root.children.find((c) => c.name === "Extra");
-    expect(extra?.sources).toEqual(["flume/workspace/workflow.md"]);
+    expect(extra?.sources).toEqual(["flume/workspace/workflows/standard/workflow.md"]);
   });
 
   it("s-830d a broken project layer prints file, line and heading and exits 1", () => {
     const d = repo({
       ...OVERRIDE,
-      "projects/acme/workflow.md": "# Flume workflow\n\n## Missing\n\nNo such heading below.\n",
+      "projects/acme/workflows/standard/workflow.md":
+        "# Flume workflow\n\n## Missing\n\nNo such heading below.\n",
     });
     const r = flume(d, "prime", "--layers", "--project", "acme");
     expect(r.status).toBe(1);
     expect(r.stdout).toBe("");
-    expect(r.stderr).toContain("flume/projects/acme/workflow.md: line 3");
+    expect(r.stderr).toContain("flume/projects/acme/workflows/standard/workflow.md: line 3");
     expect(r.stderr).toContain('heading "## Missing"');
   });
 

@@ -160,12 +160,12 @@ describe("flume serve migrates", () => {
     const n = commits(d);
     const first = await served(d);
     expect(first.stderr).toMatch(
-      /task-owner.*0\.26\.0.*0\.28\.0.*\n.*task-folders.*0\.28\.0.*0\.29\.0/,
+      /task-owner.*0\.26\.0.*0\.28\.0.*\n.*task-folders.*0\.28\.0.*0\.29\.0.*\n.*workflow-folders.*0\.29\.0.*0\.36\.0/,
     );
     expect(first.lines[0]).toBe(flume(d, "--version").stdout.trim());
-    expect(commits(d)).toBe(n + 2);
+    expect(commits(d)).toBe(n + 3);
     expect(changedIn(d).filter((p) => !p.startsWith("flume/"))).toEqual([]);
-    expect(changedIn(d, "HEAD~1")).toEqual([
+    expect(changedIn(d, "HEAD~2")).toEqual([
       "flume/archive/tasks/done-bbbb/task.yaml",
       RECORD,
       "flume/tasks/first-aaaa/task.yaml",
@@ -176,13 +176,14 @@ describe("flume serve migrates", () => {
       { name: "start", to: "0.26.0", flume: packageVersion() },
       { name: "task-owner", from: "0.26.0", to: "0.28.0", flume: packageVersion() },
       { name: "task-folders", from: "0.28.0", to: "0.29.0", flume: packageVersion() },
+      { name: "workflow-folders", from: "0.29.0", to: "0.36.0", flume: packageVersion() },
     ]);
     expect(record[0].from).toBeUndefined();
     for (const e of record) expect(e.at).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
     const second = await served(d);
     expect(second.lines[0]).toBe(first.lines[0]);
     expect(second.stderr).toBe("");
-    expect(commits(d)).toBe(n + 2);
+    expect(commits(d)).toBe(n + 3);
   });
 
   it("s-8680 owners are written and nothing else changes", async () => {
@@ -337,7 +338,7 @@ describe("the migration task-folders", () => {
     const before = files(d);
     const n = commits(d);
     await served(d);
-    expect(commits(d)).toBe(n + 2);
+    expect(commits(d)).toBe(n + 3);
     expect(status(d)).toBe("");
     expect(Object.fromEntries(listTaskFiles(d).map((e) => [e.nameId, e.path]))).toEqual(
       Object.fromEntries(Object.entries(TASKS).map(([id, t]) => [id, t[2]])),
@@ -440,6 +441,60 @@ describe("the migration task-folders", () => {
     const said = refused(d);
     expect(said).toContain("a-aaaa/latin.md: a link in it must change, but it is not UTF-8");
     expect(said).not.toContain("other.md");
+    expect([head(d), files(d)]).toEqual(before);
+  });
+});
+
+describe("the migration workflow-folders", () => {
+  const add = (name: string) => `# Flume workflow\n\n## ${name} @add\n\n${name}TEXT\n`;
+  const named = (name: string, body: string) =>
+    `---\nname: ${name}\ndescription: d\n---\n\n${body}`;
+  const W = "flume/workspace";
+  const P = "flume/projects/web";
+  /** Where each file was, where it is after, and its text. */
+  const FILES: [string, string, string][] = [
+    [`${W}/workflow.md`, `${W}/workflows/standard/workflow.md`, add("WS")],
+    [`${W}/workflows/light.md`, `${W}/workflows/light/workflow.md`, named("light", add("LIGHT"))],
+    [`${W}/packs/wp/workflow.md`, `${W}/packs/wp/workflows/standard/workflow.md`, add("WSPACK")],
+    [
+      `${P}/workflows/standard.md`,
+      `${P}/workflows/standard/workflow.md`,
+      named("standard", add("WEB")),
+    ],
+    [`${P}/packs/pp/workflow.md`, `${P}/packs/pp/workflows/standard/workflow.md`, add("WEBPACK")],
+  ];
+  const at29 = (files: Record<string, string>) =>
+    current({ [RECORD]: startText("0.29.0"), ...files });
+
+  it("s-597f workflow files become folders, and agents are told what they were", async () => {
+    const d = at29({
+      ...Object.fromEntries(FILES.map(([from, , text]) => [from, text])),
+      "flume.yaml": "dir: flume\nprojects:\n  web: {}\n",
+      [`${W}/packs/packs.yaml`]: "packs:\n  - name: wp\n",
+      [`${P}/packs/packs.yaml`]: "packs:\n  - name: pp\n",
+    });
+    const tasks = () => listTaskFiles(d).map((e) => [e.path, e.yaml]);
+    const before = tasks();
+    await served(d);
+    expect(status(d)).toBe("");
+    const after = files(d);
+    for (const [from, to, text] of FILES) {
+      expect(after[from]).toBeUndefined();
+      expect(after[to]).toBe(text);
+    }
+    expect(tasks()).toEqual(before);
+    expect(flume(d, "check")).toEqual({ status: 0, stdout: "", stderr: "" });
+    const prime = flume(d, "prime", "--layers", "--project", "web").stdout;
+    for (const t of ["WSTEXT", "WSPACKTEXT", "WEBTEXT", "WEBPACKTEXT"]) expect(prime).toContain(t);
+    expect(prime).not.toContain("LIGHTTEXT");
+  });
+
+  it("s-0b84 two files for the standard workflow are named, and nothing changes", () => {
+    const both = [W, P].flatMap((l) => [`${l}/workflow.md`, `${l}/workflows/standard.md`]);
+    const d = at29(Object.fromEntries(both.map((p) => [p, named("standard", add("X"))])));
+    const before = [head(d), files(d)];
+    const said = refused(d);
+    for (const p of both) expect(said).toContain(p);
     expect([head(d), files(d)]).toEqual(before);
   });
 });
@@ -591,7 +646,7 @@ describe("a migration that fails", () => {
     } finally {
       process.env.PATH = path;
     }
-    expect(commits(d)).toBe(n + 2);
+    expect(commits(d)).toBe(n + 3);
     expect(status(d)).toBe("");
   });
 });
@@ -682,9 +737,9 @@ describe("the runner moves folders", () => {
     );
     const n = commits(d);
     migrate(d, quiet, set);
-    expect(commits(d)).toBe(n + 4);
+    expect(commits(d)).toBe(n + 5);
     expect(parse(readFileSync(join(d, RECORD), "utf8")).map((e: Migration) => e.name)).toEqual([
-      ...["start", "task-owner", "task-folders", "one", "two"],
+      ...["start", "task-owner", "task-folders", "workflow-folders", "one", "two"],
     ]);
     expect(checkProject(d)).toEqual([]);
   });
@@ -996,7 +1051,6 @@ describe("every command asks for the current form", () => {
       ["project", "add", "thing"],
       ["pack", "list"],
       ["workflow"],
-      ["workflow", "install", "light"],
       ["roadmap", "check"],
       ["prime", "--layers"],
       ["agent", "--name", "scout"],

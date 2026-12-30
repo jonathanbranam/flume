@@ -8,8 +8,8 @@ help usage` says what to run and when; this guide says what the files are and wh
 What flume tells an agent is made of Markdown documents. Each one is read from these layers, in
 order, and the later layer wins where they overlap:
 
-1. **base**: the documents flume ships with (`orientation.md`, `workspace.md`, `project.md`, `workflow.md`, `first-prompt.md`,
-   `templates/{body,design,spec,plan}.md`, `workflows/{standard,light,none}.md`). You never edit these.
+1. **base**: the documents flume ships with (`orientation.md`, `workspace.md`, `project.md`, `first-prompt.md`,
+   `templates/{body,design,spec,plan}.md`, `workflows/{standard,light,none}/workflow.md`). You never edit these.
 2. **workspace packs**: the enabled packs in the workspace's `packs/` folder, in the order of
    `packs/packs.yaml`.
 3. **workspace**: `workspace/` in the flume root (the `flume/` folder of the tasks repo by default).
@@ -32,10 +32,10 @@ and the result is the **layered document**. Roles (`roles/<role>.md`) and guides
 | `orientation.md` | `flume_orientation` | how an agent uses flume (built in) |
 | `workspace.md` | `workspace` | what this workspace is and what every agent in it must know; empty until you write it |
 | `project.md` | `project` | instructions for one project (only when the agent has a project) |
-| `workflows/<name>.md` (and `workflow.md`) | `workflow` | how to work a task: the chosen workflow ("Workflows" below) |
+| `workflows/<name>/workflow.md` | `workflow` | how to work a task: the chosen workflow ("Workflows" below) |
 | `roles/<role>.md` | `role_instructions` | instructions for one role |
 
-Keep instructions every agent needs out of `workflow.md`: replacing a workflow
+Keep instructions every agent needs out of a workflow: replacing a workflow
 (`# Flume workflow @replace`) drops only workflow text, so `orientation.md` and `workspace.md`
 still reach that project's agents. A project can overlay `orientation.md` and `workspace.md` too,
 but that is rarely wanted. For example, `workspace/workspace.md` in the flume root:
@@ -127,16 +127,12 @@ default it needs is such a name.
 
 ### Changing a workflow or writing one
 
-A workflow is `workflows/<name>.md` in any layer (a pack, `workspace/` or `projects/<project>/`),
-layered by name like any document. Every such file starts with front matter holding `name` (equal
-to the file name) and `description`:
+A workflow is the folder `workflows/<name>/` with a `workflow.md` in it: the text agents get. Any
+layer (a pack, `workspace/` or `projects/<project>/`) may have the folder, holding only what it
+changes; the `workflow.md` files are layered by heading like any document. To change one section of
+`light` for a project, write `projects/<project>/workflows/light/workflow.md`:
 
 ```markdown
----
-name: light
-description: a task for each code change, then a review
----
-
 # Flume workflow
 
 ## Working a task @append
@@ -144,28 +140,24 @@ description: a task for each code change, then a review
 Ask the human to review the change before you close the task.
 ```
 
-The built-in workflows all have the H1 `# Flume workflow`. A new name (say `review.md`) is a new
-workflow with whatever H1 you give it.
+The built-in workflows all have the H1 `# Flume workflow`. A new name (say `review`) is a new
+workflow with whatever H1 you give it; its lowest `workflow.md` starts with front matter holding
+`name` (equal to the folder name) and `description`:
 
-A `workflow.md` in a layer is an overlay of `standard` only (read before that layer's
-`workflows/standard.md`). It has no effect on a project that chooses another workflow.
+```markdown
+---
+name: review
+description: a review before a task is closed
+---
 
-### Copying a built-in workflow
-
-`flume workflow install` copies `light` or `none` as a `workflow.md` that replaces `standard`,
-for you to edit; choosing by name in `flume.yaml` needs no copy.
-
-```sh
-flume workflow install --list     # none, light (--json too)
-flume workflow install light                 # copy into projects/<current project>/, else workspace/, and commit
-flume workflow install light --workspace     # the workspace's, from inside a project folder (--project P: another's)
+# Review
 ```
 
-The copies are yours to edit; a flume update does not change them. An existing file stops the
-install (`--force` overwrites the workflow's files). To go back to the standard workflow, remove
-the installed files. A `light` or `none` copy installed by an older flume still has its own
-`## Using flume` text, which now repeats `orientation.md`; remove it from the copy or install again
-with `--force`.
+A file that only changes a lower layer's workflow needs no front matter. To replace a built-in
+workflow outright, tag its H1: `# Flume workflow @replace`.
+
+Before 0.36.0 the files were `workflows/<name>.md`, and `workflow.md` in a layer for `standard`.
+`flume serve` moves them; `flume check` reports any that turn up later, such as from a merge.
 
 ## Guide front matter
 

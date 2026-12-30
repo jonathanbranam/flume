@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { askedForOf, ownerOf } from "./assignee.ts";
-import { checkDocuments, projectNames } from "./documents.ts";
+import { checkDocuments, checkOldWorkflows, projectNames } from "./documents.ts";
 import { checkGuides } from "./guides.ts";
 import { checkHandovers } from "./handover.ts";
 import { headingProblems } from "./headings.ts";
@@ -169,6 +169,7 @@ export function checkProject(root: string, { headings = true, names = true } = {
   }
   problems.push(...checkProjects(root));
   problems.push(...checkWorkflowChoices(root));
+  problems.push(...checkOldWorkflows(root));
   problems.push(...checkRoadmap(root));
   for (const project of ["", ...projectNames(root)])
     problems.push(...checkLayerPacks(root, project));

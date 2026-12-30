@@ -202,7 +202,7 @@ When a command reads the flume root's files itself (flume prime --layers, flume 
 - **THEN** each prints a message naming that folder to standard error, nothing to standard output, and exits with code 1
 
 ### Requirement: Every command group finds the workspace from a sibling repo and the workspace folder  {#r-4222}
-When a command of any group (task, pack, workflow install, project, status, agent handover, agent start, restart and done, init and serve) is run in a sibling project repository or in the workspace folder, flume SHALL find the same workspace and flume root as it does from the tasks repository, and give the same result for the same change.
+When a command of any group (task, pack, project, status, agent handover, agent start, restart and done, init and serve) is run in a sibling project repository or in the workspace folder, flume SHALL find the same workspace and flume root as it does from the tasks repository, and give the same result for the same change.
 
 #### Scenario: Task commands from the sibling repo and the workspace folder  {#s-caf1}
 *Verification*: **executable**
@@ -215,12 +215,6 @@ When a command of any group (task, pack, workflow install, project, status, agen
 - **GIVEN** a workspace folder whose config.yaml names a tasks repo inside it, a sibling project repo proj, and a local folder holding a pack named cloud with a guide
 - **WHEN** flume pack install with that folder, the path ., --force and --workspace is run in the sibling project repo, and then flume pack list in the workspace folder
 - **THEN** both exit with code 0, the pack's files are in workspace/packs/cloud of the flume root, and the list holds one line with the layer workspace, the name cloud and the word enabled
-
-#### Scenario: Workflow install from the sibling repo and the workspace folder  {#s-3aa9}
-*Verification*: **executable**
-- **GIVEN** a workspace folder whose config.yaml names a tasks repo inside it and a sibling project repo proj
-- **WHEN** flume workflow install light --project proj is run in the sibling project repo, and then flume workflow install light in the workspace folder
-- **THEN** both exit with code 0, projects/proj and workspace of the flume root each hold workflow.md, and the tasks repo has two new commits
 
 #### Scenario: Project commands from the sibling repo and the workspace folder  {#s-9f54}
 *Verification*: **executable**
@@ -355,7 +349,7 @@ When flume serve is run, it SHALL use as the task root, in this order: the root 
 - **THEN** the exit code is 1 and standard error says flume.yaml dir must be . or one folder name
 
 ### Requirement: Init sets up a workspace  {#r-1d11}
-When flume init [--root PATH] [--dir NAME] [--workflow NAME] is run in a folder (the workspace, which need not be a git repository), flume SHALL create .flume in it (if missing) with a .gitignore holding * and, when --root is given, a config.yaml holding root (relative to the workspace folder when inside it; without --root an existing config.yaml is kept), and writes into config.yaml the line push_tasks_repo (push spec); the task root is --root, else the root in config.yaml, else the current folder's git repository (main checkout). When the task root has no flume.yaml, flume SHALL write one there holding dir: NAME (default flume; NAME is . or one plain folder name, else exit with code 2 and create nothing) and commit it as one commit (with the start of the record of migrations for a new tasks repository, see the migrations spec), and when it has one flume SHALL keep it unchanged and exit with code 1, changing nothing, if --dir names a different folder. Without --workflow (see the layers spec) flume SHALL NOT copy any workflow into the task root; flume SHALL NOT push, run git init, start the daemon, create task folders, or write anything else in a project or in .flume. When the task root is not a git repository, or there is none, flume SHALL print a message to standard error saying there is no task root, exit with code 1, and create nothing. flume init SHALL NOT accept --force.
+When flume init [--root PATH] [--dir NAME] [--workflow NAME] is run in a folder (the workspace, which need not be a git repository), flume SHALL create .flume in it (if missing) with a .gitignore holding * and, when --root is given, a config.yaml holding root (relative to the workspace folder when inside it; without --root an existing config.yaml is kept), and writes into config.yaml the line push_tasks_repo (push spec); the task root is --root, else the root in config.yaml, else the current folder's git repository (main checkout). When the task root has no flume.yaml, flume SHALL write one there holding dir: NAME (default flume; NAME is . or one plain folder name, else exit with code 2 and create nothing) and commit it as one commit (with the start of the record of migrations for a new tasks repository, see the migrations spec), and when it has one flume SHALL keep it unchanged and exit with code 1, changing nothing, if --dir names a different folder. --workflow is in the layers spec. flume SHALL NOT copy any workflow into the task root; flume SHALL NOT push, run git init, start the daemon, create task folders, or write anything else in a project or in .flume. When the task root is not a git repository, or there is none, flume SHALL print a message to standard error saying there is no task root, exit with code 1, and create nothing. flume init SHALL NOT accept --force.
 
 #### Scenario: Init in a workspace  {#s-1d03}
 *Verification*: **executable**
@@ -672,7 +666,7 @@ When flume task show is run with an ID, flume SHALL print the task's task.yaml e
 - **THEN** the output is task.yaml as stored, a blank line and the line parts: body, and nothing more
 
 ### Requirement: Lists print a header row and aligned columns  {#r-cafd}
-Flume SHALL print every list of records as text as a header row naming each column in capitals, then one line per record, with each column starting at the same position on every line (padded with spaces and separated by at least two), no spaces at the end of a line, and a line break or tab inside a value shown as a space; with --no-header it SHALL print the same lines without the header row; an empty list SHALL print the header row alone, and nothing with --no-header, and exit with code 0; --no-header SHALL change nothing in what --json prints. The lists are task list, task history, agent list, agent roles, project list, pack list, pack install with no path, guide with no name, workflow, workflow install --list and roadmap show.
+Flume SHALL print every list of records as text as a header row naming each column in capitals, then one line per record, with each column starting at the same position on every line (padded with spaces and separated by at least two), no spaces at the end of a line, and a line break or tab inside a value shown as a space; with --no-header it SHALL print the same lines without the header row; an empty list SHALL print the header row alone, and nothing with --no-header, and exit with code 0; --no-header SHALL change nothing in what --json prints. The lists are task list, task history, agent list, agent roles, project list, pack list, pack install with no path, guide with no name, workflow and roadmap show.
 
 #### Scenario: Aligned columns  {#s-cde3}
 *Verification*: **executable**
@@ -804,7 +798,7 @@ When flume task list is run in the folder of a project named in flume.yaml (the 
 - **THEN** the output names --project and --all-projects and says that in a project's folder only that project's tasks are listed
 
 ### Requirement: Every command with a project scope has the same current project  {#r-d6e3}
-The current project of a command is, in this order: the one that --project names (or none, with --workspace); else the project of the current folder, which is a project named in flume.yaml whose repository of that name in the workspace folder, a folder inside it, or a git worktree of that repository the command is run in; else, for a flume agent, the project saved on its registry entry (the agent that AGENT_NAME names, or for flume prime and guide the one --name names, and for flume agent the agent being launched); else none, which is the workspace. The name of the tmux pane SHALL NOT choose a project. flume SHALL use the current project in: prime (also with --layers and --first-prompt), guide (the list, a guide's text and --layers), task new, task list, task template (also with --layers), pack list, install, update, remove, enable and disable, workflow, workflow install, agent (the launch), agent list and agent roles. Where the current project is none, task list and agent list SHALL show every record, task new SHALL create a task with no project, and the others SHALL use the workspace's files only. Commands that name a task, an agent or a project themselves, and check, doctor, roadmap, project, init, clone, serve, status, statusline and ui link, have no project scope.
+The current project of a command is, in this order: the one that --project names (or none, with --workspace); else the project of the current folder, which is a project named in flume.yaml whose repository of that name in the workspace folder, a folder inside it, or a git worktree of that repository the command is run in; else, for a flume agent, the project saved on its registry entry (the agent that AGENT_NAME names, or for flume prime and guide the one --name names, and for flume agent the agent being launched); else none, which is the workspace. The name of the tmux pane SHALL NOT choose a project. flume SHALL use the current project in: prime (also with --layers and --first-prompt), guide (the list, a guide's text and --layers), task new, task list, task template (also with --layers), pack list, install, update, remove, enable and disable, workflow, agent (the launch), agent list and agent roles. Where the current project is none, task list and agent list SHALL show every record, task new SHALL create a task with no project, and the others SHALL use the workspace's files only. Commands that name a task, an agent or a project themselves, and check, doctor, roadmap, project, init, clone, serve, status, statusline and ui link, have no project scope.
 
 #### Scenario: The project's files from its folder  {#s-c494}
 *Verification*: **executable**
@@ -858,12 +852,12 @@ When a command that has a project scope is given --project P, flume SHALL use pr
 - **THEN** each prints flume: no project nope in flume.yaml to standard error and nothing to standard output, exits with code 1 and changes nothing
 
 ### Requirement: --workspace says the workspace from a project folder  {#r-0a5c}
-The commands that change things, which are task new, pack install, update, remove, enable and disable, workflow install and agent (the launch), SHALL take --workspace, which makes the current project none.
+The commands that change things, which are task new, pack install, update, remove, enable and disable, and agent (the launch), SHALL take --workspace, which makes the current project none.
 
 #### Scenario: A change to the workspace from a project folder  {#s-c77e}
 *Verification*: **executable**
 - **GIVEN** a workspace folder whose config.yaml names a tasks repo raft-flume inside it, whose flume.yaml names the projects proj and other, each a repository in the workspace folder
-- **WHEN** flume workflow install light is run in the repository of proj, and then again with --workspace
+- **WHEN** flume pack install with a local pack is run in the repository of proj, and then again with --workspace
 - **THEN** the first installs into projects/proj of the flume root and the second into workspace
 
 #### Scenario: Both flags  {#s-72a4}
@@ -1099,7 +1093,7 @@ When flume prime is run with --layers (and --project P, --role R and --name N wh
 - **THEN** each prints its merged text to standard output and exits with code 0, and the prime one holds the orientation, workspace, workflow and role texts in that order
 
 ### Requirement: Layers mark the source of each section  {#r-7c9b}
-When flume prime, flume guide or flume task template is run with --layers, flume SHALL print before each section's heading a line of the form "<!-- from: FILES -->", where FILES names, separated by commas, the files the section's text came from, each named as the layer errors name it (for example flume/workspace/workflow.md or flume/projects/acme/workflow.md).
+When flume prime, flume guide or flume task template is run with --layers, flume SHALL print before each section's heading a line of the form "<!-- from: FILES -->", where FILES names, separated by commas, the files the section's text came from, each named as the layer errors name it (for example flume/workspace/workflows/standard/workflow.md or flume/projects/acme/workflows/standard/workflow.md).
 
 #### Scenario: Sources of an overridden document  {#s-9c6a}
 *Verification*: **executable**

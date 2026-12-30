@@ -7,7 +7,7 @@ facts are in the specs (design/specs/packs.md and the cli spec); the commands ar
 
 ## What a pack is
 
-A pack is a folder of layer files (`orientation.md`, `workspace.md`, `project.md`, `workflow.md`, `first-prompt.md`, `roles/`,
+A pack is a folder of layer files (`orientation.md`, `workspace.md`, `project.md`, `first-prompt.md`, `workflows/`, `roles/`,
 `guides/`, `templates/`) with a `pack.yaml` at its top. A pack is a layer of its own: it is merged
 between flume's base and the layers you write, by the same rules as those layers (see `flume help
 layers`). The later layer wins where two overlap.
@@ -66,7 +66,7 @@ inside a project folder; `pack list --all-projects` shows every project's.
   holds, copies it to `packs/NAME`, adds its `packs.yaml` entry (name, source, path, ref, commit,
   version) and commits. Nothing is pushed.
 - **install asks first** when it replaces an installed pack from the same source, or when the
-  pack's `workflow.md` is `@replace` (the pack then stands alone). `update` and `remove` always
+  pack's `workflows/standard/workflow.md` is `@replace` (the pack then stands alone). `update` and `remove` always
   ask. `--force` answers yes; with no terminal on standard input you must give it. A name already
   installed from another source is refused.
 - **install --builtin** with no name lists the packs flume ships; with a name it installs that
@@ -87,8 +87,8 @@ change a pack.
 
 A pack is a folder of plain files laid out like a layer, with no build step.
 
-1. **Lay out the folder.** Put the layer files at the top: `orientation.md`, `workspace.md`, `project.md`, `workflow.md`,
-   `first-prompt.md`, `roles/<role>.md`, `guides/<name>.md`, `templates/<part>.md`, `workflows/<name>.md` (only the ones
+1. **Lay out the folder.** Put the layer files at the top: `orientation.md`, `workspace.md`, `project.md`,
+   `first-prompt.md`, `roles/<role>.md`, `guides/<name>.md`, `templates/<part>.md`, `workflows/<name>/workflow.md` (only the ones
    you change). Write them as flume's layer files are written (`flume help layers`): one H1, and
    headings placed by name, with the tags `@add`, `@append`, `@remove` and `@replace`.
 2. **Write `pack.yaml`** with `name` (the pack's name, a plain name) and `description`, and

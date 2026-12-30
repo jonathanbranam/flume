@@ -1,6 +1,6 @@
 # Packs
 
-A pack is a folder of layer files (orientation.md, workspace.md, project.md, workflow.md, first-prompt.md, roles/, guides/, templates/) that is its own layer. Installed packs sit in the packs folder of the workspace layer or of a project layer, listed in packs.yaml there. This spec covers packs as layers, packs.yaml, the check and the commands pack list, pack enable, pack disable, pack install, pack update and pack remove. Tickets: fl-j4dn, fl-z6bp.
+A pack is a folder of layer files (orientation.md, workspace.md, project.md, workflows/, first-prompt.md, roles/, guides/, templates/) that is its own layer. Installed packs sit in the packs folder of the workspace layer or of a project layer, listed in packs.yaml there. This spec covers packs as layers, packs.yaml, the check and the commands pack list, pack enable, pack disable, pack install, pack update and pack remove. Tickets: fl-j4dn, fl-z6bp.
 
 Terms: the packs folder of a layer is the folder packs inside the workspace layer (<flume root>/workspace/) or inside projects/PROJECT of the flume root; packs.yaml is the file in it named packs.yaml; a pack folder is a folder in the packs folder, named by the pack's local name. Where a command finds the flume root and the workspace from any folder (the sibling project repo, the workspace folder or a subfolder of either) is the requirement "The flume root is found the same way from any folder" (r-6728) and "Every command finds the same workspace" (r-dd10) in the cli spec.
 
@@ -15,13 +15,13 @@ flume SHALL merge the layered documents (see the layers spec) in this order, eac
 
 #### Scenario: Packs merge in order  {#s-7d12}
 *Verification*: **executable**
-- **GIVEN** a workspace with packs one then two in packs.yaml, each with workflow.md replacing the same section, a workspace workflow.md replacing another section, and a project web with a pack of its own
+- **GIVEN** a workspace with packs one then two in packs.yaml, each with a standard workflow.md replacing the same section, a workspace standard workflow.md replacing another section, and a project web with a pack of its own
 - **WHEN** flume prime --layers is run, and flume prime --layers --project web
 - **THEN** the section shows the text of pack two (the later pack), the other section shows the workspace file's text, and the project's output shows the project pack's text over both
 
 #### Scenario: A disabled or unlisted pack is not read  {#s-1b6c}
 *Verification*: **executable**
-- **GIVEN** a pack with enabled false, a pack folder not listed in packs.yaml, and an entry with no folder, each holding a workflow.md that replaces a section
+- **GIVEN** a pack with enabled false, a pack folder not listed in packs.yaml, and an entry with no folder, each holding a standard workflow.md that replaces a section
 - **WHEN** flume prime --layers is run
 - **THEN** the output holds none of their text and the exit code is 0
 
@@ -32,7 +32,7 @@ flume SHALL merge the layered documents (see the layers spec) in this order, eac
 - **THEN** the guide's text is shown and the guide is in the list
 
 ### Requirement: A pack's files are found by every command  {#r-9e41}
-flume SHALL find the files of an enabled pack, in the workspace layer or in a project layer, wherever it finds the files of the layer itself: the guide list (flume guide, with and without --json and --project, and prime's guides block), flume guide NAME, the roles (flume prime --role and the agent text), the templates (flume task template and the task instructions), and workflow.md, project.md and first-prompt.md. A name only a pack has SHALL be found, and the files of a disabled pack SHALL be found by no command.
+flume SHALL find the files of an enabled pack, in the workspace layer or in a project layer, wherever it finds the files of the layer itself: the guide list (flume guide, with and without --json and --project, and prime's guides block), flume guide NAME, the roles (flume prime --role and the agent text), the templates (flume task template and the task instructions), and the workflows, project.md and first-prompt.md. A name only a pack has SHALL be found, and the files of a disabled pack SHALL be found by no command.
 
 #### Scenario: Files only a workspace pack has  {#s-4d10}
 *Verification*: **executable**
@@ -57,7 +57,7 @@ When flume check is run, flume SHALL treat as a problem, naming the file: a pack
 
 #### Scenario: Each pack problem  {#s-e425}
 *Verification*: **executable**
-- **GIVEN** a workspace with an entry whose folder is missing, a folder that packs.yaml does not list, and an enabled pack whose workflow.md has a heading matching nothing below it
+- **GIVEN** a workspace with an entry whose folder is missing, a folder that packs.yaml does not list, and an enabled pack whose standard workflow.md has a heading matching nothing below it
 - **WHEN** flume check is run
 - **THEN** it prints one problem for each, naming the file, and exits with code 1
 
@@ -130,8 +130,17 @@ When flume pack install SOURCE [--ref REF] is run with no path (or flume pack in
 - **WHEN** flume pack install with the folder holding one pack and no path is run with --json, then with the folder holding no packs and --json and --no-header
 - **THEN** the first prints one JSON array holding one object with path a, name a, version and description of the pack, the second prints the empty array [], and both exit with code 0
 
+### Requirement: A pack in the old form is reported  {#r-ca2e}
+When flume pack install or flume pack update copies a pack that holds a file workflow.md or workflows/NAME.md, the forms flume had before, flume SHALL say for each file that it does not read it and where the source needs it, and SHALL copy the pack as it is.
+
+#### Scenario: Install and update of a pack in the old form  {#s-e0eb}
+*Verification*: **executable**
+- **GIVEN** a local folder holding a pack with a file workflow.md
+- **WHEN** flume pack install is run for it, and then flume pack update with --force
+- **THEN** each exits with code 0 and names workflow.md and workflows/standard/workflow.md, and the pack's file is as in the source
+
 ### Requirement: Installing a pack  {#r-2e11}
-When flume pack install SOURCE PATH [--ref REF] [--project PROJECT] [--force] is run in a workspace, with no daemon, flume SHALL fetch the source (a git URL or bare repository with git, at REF when given, else its default branch; a local folder as it is), print the pack's description and files and what it changes, copy the pack's folder to packs/NAME in the workspace layer (or the current project's, cli spec; --workspace says the workspace's), where NAME is the name in its pack.yaml, add an entry at the end of packs.yaml with name, source, path (the pack's path in the source), ref (when given), commit (the full commit, for a git source) and version (when its pack.yaml has one), commit the packs folder in the tasks repository as one commit, print a line for each step and exit with code 0. It SHALL NOT push, and SHALL NOT touch any file outside the packs folder. flume SHALL need confirmation, which --force gives, when the name is already installed from the same source (the folder is replaced; the entry keeps its place and its enabled value) and when the pack's workflow.md has a first heading tagged @replace; without it, flume SHALL ask on a terminal, and with no terminal on standard input SHALL change nothing, say on standard error to use --force, and exit with code 1. When the name is already installed from a different source, or packs/NAME exists and packs.yaml does not list it, flume SHALL change nothing, say so on standard error and exit with code 1. When PATH is not a folder of the source holding a valid pack.yaml, it SHALL change nothing and exit with code 1.
+When flume pack install SOURCE PATH [--ref REF] [--project PROJECT] [--force] is run in a workspace, with no daemon, flume SHALL fetch the source (a git URL or bare repository with git, at REF when given, else its default branch; a local folder as it is), print the pack's description and files and what it changes, copy the pack's folder to packs/NAME in the workspace layer (or the current project's, cli spec; --workspace says the workspace's), where NAME is the name in its pack.yaml, add an entry at the end of packs.yaml with name, source, path (the pack's path in the source), ref (when given), commit (the full commit, for a git source) and version (when its pack.yaml has one), commit the packs folder in the tasks repository as one commit, print a line for each step and exit with code 0. It SHALL NOT push, and SHALL NOT touch any file outside the packs folder. flume SHALL need confirmation, which --force gives, when the name is already installed from the same source (the folder is replaced; the entry keeps its place and its enabled value) and when the pack's workflows/standard/workflow.md has a first heading tagged @replace; without it, flume SHALL ask on a terminal, and with no terminal on standard input SHALL change nothing, say on standard error to use --force, and exit with code 1. When the name is already installed from a different source, or packs/NAME exists and packs.yaml does not list it, flume SHALL change nothing, say so on standard error and exit with code 1. When PATH is not a folder of the source holding a valid pack.yaml, it SHALL change nothing and exit with code 1.
 
 
 #### Scenario: Install from a local folder  {#s-2e12}
@@ -160,7 +169,7 @@ When flume pack install SOURCE PATH [--ref REF] [--project PROJECT] [--force] is
 
 #### Scenario: Confirmation or --force  {#s-2e16}
 *Verification*: **executable**
-- **GIVEN** an installed pack, and a pack in the same source whose workflow.md has a first heading tagged @replace
+- **GIVEN** an installed pack, and a pack in the same source whose standard workflow.md has a first heading tagged @replace
 - **WHEN** flume pack install is run for the installed pack again, and for the replacing pack, each without --force and with no terminal on standard input, then each with --force
 - **THEN** the first runs exit with code 1, say to use --force and change nothing, and the runs with --force exit with code 0 and each make one commit
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Changed: a workflow is a folder (workflows/NAME/workflow.md) and flume workflow install is gone; flume serve migrates the files: stop every flume serve on the tasks repo and commit first (fl-cq5g)
+
 ## 0.35.0 - 2026-12-21
 
 - Added: web pages to read the workspace's documents, made for a phone; after a pull run `npm ci --omit=dev` then `npm run build` (fl-hpcm)

@@ -51,11 +51,11 @@ describe("packs as layers", () => {
   it("s-7d12 packs merge in order", () => {
     const d = workspace({
       "workspace/packs/packs.yaml": yamlOf("name: one", "name: two"),
-      "workspace/packs/one/workflow.md": wf("Alpha", "from one"),
-      "workspace/packs/two/workflow.md": `# Flume workflow\n\n## Alpha\n\nfrom two\n\n## Beta @add\n\npack beta\n`,
-      "workspace/workflow.md": over("Beta", "from workspace"),
+      "workspace/packs/one/workflows/standard/workflow.md": wf("Alpha", "from one"),
+      "workspace/packs/two/workflows/standard/workflow.md": `# Flume workflow\n\n## Alpha\n\nfrom two\n\n## Beta @add\n\npack beta\n`,
+      "workspace/workflows/standard/workflow.md": over("Beta", "from workspace"),
       "projects/web/packs/packs.yaml": yamlOf("name: webpack"),
-      "projects/web/packs/webpack/workflow.md": over("Alpha", "from web pack"),
+      "projects/web/packs/webpack/workflows/standard/workflow.md": over("Alpha", "from web pack"),
     });
     const ws = flume(d, "prime", "--layers");
     expect(ws.status).toBe(0);
@@ -71,8 +71,8 @@ describe("packs as layers", () => {
   it("s-1b6c a disabled, unlisted or folderless pack is not read", () => {
     const d = workspace({
       "workspace/packs/packs.yaml": yamlOf("name: off\n    enabled: false", "name: gone"),
-      "workspace/packs/off/workflow.md": wf("Off", "off text"),
-      "workspace/packs/loose/workflow.md": wf("Loose", "loose text"),
+      "workspace/packs/off/workflows/standard/workflow.md": wf("Off", "off text"),
+      "workspace/packs/loose/workflows/standard/workflow.md": wf("Loose", "loose text"),
     });
     const r = flume(d, "prime", "--layers");
     expect(r.status).toBe(0);
@@ -97,8 +97,8 @@ describe("checking packs", () => {
   it("s-e425 each pack problem", () => {
     const d = workspace({
       "workspace/packs/packs.yaml": yamlOf("name: gone", "name: bad"),
-      "workspace/packs/loose/workflow.md": wf("Loose", "x"),
-      "workspace/packs/bad/workflow.md": over("Nothing", "matches nothing"),
+      "workspace/packs/loose/workflows/standard/workflow.md": wf("Loose", "x"),
+      "workspace/packs/bad/workflows/standard/workflow.md": over("Nothing", "matches nothing"),
     });
     const r = flume(d, "check");
     expect(r.status).toBe(1);
@@ -108,14 +108,14 @@ describe("checking packs", () => {
       "flume/workspace/packs/packs.yaml: pack 'gone' is listed but has no folder",
     );
     expect(r.stdout).toContain("flume/workspace/packs/loose: pack folder is not listed");
-    expect(r.stdout).toContain("flume/workspace/packs/bad/workflow.md:");
+    expect(r.stdout).toContain("flume/workspace/packs/bad/workflows/standard/workflow.md:");
   });
 
   it("s-e8d1 valid packs pass", () => {
     const d = workspace({
       "workspace/packs/packs.yaml": yamlOf("name: a", "name: b\n    enabled: false"),
-      "workspace/packs/a/workflow.md": wf("A", "x"),
-      "workspace/packs/b/workflow.md": wf("B", "y"),
+      "workspace/packs/a/workflows/standard/workflow.md": wf("A", "x"),
+      "workspace/packs/b/workflows/standard/workflow.md": wf("B", "y"),
     });
     const r = flume(d, "check");
     expect(r.stdout).toBe("");
@@ -133,9 +133,9 @@ packs:
     enabled: false
   - name: gone
 `,
-  "workspace/packs/kubeflow/workflow.md": wf("K", "k"),
-  "workspace/packs/spare/workflow.md": wf("S", "s"),
-  "workspace/packs/loose/workflow.md": wf("L", "l"),
+  "workspace/packs/kubeflow/workflows/standard/workflow.md": wf("K", "k"),
+  "workspace/packs/spare/workflows/standard/workflow.md": wf("S", "s"),
+  "workspace/packs/loose/workflows/standard/workflow.md": wf("L", "l"),
 };
 
 describe("pack list, enable and disable", () => {
@@ -171,9 +171,9 @@ describe("pack list, enable and disable", () => {
   it("s-9a30 list for a project", () => {
     const d = workspace({
       "workspace/packs/packs.yaml": yamlOf("name: base"),
-      "workspace/packs/base/workflow.md": wf("A", "a"),
+      "workspace/packs/base/workflows/standard/workflow.md": wf("A", "a"),
       "projects/web/packs/packs.yaml": yamlOf("name: webonly"),
-      "projects/web/packs/webonly/workflow.md": wf("B", "b"),
+      "projects/web/packs/webonly/workflows/standard/workflow.md": wf("B", "b"),
     });
     const ws = flume(d, "pack", "list", "--no-header").stdout.trim().split("\n");
     expect(ws).toHaveLength(1);
@@ -222,9 +222,9 @@ describe("pack list, enable and disable", () => {
   it("s-6e48 a project's pack", () => {
     const d = workspace({
       "workspace/packs/packs.yaml": yamlOf("name: same"),
-      "workspace/packs/same/workflow.md": wf("A", "a"),
+      "workspace/packs/same/workflows/standard/workflow.md": wf("A", "a"),
       "projects/web/packs/packs.yaml": yamlOf("name: same"),
-      "projects/web/packs/same/workflow.md": wf("B", "b"),
+      "projects/web/packs/same/workflows/standard/workflow.md": wf("B", "b"),
     });
     expect(flume(d, "pack", "disable", "same", "--project", "web").status).toBe(0);
     const j = JSON.parse(flume(d, "pack", "list", "--project", "web", "--json").stdout);

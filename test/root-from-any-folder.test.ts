@@ -14,7 +14,7 @@ function overlays(layer: string, mark: string): Record<string, string> {
   const doc = (h1: string, what: string) =>
     `# ${h1}\n\n## ${mark} ${what} @add\n\n${mark}-${what}\n`;
   return {
-    [`${layer}/workflow.md`]: doc("Flume workflow", "workflow"),
+    [`${layer}/workflows/standard/workflow.md`]: doc("Flume workflow", "workflow"),
     [`${layer}/project.md`]: doc("Project", "project"),
     [`${layer}/first-prompt.md`]: doc("First prompt", "first"),
     [`${layer}/templates/body.md`]: doc("Body", "template"),

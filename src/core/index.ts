@@ -15,7 +15,6 @@ export * from "./prime.ts";
 export * from "./projects.ts";
 export * from "./rename.ts";
 export * from "./roadmap.ts";
-export * from "./shipped.ts";
 export * from "./slug.ts";
 export * from "./store.ts";
 export * from "./taskfile.ts";

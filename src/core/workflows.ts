@@ -1,4 +1,4 @@
-// Named workflows (fl-kpsq): workflows/<name>.md in any layer, and which one flume.yaml chooses.
+// Named workflows (fl-kpsq): the folders workflows/<name>/ in any layer, and which one flume.yaml chooses.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseDocument } from "yaml";
@@ -10,12 +10,19 @@ import { chainFolders } from "./packs.ts";
 import { SEGMENT_RE } from "./prime.ts";
 import { readProjects } from "./projects.ts";
 
-/** The workflow used when flume.yaml chooses none; workflow.md files are its overlays. */
+/** The workflow used when flume.yaml chooses none. */
 export const STANDARD = "standard";
 
-export const workflowDoc = (name: string): string => `workflows/${name}.md`;
+/** The general text of the workflow `name`, the file that makes its folder a workflow. */
+export const workflowDoc = (name: string): string => `workflows/${name}/workflow.md`;
 
-const BUILT_IN = [STANDARD, "light", "none"];
+export const BUILT_IN_WORKFLOWS: readonly string[] = [STANDARD, "light", "none"];
+
+/** The names of the workflows with a workflow.md in the layer folder `dir` (absolute). */
+export const workflowFolders = (dir: string): string[] =>
+  listFiles(join(dir, "workflows")).filter(
+    (n) => SEGMENT_RE.test(n) && existsSync(join(dir, workflowDoc(n))),
+  );
 
 export interface WorkflowInfo {
   name: string;
@@ -25,12 +32,8 @@ export interface WorkflowInfo {
 /** The names of the workflows `project` (or the workspace when "") can choose, built-in first. */
 function workflowNames(root: string, project: string): string[] {
   const dirs = [SHIPPED_DIR, ...chainFolders(root, project).map((f) => join(flumeRoot(root), f))];
-  const own = dirs
-    .flatMap((d) => listFiles(join(d, "workflows")))
-    .filter((f) => f.endsWith(".md") && SEGMENT_RE.test(f))
-    .map((f) => f.slice(0, -3))
-    .filter((n) => !BUILT_IN.includes(n));
-  return [...BUILT_IN, ...[...new Set(own)].sort()];
+  const own = dirs.flatMap(workflowFolders).filter((n) => !BUILT_IN_WORKFLOWS.includes(n));
+  return [...BUILT_IN_WORKFLOWS, ...[...new Set(own)].sort()];
 }
 
 /** The available workflows, each with the description of its highest layer. */

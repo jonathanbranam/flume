@@ -63,19 +63,6 @@ describe("every command group from the sibling repo and the workspace folder (fl
     ).toBe(true);
   });
 
-  it("s-3aa9 workflow install", () => {
-    const ws = documentedWorkspace(top, "workflows");
-    const before = commits(ws);
-    const project = flume(sibling(ws), "workflow", "install", "light", "--project", "proj");
-    expect(project.status, project.stderr).toBe(0);
-    const workspace = flume(ws, "workflow", "install", "light");
-    expect(workspace.status, workspace.stderr).toBe(0);
-    const flumeDir = join(tasksRepo(ws), "flume");
-    expect(existsSync(join(flumeDir, "projects", "proj", "workflow.md"))).toBe(true);
-    expect(existsSync(join(flumeDir, "workspace", "workflow.md"))).toBe(true);
-    expect(commits(ws)).toBe(before + 2);
-  });
-
   it("s-9f54 project commands", () => {
     const ws = documentedWorkspace(top, "projects");
     const list = flume(sibling(ws), "project", "list");

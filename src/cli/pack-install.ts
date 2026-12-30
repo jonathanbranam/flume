@@ -15,11 +15,13 @@ import { join, resolve, sep } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { isMap, isSeq, parseDocument, YAMLMap } from "yaml";
 import { checkProject } from "../core/check.ts";
+import { oldWorkflowFiles } from "../core/documents.ts";
 import { commitPaths, hasChanges } from "../core/git.ts";
 import { flumeRoot, rel } from "../core/layout.ts";
 import { type PackEntry, packsFile, packsFolder, readPacks } from "../core/packs.ts";
 import { SEGMENT_RE } from "../core/prime.ts";
 import { packageVersion } from "../core/version.ts";
+import { STANDARD, workflowDoc } from "../core/workflows.ts";
 import { Usage } from "./program.ts";
 import { printTable } from "./table.ts";
 
@@ -192,6 +194,12 @@ function writeEntry(taskRoot: string, project: string, entry: Omit<PackEntry, "e
   writeFileSync(file, String(doc));
 }
 
+/** Say which files of a fetched pack are in a form flume no longer reads; they are not converted. */
+function noteOldWorkflows(dir: string): void {
+  for (const { file, to } of oldWorkflowFiles(dir))
+    log(`note: its ${file} is in the old form, which flume does not read; the source needs ${to}`);
+}
+
 /** Replace the pack folder with a copy of `from`. */
 function copyPack(taskRoot: string, project: string, name: string, from: string): void {
   const to = join(flumeRoot(taskRoot), packsFolder(project), name);
@@ -282,11 +290,11 @@ export async function install(
       );
     log(`pack ${meta.name}${meta.version ? ` ${meta.version}` : ""}: ${meta.description}`);
     for (const f of files(dir)) out(`  ${f}`);
-    // Both files are overlays of the standard workflow.
-    const replacing = ["workflow.md", "workflows/standard.md"].find((f) => {
-      const file = join(dir, f);
-      return existsSync(file) && /^# .*@replace/m.test(readFileSync(file, "utf8"));
-    });
+    noteOldWorkflows(dir);
+    const doc = workflowDoc(STANDARD);
+    const file = join(dir, doc);
+    const replacing =
+      existsSync(file) && /^# .*@replace/m.test(readFileSync(file, "utf8")) ? doc : undefined;
     if (replacing)
       log(`its ${replacing} replaces the whole workflow (H1 tagged @replace) when enabled`);
     if (there) log(`it replaces the installed folder of '${meta.name}'`);
@@ -337,6 +345,7 @@ export async function update(
       log("cancelled, nothing changed");
       return 1;
     }
+    noteOldWorkflows(dir);
     copyPack(taskRoot, project, name, dir);
     const next: Omit<PackEntry, "enabled"> = { name };
     if (newVersion) next.version = newVersion;

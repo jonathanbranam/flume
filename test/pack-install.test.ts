@@ -70,7 +70,7 @@ function source(): string {
     "cloud/kubeflow/guides/pipelines.md": "# Pipelines\n",
     "cloud/kubeflow/inner/pack.yaml": pack("inner"),
     "serving/kserve/pack.yaml": pack("kserve"),
-    "serving/kserve/workflow.md": "# Flume workflow @replace\n\ntext\n",
+    "serving/kserve/workflows/standard/workflow.md": "# Flume workflow @replace\n\ntext\n",
     "docs/readme.md": "nothing\n",
     "bad/nodesc/pack.yaml": "name: nodesc\n",
   });
@@ -233,6 +233,25 @@ describe("pack install, update and remove", { timeout: 60_000 }, () => {
     expect(flume(d, "pack", "install", s, "cloud/kubeflow", "--force").status).toBe(0);
     expect(flume(d, "pack", "install", s, "serving/kserve", "--force").status).toBe(0);
     expect(count(d)).toBe(n + 2);
+  });
+
+  it("s-e0eb install and update report a pack in the old form and copy it as it is", () => {
+    const d = workspace();
+    const s = tmp("flume-oldpack-");
+    put(s, { "a/pack.yaml": pack("a"), "a/workflow.md": "# Flume workflow\n" });
+    for (const args of [
+      ["install", s, "a"],
+      ["update", "a", "--force"],
+    ]) {
+      const r = flume(d, "pack", ...args);
+      expect(r.status, r.stderr).toBe(0);
+      expect(r.stdout).toMatch(
+        /workflow\.md is in the old form.*workflows\/standard\/workflow\.md/,
+      );
+    }
+    expect(readFileSync(join(d, "flume/workspace/packs/a/workflow.md"), "utf8")).toBe(
+      "# Flume workflow\n",
+    );
   });
 
   it("s-2e17 refuses what is not a pack", () => {

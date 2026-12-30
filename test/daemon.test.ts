@@ -393,8 +393,14 @@ describe("daemon api", () => {
   };
 
   it("s-1581 prime layers in order", async () => {
-    putFlume("workspace/workflow.md", "# Flume workflow\n\n## Base @add\n\nBASE\n");
-    putFlume("projects/web/workflow.md", "# Flume workflow\n\n## Web @add\n\nWEB\n");
+    putFlume(
+      "workspace/workflows/standard/workflow.md",
+      "# Flume workflow\n\n## Base @add\n\nBASE\n",
+    );
+    putFlume(
+      "projects/web/workflows/standard/workflow.md",
+      "# Flume workflow\n\n## Web @add\n\nWEB\n",
+    );
     putFlume("workspace/roles/worker.md", "# Worker\n\nROLE\n");
     putFlume("projects/web/roles/worker.md", "# Worker @append\n\nWEBROLE\n");
     const r = await call("GET", "/api/prime?project=web&role=worker");
@@ -416,7 +422,10 @@ describe("daemon api", () => {
   it("s-3fa0 prime with no files in the flume root", async () => {
     const r = await call("GET", "/api/prime");
     expect(r.status).toBe(200);
-    const standard = readFileSync(join(SHIPPED_DIR, "workflows", "standard.md"), "utf8");
+    const standard = readFileSync(
+      join(SHIPPED_DIR, "workflows", "standard", "workflow.md"),
+      "utf8",
+    );
     expect(r.body.parts.workflow).toBe(standard.slice(standard.indexOf("# Flume workflow")));
     expect([r.body.parts.project, r.body.parts.role]).toEqual(["", ""]);
     expect(r.body.parts.orientation).toBe(
@@ -433,10 +442,12 @@ describe("daemon api", () => {
   });
 
   it("s-0f6e a broken layer answers 422", async () => {
-    putFlume("workspace/workflow.md", "# Flume workflow\n\n## Nope\n\nx\n");
+    putFlume("workspace/workflows/standard/workflow.md", "# Flume workflow\n\n## Nope\n\nx\n");
     const r = await call("GET", "/api/prime");
     expect(r.status).toBe(422);
-    expect(r.body.error).toContain('flume/workspace/workflow.md: line 3: heading "## Nope"');
+    expect(r.body.error).toContain(
+      'flume/workspace/workflows/standard/workflow.md: line 3: heading "## Nope"',
+    );
   });
 
   it("s-f8c8 a path-like name is refused", async () => {

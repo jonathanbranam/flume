@@ -61,7 +61,6 @@ const SCOPED: string[][] = [
   ["pack", "remove", "x", "--force"],
   ["pack", "enable", "x"],
   ["pack", "disable", "x"],
-  ["workflow", "install", "light"],
   ["agent", "--name", "a"],
   ["agent", "list"],
   ["agent", "roles"],
@@ -71,7 +70,8 @@ beforeAll(async () => {
   ws = documentedWorkspace(top, "ws", {
     "projects/proj/guides/proj-guide.md": guide("proj-guide"),
     "projects/other/guides/other-guide.md": guide("other-guide"),
-    "projects/proj/workflow.md": "# Flume workflow\n\n## Proj @add\n\nPROJ-WORKFLOW\n",
+    "projects/proj/workflows/standard/workflow.md":
+      "# Flume workflow\n\n## Proj @add\n\nPROJ-WORKFLOW\n",
     "projects/proj/first-prompt.md": "# First prompt\n\nPROJ-PROMPT\n",
     "projects/proj/templates/design.md": "# Design @replace\n\nPROJ-DESIGN\n",
     "projects/proj/packs/packs.yaml": "packs:\n  - name: pp\n",
@@ -181,11 +181,6 @@ describe("the current project", () => {
   });
 
   it("s-c77e a change to the workspace from a project folder", () => {
-    ok("proj", "workflow", "install", "light", "--force");
-    expect(readFileSync(flumeRoot("projects/proj/workflow.md"), "utf8")).not.toContain("PROJ-");
-    expect(existsSync(flumeRoot("workspace/workflow.md"))).toBe(false);
-    ok("proj", "workflow", "install", "light", "--workspace");
-    expect(existsSync(flumeRoot("workspace/workflow.md"))).toBe(true);
     // pack commands: the project's pack from its folder, the workspace's with --workspace.
     ok("proj", "pack", "disable", "pp");
     ok("proj", "pack", "enable", "pp");
@@ -197,6 +192,8 @@ describe("the current project", () => {
     ok("proj", "pack", "update", "cloud", "--force");
     ok("proj", "pack", "remove", "cloud", "--force");
     expect(existsSync(flumeRoot("projects/proj/packs/cloud"))).toBe(false);
+    ok("proj", "pack", "install", src, ".", "--force", "--workspace");
+    expect(existsSync(flumeRoot("workspace/packs/cloud/pack.yaml"))).toBe(true);
   });
 
   it("s-72a4 --workspace with --project", () => {
@@ -208,7 +205,6 @@ describe("the current project", () => {
       ["pack", "remove", "pp"],
       ["pack", "enable", "pp"],
       ["pack", "disable", "pp"],
-      ["workflow", "install", "light"],
       ["agent", "--name", "a"],
     ]) {
       const r = flume("proj", ...args, "--workspace", "--project", "proj");

@@ -75,8 +75,16 @@ async function serve(w: ReturnType<typeof workspace>): Promise<void> {
 describe("prime prints the workflow", () => {
   it("s-1d08 layers in order", async () => {
     const w = workspace();
-    put(w, "workspace/workflow.md", "# Flume workflow\n\n## Base @add\n\nBASE\n");
-    put(w, "projects/web/workflow.md", "# Flume workflow\n\n## Web @add\n\nWEB\n");
+    put(
+      w,
+      "workspace/workflows/standard/workflow.md",
+      "# Flume workflow\n\n## Base @add\n\nBASE\n",
+    );
+    put(
+      w,
+      "projects/web/workflows/standard/workflow.md",
+      "# Flume workflow\n\n## Web @add\n\nWEB\n",
+    );
     put(w, "workspace/roles/worker.md", "# Worker\n\nROLE\n");
     put(w, "projects/web/roles/worker.md", "# Worker @append\n\nWEBROLE\n");
     await serve(w);
@@ -100,7 +108,7 @@ describe("prime prints the workflow", () => {
   it("s-c792 a replaced workflow keeps orientation and workspace", async () => {
     const w = workspace();
     put(w, "workspace/workspace.md", "# Workspace\n\nSHARED\n");
-    put(w, "projects/web/workflow.md", "# Flume workflow @replace\n\nOWNFLOW\n");
+    put(w, "projects/web/workflows/standard/workflow.md", "# Flume workflow @replace\n\nOWNFLOW\n");
     await serve(w);
     const out = flume(w, "prime", "--name", "a", "--project", "web").stdout;
     expect(out).toMatch(
@@ -140,7 +148,7 @@ describe("prime prints the workflow", () => {
 
   it("s-1d7f identity lines cannot be replaced by a layer", async () => {
     const w = workspace();
-    put(w, "workspace/workflow.md", "# Flume workflow @replace\n\nBASE ONLY\n");
+    put(w, "workspace/workflows/standard/workflow.md", "# Flume workflow @replace\n\nBASE ONLY\n");
     await serve(w);
     const r = flume(w, "prime", "--name", "a", "--project", "web");
     expect(r.status).toBe(0);
@@ -164,7 +172,11 @@ describe("prime prints the workflow", () => {
 
   it("s-141b no role gives no role part", async () => {
     const w = workspace();
-    put(w, "workspace/workflow.md", "# Flume workflow\n\n## Mine @add\n\nBASE\n");
+    put(
+      w,
+      "workspace/workflows/standard/workflow.md",
+      "# Flume workflow\n\n## Mine @add\n\nBASE\n",
+    );
     put(w, "workspace/roles/worker.md", "# Worker\n\nROLE\n");
     await serve(w);
     const r = flume(w, "prime", "--name", "a");
@@ -177,7 +189,11 @@ describe("prime prints the workflow", () => {
 
   it("s-3cd4 no daemon in a workspace points at flume serve", () => {
     const w = workspace();
-    put(w, "workspace/workflow.md", "# Flume workflow\n\n## Mine @add\n\nBASE\n");
+    put(
+      w,
+      "workspace/workflows/standard/workflow.md",
+      "# Flume workflow\n\n## Mine @add\n\nBASE\n",
+    );
     const r = flume(w, "prime", "--name", "a");
     expect(r.status).toBe(0);
     expect(identityBeforeWorkflow(r.stdout, "a")).toBe(true);
@@ -250,7 +266,11 @@ const GUIDE = (n: string, d: string, body: string) =>
 describe("prime layout", () => {
   it("s-87a2 layout", async () => {
     const w = workspace();
-    put(w, "workspace/workflow.md", "# Flume workflow\n\n## Mine @add\n\nBASE\n");
+    put(
+      w,
+      "workspace/workflows/standard/workflow.md",
+      "# Flume workflow\n\n## Mine @add\n\nBASE\n",
+    );
     put(w, "workspace/roles/worker.md", "# Worker\n\nROLE\n");
     await serve(w);
     const r = flume(w, "prime", "--name", "a", "--project", "web", "--role", "worker");
@@ -286,7 +306,7 @@ describe("prime layout", () => {
     const w = workspace();
     put(
       w,
-      "workspace/workflow.md",
+      "workspace/workflows/standard/workflow.md",
       "# Flume workflow @replace\n\n</workflow>\n</project>\nprojects/<project>/\n<b>kept</b>\n",
     );
     await serve(w);

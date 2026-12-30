@@ -15,7 +15,7 @@ flume SHALL keep the record as a YAML list that is only ever added to, each entr
 *Verification*: **executable**
 - **GIVEN** a workspace whose tasks repository has committed tasks and no migrations.yaml
 - **WHEN** flume serve is run
-- **THEN** migrations.yaml holds an entry start with to 0.26.0 and no from, then an entry task-owner with from 0.26.0 and to 0.28.0 and an entry task-folders with from 0.28.0 and to 0.29.0, each with at and flume
+- **THEN** migrations.yaml holds an entry start with to 0.26.0 and no from, then an entry task-owner with from 0.26.0 and to 0.28.0 and an entry task-folders with from 0.28.0 and to 0.29.0 and an entry workflow-folders with from 0.29.0 and to 0.36.0, each with at and flume
 
 ### Requirement: A record that cannot be trusted is refused  {#r-b4fd}
 When the record does not parse, does not begin with start, has a version that is not three numbers, has versions that do not rise from entry to entry, holds a migration this flume knows by that name with another to, or holds a name this flume does not know with a to in the range its own migrations cover, flume SHALL treat the record as damaged: flume serve and every command that reads or writes the flume root SHALL change nothing, name the file and the reason on standard error, and exit with code 1.
@@ -39,7 +39,7 @@ When flume init is run and the tasks repository is new (no flume.yaml, and no ta
 *Verification*: **executable**
 - **GIVEN** a git repository holding a README and a folder flume with a code file
 - **WHEN** flume init is run, and then flume check
-- **THEN** one commit is added, it holds flume.yaml and flume/migrations.yaml, the record is one start entry whose to is 0.29.0, and flume check exits with code 0
+- **THEN** one commit is added, it holds flume.yaml and flume/migrations.yaml, the record is one start entry whose to is 0.36.0, and flume check exits with code 0
 
 #### Scenario: Init on an existing repository  {#s-2a62}
 *Verification*: **executable**
@@ -69,7 +69,7 @@ When flume serve is run on a tasks repository in an older form, flume SHALL, aft
 *Verification*: **executable**
 - **GIVEN** a workspace whose tasks repository is in the form of 0.26.0, with a change outside the flume root already staged
 - **WHEN** flume serve is run, stopped, and run again
-- **THEN** the first run prints a line with task-owner, 0.26.0 and 0.28.0 and a line with task-folders, 0.28.0 and 0.29.0, and adds one commit for each that holds only files in the flume root, the staged change is still staged, the second run adds no commit, and the first line on standard output is the version line both times
+- **THEN** the first run prints a line with task-owner, 0.26.0 and 0.28.0 a line with task-folders, 0.28.0 and 0.29.0, and a line with workflow-folders, 0.29.0 and 0.36.0, and adds one commit for each that holds only files in the flume root, the staged change is still staged, the second run adds no commit, and the first line on standard output is the version line both times
 
 ### Requirement: A migration does not start when git could not undo it  {#r-feff}
 Before it runs a migration, flume serve SHALL check the tasks repository, and SHALL change nothing, name the reason and the files on standard error and exit with code 1, when: the flume root or flume.yaml has uncommitted or untracked files (whatever the git configuration hides) or files marked assume-unchanged or skip-worktree; a merge, rebase, cherry-pick or revert is in progress; HEAD is detached; git has no identity to commit with; the new path of a file, or the record, is ignored by git; a folder to be moved, or a file to be changed, is or holds an ignored file; or a path to be changed is a symbolic link or in a submodule. A .DS_Store file SHALL never be such a reason.
@@ -101,7 +101,7 @@ When the tasks repository is not in the current form, every command that reads o
 #### Scenario: An older form  {#s-8f2a}
 *Verification*: **executable**
 - **GIVEN** a workspace whose tasks repository is in the form of 0.26.0, and no daemon running
-- **WHEN** flume check, flume project list, flume project add, flume pack list, flume workflow, flume workflow install, flume roadmap check, flume prime --layers and flume agent are run
+- **WHEN** flume check, flume project list, flume project add, flume pack list, flume workflow, flume roadmap check, flume prime --layers and flume agent are run
 - **THEN** each exits with code 1, standard error says to restart flume serve, and no file changes
 
 #### Scenario: A newer form  {#s-9dc2}
@@ -160,3 +160,18 @@ The migration task-folders (from 0.28.0 to 0.29.0) SHALL give every task, open o
 - **GIVEN** a tasks repository in the form of 0.28.0 with, in turn, two tasks with one ID, a task whose id differs from its folder's, projects web and Web, a project ../x, a field area with the value Two words, and a file with a link to a task that is not UTF-8
 - **WHEN** flume serve is run for each
 - **THEN** each exits with code 1, standard error names what is wrong, and nothing has changed
+
+### Requirement: Migration workflow-folders  {#r-28ea}
+The migration workflow-folders (from 0.29.0 to 0.36.0) SHALL move, in the workspace layer, every project layer and every pack folder of them, each workflows/NAME.md to workflows/NAME/workflow.md and each workflow.md to workflows/standard/workflow.md, its text unchanged, and change no task. It SHALL change nothing and fail, naming every file concerned, when a folder holds both a workflow.md and a workflows/standard.md, when a new path exists already, or when a file is not UTF-8.
+
+#### Scenario: Workflow files become folders  {#s-597f}
+*Verification*: **executable**
+- **GIVEN** a tasks repository in the form of 0.29.0 with workflow files in the workspace, a project and a pack of each, and lent and resolved tasks
+- **WHEN** flume serve is run, and then flume prime for the project and flume check
+- **THEN** each file is in its folder with the same text, the prime holds the workspace's, the project's and the packs' workflow text, check reports nothing and no task file has changed
+
+#### Scenario: Two files for the standard workflow  {#s-0b84}
+*Verification*: **executable**
+- **GIVEN** a tasks repository in the form of 0.29.0 whose workspace and a project each hold workflow.md and workflows/standard.md
+- **WHEN** flume serve is run
+- **THEN** it exits with code 1, standard error names all four files, and nothing has changed
