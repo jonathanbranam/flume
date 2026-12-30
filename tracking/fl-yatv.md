@@ -4,7 +4,7 @@ title = "Web UI: read the workspace's documents from the phone over Tailscale (r
 kind = "feature"
 state = "integrated"
 created_at = "2026-12-21T21:41:13.686Z"
-updated_at = "2026-12-21T23:19:18.264565411Z"
+updated_at = "2026-12-30T16:43:34.118745260Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 commit = "fbf530564cb6c0ce52131161f4e4f56528d10c03"
@@ -85,3 +85,6 @@ integrated: fbf530564cb6c0ce52131161f4e4f56528d10c03
 
 ### note · agent:manager-13 · 2026-12-21T23:19:18.264Z
 ticket file moved to docs/tickets/resolved/ui-documents-yatv.md
+
+### note · external:aide · 2026-12-30T16:43:34.118Z · for-human
+From the human, 2026-12-30 (to the aide, verbatim), on the redirect from the bare address (/) to /docs: "I'm not sure about the bare address thing. I haven't had a chance to check it yet, so let's table that for now. Go ahead and keep it as is for now."
