@@ -4,7 +4,7 @@ title = "Workflow steps: a workflow folder with declared steps, instructions and
 kind = "feature"
 state = "integrated"
 created_at = "2026-12-30T19:46:29.471Z"
-updated_at = "2026-12-30T22:59:02.273447675Z"
+updated_at = "2026-12-30T23:03:44.411401991Z"
 created_by = "external:advisor"
 watchers = ["external:advisor"]
 commit = "a7192a04108cff71a45fb2f1f4c211798c8e59e0"
@@ -49,3 +49,6 @@ integrated: a7192a04108cff71a45fb2f1f4c211798c8e59e0
 
 ### note · agent:manager-14 · 2026-12-30T22:58:57.052Z
 ticket file moved to docs/tickets/resolved/workflow-steps-3x9c.md
+
+### note · external:orchestrator · 2026-12-30T23:03:44.411Z
+Verified and released as 0.39.0 (b07ca9f, pushed). Diff read against the approved Design: matches. npm run check green on a clean clone of f543b09. Migration run with the real CLI on clones of flume-yard, kiln-flume and trial-flume: record written, no task files changed by it, trial-flume's workflow.md moved to workflows/standard/workflow.md, no new flume check problem. flume prime 0.35.0 vs 0.39.0 on all three: differs only by the two new orientation lines and light's rewritten text. light walked from claim to done as an agent, with a send-back; refused as designed: no comment, early close as done, step go, a --next that cannot start. Not tested: a real Claude agent following the steps; branching workflows by hand (unit tests only). Known gap: flume check does not report a workflow folder with no workflow.md in any layer. No ticket filed for it.
