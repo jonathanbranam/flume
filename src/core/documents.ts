@@ -179,6 +179,13 @@ export function layeredDocs(root: string): { project: string; doc: string; folde
         ...inFolder("roles"),
         ...inFolder("templates"),
         ...workflowFolders(dir).map(workflowDoc),
+        // A layer may hold only a workflow's instructions or templates, with no workflow.md.
+        ...listFiles(join(dir, "workflows"))
+          .filter((w) => SEGMENT_RE.test(w))
+          .flatMap((w) => [
+            ...inFolder(`workflows/${w}/instructions`),
+            ...inFolder(`workflows/${w}/templates`),
+          ]),
       ];
       for (const doc of docs) if (existsSync(join(dir, doc))) out.push({ project, doc, folder });
     }

@@ -12,6 +12,7 @@ import { checkLayerPacks } from "./packs.ts";
 import { checkProjects } from "./projects.ts";
 import { hasFolderId, nameProblem, type Row } from "./rename.ts";
 import { checkRoadmap } from "./roadmap.ts";
+import { checkSteps } from "./steps.ts";
 import { listTaskFiles, RESOLUTIONS, type TaskEntry } from "./store.ts";
 import { fields, KINDS, parseTaskYaml } from "./taskfile.ts";
 import { checkWorkflowChoices } from "./workflows.ts";
@@ -170,6 +171,7 @@ export function checkProject(root: string, { headings = true, names = true } = {
   problems.push(...checkProjects(root));
   problems.push(...checkWorkflowChoices(root));
   problems.push(...checkOldWorkflows(root));
+  problems.push(...checkSteps(root));
   problems.push(...checkRoadmap(root));
   for (const project of ["", ...projectNames(root)])
     problems.push(...checkLayerPacks(root, project));

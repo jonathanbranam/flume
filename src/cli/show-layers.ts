@@ -1,7 +1,7 @@
 import { bareTitle, layersOf } from "../core/documents.ts";
 import { guideLayers } from "../core/guides.ts";
 import { BrokenLayers, type Layer, mergeLayers, type Section } from "../core/layers.ts";
-import { mustPartName } from "../core/parts.ts";
+import { templateDoc } from "../core/parts.ts";
 import { SEGMENT_RE } from "../core/prime.ts";
 import { chosenWorkflow, workflowDoc } from "../core/workflows.ts";
 import { findRoot } from "./root.ts";
@@ -47,7 +47,7 @@ function layersFor(
       if (!SEGMENT_RE.test(arg as string)) throw new Error(`role '${arg}' is not a plain name`);
       return named(`roles/${arg}.md`);
     case "template":
-      return named(`templates/${mustPartName(arg as string)}.md`);
+      return named(templateDoc(root, project, chosenWorkflow(root, project), arg as string));
     case "guide": {
       if (!SEGMENT_RE.test(arg as string)) throw new Error(`guide '${arg}' is not a plain name`);
       const found = guideLayers(root, project, arg as string);

@@ -1,11 +1,12 @@
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { documentText } from "./documents.ts";
+import { documentFiles, documentText } from "./documents.ts";
 import { readGuide } from "./guides.ts";
 import { checkPlan, currentGroup, markItems, type PlanGroup, parsePlan } from "./plan.ts";
 import { SEGMENT_RE } from "./prime.ts";
 import { listTaskFiles, parseOrThrow, resolveRef, type TaskEntry } from "./store.ts";
 import { fields } from "./taskfile.ts";
+import { chosenWorkflow } from "./workflows.ts";
 
 /** A part is stored in the task folder as <name>.md. */
 const partFile = (name: string) => `${name}.md`;
@@ -88,11 +89,28 @@ export function removePart(root: string, ref: string, part: string): TaskEntry {
 }
 
 /**
- * The template for a part: templates/<part>.md merged by heading over the built-in one, the
- * workspace's (workspace/) and the project's; "" when no layer has one. Throws BrokenLayers.
+ * The document holding a part's template: the one in the folder of `workflow` when a layer has
+ * it, else the shared templates/<part>.md.
  */
-export function templateFor(root: string, project: string, part: string): string {
-  return documentText(root, project, `templates/${mustPartName(part)}.md`);
+export function templateDoc(root: string, project: string, workflow: string, part: string): string {
+  const name = mustPartName(part);
+  const own = `workflows/${workflow}/templates/${name}.md`;
+  return documentFiles(root, project, own).length > 0 ? own : `templates/${name}.md`;
+}
+
+/**
+ * The template for a part, merged by heading over its layers; "" when no layer has one. The
+ * workflow is the one flume.yaml chooses for the project unless given. Throws BrokenLayers.
+ */
+export function templateFor(
+  root: string,
+  project: string,
+  part: string,
+  workflow?: string,
+): string {
+  const name = mustPartName(part);
+  const chosen = workflow ?? chosenWorkflow(root, project);
+  return documentText(root, project, templateDoc(root, project, chosen, name));
 }
 
 function planOf(root: string, ref: string): { e: TaskEntry; text: string } {

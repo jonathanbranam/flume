@@ -4,14 +4,14 @@ flume's instructions to agents are made of Markdown documents that are built in 
 
 Terms: the base layer is the documents flume ships (each of them a base document); the workspace layer is the folder workspace of the flume root; the project layer is the folder projects/PROJECT of the flume root. Where a command finds the flume root and the workspace from any folder (the sibling project repo, the workspace folder or a subfolder of either) is the requirement "The flume root is found the same way from any folder" (r-6728) and "Every command finds the same workspace" (r-dd10) in the cli spec. An overlay is a workspace or project file that changes the same document in the layer below. A layered document is the base document with every overlay applied.
 
-This spec covers the documents, the layers, the merge rule and the check. Where each document is shown is in the agent, workflow and api specs. Named workflows, each a folder, are at the end. Tickets: fl-mv4r, fl-vpvk.
+This spec covers the documents, the layers, the merge rule and the check. Where each document is shown is in the agent, workflow and api specs. Named workflows, each a folder, and their steps are at the end. Tickets: fl-mv4r, fl-vpvk, fl-fa59.
 
 Assumptions (recorded on fl-mv4r): flume enforces the rules below and does not run a Markdown linter; a heading is a line starting with number signs (underlined headings are errors); comment lines above the H1 are allowed and dropped; one blank line separates the parts of a merged document; a guide's front matter is not merged.
 
 ## Requirements
 
 ### Requirement: The documents and their layers  {#r-8072}
-flume SHALL have the base documents orientation.md, workspace.md, project.md, workflows/NAME/workflow.md (NAME being standard, light or none), first-prompt.md and templates/PART.md (PART being body, design, spec or plan), and for each of these, for templates/PART.md of any other plain part name, for workflows/NAME/workflow.md and for roles/ROLE.md and guides/NAME.md SHALL merge the files of that name that exist, in this order, each into the result of those before it: the base document, the one in the workspace layer, and the one in the project layer (when a project is known); installed packs are layers too, between those (see the packs spec), and a file only an enabled pack has is found by every command that finds files by layer. With no file in the flume root, flume SHALL use the base document word for word.
+flume SHALL have the base documents orientation.md, workspace.md, project.md, workflows/NAME/workflow.md (NAME being standard, light or none), first-prompt.md and templates/PART.md (PART being body, design, spec or plan), and for each of these, for templates/PART.md of any other plain part name, for workflows/NAME/workflow.md, workflows/NAME/instructions/STEP.md, workflows/NAME/templates/PART.md and for roles/ROLE.md and guides/NAME.md SHALL merge the files of that name that exist, in this order, each into the result of those before it: the base document, the one in the workspace layer, and the one in the project layer (when a project is known); installed packs are layers too, between those (see the packs spec), and a file only an enabled pack has is found by every command that finds files by layer. With no file in the flume root, flume SHALL use the base document word for word.
 
 #### Scenario: Base documents alone  {#s-0df4}
 *Verification*: **executable**
@@ -198,3 +198,49 @@ When flume workflow (or flume workflow show) is run in a workspace, with or with
 - **GIVEN** a workspace with its own workflows/review/workflow.md and a flume.yaml choosing light then review for project web
 - **WHEN** flume workflow --project web, the same with --json, and flume workflow with no project are run
 - **THEN** web marks light default and review listed, the JSON names project web, that default list and standard, light, none and review as available, and the last marks standard default
+
+### Requirement: A workflow declares its steps  {#r-f3ed}
+flume SHALL read the steps of the workflow NAME from the files workflows/NAME/workflow.yaml of the layers, which hold the key steps: a map from step name (a plain name) to the step's needs (a list of the steps immediately before it) and writes (a list of the parts it writes), each empty when left out. The files SHALL layer key by key, so the steps of a higher layer replace the whole map of the layers below. A workflow with no steps is text only. flume check SHALL report a workflow.yaml that is not of this form, naming the file.
+
+*Intent*: i-891f, i-91b1, i-2c86
+
+#### Scenario: A workflow of its own, with steps and a branch  {#s-f22a}
+*Verification*: **executable**
+- **GIVEN** a workspace workflow review whose workflow.yaml declares steps flume does not ship, two of them needing the same earlier step and one needing both, each with instructions
+- **WHEN** flume check is run
+- **THEN** it exits with code 0 and reports nothing
+
+#### Scenario: A project replaces the steps  {#s-d5d4}
+*Verification*: **executable**
+- **GIVEN** a workspace workflow with the steps draft and ship and instructions for both, and a project web whose workflow.yaml for it declares only the step ship
+- **WHEN** flume check is run
+- **THEN** it exits with code 0, the instructions for draft being no mistake
+
+#### Scenario: A workflow.yaml not in the form  {#s-1663}
+*Verification*: **executable**
+- **GIVEN** workflow.yaml files that are not YAML, have an unknown key, have steps that are a list, have a step with an unknown key and have needs that is not a list
+- **WHEN** flume check is run
+- **THEN** it exits with code 1 and names each file with what is wrong
+
+### Requirement: Check reports mistakes in the steps  {#r-ef56}
+When flume check is run, it SHALL report, for every workflow of the workspace and of each project: a step in needs that the workflow does not have; steps that need each other in a circle; a step with no instructions/STEP.md in any layer of the workflow's folder; and a file instructions/STEP.md for a step the workflow does not have. It SHALL NOT report an instructions file of a layer below the one whose steps replaced the map.
+
+*Intent*: i-891f, i-91b1
+
+#### Scenario: A step that needs one that is not there, and a circle  {#s-72c9}
+*Verification*: **executable**
+- **GIVEN** a workflow where a step needs nothing by a name that is no step, and two steps need each other
+- **WHEN** flume check is run
+- **THEN** it exits with code 1, naming the missing step and both steps of the circle
+
+#### Scenario: Instructions missing and instructions for no step  {#s-c3dc}
+*Verification*: **executable**
+- **GIVEN** a workflow with a step that has no instructions file, and an instructions file for a step it does not have
+- **WHEN** flume check is run
+- **THEN** it exits with code 1, naming the step with no instructions and the file of no step
+
+#### Scenario: Instructions and workflow templates layer by heading  {#s-446d}
+*Verification*: **executable**
+- **GIVEN** a workspace workflow with instructions and a template, and a project's instructions and template for it that each have a heading matching nothing below
+- **WHEN** flume check is run
+- **THEN** it exits with code 1, naming both project files and their lines

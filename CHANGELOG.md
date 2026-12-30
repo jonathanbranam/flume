@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Added: a workflow can declare its steps in workflow.yaml, with instructions for each step and templates of its own; flume check reports mistakes in them (fl-fa59)
+
 ### Changed
 
 - Changed: a workflow is a folder (workflows/NAME/workflow.md) and flume workflow install is gone; flume serve migrates the files: stop every flume serve on the tasks repo and commit first (fl-cq5g)

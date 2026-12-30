@@ -30,7 +30,7 @@ export interface WorkflowInfo {
 }
 
 /** The names of the workflows `project` (or the workspace when "") can choose, built-in first. */
-function workflowNames(root: string, project: string): string[] {
+export function workflowNames(root: string, project: string): string[] {
   const dirs = [SHIPPED_DIR, ...chainFolders(root, project).map((f) => join(flumeRoot(root), f))];
   const own = dirs.flatMap(workflowFolders).filter((n) => !BUILT_IN_WORKFLOWS.includes(n));
   return [...BUILT_IN_WORKFLOWS, ...[...new Set(own)].sort()];

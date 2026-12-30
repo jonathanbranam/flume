@@ -1,6 +1,6 @@
 # Workflow
 
-A task records who holds it and is made of parts, one of which may be a plan that flume feeds to an agent one group at a time. This spec covers the task fields owner, assignee, asked_for and agent and the commands that change them (assign, claim, ask, return), the parts and their templates, the plan and the guides its groups name, and the history of changes. flume does not know the steps of a workflow: that is text given to agents. Tickets: fl-fu3v, fl-eg2q, fl-4tx8, fl-94yx, fl-jde4.
+A task records who holds it and is made of parts, one of which may be a plan that flume feeds to an agent one group at a time. This spec covers the task fields owner, assignee, asked_for and agent and the commands that change them (assign, claim, ask, return), the parts and their templates, the plan and the guides its groups name, and the history of changes. The steps a workflow declares are in the layers spec; a task does not record one yet. Tickets: fl-fu3v, fl-eg2q, fl-4tx8, fl-94yx, fl-jde4.
 
 Assumptions (recorded on fl-fu3v, widened by fl-6hkt): an agent is a command run with AGENT_NAME set, or run under Claude Code (CLAUDECODE set) without it; the human is a command run with neither; flume task assign with no name and no AGENT_NAME is a usage error (exit 2). (Recorded on fl-94yx): a part name is a plain name; templates are asked for by part name alone; a task made by an earlier version keeps the fields flume no longer uses.
 
@@ -241,7 +241,9 @@ When flume task write ID PART is run, flume SHALL replace the text of the part, 
 - **THEN** show prints the text written and its parts line lists body, release-notes, and the last two writes exit with code 1 and change nothing
 
 ### Requirement: Templates are looked up by part name  {#r-e3d9}
-When flume task template PART is run, flume SHALL print the template of the part: the document templates/PART.md merged by heading (the layers spec) from the base document (for body, design, spec and plan), workspace/templates/PART.md of the flume root and, when there is a current project (cli spec; --project PROJECT names one), projects/PROJECT/templates/PART.md; when none of these exists it SHALL print nothing and exit with code 0, and for a name that is not plain it SHALL exit with code 1.
+When flume task template PART is run, flume SHALL print the template of the part for the current project (cli spec; --project PROJECT names one): when a layer holds workflows/NAME/templates/PART.md, NAME being the workflow flume.yaml chooses (layers spec), the document of that name merged by heading; else the shared document templates/PART.md merged by heading (the layers spec) from the base document (for body, design, spec and plan), workspace/templates/PART.md of the flume root and, when there is a current project, projects/PROJECT/templates/PART.md. When none of these exists it SHALL print nothing and exit with code 0, and for a name that is not plain it SHALL exit with code 1.
+
+*Intent*: i-891f, i-2c86
 
 #### Scenario: Built-in templates  {#s-3a2d}
 *Verification*: **executable**
@@ -260,6 +262,12 @@ When flume task template PART is run, flume SHALL print the template of the part
 - **GIVEN** a workspace template for the part risks holding RISKS and no template for the part notes
 - **WHEN** flume task template is run for notes, for risks, and for ../escape
 - **THEN** the first prints nothing and exits 0, the second prints RISKS, and the third exits with code 1
+
+#### Scenario: A workflow's own template comes first  {#s-35df}
+*Verification*: **executable**
+- **GIVEN** a shared workspace template for design holding SHARED, a workflow review holding a template for design with OWN, and a flume.yaml choosing review for project web
+- **WHEN** flume task template design is run with --project web, the same with --layers, the same with no project, and flume task template spec with --project web
+- **THEN** the first two print OWN and not SHARED, the third SHARED, and the fourth the built-in spec template
 
 ### Requirement: The plan is a checklist in a fixed form  {#r-8402}
 When flume task write ID plan is run, flume SHALL accept only a plan made of an optional title line ("# Title") followed by numbered groups ("## 1. Name", numbered from 1 in order), each optionally naming guides with lines "Guide: name" right under its heading (see the requirement on guides in a plan group) and with at least one item ("- [ ] 1.1 text", numbered group.item in order, with [ ] open, [x] done or [-] skipped), where a skipped item MAY be followed by a line "  Skipped: reason"; blank lines and one-line comments in the form <!-- text --> are allowed; for any other plan flume SHALL exit with code 1, say what is wrong and change nothing.
