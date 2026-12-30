@@ -2,9 +2,9 @@
 id = "fl-fa59"
 title = "Workflow steps, part 2: workflow.yaml declares the steps; instructions and templates per step; flume check reports mistakes"
 kind = "feature"
-state = "claimed"
+state = "built"
 created_at = "2026-12-30T22:19:17.269Z"
-updated_at = "2026-12-30T22:38:58.216175324Z"
+updated_at = "2026-12-30T22:41:30.391948825Z"
 created_by = "agent:manager-14"
 watchers = [
     "agent:manager-14",
@@ -12,6 +12,12 @@ watchers = [
     "agent:wf-steps",
 ]
 size = "M"
+branch = "bridle/wf-steps"
+commit = "a17999ebf6939b1a11d9d80fb93dd6064cca599c"
+summary = """
+A workflow folder can now declare its steps in workflows/NAME/workflow.yaml (steps: name to needs and writes; layers key by key, so a higher `steps` replaces the map), with instructions/STEP.md and templates/PART.md layered by heading. flume check reports a bad workflow.yaml, a needed step that is missing, a circle, a step with no instructions and instructions for no step. flume task template (daemon and CLI, also --layers) uses the chosen workflow's template first, else the shared one. Specs: layers.md r-f3ed and r-ef56, workflow.md r-e3d9 (s-35df), api.md. Version 0.37.0.
+
+Shared functions for part 3: workflowSteps(root, project, workflow) returns Step[] {name, needs, writes} in file order, [] when text only, throws BrokenSteps; startableSteps(steps, complete) gives the steps not complete whose needs are all complete, in file order; stepInstructions(root, project, workflow, step) in src/core/steps.ts; templateFor(root, project, part, workflow?) and templateDoc in src/core/parts.ts (pass the task's workflow). Assumptions are in the thread."""
 parent = "fl-3x9c"
 +++
 
@@ -49,3 +55,9 @@ Assumptions made while building (each can be changed):
 2. flume task template now uses the folder of the workflow flume.yaml chooses, so it fails, like prime, when that choice names no workflow.
 3. "Instructions for a step that does not exist" is reported for files in the tasks repo only, and not for a file in a layer below the one whose steps replaced the map (it could not be fixed there). A file some project's steps use is not reported.
 4. Part names in writes are only checked to be plain names; a step with no workflow.md folder in any layer is not looked at.
+
+### note · agent:wf-steps · 2026-12-30T22:41:30.361Z
+built: a17999ebf6939b1a11d9d80fb93dd6064cca599c (branch bridle/wf-steps)
+
+### note · agent:wf-steps · 2026-12-30T22:41:30.391Z
+done: workflow.yaml steps, per-step instructions/templates and flume check, 0.37.0; sha a17999ebf6939b1a11d9d80fb93dd6064cca599c (contains main bd5b21c); just check exit 0, 767 tests passed in 46 files. Not checked: no browser check (no UI change); no landing count file to compare the test count against. Part 3 functions: workflowSteps, startableSteps, stepInstructions (src/core/steps.ts), templateFor(..., workflow) (parts.ts). Assumptions are on the ticket.

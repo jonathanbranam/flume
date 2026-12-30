@@ -491,3 +491,4 @@
 {"actor":"external:orchestrator","at":"2026-12-30T22:25:28.040719675Z","queue":"reprioritized"}
 {"actor":"agent:wf-folder","at":"2026-12-30T22:36:20.122998567Z","from":"claimed","task":"fl-cq5g","to":"built"}
 {"actor":"agent:manager-14","at":"2026-12-30T22:36:36.480945954Z","from":"built","task":"fl-cq5g","to":"integrated"}
+{"actor":"agent:wf-steps","at":"2026-12-30T22:41:30.361448914Z","from":"claimed","task":"fl-fa59","to":"built"}
