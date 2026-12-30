@@ -50,6 +50,90 @@ Open, to settle in step 1 or later: whether users can configure plans (the plan 
 flume defines it for now); the workflow file's format (YAML like OpenSpec's schema.yaml, or
 Markdown); the model is docs/research/openspec.md.
 
+---
+
+## Intent
+
+**Draft for the human to change; nothing here is approved (P8).** New area: workflows. Builds on i-6c44
+(choosing a workflow is apart from writing one), which stays as it is.
+
+### i-2c86 The workflow belongs to the user
+
+Flume ships several workflows. A workspace or a project can change any part of one, or replace it with its own.
+Flume does not assume which steps a workflow has.
+
+Why: the built-in phases worked but were too rigid. Projects and tasks differ, so one fixed way of working
+cannot fit them all.
+
+### i-891f A workflow declares its steps
+
+A workflow says what its steps are and, for each step, the instructions the agent gets, the documents it must
+write, the template for each, and the steps it depends on. An agent is told what its current step asks for.
+
+Why: flume can only guide an agent through a workflow, or check it, when the workflow says what its steps are.
+
+### i-77c8 Flume enforces what the workflow asks it to, and no more
+
+A workflow can have flume stop an agent from moving on until a step's conditions are met. Where the workflow
+does not ask for that, flume does not stop anyone. The human can always override.
+
+Why: enforcement should not depend on an agent following written instructions, and it is the user's choice (P2, P3).
+
+### i-0818 A task's kind chooses its workflow, and a task can choose another
+
+A project has one default workflow for every kind of task, and can name a different one for a kind. A single task
+can use a different workflow from the one its kind gives.
+
+Why: a research task, a docs update, a bug fix and a new feature do not need the same steps.
+
+### i-1b83 A task can hold documents its workflow does not ask for
+
+An agent or the human can add any document to a task, beside the ones the workflow requires.
+
+Why: a workflow cannot foresee everything a task will need to record.
+
+---
+
+## Provenance
+
+### i-2c86
+
+- The human, 2026-11-25 (to the advisor): "flume ships several workflows, but the user can fully override any part
+  of the workflow system and replace it with their own. That means that flume cannot make strong assumptions about
+  the workflow itself."
+- Same day, on the built-in phases: "The solution as-built is not incorrect, it is just too rigid."
+- Rejected: phases fixed in flume (removed by fl-94yx).
+
+### i-891f
+
+- The human, 2026-11-25 (to the advisor): "openspec has a standard workflow driven by its artifacts which declare
+  their instructions, templates, and dependencies, but all of which can be replaced by a different "scheme"".
+- Same day: "in the future, valid phases will be configured per workflow" and "The workflow-as-config would list
+  the required parts and templates".
+
+### i-77c8
+
+- The human, 2026-11-25 (to the advisor): "forward gate will definitely be re-introduced, through configuration".
+
+### i-0818
+
+- The human, 2026-11-19 (to the advisor, dictated; fl-h8ty): "By default, there's a default workflow for all
+  tickets, but if there's an override for a specific kind, we would use that workflow."
+- The human, 2026-11-25 (to the advisor): "There is one default "scheme" (our workflow) for a workspace + project
+  and then each ticket can choose a different workflow. In flume also I would allow a map from kind to workflow".
+
+### i-1b83
+
+- The human, 2026-11-25 (to the advisor): "even in destination state, a user of flume can create adhoc task parts."
+
+---
+
+## Acceptance tests
+
+To write, each with a name, once the intent above is agreed.
+
+---
+
 ## Discussion (for reference, not authoritative)
 
 The human, 2026-11-25 (to advisor), verbatim:
