@@ -46,6 +46,23 @@ is designed:
    because it was a leftover of the phases and had no defined meaning. If guides attach to steps,
    this is where something like it comes back, designed.
 
+### Architecture (draft, 2026-12-30; not agreed yet)
+
+How the intent below is met; kept apart from it. Agreed with the human so far: a step's instructions and its template
+are separate files, so either can be copied or overridden by itself, and a workflow has a folder. Proposed by the
+advisor:
+
+```
+workflows/feature/
+  workflow.yaml            name, description, the steps in order and the documents each writes
+  instructions/STEP.md     one for each step
+  templates/DOCUMENT.md    one for each document a step writes
+```
+
+- A workspace's or project's workflows/feature/ holds only the files it overrides. A file that is not there comes from
+  the layer below.
+- The steps list in workflow.yaml is replaced whole by a layer that has one (not answered yet).
+
 Open, to settle in step 1 or later: whether users can configure plans (the plan form stays as
 flume defines it for now); the workflow file's format (YAML like OpenSpec's schema.yaml, or
 Markdown); the model is docs/research/openspec.md.
@@ -259,6 +276,18 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
   step 4) does not cover going back.
 
 ### The human's words
+
+The human, 2026-12-30 (to the advisor), on a proposal to keep a workflow's steps and instructions in one Markdown file:
+
+> Okay, we're going to separate intent from architecture here. This is a suggestion for the architecture or the
+> compilation step. Let's talk about these things.
+>
+> I would like, in terms of the architecture here, a separate file for both the template and the instructions. Either
+> that, or one file with both, but I really think it's just a lot easier to have a separate file for the template and
+> the instructions. That way, I can copy someone's template really quick. I can copy their instructions really
+> quickly, and also, because they're separate files, the Flume layers overlay would work just specifically for that
+> step. It would be really obvious then: if there are no files in the folder for this workflow, then those steps are
+> defaults.
 
 The human, 2026-11-25 (to advisor), verbatim:
 
