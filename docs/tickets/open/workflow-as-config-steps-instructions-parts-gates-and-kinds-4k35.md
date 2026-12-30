@@ -102,8 +102,9 @@ Why: a review is only useful if what it finds is fixed and looked at again; work
 
 ### i-b805 An agent says what it did when it finishes a step
 
-When an agent finishes a step, the task gets a dated comment naming the step and saying briefly what was done.
-Where the step wrote a document, the comment says it is written and does not repeat it. The comment names another
+An agent ends a step by marking how it ended (complete, rejected, sent back) and saying briefly what was done, in one
+action. Without the comment the step is not marked. Flume adds the comment to the task with the time, the agent, the
+step and how it ended. This holds in every workflow: it is the one thing flume itself asks for (compare i-77c8). Where the step wrote a document, the comment says it is written and does not repeat it. The comment names another
 step only when the agent sends the task back to an earlier one, and then says why.
 
 Why: whoever opens the task can follow how it moved from step to step without reading every document.
@@ -167,7 +168,11 @@ or why the work changed.
 - Same day, changing the last part: "I'm actually not sure on that last comment: if the agent comment should
   indicate what it's moving on to next. That maybe is something that does not need to be written there, unless the
   agent is specifically sending it back to an earlier step."
-- Rejected: every comment naming the next step.
+- Same day, on whether flume requires it: "When the agent marks a step complete, rejected, returned for review, or
+  whatever, that should require a comment." and "If we do that, then the comment is always required and always added
+  automatically."
+- Rejected: every comment naming the next step; a separate comment the agent has to remember to add; requiring it only
+  where the workflow asks.
 - The why, and saying why a task is sent back, are the advisor's wording, for the human to confirm.
 
 ### i-dbb9
@@ -219,8 +224,10 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
 - *Round again*: the task goes from coding to review and back more than once, and its history shows each time.
 
 **i-b805**
-- *Step comment*: after an agent finishes a step, the task has a comment with the time, the agent, the step and a
-  short description.
+- *Step comment*: after an agent marks a step, the task has one new comment with the time, the agent, the step, how it
+  ended and the agent's description, with no other command run.
+- *No comment, no mark*: an agent marking a step with no comment is refused, whatever the workflow, and the task stays
+  at its step.
 - *Sent back with a reason*: when an agent sends a task back, the comment names the earlier step and says why.
 - *No repeated document*: a written check: comments on finished planning steps say the plan is written and do not copy it.
 
@@ -237,8 +244,8 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
 
 - Changing part of a workflow (i-2c86): the advisor proposed that a project replaces the list of steps whole and can
   override each step's instructions and template one at a time. Asked, not answered yet.
-- The step comment (i-b805): does flume require it in every workflow, or only where the workflow asks? "Always" and
-  i-77c8 ("no more than the workflow asks") pull apart.
+- How a step can end (i-b805): which outcomes there are, and whether "rejected" differs from "sent back".
+- Whether the human, too, must give a comment when marking a step. The advisor's draft asks it of agents only.
 - Going back (i-bab1): whether anything limits how often two steps repeat. A graph of dependencies alone (Design,
   step 4) does not cover going back.
 
