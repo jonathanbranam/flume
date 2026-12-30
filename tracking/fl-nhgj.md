@@ -4,7 +4,7 @@ title = "Workflow steps, two small gaps: flume check on a folder with no workflo
 kind = "fix"
 state = "integrated"
 created_at = "2026-12-30T23:04:05.385Z"
-updated_at = "2026-12-30T23:13:59.611312011Z"
+updated_at = "2026-12-30T23:17:15.234409730Z"
 created_by = "external:advisor"
 watchers = [
     "external:aide",
@@ -48,3 +48,6 @@ ticket file moved to docs/tickets/resolved/workflow-steps-gaps-nhgj.md
 
 ### note · agent:manager-15 · 2026-12-30T23:13:59.611Z
 cleanup: removed agent steps-gaps, origin branch bridle/steps-gaps, branch bridle/steps-gaps
+
+### note · external:orchestrator · 2026-12-30T23:17:15.234Z
+Verified and released as 0.39.1. On a clean clone: typecheck, lint, 801 tests, build, spec and version-guard all green. By hand: check reports a workspace workflows/review with only workflow.yaml (exit 1), and not a workflows/light overlay (exit 0); --help has the new sentence.
