@@ -74,6 +74,13 @@ workflows/feature/
 - A task lent to the human partway through a step (i-2a28) records its step, so that work can go on when the agent that
   lent it has been shut down (the human, 2026-12-30).
 
+- The shipped feature workflow starts with a proposal step, always (the human, 2026-12-30: "a proposal should always be
+  first"): the user story, with how it works, what it is for, the scope, the business use case, and any important
+  technical details known in advance, staying out of design. It is what the shipped workflow does, not a rule of
+  flume's (i-2c86).
+- The proposal is written in the task's body, which already has a template. A workflow can bring its own body template,
+  as for its other documents. The human would make it a separate file if the body is a problem.
+
 Open, to settle in step 1 or later: whether users can configure plans (the plan form stays as
 flume defines it for now); the workflow file's format (YAML like OpenSpec's schema.yaml, or
 Markdown); the model is docs/research/openspec.md.
@@ -85,7 +92,7 @@ Markdown); the model is docs/research/openspec.md.
 **Approved by the human, 2026-12-30: i-2c86, i-891f, i-77c8, i-0818 and i-1b83** ("I approve those currently
 written"), i-bab1 ("I approve BAB1") and i-dbb9 ("I approve DBB9 as
 well"). i-2d0b and i-b805 ("accept") were approved the
-same day. **Not approved yet (P8):** i-9457, i-0618, i-2a28, i-c8a1, and the words "if any" added to i-891f after the approval. New area: workflows. Builds on i-6c44
+same day. **Not approved yet (P8):** i-9457, i-0618, i-2a28, i-c8a1, i-c49f, i-dd12, i-5981, and the words "if any" added to i-891f after the approval. New area: workflows. Builds on i-6c44
 (choosing a workflow is apart from writing one), which stays as it is.
 
 ### i-2c86 The workflow belongs to the user
@@ -165,17 +172,17 @@ step does not have to tell anyone. How far flume goes depends on two things the 
 - **Managing agents and notifications both on**: flume notifies the agent when the right one is already running, and
   otherwise starts one, with the task already assigned to it.
 - **Only managing agents on**: flume always starts an agent, since it cannot reach a running one.
-- **Only notifications on**: flume notifies the right agent when it is running. When none is, the task waits.
-- **Both off**: the task waits.
-
-A task that waits shows its step and who should do it, and whoever ended the step is told that nobody was brought in.
+- **Only notifications on**: flume notifies the right agent when it is running. When none is, flume gets an agent ready
+  and the human starts it (i-5981).
+- **Both off**: flume gets an agent ready and the human starts it (i-5981).
 
 Why: work should not stall because an agent forgot to message another.
 
 ### i-0618 A step says who does it
 
 A step names the role that does it, and can name the model to use. The role can be the human: such a step, for example
-a human design review, waits for the human, who ends it as any other step. A step that names no role is done by the
+trying the change on their phone, waits for the human, who ends it as any other step. (The human looking over what a
+step produced is not a step of its own: i-c49f.) A step that names no role is done by the
 default role.
 
 Why: the steps of one workflow need different agents, and some need the human.
@@ -195,6 +202,32 @@ A workflow can say otherwise for a step.
 
 Why: almost every step is done better by an agent with nothing else in its context; the exception is work sent back to
 the agent that did it.
+
+### i-c49f The human chooses, for each task, which steps they review
+
+Any step can have the human's review added to it, for a single task, without changing the workflow. When the agent has
+finished such a step, the task goes to the human, and the step is complete only when they say so; if they do not, the
+same step goes on with what they said. A workflow can say which steps are reviewed unless the task says otherwise. Only
+the human can take their review off a step.
+
+Why: how closely the human wants to look depends on the task, not on its kind. A review by the human is something added
+to a step, not work of its own, so it should not need another step or another workflow.
+
+### i-dd12 A workflow can have optional steps, switched on for each task
+
+A workflow can mark a step as optional, such as a security review, and each task says whether it is done.
+
+Why: one workflow should serve all of the human's normal features. A workflow for every combination of options would
+mean hundreds of them.
+
+### i-5981 Where flume may not start agents, it gets them ready and tells the human
+
+When a task needs an agent that flume may not start, flume gets the agent ready, with its role, model, instructions and
+the task assigned to it. The human can see at any time, in one place, which agents are waiting to be started and
+exactly what to type for each, and which running agents have a task waiting for them.
+
+Why: at work flume may not start agents. The human does it by hand, and today a coordinator agent has to prepare each
+one, ask the human and follow the work through messages.
 
 ---
 
@@ -320,6 +353,32 @@ the agent that did it.
   almost every agent I would want to start fresh. The only times I really want to reuse an agent are when we're sending
   things back and forth between two agents."
 
+### i-c49f
+
+- The human, 2026-12-30 (to the advisor): "individually for each task and for each step, I want to decide whether it
+  needs a human review or not. That should be something we can toggle on and off on each task." And: "I feel like a human
+  review is something we add to a step, and it's not a separate step."
+- Changes what was agreed earlier the same day, a step of its own for a human design review.
+- That only the human can take their review off is the advisor's addition, for the human to confirm.
+
+### i-dd12
+
+- The human, 2026-12-30 (to the advisor): "security review is something that may or may not be needed on every task, so
+  that's where I'm not sure about the workflows. I don't want to have a bunch of different workflows with all these
+  options. There would be hundreds of them, but I could have a normal feature workflow and then a feature that has
+  security implications. That would be fine, and then a bug fix workflow."
+- Optional steps are the advisor's proposal, instead of a second feature workflow.
+
+### i-5981
+
+- The human, 2026-12-30 (to the advisor): "What I'm doing at work, because these are both off, is that I have a
+  coordinator agent (that is what I'm calling it). That agent handles all the task staging, and it asks me to start the
+  agents." And: "The way completion works without notifications is through messaging."
+- Same message: "At any point where Flume would need to start a new agent but agent management is off, this should
+  somehow, ideally, notify me." And: "A simple approach there would be a CLI command with Flume that tells me the human
+  who's doing agent management, which agents need started, and they should already be pre-staged. We should always use
+  that staging capability with Flume."
+
 ---
 
 ## Acceptance tests
@@ -383,10 +442,9 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
 - *Agent started*: with managing agents on and no right agent running, one is started, and the task is already assigned to
   it when it starts.
 - *Only managing on*: an agent is started though one with the role is running.
-- *Only notifications on*: a running agent is notified; with none running, nothing is started and the task waits.
-- *Both off*: the task moves and waits; nothing is started or sent.
-- *Told nobody came*: when a task is left waiting, the one who ended the step is told so, and the task shows its step and
-  who should do it.
+- *Only notifications on*: a running agent is notified; with none running, nothing is started and an agent is ready for
+  the human to start.
+- *Both off*: nothing is started or sent, and an agent is ready for the human to start.
 
 **i-0618**
 - *Role and model*: the agent started for a step has the role and the model the step names.
@@ -403,6 +461,24 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
 - *Fresh by default*: the agent for a step whose workflow says nothing about it starts with no earlier session.
 - *Back and forth*: a review sends a task back to an agent that is still running; that same agent gets it.
 
+**i-c49f**
+- *Review switched on*: with the human's review on for one task's design, the agent finishes it and the task goes to the
+  human; it moves on only when they say so.
+- *Review switched off*: another task in the same workflow, with no review, moves on at once.
+- *Not satisfied*: the human gives the design back with a comment; the task is still at design.
+- *Only the human*: an agent that tries to take the human's review off a step is refused.
+
+**i-dd12**
+- *Switched on*: a task with the security review on goes through it.
+- *Left out*: a task in the same workflow without it goes from the step before to the step after.
+
+**i-5981**
+- *Ready to start*: with managing agents off, a step ends and the next needs an agent; the human asks flume what to start
+  and gets that agent, its task and what to type.
+- *Picks up the task*: the human types that; the agent starts with its role and model and works on the task with nothing
+  more said.
+- *Already running*: with notifications off, a task sent back to a running agent is listed as waiting for that agent.
+
 ---
 
 ## Discussion (for reference, not authoritative)
@@ -416,7 +492,10 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
   worker.
 - Whether managing agents and notifications are two settings or one ("maybe they're separate"); i-9457 is written for two.
 - How full an agent's context may be for it to be reused.
-- The human proposes to talk through an example workflow, to find more intent.
+- The example feature workflow, being talked through: proposal, design, plan, code, code review, land. Open in it: whether
+  the same reviewer looks again after fixes; whether a task sent back goes through every later step again; whether a
+  task goes to the human after some rounds of review.
+- How the human is notified, beyond asking flume (i-5981): flume has no notifications to the human.
 - i-9457 needs notifications, which are not built; what a notification is, is i-652f on fl-z6gj, not approved yet.
 - Whether the human, too, must give a comment when marking a step. The advisor's draft asks it of agents only.
 - Going back (i-bab1): whether anything limits how often two steps repeat. A graph of dependencies alone (Design,
