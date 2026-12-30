@@ -78,8 +78,9 @@ workflows/feature/
   first"): the user story, with how it works, what it is for, the scope, the business use case, and any important
   technical details known in advance, staying out of design. It is what the shipped workflow does, not a rule of
   flume's (i-2c86).
-- The proposal is written in the task's body, which already has a template. A workflow can bring its own body template,
-  as for its other documents. The human would make it a separate file if the body is a problem.
+- The proposal is written in the task's body. Every workflow has its own body template, overridable like its other files,
+  with flume's default body template for a workflow that has none (the human, 2026-12-30: "definitely every workflow
+  should have its own body template"). A kind gets its own through its workflow (i-0818). The human would make it a separate file if the body is a problem.
 
 Open, to settle in step 1 or later: whether users can configure plans (the plan form stays as
 flume defines it for now); the workflow file's format (YAML like OpenSpec's schema.yaml, or
@@ -91,8 +92,8 @@ Markdown); the model is docs/research/openspec.md.
 
 **Approved by the human, 2026-12-30: i-2c86, i-891f, i-77c8, i-0818 and i-1b83** ("I approve those currently
 written"), i-bab1 ("I approve BAB1") and i-dbb9 ("I approve DBB9 as
-well"). i-2d0b and i-b805 ("accept") were approved the
-same day. **Not approved yet (P8):** i-9457, i-0618, i-2a28, i-c8a1, i-c49f, i-dd12, i-5981, i-3ef3, and the words "if any" added to i-891f after the approval. New area: workflows. Builds on i-6c44
+well"). i-2d0b and i-b805 ("accept") and i-3ef3 ("I agree with those three choices") were approved the
+same day. **Not approved yet (P8):** i-9457, i-0618, i-2a28, i-c8a1, i-c49f, i-dd12, i-5981, and the words "if any" added to i-891f after the approval. New area: workflows. Builds on i-6c44
 (choosing a workflow is apart from writing one), which stays as it is.
 
 ### i-2c86 The workflow belongs to the user
@@ -198,10 +199,12 @@ Why: an agent cannot always finish a step alone, and no workflow can foresee whe
 
 Flume decides whether a step is done by an agent started fresh or by one that carries on with what it already knows. A
 fresh agent is the default. An agent is reused when a task goes back and forth between two agents, as in a review.
-A workflow can say otherwise for a step.
+A workflow can say otherwise, for one step or for all of them: in a light workflow one agent goes through every step,
+and flume gives it the next step as soon as it finishes one.
 
-Why: almost every step is done better by an agent with nothing else in its context; the exception is work sent back to
-the agent that did it.
+Why: almost every step is done better by an agent with nothing else in its context. The exceptions are work sent back to
+the agent that did it, and small tasks that need little context or specialization, where a new agent for every step is a
+burden.
 
 ### i-c49f The human chooses, for each task, which steps they review
 
@@ -362,6 +365,9 @@ way, and does not depend on an agent remembering or judging it.
   with a default. That would probably be fine. Say, a code-writing agent should always be started fresh." And: "Frankly,
   almost every agent I would want to start fresh. The only times I really want to reuse an agent are when we're sending
   things back and forth between two agents."
+- Same day, on light workflows: "is there a way to have a light workflow where we go through all these steps with the same
+  agent? That's something I do a lot. I don't want to have the burden of always starting a new agent for every step if
+  I'm doing a very light workflow that doesn't need that much context or specialization."
 
 ### i-c49f
 
@@ -396,8 +402,9 @@ way, and does not depend on an agent remembering or judging it.
   explained why it's not needed, and not simply removed." And: "I want this linting or checking step to not be an agent.
   It should be in code, just an enforced step by Flume. If the document doesn't pass the template (this linting check),
   then it's sent back to the agent."
-- The human first described it as "a linting step at the end of the workflow". Checking as each step ends, and that an
-  empty section does not pass, are the advisor's proposal, for the human to confirm.
+- Same day, agreeing that each step is checked as it ends, that empty sections do not pass and that the workflow
+  switches the check on: "It should be at the end of every step immediately, just like you have recorded it." And: "Empty
+  sections don't pass, and it has to replace the template's text as well." And: "I agree with those three choices."
 - Rejected: an agent making the check.
 
 ---
@@ -480,6 +487,8 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
 
 **i-c8a1**
 - *Fresh by default*: the agent for a step whose workflow says nothing about it starts with no earlier session.
+- *One agent throughout*: in a workflow that says one agent does every step, the agent that finishes a step is given the
+  next one's instructions at once, and no agent is started.
 - *Back and forth*: a review sends a task back to an agent that is still running; that same agent gets it.
 
 **i-c49f**
