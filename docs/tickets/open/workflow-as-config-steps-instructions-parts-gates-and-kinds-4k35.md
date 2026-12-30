@@ -95,19 +95,21 @@ Why: a workflow cannot foresee everything a task will need to record.
 
 ### i-bab1 Work can go back to an earlier step
 
-A step can send the task back to an earlier step, as when a code review asks for the code to be revised. The two
+A step can send the task back to any earlier step, as when a code review asks for the code to be revised. The two
 steps can repeat, one after the other, until the later one is satisfied.
 
 Why: a review is only useful if what it finds is fixed and looked at again; work does not only move forward.
 
 ### i-b805 An agent says what it did when it finishes a step
 
-An agent ends a step by marking how it ended (complete, rejected, sent back) and saying briefly what was done, in one
-action. Without the comment the step is not marked. Flume adds the comment to the task with the time, the agent, the
+A step ends in one of two ways: complete, and the task moves on; or sent back, and the task goes to an earlier step. An
+agent ends a step by marking which, and saying briefly what was done, in one action. Without the comment the step is not marked. Flume adds the comment to the task with the time, the agent, the
 step and how it ended. This holds in every workflow: it is the one thing flume itself asks for (compare i-77c8). Where the step wrote a document, the comment says it is written and does not repeat it. The comment names another
 step only when the agent sends the task back to an earlier one, and then says why.
 
-Why: whoever opens the task can follow how it moved from step to step without reading every document.
+Why: whoever opens the task can follow how it moved from step to step without reading every document. Two outcomes
+fit every step; words such as accepted and rejected are about reviews, and leave unclear whether the review or the
+work was rejected. The description carries the detail.
 
 ### i-dbb9 Discussion of a task is kept on the task
 
@@ -157,6 +159,8 @@ or why the work changed.
 
 - The human, 2026-12-30 (to the advisor): "the workflow steps can also move backwards. An agent, a code review step, can
   trigger another step to go back to write the code or revise the code, and those two steps can operate in a loop."
+- Same day: "initially, we would just leave it open: any previous state it can be sent back to."
+- Rejected for now: a workflow limiting which steps a task may be sent back to.
 
 ### i-b805
 
@@ -171,7 +175,12 @@ or why the work changed.
 - Same day, on whether flume requires it: "When the agent marks a step complete, rejected, returned for review, or
   whatever, that should require a comment." and "If we do that, then the comment is always required and always added
   automatically."
-- Rejected: every comment naming the next step; a separate comment the agent has to remember to add; requiring it only
+- Same day, on the outcomes: "I don't want Flume to have to enumerate all the possible states, and I'm not sure I want
+  to leave that to the workflow authors either." And: "there's one official state, official outcome, that says this
+  step passed and we're moving on in the workflow, and then a different outcome that says this step is not moving on
+  in the workflow. Instead, it's moving somewhere else." And: "I want to avoid accepted and rejected, I think, because
+  that's about reviews, and it gets kind of confusing." And, choosing two outcomes: "Let's go with A for now".
+- Rejected: outcomes named by each workflow; accepted and rejected as outcomes; every comment naming the next step; a separate comment the agent has to remember to add; requiring it only
   where the workflow asks.
 - The why, and saying why a task is sent back, are the advisor's wording, for the human to confirm.
 
@@ -221,6 +230,7 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
 **i-bab1**
 - *Sent back*: a review step sends a task back to the coding step; the task shows the coding step as current, and the
   agent gets that step's instructions.
+- *Any earlier step*: a task can be sent back to each of the steps before the current one, not only the last.
 - *Round again*: the task goes from coding to review and back more than once, and its history shows each time.
 
 **i-b805**
@@ -244,7 +254,6 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
 
 - Changing part of a workflow (i-2c86): the advisor proposed that a project replaces the list of steps whole and can
   override each step's instructions and template one at a time. Asked, not answered yet.
-- How a step can end (i-b805): which outcomes there are, and whether "rejected" differs from "sent back".
 - Whether the human, too, must give a comment when marking a step. The advisor's draft asks it of agents only.
 - Going back (i-bab1): whether anything limits how often two steps repeat. A graph of dependencies alone (Design,
   step 4) does not cover going back.
