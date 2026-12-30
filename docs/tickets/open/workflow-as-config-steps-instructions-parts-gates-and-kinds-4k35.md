@@ -86,6 +86,8 @@ workflows/feature/
 
 - Bringing in an agent (i-9457): flume stages it with the step's role and model, assigns it the task, then starts it, in
   that order (the human, 2026-12-30). Today flume agent start assigns the task after starting.
+- A running agent that flume cannot notify: the task is assigned back to it, and flume shows the human the agent, the task
+  and a short line to type to it. A first answer; the human is not sure yet that it is the right one.
 - Which agent (agreed with the human, 2026-12-30): sent back, the one that last did that step, or as going forward when it
   is gone; going forward, one with the step's role.
 - A task lent to the human partway through a step (i-2a28) records its step, so that work can go on when the agent that
@@ -379,6 +381,10 @@ way, and does not depend on an agent remembering or judging it.
   And: "If agent management is on, I think it's pretty direct. It starts an agent and sends it the task." And: "I think
   Flume should also assign the task to the agent before it is started".
 - The four cases, beyond managing agents being on, are the advisor's proposal.
+- Same day, on a running agent that flume cannot notify: "yes I think there is something needed here and I'm not exactly
+  sure the resolution. In practice, yes, I'll leave that agent running and I want to return the task to the running
+  again. I can easily type a message to the agent and that is what I'd do".
+- Rejected: starting another agent while the right one is still running.
 
 ### i-0618
 
