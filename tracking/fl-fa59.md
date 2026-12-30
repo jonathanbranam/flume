@@ -2,13 +2,14 @@
 id = "fl-fa59"
 title = "Workflow steps, part 2: workflow.yaml declares the steps; instructions and templates per step; flume check reports mistakes"
 kind = "feature"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-30T22:19:17.269Z"
-updated_at = "2026-12-30T22:25:02.865998821Z"
+updated_at = "2026-12-30T22:36:51.470565531Z"
 created_by = "agent:manager-14"
 watchers = [
     "agent:manager-14",
     "external:advisor",
+    "agent:wf-steps",
 ]
 size = "M"
 parent = "fl-3x9c"
