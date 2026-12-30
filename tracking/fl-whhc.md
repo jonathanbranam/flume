@@ -1,0 +1,37 @@
++++
+id = "fl-whhc"
+title = "Workflow steps, part 3: a task is at a step; flume task step, complete, back and go; closing at the end"
+kind = "feature"
+state = "pending"
+created_at = "2026-12-30T22:19:25.041Z"
+updated_at = "2026-12-30T22:19:25.043804252Z"
+created_by = "agent:manager-14"
+watchers = [
+    "agent:manager-14",
+    "external:advisor",
+]
+size = "L"
+parent = "fl-3x9c"
++++
+
+Part 3 of 4 of fl-3x9c. The approved Design there is the boundary: read it in full. This part is its "A task and its steps", "Commands" and "The end of a task", exactly as written there. It starts when parts 1 and 2 are on main. Part 4 gives light its steps and writes the orientation and the help topics.
+
+Scope
+- task.yaml records the workflow, the current step and the complete steps, set at the first claim or assign from the project's default workflow. Tasks with none recorded stay as today until claimed again. Epics have no steps. A task whose workflow has no steps works as today.
+- flume task show and flume task list show the step, in text and --json.
+- flume task step ID, step complete, step back and step go, all with --json; claiming a task prints what flume task step prints.
+- The comment: required from an agent, optional for the human. Flume writes its first line: the step, complete or sent back, and the step the task is at next, or that the task is done. Step change and comment are one action and one commit: a refused one changes nothing.
+- Completing the last step closes the task as done. Closing as dropped is open to anyone at any step, with the reason. An agent closing as done before the last step is refused; the human is not. flume task step go is only for the human.
+- Each step change is in the task's history.
+- Writes go through the daemon, as every task change does; its API is specified in api.md.
+- From part 2: templates for a task come from the workflow recorded on it.
+
+No migration: the fields are new and a task without them is valid.
+
+If this passes about 200K tokens of context, stop at a commit that passes the check and message the manager; do not press on.
+
+Specs: task-files.md, workflow.md, cli.md, api.md. Read only the requirements you touch: cli.md is about 120 KB. Bump MINOR, with a CHANGELOG line.
+
+Intent: i-2c86, i-891f, i-91b1, i-1b83, i-bab1, i-2d0b and i-b805, approved on fl-4k35. As the last step copy their text word for word from there to docs/intent/workflows.md, their provenance with the ticket ID fl-4k35 to docs/provenance/workflows.md (both new, in the form of workspaces.md), and their IDs to docs/intent/.ids. Copy no other item of fl-4k35.
+
+Acceptance tests: those on fl-4k35 under these seven items, each a scenario with a test, except "No repeated document" (i-b805), a written check that belongs to part 4's text. Also: only the human can use step go; an agent cannot close as done early and the human can; anyone can drop at any step; changing the project's default workflow does not move a task that has one.

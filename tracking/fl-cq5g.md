@@ -1,0 +1,41 @@
++++
+id = "fl-cq5g"
+title = "Workflow steps, part 1: a workflow is a folder, with its migration; flume workflow install removed"
+kind = "feature"
+state = "pending"
+created_at = "2026-12-30T22:19:10.590Z"
+updated_at = "2026-12-30T22:19:10.593179220Z"
+created_by = "agent:manager-14"
+watchers = [
+    "agent:manager-14",
+    "external:advisor",
+]
+size = "M"
+parent = "fl-3x9c"
++++
+
+Part 1 of 4 of fl-3x9c. The approved Design there is the boundary: read it in full. This part is its "A workflow is a folder" for workflow.md only, "Migration", and the folder form in "What flume ships". The parts are built one after another: 2 is workflow.yaml and the step files, 3 the task's step and the commands, 4 light's steps, the orientation and the help.
+
+Scope
+- workflows/NAME/workflow.md in any layer (base, packs, workspace, project) replaces workflows/NAME.md. light, standard and none become folders holding only workflow.md, their text unchanged.
+- A layer's own workflow.md becomes workflows/standard/workflow.md. The main code stops reading both old forms (rule migrate-at-once), and flume check reports a file still in either.
+- The migration, as docs/release.md describes: the workspace, every project, and the packs installed in the flume root. Where a layer has both an old workflow.md and an old workflows/standard.md it stops, changes nothing and names every such pair. No task changes.
+- flume workflow install, with its --list, is removed: command, specs, tests, help. flume workflow (show) stays.
+- pack install: the notice that a pack replaces the whole workflow reads the new path. The packs flume ships are checked too.
+- The help and docs that name the old paths or the removed command say the new ones. Writing about steps is part 4.
+
+Manager's assumptions (rule assume-and-record; say on this ticket if the code shows one is wrong)
+- flume init --workflow NAME stays, but copies nothing: it writes the choice, workflows default NAME, in flume.yaml. Where flume.yaml already has a workflows key it refuses, exit 1, and sets nothing up. Alternative: remove the option too; the Design does not name it, and choosing by name is what replaces the copy.
+- A workflow.md that overlays a workflow of a lower layer needs no front matter, as a layer's workflow.md needs none today. The lowest layer that has the workflow must give name and description. Front matter that is there is checked as today.
+- A pack whose source is still in the old form is reported by install and update with what to move; flume does not convert a source.
+
+Specs: design/specs/layers.md first; also cli.md, packs.md, migrations.md, agent.md and api.md where they name the old paths or the command.
+
+Version: MINOR bump; the migration's "to" is that version. The CHANGELOG line says the files are migrated, and to stop every flume serve and commit first.
+
+Intent: builds towards i-2c86 and keeps i-6c44 (docs/intent/workspaces.md) and i-f3bc (docs/intent/packs.md). Copy no intent to docs/ here: part 3 does that, with the behaviour.
+
+Acceptance tests
+- Changed part (i-2c86): a project overlays one section of light in workflows/light/workflow.md; its agents get the changed section, another project's agents get the shipped one.
+- After the migration on a flume root in the old form (workspace, project and pack files, lent and resolved tasks), flume prime prints the same workflow text as before, flume check reports nothing and the tasks are unchanged.
+- With both old files in one layer the migration stops, names them and changes nothing.
