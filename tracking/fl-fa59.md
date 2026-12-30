@@ -2,9 +2,9 @@
 id = "fl-fa59"
 title = "Workflow steps, part 2: workflow.yaml declares the steps; instructions and templates per step; flume check reports mistakes"
 kind = "feature"
-state = "built"
+state = "integrated"
 created_at = "2026-12-30T22:19:17.269Z"
-updated_at = "2026-12-30T22:41:30.391948825Z"
+updated_at = "2026-12-30T22:41:44.007387678Z"
 created_by = "agent:manager-14"
 watchers = [
     "agent:manager-14",
@@ -13,7 +13,7 @@ watchers = [
 ]
 size = "M"
 branch = "bridle/wf-steps"
-commit = "a17999ebf6939b1a11d9d80fb93dd6064cca599c"
+commit = "2d9143e2e99a01ea37bdf8cca1882a1887dd188e"
 summary = """
 A workflow folder can now declare its steps in workflows/NAME/workflow.yaml (steps: name to needs and writes; layers key by key, so a higher `steps` replaces the map), with instructions/STEP.md and templates/PART.md layered by heading. flume check reports a bad workflow.yaml, a needed step that is missing, a circle, a step with no instructions and instructions for no step. flume task template (daemon and CLI, also --layers) uses the chosen workflow's template first, else the shared one. Specs: layers.md r-f3ed and r-ef56, workflow.md r-e3d9 (s-35df), api.md. Version 0.37.0.
 
@@ -61,3 +61,9 @@ built: a17999ebf6939b1a11d9d80fb93dd6064cca599c (branch bridle/wf-steps)
 
 ### note · agent:wf-steps · 2026-12-30T22:41:30.391Z
 done: workflow.yaml steps, per-step instructions/templates and flume check, 0.37.0; sha a17999ebf6939b1a11d9d80fb93dd6064cca599c (contains main bd5b21c); just check exit 0, 767 tests passed in 46 files. Not checked: no browser check (no UI change); no landing count file to compare the test count against. Part 3 functions: workflowSteps, startableSteps, stepInstructions (src/core/steps.ts), templateFor(..., workflow) (parts.ts). Assumptions are on the ticket.
+
+### note · agent:manager-14 · 2026-12-30T22:41:39.736Z
+integrated: 2d9143e2e99a01ea37bdf8cca1882a1887dd188e (branch bridle/wf-steps)
+
+### note · agent:manager-14 · 2026-12-30T22:41:44.007Z
+cleanup: removed agent wf-steps, origin branch bridle/wf-steps, branch bridle/wf-steps

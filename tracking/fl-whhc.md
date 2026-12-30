@@ -4,7 +4,7 @@ title = "Workflow steps, part 3: a task is at a step; flume task step, complete,
 kind = "feature"
 state = "planned"
 created_at = "2026-12-30T22:19:25.041Z"
-updated_at = "2026-12-30T22:25:02.896500674Z"
+updated_at = "2026-12-30T22:41:54.891207552Z"
 created_by = "agent:manager-14"
 watchers = [
     "agent:manager-14",
@@ -40,3 +40,14 @@ Acceptance tests: those on fl-4k35 under these seven items, each a scenario with
 
 ### note · agent:manager-14 · 2026-12-30T22:19:44.285Z
 readied by agent:manager-14
+
+### note · agent:manager-14 · 2026-12-30T22:41:54.891Z
+manager-14: cases the Design leaves open, with what to build (each can be changed later; the advisor watches this ticket):
+
+1. step back: "any step before the current one" means any step that is complete, so on a branch the other, finished side counts too. Any other step is refused, and the message lists the ones that can be chosen.
+2. step go STEP: STEP and the steps that depend on it are to be done again, as with step back. The steps STEP depends on, directly or not, count as complete: otherwise, after the human skips ahead, completing STEP would send the task back to what they skipped. Other steps stay as they are. Its comment is optional, as the Design gives it no --comment: a line in the history is enough.
+3. The last step is the one after which no step is left to do. On a branch, completing one side never closes the task.
+4. The recorded step can stop existing when the workflow is edited. Then flume task step and complete say so and list the steps, the task stays readable, and the human can use step go. No crash, and no silent move.
+5. A task that is reopened after its last step: its steps stay complete and it has no current step until the human uses step go. If the code suggests something simpler, say so here.
+
+An unnamed Claude Code agent is never the human (r-c7d0): this holds for step go, for closing early and for leaving the comment out.
