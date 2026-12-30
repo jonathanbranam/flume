@@ -54,7 +54,8 @@ Markdown); the model is docs/research/openspec.md.
 
 ## Intent
 
-**Draft for the human to change; nothing here is approved (P8).** New area: workflows. Builds on i-6c44
+**Approved by the human, 2026-12-30: i-2c86, i-891f, i-77c8, i-0818 and i-1b83** ("I approve those currently
+written"). **Not approved yet (P8):** i-bab1, i-b805, and the words "if any" added to i-891f after the approval. New area: workflows. Builds on i-6c44
 (choosing a workflow is apart from writing one), which stays as it is.
 
 ### i-2c86 The workflow belongs to the user
@@ -68,7 +69,7 @@ cannot fit them all.
 ### i-891f A workflow declares its steps
 
 A workflow says what its steps are and, for each step, the instructions the agent gets, the documents it must
-write, the template for each, and the steps it depends on. An agent is told what its current step asks for.
+write, if any, the template for each, and the steps it depends on. An agent is told what its current step asks for.
 
 Why: flume can only guide an agent through a workflow, or check it, when the workflow says what its steps are.
 
@@ -92,6 +93,20 @@ An agent or the human can add any document to a task, beside the ones the workfl
 
 Why: a workflow cannot foresee everything a task will need to record.
 
+### i-bab1 Work can go back to an earlier step
+
+A step can send the task back to an earlier step, as when a code review asks for the code to be revised. The two
+steps can repeat, one after the other, until the later one is satisfied.
+
+Why: a review is only useful if what it finds is fixed and looked at again; work does not only move forward.
+
+### i-b805 An agent says what it did when it finishes a step
+
+When an agent finishes a step, the task gets a dated comment naming the step and saying briefly what was done and
+what comes next. Where the step wrote a document, the comment says it is written and does not repeat it.
+
+Why: whoever opens the task can follow how it moved from step to step without reading every document.
+
 ---
 
 ## Provenance
@@ -108,7 +123,8 @@ Why: a workflow cannot foresee everything a task will need to record.
 
 - The human, 2026-11-25 (to the advisor): "openspec has a standard workflow driven by its artifacts which declare
   their instructions, templates, and dependencies, but all of which can be replaced by a different "scheme"".
-- Same day: "in the future, valid phases will be configured per workflow" and "The workflow-as-config would list
+- The human, 2026-12-30 (to the advisor): "our workflow steps may or may not produce an artifact".
+- 2026-11-25: "in the future, valid phases will be configured per workflow" and "The workflow-as-config would list
   the required parts and templates".
 
 ### i-77c8
@@ -126,15 +142,75 @@ Why: a workflow cannot foresee everything a task will need to record.
 
 - The human, 2026-11-25 (to the advisor): "even in destination state, a user of flume can create adhoc task parts."
 
+### i-bab1
+
+- The human, 2026-12-30 (to the advisor): "the workflow steps can also move backwards. An agent, a code review step, can
+  trigger another step to go back to write the code or revise the code, and those two steps can operate in a loop."
+
+### i-b805
+
+- The human, 2026-12-30 (to the advisor): "when an agent has completed a workflow step, it should always add a comment
+  explaining what was done and the step that it's finished, giving a timestamp to that and a short description. In
+  some cases, a workflow like for planning might write a plan, so the agent should not reproduce the plan in the
+  comment, but it should indicate the plan has been written and is moving on to implementation, or something along
+  those lines."
+- The why is the advisor's wording, for the human to confirm.
+
 ---
 
 ## Acceptance tests
 
-To write, each with a name, once the intent above is agreed.
+Drafted by the advisor, for the human's review. Several per intent, each with a name; their IDs wait for fl-b3zk.
+
+**i-2c86**
+- *Own workflow*: a project with a workflow of its own, with steps flume does not ship, has its tasks go through those steps.
+- *Changed part*: a project changes one part of a shipped workflow; its agents get the changed part, and another
+  project's agents get the shipped one.
+
+**i-891f**
+- *Current step*: an agent asking what to do on a task gets the instructions of the task's current step, with the
+  documents to write and their templates.
+- *Step with no document*: a step that names no document can be finished without writing one.
+- *Unknown step*: moving a task to a step its workflow does not have is refused, and the message lists the steps.
+
+**i-77c8**
+- *Gate holds*: where the workflow asks for it, an agent moving on before a step's conditions are met is refused and
+  told what is missing.
+- *No gate*: the same move in a workflow that does not ask for it goes through.
+- *Human override*: the human makes the refused move, and it goes through.
+
+**i-0818**
+- *Default*: a task of a kind with no workflow of its own gets the project's default.
+- *By kind*: a task of a kind that has its own workflow gets that one.
+- *By task*: a task that names another workflow follows it, whatever its kind.
+
+**i-1b83**
+- *Extra document*: a document the workflow does not name can be added to a task and read back, and stops nothing.
+
+**i-bab1**
+- *Sent back*: a review step sends a task back to the coding step; the task shows the coding step as current, and the
+  agent gets that step's instructions.
+- *Round again*: the task goes from coding to review and back more than once, and its history shows each time.
+
+**i-b805**
+- *Step comment*: after an agent finishes a step, the task has a comment with the time, the agent, the step and a
+  short description.
+- *No repeated document*: a written check: comments on finished planning steps say the plan is written and do not copy it.
 
 ---
 
 ## Discussion (for reference, not authoritative)
+
+### Open points, 2026-12-30
+
+- Changing part of a workflow (i-2c86): the advisor proposed that a project replaces the list of steps whole and can
+  override each step's instructions and template one at a time. Asked, not answered yet.
+- The step comment (i-b805): does flume require it in every workflow, or only where the workflow asks? "Always" and
+  i-77c8 ("no more than the workflow asks") pull apart.
+- Going back (i-bab1): whether anything limits how often two steps repeat. A graph of dependencies alone (Design,
+  step 4) does not cover going back.
+
+### The human's words
 
 The human, 2026-11-25 (to advisor), verbatim:
 
