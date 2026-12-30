@@ -22,6 +22,15 @@ phases. Don't write the workflows yet: this ticket collects the idea until the h
 
 Not designed yet. Waiting on the human.
 
+---
+
+## Intent
+
+Approved by the human, 2026-12-30, on fl-4k35: i-0818. Their text, provenance and acceptance tests are there; the
+worker copies them from there, word for word.
+
+---
+
 ## Discussion (for reference, not authoritative)
 
 ### The human's words, 2026-11-19 (to advisor, verbatim, dictated)

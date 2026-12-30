@@ -15,3 +15,20 @@ parent: fl-4k35
 ## The ask
 
 Part 2 of fl-4k35 (workflow as config). Where the workflow asks for it, a step does not end until the documents it must write are there and follow their templates. Flume makes the check itself, whoever finishes the step. The human can override.
+
+## Design
+
+Not designed yet. The architecture agreed so far is on fl-4k35. Designed with the human after the part before it is in use.
+
+---
+
+## Intent
+
+Approved by the human, 2026-12-30, on fl-4k35: i-77c8 and i-3ef3. Their text, provenance and acceptance tests are there; the
+worker copies them from there, word for word.
+
+---
+
+## Discussion (for reference, not authoritative)
+
+Split from fl-4k35 on the human's word, 2026-12-30 (to the advisor): "yes, that order works."
