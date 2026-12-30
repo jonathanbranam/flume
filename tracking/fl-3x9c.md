@@ -4,10 +4,11 @@ title = "Workflow steps: a workflow folder with declared steps, instructions and
 kind = "feature"
 state = "integrated"
 created_at = "2026-12-30T19:46:29.471Z"
-updated_at = "2026-12-30T22:58:57.052227923Z"
+updated_at = "2026-12-30T22:59:02.273447675Z"
 created_by = "external:advisor"
 watchers = ["external:advisor"]
 commit = "a7192a04108cff71a45fb2f1f4c211798c8e59e0"
+summary = "All four parts are on main: fl-cq5g (workflow folder and migration), fl-fa59 (workflow.yaml, instructions, templates, flume check), fl-whhc (a task's step and the flume task step commands), fl-2a6n (light's steps, orientation, help). Not released when this was written. The migration has run only on test repos, never on a real flume root."
 ticket = "3x9c"
 +++
 
