@@ -174,6 +174,21 @@ flume SHALL take the folder workflows/NAME of any layer, the base included, that
 - **WHEN** flume check and flume prime are run
 - **THEN** both exit with code 1 naming the file and the name
 
+### Requirement: A workflow folder with no workflow.md is reported  {#r-e445}
+When a folder workflows/NAME of the workspace layer, a project layer or an enabled pack of either belongs to no workflow, no file workflows/NAME/workflow.md being in the base, in the workspace layer or its enabled packs, or in a project layer or its enabled packs (the folder's own project for a folder of a project, any project for a folder of the workspace), flume check SHALL report the folder once, naming it and saying that a workflow needs a workflow.md.
+
+#### Scenario: A folder that is no workflow  {#s-3191}
+*Verification*: **executable**
+- **GIVEN** a workspace workflows/review holding only workflow.yaml, a project web whose pack holds only workflows/audit/instructions/plan.md, and a project docs with workflows/audit/workflow.md
+- **WHEN** flume check is run
+- **THEN** it exits with code 1, naming the folder review and the folder in web's pack once each and saying a workflow needs a workflow.md, and reports nothing about docs
+
+#### Scenario: A folder that overlays part of a workflow is not reported  {#s-98e6}
+*Verification*: **executable**
+- **GIVEN** a project web whose workflows/light folder holds only a template, and a workspace workflows/review holding only instructions for the step draft, whose workflow.md and workflow.yaml are in the project web
+- **WHEN** flume check is run
+- **THEN** it exits with code 0 and reports nothing
+
 ### Requirement: The old workflow files are reported  {#r-e382}
 When a layer folder or pack folder of the flume root holds a file workflow.md or workflows/NAME.md, the forms flume had before, flume SHALL NOT read it, and flume check SHALL report it, naming where it belongs.
 

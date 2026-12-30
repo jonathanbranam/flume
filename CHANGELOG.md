@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed: flume check reports a workflow folder that has no workflow.md, and flume --help says flume takes a task through declared steps (fl-nhgj)
+
 ## 0.39.0 - 2026-12-30
 
 - Added: light has the steps proposal, plan, code and land, with instructions and templates; agents are told to discuss a task on the task and how to end a step; flume help layers and usage cover steps (fl-2a6n)

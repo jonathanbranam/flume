@@ -161,6 +161,35 @@ describe("named workflows", () => {
     expect(check.stdout).toContain("flume/projects/web/packs/p/workflows/light/workflow.md");
   });
 
+  it("s-3191 check reports a folder that is no workflow", () => {
+    const d = project("projects:\n  web: {}\n  docs: {}\n", {
+      "workspace/workflows/review/workflow.yaml": "steps: {}\n",
+      "projects/web/packs/p/workflows/audit/instructions/plan.md": "# plan\n\nX\n",
+      "projects/web/packs/packs.yaml": "packs:\n  - name: p\n",
+      "projects/docs/workflows/audit/workflow.md": workflow("audit", "# Audit\n\nx\n"),
+    });
+    const check = flume(d, "check");
+    expect(check.status).toBe(1);
+    const lines = check.stdout.trim().split("\n");
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/^flume\/workspace\/workflows\/review: .*needs a workflow\.md$/);
+    expect(lines[1]).toMatch(
+      /^flume\/projects\/web\/packs\/p\/workflows\/audit: .*needs a workflow\.md$/,
+    );
+  });
+
+  it("s-98e6 check does not report a folder that overlays part of a workflow", () => {
+    const d = project("projects:\n  web: {}\n", {
+      "projects/web/workflows/light/templates/body.md": "# Body\n\nx\n",
+      "workspace/workflows/review/instructions/draft.md": "# draft\n\nX\n",
+      "projects/web/workflows/review/workflow.md": workflow("review", "# Review\n\nx\n"),
+      "projects/web/workflows/review/workflow.yaml": "steps:\n  draft:\n",
+    });
+    const check = flume(d, "check");
+    expect(check.stdout).toBe("");
+    expect(check.status, check.stderr).toBe(0);
+  });
+
   it("s-34e2 check flags an unknown name", async () => {
     const d = project(
       `workflows:\n  default: [standard, bogus]\n${projects({ web: "{ default: [nothing] }" })}`,

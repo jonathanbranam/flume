@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseGuide } from "./guides.ts";
@@ -200,6 +200,31 @@ export function checkDocuments(root: string): { file: string; errors: BrokenLaye
     const { errors } = mergeLayers(layersOf(root, project, doc));
     return { file, errors: errors.filter((e) => e.file === file) };
   });
+}
+
+/**
+ * One problem per folder workflows/NAME, of a layer or a pack in use, that is no workflow: no
+ * workflow.md for NAME in the base or in a chain the folder is part of.
+ */
+export function checkWorkflowFolders(root: string): { path: string; message: string }[] {
+  const projects = projectNames(root);
+  const has = (project: string, doc: string) => documentFiles(root, project, doc).length > 0;
+  return ["", ...projects].flatMap((project) =>
+    ownLayerFolders(root, project).flatMap((folder) =>
+      listFiles(join(flumeRoot(root), folder, "workflows"))
+        .filter((name) => {
+          const dir = join(flumeRoot(root), folder, "workflows", name);
+          if (!SEGMENT_RE.test(name) || !statSync(dir).isDirectory()) return false;
+          // A workspace folder may be completed by any project.
+          const chains = project ? [project] : ["", ...projects];
+          return !chains.some((p) => has(p, workflowDoc(name)));
+        })
+        .map((name) => ({
+          path: rel(root, folder, "workflows", name),
+          message: `no layer has a workflow.md for ${name}, so flume ignores this folder; a workflow needs a workflow.md`,
+        })),
+    ),
+  );
 }
 
 /** The files of a layer folder `dir` (absolute) in the form before 0.36.0, with their new paths. */
