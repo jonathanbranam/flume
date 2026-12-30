@@ -55,7 +55,7 @@ Markdown); the model is docs/research/openspec.md.
 ## Intent
 
 **Approved by the human, 2026-12-30: i-2c86, i-891f, i-77c8, i-0818 and i-1b83** ("I approve those currently
-written"). **Not approved yet (P8):** i-bab1, i-b805, and the words "if any" added to i-891f after the approval. New area: workflows. Builds on i-6c44
+written"). **Not approved yet (P8):** i-bab1, i-b805, i-dbb9, and the words "if any" added to i-891f after the approval. New area: workflows. Builds on i-6c44
 (choosing a workflow is apart from writing one), which stays as it is.
 
 ### i-2c86 The workflow belongs to the user
@@ -107,6 +107,15 @@ Where the step wrote a document, the comment says it is written and does not rep
 step only when the agent sends the task back to an earlier one, and then says why.
 
 Why: whoever opens the task can follow how it moved from step to step without reading every document.
+
+### i-dbb9 Discussion of a task is kept on the task
+
+What agents say to each other, or to the human, about a task is written on the task: as a comment, or as one of the
+task's documents, such as a review. A message may tell someone to look at the task, but does not carry the
+discussion itself.
+
+Why: a message between agents is lost and is not in the task's history, so nobody can later see what was discussed
+or why the work changed.
 
 ---
 
@@ -161,6 +170,18 @@ Why: whoever opens the task can follow how it moved from step to step without re
 - Rejected: every comment naming the next step.
 - The why, and saying why a task is sent back, are the advisor's wording, for the human to confirm.
 
+### i-dbb9
+
+- The human, 2026-12-30 (to the advisor): "when two agents are communicating about a task, or when an agent is
+  communicating with the user about a task, they should do that through comments and not through messaging, so that
+  there's a trail of the discussion that's happened."
+- Same message: "Instead of the review agent sending the results of the review back in a flume, like an agent
+  message, they should go either on a comment or on a document that's part of the task. Either way, perhaps reviews
+  may be their own document type, and that's perfectly acceptable. What we want to avoid is having agents send
+  messages to each other that are then lost and not tracked in the task history."
+- Rejected: review results sent as a message between agents.
+- That a message may still point someone to the task is the advisor's addition, for the human to confirm.
+
 ---
 
 ## Acceptance tests
@@ -202,6 +223,11 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
   short description.
 - *Sent back with a reason*: when an agent sends a task back, the comment names the earlier step and says why.
 - *No repeated document*: a written check: comments on finished planning steps say the plan is written and do not copy it.
+
+**i-dbb9**
+- *Review on the task*: after a review sends a task back, the review's findings can be read on the task, in a comment
+  or a review document, by someone who saw no messages.
+- *Told where to write*: the instructions flume gives every agent say to discuss a task on the task, not in messages.
 
 ---
 
