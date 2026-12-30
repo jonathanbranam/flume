@@ -90,10 +90,9 @@ Markdown); the model is docs/research/openspec.md.
 
 ## Intent
 
-**Approved by the human, 2026-12-30: i-2c86, i-891f, i-77c8, i-0818 and i-1b83** ("I approve those currently
-written"), i-bab1 ("I approve BAB1") and i-dbb9 ("I approve DBB9 as
-well"). i-2d0b and i-b805 ("accept") and i-3ef3 ("I agree with those three choices") were approved the
-same day. **Not approved yet (P8):** i-9457, i-0618, i-2a28, i-c8a1, i-c49f, i-dd12, i-5981, and the words "if any" added to i-891f after the approval. New area: workflows. Builds on i-6c44
+**Approved by the human, 2026-12-30:** i-2c86, i-891f (with "if any"), i-77c8, i-0818, i-1b83, i-bab1, i-2d0b, i-b805,
+i-dbb9, i-3ef3, i-0618, i-2a28, i-c8a1, i-c49f, i-dd12 and i-5981; the words are in the Discussion. **Not approved yet
+(P8):** i-9457. New area: workflows. Builds on i-6c44
 (choosing a workflow is apart from writing one), which stays as it is.
 
 ### i-2c86 The workflow belongs to the user
@@ -208,7 +207,7 @@ burden.
 
 ### i-c49f The human chooses, for each task, which steps they review
 
-Any step can have the human's review added to it, for a single task, without changing the workflow. When the agent has
+The human can add their review to any step, or remove it, for a particular task, without changing the workflow. When the agent has
 finished such a step, the task goes to the human, and the step is complete only when they say so; if they do not, the
 same step goes on with what they said. A workflow can say which steps are reviewed unless the task says otherwise. Only
 the human can take their review off a step.
@@ -234,10 +233,11 @@ one, ask the human and follow the work through messages.
 
 ### i-3ef3 Flume checks that a document follows its template
 
-When an agent finishes a step, flume itself, not an agent, checks each document the step wrote against its template.
+When an agent or the human finishes a step, flume itself, not an agent, checks each document the step wrote against its
+template, whoever did the step.
 Every section of the template must be there and have something in it; a section that is not needed stays, and says why
-it is not needed. More sections are allowed. A document that does not pass does not finish the step: the agent is told
-what is missing and goes on with it. The workflow says whether the check is made (i-77c8); the ones flume ships do.
+it is not needed. More sections are allowed. A document that does not pass does not finish the step: whoever
+finished it is told what is missing. The workflow says whether the check is made (i-77c8); the ones flume ships do.
 
 Why: a section that was left out looks the same as one that was forgotten. A check in code is made every time, the same
 way, and does not depend on an agent remembering or judging it.
@@ -375,7 +375,8 @@ way, and does not depend on an agent remembering or judging it.
   needs a human review or not. That should be something we can toggle on and off on each task." And: "I feel like a human
   review is something we add to a step, and it's not a separate step."
 - Changes what was agreed earlier the same day, a step of its own for a human design review.
-- That only the human can take their review off is the advisor's addition, for the human to confirm.
+- Same day, approving it: "clarify: the human can add or remove their review for a particular task". Only the human can
+  take their review off: the advisor's addition, approved with the rest.
 
 ### i-dd12
 
@@ -405,6 +406,8 @@ way, and does not depend on an agent remembering or judging it.
 - Same day, agreeing that each step is checked as it ends, that empty sections do not pass and that the workflow
   switches the check on: "It should be at the end of every step immediately, just like you have recorded it." And: "Empty
   sections don't pass, and it has to replace the template's text as well." And: "I agree with those three choices."
+- Same day: "clarify: "an agent or human finishes a step" - the document is linted at the step transition regardless of who
+  owned the step".
 - Rejected: an agent making the check.
 
 ---
@@ -512,6 +515,7 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
 **i-3ef3**
 - *Missing section*: an agent finishes a step whose document lacks a section of its template; it is refused, told which
   section, and the task stays at the step.
+- *Whoever did it*: the human finishing a step gets the same check.
 - *Not needed, and why*: the same document with that section saying why it is not needed passes.
 - *Empty section*: a section with only its heading, or only the template's own hint, does not pass.
 - *More sections*: a document with every section of the template and some of its own passes.
@@ -538,6 +542,15 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
 - Whether the human, too, must give a comment when marking a step. The advisor's draft asks it of agents only.
 - Going back (i-bab1): whether anything limits how often two steps repeat. A graph of dependencies alone (Design,
   step 4) does not cover going back.
+
+### Approvals of the intent, 2026-12-30 (the human, to the advisor, verbatim)
+
+- i-2c86, i-891f, i-77c8, i-0818, i-1b83: "I approve those currently written."
+- i-bab1: "I approve BAB1." i-dbb9: "I approve DBB9 as well." i-2d0b and i-b805: "accept".
+- i-3ef3: "Yeah, I agree with those three choices."
+- "Approved: 0618, 2a28, c8a1, c49f - clarify: the human can add or remove their review for a particular task; dd12, 5981,
+  3ef3 - clarify: "an agent or human finishes a step" - the document is linted at the step transition regardless of who
+  owned the step, 891f - approved". Both clarifications are in the text.
 
 ### The human's words
 
