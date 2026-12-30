@@ -8,7 +8,7 @@ repos: [flume]
 changes: []
 specs: []
 blocked_by: [fl-94yx]
-related: [fl-94yx, fl-h8ty, fl-mv4r, fl-vpvk, fl-apm6]
+related: [fl-94yx, fl-h8ty, fl-mv4r, fl-vpvk, fl-apm6, fl-z6gj]
 ---
 
 ## The ask
@@ -76,7 +76,8 @@ Markdown); the model is docs/research/openspec.md.
 ## Intent
 
 **Approved by the human, 2026-12-30: i-2c86, i-891f, i-77c8, i-0818 and i-1b83** ("I approve those currently
-written"), and i-bab1 ("I approve BAB1"). **Not approved yet (P8):** i-2d0b, i-b805, i-dbb9, and the words "if any" added to i-891f after the approval. New area: workflows. Builds on i-6c44
+written"), i-bab1 ("I approve BAB1") and i-dbb9 ("I approve DBB9 as
+well"). **Not approved yet (P8):** i-2d0b, i-b805, i-9457, and the words "if any" added to i-891f after the approval. New area: workflows. Builds on i-6c44
 (choosing a workflow is apart from writing one), which stays as it is.
 
 ### i-2c86 The workflow belongs to the user
@@ -147,6 +148,14 @@ discussion itself.
 
 Why: a message between agents is lost and is not in the task's history, so nobody can later see what was discussed
 or why the work changed.
+
+### i-9457 Flume tells the next agent that a task has come to it
+
+When a task moves to a step that another agent does, forwards or back, flume brings that agent in: it starts the agent
+if it is not running, or notifies it that the task has come to it if it is. The agent that ended the step does not
+have to tell anyone. Flume starts agents and sends notifications only where the user has them switched on.
+
+Why: work should not stall because an agent forgot to message another.
 
 ---
 
@@ -234,6 +243,16 @@ or why the work changed.
 - Rejected: review results sent as a message between agents.
 - That a message may still point someone to the task is the advisor's addition, for the human to confirm.
 
+### i-9457
+
+- The human, 2026-12-30 (to the advisor): "If the task is sent back to a previous step and that needs to invoke another
+  agent, that should do one of two things: It should start that agent. If it's running and ready, you know how we
+  determine which agent it goes to is TBD for this, but if the agent's ready and running, the system should send a
+  notification to the agent that the task has been sent to it. This is the same for going forwards or backwards. I want
+  to limit our dependence on agents remembering to message each other. The system, as long as notifications are working
+  and enabled, should handle this."
+- Rejected: relying on the agent that ends a step to message the next one.
+
 ---
 
 ## Acceptance tests
@@ -290,6 +309,14 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
   or a review document, by someone who saw no messages.
 - *Told where to write*: the instructions flume gives every agent say to discuss a task on the task, not in messages.
 
+**i-9457**
+- *Running agent told*: a step is completed and the next one belongs to an agent that is running; that agent is notified
+  of the task, and no agent sent a message.
+- *Told when sent back*: the same, when the task is sent back to an earlier step.
+- *Agent started*: the same, when the agent is not running and flume may start agents; it is started on the task.
+- *Switched off*: with starting and notifications off, the task still moves, nothing is started or sent, and the task
+  shows which step it is at.
+
 ---
 
 ## Discussion (for reference, not authoritative)
@@ -302,6 +329,8 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
   the human, saying what for, and return gives it back; it knows nothing of steps.
 - The human wants a more flexible definition of a workflow than the workflow.yaml drafted under Architecture, and to
   settle its intent first.
+- Which agent a task goes to when it moves to a step (i-9457): "TBD" (the human, 2026-12-30).
+- i-9457 needs notifications, which are not built; what a notification is, is i-652f on fl-z6gj, not approved yet.
 - Whether the human, too, must give a comment when marking a step. The advisor's draft asks it of agents only.
 - Going back (i-bab1): whether anything limits how often two steps repeat. A graph of dependencies alone (Design,
   step 4) does not cover going back.
