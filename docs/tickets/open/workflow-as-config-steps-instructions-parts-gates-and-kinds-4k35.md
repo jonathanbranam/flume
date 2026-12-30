@@ -102,8 +102,9 @@ Why: a review is only useful if what it finds is fixed and looked at again; work
 
 ### i-b805 An agent says what it did when it finishes a step
 
-When an agent finishes a step, the task gets a dated comment naming the step and saying briefly what was done and
-what comes next. Where the step wrote a document, the comment says it is written and does not repeat it.
+When an agent finishes a step, the task gets a dated comment naming the step and saying briefly what was done.
+Where the step wrote a document, the comment says it is written and does not repeat it. The comment names another
+step only when the agent sends the task back to an earlier one, and then says why.
 
 Why: whoever opens the task can follow how it moved from step to step without reading every document.
 
@@ -154,7 +155,11 @@ Why: whoever opens the task can follow how it moved from step to step without re
   some cases, a workflow like for planning might write a plan, so the agent should not reproduce the plan in the
   comment, but it should indicate the plan has been written and is moving on to implementation, or something along
   those lines."
-- The why is the advisor's wording, for the human to confirm.
+- Same day, changing the last part: "I'm actually not sure on that last comment: if the agent comment should
+  indicate what it's moving on to next. That maybe is something that does not need to be written there, unless the
+  agent is specifically sending it back to an earlier step."
+- Rejected: every comment naming the next step.
+- The why, and saying why a task is sent back, are the advisor's wording, for the human to confirm.
 
 ---
 
@@ -195,6 +200,7 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
 **i-b805**
 - *Step comment*: after an agent finishes a step, the task has a comment with the time, the agent, the step and a
   short description.
+- *Sent back with a reason*: when an agent sends a task back, the comment names the earlier step and says why.
 - *No repeated document*: a written check: comments on finished planning steps say the plan is written and do not copy it.
 
 ---
