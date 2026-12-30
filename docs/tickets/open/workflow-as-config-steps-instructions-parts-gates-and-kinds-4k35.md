@@ -67,6 +67,13 @@ workflows/feature/
 - workflow.yaml layers key by key, as the workflows setting in flume.yaml does: a project's `steps` replaces the
   workspace's whole list, and a key it leaves out comes from the layer below (the advisor's assumption, not confirmed).
 
+- Bringing in an agent (i-9457): flume stages it with the step's role and model, assigns it the task, then starts it, in
+  that order (the human, 2026-12-30). Today flume agent start assigns the task after starting.
+- Which agent (agreed with the human, 2026-12-30): sent back, the one that last did that step, or as going forward when it
+  is gone; going forward, one with the step's role.
+- A task lent to the human partway through a step (i-2a28) records its step, so that work can go on when the agent that
+  lent it has been shut down (the human, 2026-12-30).
+
 Open, to settle in step 1 or later: whether users can configure plans (the plan form stays as
 flume defines it for now); the workflow file's format (YAML like OpenSpec's schema.yaml, or
 Markdown); the model is docs/research/openspec.md.
@@ -77,7 +84,8 @@ Markdown); the model is docs/research/openspec.md.
 
 **Approved by the human, 2026-12-30: i-2c86, i-891f, i-77c8, i-0818 and i-1b83** ("I approve those currently
 written"), i-bab1 ("I approve BAB1") and i-dbb9 ("I approve DBB9 as
-well"). **Not approved yet (P8):** i-2d0b, i-b805, i-9457, and the words "if any" added to i-891f after the approval. New area: workflows. Builds on i-6c44
+well"). i-2d0b and i-b805 ("accept") were approved the
+same day. **Not approved yet (P8):** i-9457, i-0618, i-2a28, i-c8a1, and the words "if any" added to i-891f after the approval. New area: workflows. Builds on i-6c44
 (choosing a workflow is apart from writing one), which stays as it is.
 
 ### i-2c86 The workflow belongs to the user
@@ -149,13 +157,44 @@ discussion itself.
 Why: a message between agents is lost and is not in the task's history, so nobody can later see what was discussed
 or why the work changed.
 
-### i-9457 Flume tells the next agent that a task has come to it
+### i-9457 Flume hands a task to whoever does its next step
 
-When a task moves to a step that another agent does, forwards or back, flume brings that agent in: it starts the agent
-if it is not running, or notifies it that the task has come to it if it is. The agent that ended the step does not
-have to tell anyone. Flume starts agents and sends notifications only where the user has them switched on.
+When a task moves to a step that someone else does, forwards or back, flume brings them in. The agent that ended the
+step does not have to tell anyone. How far flume goes depends on two things the user can switch on, each by itself:
+
+- **Managing agents and notifications both on**: flume notifies the agent when the right one is already running, and
+  otherwise starts one, with the task already assigned to it.
+- **Only managing agents on**: flume always starts an agent, since it cannot reach a running one.
+- **Only notifications on**: flume notifies the right agent when it is running. When none is, the task waits.
+- **Both off**: the task waits.
+
+A task that waits shows its step and who should do it, and whoever ended the step is told that nobody was brought in.
 
 Why: work should not stall because an agent forgot to message another.
+
+### i-0618 A step says who does it
+
+A step names the role that does it, and can name the model to use. The role can be the human: such a step, for example
+a human design review, waits for the human, who ends it as any other step. A step that names no role is done by the
+default role.
+
+Why: the steps of one workflow need different agents, and some need the human.
+
+### i-2a28 An agent can hand a task to the human partway through a step
+
+An agent can hand the task to the human at any point in any workflow, saying what it needs. The task stays at its step,
+and when the human gives it back the work goes on from there.
+
+Why: an agent cannot always finish a step alone, and no workflow can foresee when.
+
+### i-c8a1 Flume decides whether a step gets a fresh agent (to be worked out)
+
+Flume decides whether a step is done by an agent started fresh or by one that carries on with what it already knows. A
+fresh agent is the default. An agent is reused when a task goes back and forth between two agents, as in a review.
+A workflow can say otherwise for a step.
+
+Why: almost every step is done better by an agent with nothing else in its context; the exception is work sent back to
+the agent that did it.
 
 ---
 
@@ -252,6 +291,34 @@ Why: work should not stall because an agent forgot to message another.
   to limit our dependence on agents remembering to message each other. The system, as long as notifications are working
   and enabled, should handle this."
 - Rejected: relying on the agent that ends a step to message the next one.
+- Same day, on the first draft: "we're going to have to work on this somehow and on what the correct behavior is if
+  agent management is on or off." And: "We need to break down what happens in each of those situations with the intent."
+  And: "If agent management is on, I think it's pretty direct. It starts an agent and sends it the task." And: "I think
+  Flume should also assign the task to the agent before it is started".
+- The four cases, beyond managing agents being on, are the advisor's proposal.
+
+### i-0618
+
+- The human, 2026-12-30 (to the advisor): "The step needs a role, and not one of those roles can be human or something
+  along those lines to indicate it comes to me. With no role, we should have a default role that gets picked up."
+  (Dictated; read as "and one of those roles can be human".) And: "The model needs to go in the workflow as well."
+- Same message: "The workflow that requires human intervention: yes, that's correct, so we can have a step called "human
+  design review requires a human"."
+
+### i-2a28
+
+- The human, 2026-12-30 (to the advisor), agreeing to the advisor's proposal: "An agent needs to be partway through a
+  step. I agree. The agent could choose to end this step and assign it to me if they want to, but at any rate, the task
+  should remember which step it came from and where to go back to."
+
+### i-c8a1
+
+- The human, 2026-12-30 (to the advisor): "I think we should have an intent here that's like a TBD intent, but Flume
+  itself will determine how fresh an agent needs to be." And: "for now, we can just set some project-wide or
+  workspace-wide settings. That should eventually come from the work flow. I don't know. Maybe we put in a workflow now
+  with a default. That would probably be fine. Say, a code-writing agent should always be started fresh." And: "Frankly,
+  almost every agent I would want to start fresh. The only times I really want to reuse an agent are when we're sending
+  things back and forth between two agents."
 
 ---
 
@@ -310,12 +377,31 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
 - *Told where to write*: the instructions flume gives every agent say to discuss a task on the task, not in messages.
 
 **i-9457**
-- *Running agent told*: a step is completed and the next one belongs to an agent that is running; that agent is notified
-  of the task, and no agent sent a message.
+- *Running agent told*: with both on, a step ends and the right agent for the next is running; it is notified of the
+  task, and no agent sent a message.
 - *Told when sent back*: the same, when the task is sent back to an earlier step.
-- *Agent started*: the same, when the agent is not running and flume may start agents; it is started on the task.
-- *Switched off*: with starting and notifications off, the task still moves, nothing is started or sent, and the task
-  shows which step it is at.
+- *Agent started*: with managing agents on and no right agent running, one is started, and the task is already assigned to
+  it when it starts.
+- *Only managing on*: an agent is started though one with the role is running.
+- *Only notifications on*: a running agent is notified; with none running, nothing is started and the task waits.
+- *Both off*: the task moves and waits; nothing is started or sent.
+- *Told nobody came*: when a task is left waiting, the one who ended the step is told so, and the task shows its step and
+  who should do it.
+
+**i-0618**
+- *Role and model*: the agent started for a step has the role and the model the step names.
+- *Human step*: a task that reaches a step whose role is the human waits for them, and goes on when they complete it.
+- *Default role*: a step with no role is done by an agent of the default role.
+
+**i-2a28**
+- *Lent and back*: an agent hands the human a task partway through a step; the task shows the same step while it is with
+  the human and after it is given back.
+- *Agent gone*: the same, when the agent was shut down in between; the task is still at its step, with the question and
+  the answer on it.
+
+**i-c8a1**
+- *Fresh by default*: the agent for a step whose workflow says nothing about it starts with no earlier session.
+- *Back and forth*: a review sends a task back to an agent that is still running; that same agent gets it.
 
 ---
 
@@ -324,12 +410,13 @@ Drafted by the advisor, for the human's review. Several per intent, each with a 
 ### Open points, 2026-12-30
 
 - Whether a project may add or remove one step, or only replace the list (i-2c86; the assumption is in Architecture).
-- How an agent sends a task to the human within a workflow. The human, 2026-12-30: "an agent should be able to send a task
-  to the human somehow. I'm not exactly sure how that fits into our workflow." Today flume task ask lends the task to
-  the human, saying what for, and return gives it back; it knows nothing of steps.
 - The human wants a more flexible definition of a workflow than the workflow.yaml drafted under Architecture, and to
   settle its intent first.
-- Which agent a task goes to when it moves to a step (i-9457): "TBD" (the human, 2026-12-30).
+- The default role's name: the human has none in mind. Flume ships no roles; its coordinator pack has coordinator and
+  worker.
+- Whether managing agents and notifications are two settings or one ("maybe they're separate"); i-9457 is written for two.
+- How full an agent's context may be for it to be reused.
+- The human proposes to talk through an example workflow, to find more intent.
 - i-9457 needs notifications, which are not built; what a notification is, is i-652f on fl-z6gj, not approved yet.
 - Whether the human, too, must give a comment when marking a step. The advisor's draft asks it of agents only.
 - Going back (i-bab1): whether anything limits how often two steps repeat. A graph of dependencies alone (Design,
