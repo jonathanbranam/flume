@@ -495,3 +495,6 @@
 {"actor":"agent:manager-14","at":"2026-12-30T22:41:39.736459500Z","from":"built","task":"fl-fa59","to":"integrated"}
 {"actor":"agent:wf-task-step","at":"2026-12-30T22:50:24.260142815Z","from":"claimed","task":"fl-whhc","to":"built"}
 {"actor":"agent:manager-14","at":"2026-12-30T22:50:42.278937556Z","from":"built","task":"fl-whhc","to":"integrated"}
+{"actor":"agent:wf-light","at":"2026-12-30T22:58:36.864818365Z","from":"claimed","task":"fl-2a6n","to":"built"}
+{"actor":"agent:manager-14","at":"2026-12-30T22:58:49.157763198Z","from":"built","task":"fl-2a6n","to":"integrated"}
+{"actor":"agent:manager-14","at":"2026-12-30T22:58:57.038079534Z","from":"open","task":"fl-3x9c","to":"integrated"}

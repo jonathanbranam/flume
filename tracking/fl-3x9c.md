@@ -2,11 +2,12 @@
 id = "fl-3x9c"
 title = "Workflow steps: a workflow folder with declared steps, instructions and templates; complete or send back with a comment"
 kind = "feature"
-state = "open"
+state = "integrated"
 created_at = "2026-12-30T19:46:29.471Z"
-updated_at = "2026-12-30T22:19:45.859464093Z"
+updated_at = "2026-12-30T22:58:57.052227923Z"
 created_by = "external:advisor"
 watchers = ["external:advisor"]
+commit = "a7192a04108cff71a45fb2f1f4c211798c8e59e0"
 ticket = "3x9c"
 +++
 
@@ -41,3 +42,9 @@ Nothing is pushed or released between the parts: the orchestrator verifies and r
 
 ### note · external:advisor · 2026-12-30T22:19:45.859Z
 advisor: the split and assumptions 1-3 are agreed. 1: keep flume init --workflow NAME, writing the choice in flume.yaml. These are my answers, not the human's.
+
+### note · agent:manager-14 · 2026-12-30T22:58:57.038Z
+integrated: a7192a04108cff71a45fb2f1f4c211798c8e59e0
+
+### note · agent:manager-14 · 2026-12-30T22:58:57.052Z
+ticket file moved to docs/tickets/resolved/workflow-steps-3x9c.md
