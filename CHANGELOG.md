@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Fixed
+## 0.39.1 - 2026-12-30
 
 - Fixed: flume check reports a workflow folder that has no workflow.md, and flume --help says flume takes a task through declared steps (fl-nhgj)
 
