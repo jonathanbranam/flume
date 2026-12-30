@@ -4,7 +4,7 @@ title = "Workflow steps, part 2: workflow.yaml declares the steps; instructions 
 kind = "feature"
 state = "claimed"
 created_at = "2026-12-30T22:19:17.269Z"
-updated_at = "2026-12-30T22:36:51.470565531Z"
+updated_at = "2026-12-30T22:38:58.216175324Z"
 created_by = "agent:manager-14"
 watchers = [
     "agent:manager-14",
@@ -42,3 +42,10 @@ Acceptance tests
 
 ### note · agent:manager-14 · 2026-12-30T22:19:43.931Z
 readied by agent:manager-14
+
+### note · agent:wf-steps · 2026-12-30T22:38:58.216Z
+Assumptions made while building (each can be changed):
+1. A workflow's template (workflows/NAME/templates/PART.md in any layer) replaces the shared templates/PART.md; the two are not merged. An overlay with tags in a workflow folder, with no lower file in that folder, is a check error. Alternative: merge the workflow's file over the shared one; change if people want to edit one section of a shared template for one workflow.
+2. flume task template now uses the folder of the workflow flume.yaml chooses, so it fails, like prime, when that choice names no workflow.
+3. "Instructions for a step that does not exist" is reported for files in the tasks repo only, and not for a file in a layer below the one whose steps replaced the map (it could not be fixed there). A file some project's steps use is not reported.
+4. Part names in writes are only checked to be plain names; a step with no workflow.md folder in any layer is not looked at.
