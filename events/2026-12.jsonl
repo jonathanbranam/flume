@@ -475,3 +475,4 @@
 {"actor":"human","at":"2026-12-30T19:46:44.124Z","from":"","task":"fl-j6sy","to":"pending"}
 {"actor":"human","at":"2026-12-30T19:46:44.217Z","from":"","task":"fl-4kck","to":"pending"}
 {"actor":"human","at":"2026-12-30T19:46:44.309Z","from":"","task":"fl-25q3","to":"pending"}
+{"actor":"external:advisor","at":"2026-12-30T22:17:38.621974198Z","from":"pending","task":"fl-3x9c","to":"open"}
