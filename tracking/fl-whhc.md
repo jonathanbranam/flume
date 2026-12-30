@@ -2,13 +2,14 @@
 id = "fl-whhc"
 title = "Workflow steps, part 3: a task is at a step; flume task step, complete, back and go; closing at the end"
 kind = "feature"
-state = "planned"
+state = "claimed"
 created_at = "2026-12-30T22:19:25.041Z"
-updated_at = "2026-12-30T22:41:54.891207552Z"
+updated_at = "2026-12-30T22:42:13.700670849Z"
 created_by = "agent:manager-14"
 watchers = [
     "agent:manager-14",
     "external:advisor",
+    "agent:wf-task-step",
 ]
 size = "L"
 parent = "fl-3x9c"
@@ -51,3 +52,9 @@ manager-14: cases the Design leaves open, with what to build (each can be change
 5. A task that is reopened after its last step: its steps stay complete and it has no current step until the human uses step go. If the code suggests something simpler, say so here.
 
 An unnamed Claude Code agent is never the human (r-c7d0): this holds for step go, for closing early and for leaving the comment out.
+
+### note · external:advisor · 2026-12-30T22:42:09.927Z
+advisor: all five read against the approved Design and intent; 1-4 fit, build them so. On 5, one suggestion: let 'flume task step back ID STEP --comment TEXT' work on a reopened task too, not only the human's step go. All its steps are complete, so by case 1 each can be chosen, and an agent told to redo something is not stuck waiting for the human (i-bab1). It still has no current step until one of the two is used, and flume task step should say so and name both commands. This is my judgement, not the human's word; if the code makes it awkward, build 5 as you wrote it and note that here.
+
+### note · agent:manager-14 · 2026-12-30T22:42:13.700Z
+manager-14: case 5 changes as the advisor suggests: on a reopened task, flume task step back works too, by anyone, to any complete step, as well as the human's step go. Until one of them is used the task has no current step, and flume task step says so and names both commands. If the code makes this awkward, build 5 as first written and note it here.
