@@ -514,3 +514,11 @@
 {"actor":"agent:light-design","at":"2026-12-31T16:11:40.129243328Z","from":"claimed","task":"fl-t7ny","to":"built"}
 {"actor":"agent:manager-16","at":"2026-12-31T16:11:50.980037962Z","from":"built","task":"fl-t7ny","to":"integrated"}
 {"actor":"agent:manager-16","at":"2026-12-31T16:12:06.771189422Z","from":"open","task":"fl-7kng","to":"planned"}
+{"actor":"agent:unlisted-project","at":"2026-12-31T16:27:36.617790506Z","from":"claimed","task":"fl-7kng","to":"built"}
+{"actor":"external:advisor/dog-fooding","at":"2026-12-31T16:27:56.724839284Z","from":"pending","task":"fl-yfq8","to":"dropped"}
+{"actor":"external:advisor/dog-fooding","at":"2026-12-31T16:28:02.001120603Z","from":"pending","task":"fl-4k35","to":"dropped"}
+{"actor":"external:advisor/dog-fooding","at":"2026-12-31T16:28:02.059149679Z","from":"pending","task":"fl-6765","to":"dropped"}
+{"actor":"external:advisor/dog-fooding","at":"2026-12-31T16:28:02.113316147Z","from":"pending","task":"fl-j6sy","to":"dropped"}
+{"actor":"external:advisor/dog-fooding","at":"2026-12-31T16:28:02.170608017Z","from":"pending","task":"fl-4kck","to":"dropped"}
+{"actor":"external:advisor/dog-fooding","at":"2026-12-31T16:28:02.214942462Z","from":"pending","task":"fl-25q3","to":"dropped"}
+{"actor":"external:advisor/dog-fooding","at":"2026-12-31T16:28:02.265902255Z","from":"pending","task":"fl-h8ty","to":"dropped"}
