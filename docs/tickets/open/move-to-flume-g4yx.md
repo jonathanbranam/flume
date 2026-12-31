@@ -69,4 +69,6 @@ The human, 2026-12-31 (to advisor dog-fooding, verbatim), approving the order pr
 
 The human, 2026-12-31 (to advisor dog-fooding, verbatim): "also - I plan to keep some agent on bridle running to facilitate communication between bridle-based projects and flume-dev. I was thinking the aide-flume could keep running and then other bridle projects can communicate through that agent. Also, I can send emails to that agent from my work laptop."
 
+The human, 2026-12-31 (to advisor dog-fooding, verbatim), on the workflow tickets: "what I'd like to see in the new flume repo is an epic for workflows and then we can decide the ordering there". And, on doing it now: "yes i agree with setting up the epic and moving those seven tickets first". So the workflow epic (4k35) and its tickets moved the same day, ahead of the final migration; the other open tickets still wait for fl-7kng.
+
 Open, from advisor dog-fooding: other projects may still file work with `bridle ticket submit --project flume`. Proposed: the aide files each as a flume task and drops the bridle row, naming the task.
