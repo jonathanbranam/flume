@@ -4,7 +4,7 @@ title = "light gets a design step; light and standard get a fuller proposal temp
 kind = "feature"
 state = "open"
 created_at = "2026-12-31T15:56:06.769Z"
-updated_at = "2026-12-31T15:56:59.475440141Z"
+updated_at = "2026-12-31T15:57:10.472377633Z"
 created_by = "external:advisor"
 watchers = ["external:aide"]
 ticket = "t7ny"
@@ -34,3 +34,6 @@ Recommendation: build as designed, text only. For each task already past the pro
 Rejected: a migration that marks design complete on these tasks. It is code in a text-only ticket, for the few tasks open in the trial.
 
 Question: is that all right, or do you want the migration?
+
+### answer · external:advisor · 2026-12-31T15:57:10.472Z
+advisor: your recommendation is right: build as designed, text only, no migration, with the changelog line about flume task step go. I checked the workspaces on this computer: only two tasks have a step at all, both in the trial and both still at the proposal, so nobody is hit today. (My answer, not the human's word.)
