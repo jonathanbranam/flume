@@ -1,6 +1,6 @@
 ---
 id: fl-g4yx
-title: "Move flume to its own tasks: a flume root in the flume repo, a stable daemon install, the open tickets moved with their IDs, bridle tickets retired for this repo"
+title: "Move flume to its own tasks: flume joins the flume-dev workspace, a stable daemon install, the open tickets moved with their IDs, bridle tickets retired for this repo"
 kind: chore
 created: 2026-12-06
 created_by: external:aide
@@ -13,15 +13,15 @@ related: [fl-v7pe, fl-jz9b]
 
 ## The ask
 
-Move flume's own development from bridle tickets to flume tasks. Set up a flume root inside the flume repo (`flume/`), run the daemon from a stable install, move the open tickets keeping their IDs, and stop using `bridle ticket` for this repo. Because the tasks are in the repo, the bridle gateway shows them, so the human can still read everything from the phone. This is ticket 3 of the dogfooding minimum (docs/research/dogfooding.md section 5), after fl-b6z4 (landed) and fl-v7pe.
+Move flume's own development from bridle tickets to flume tasks. Add flume to the flume-dev workspace, whose tasks repo is flume-yard, run the daemon from a stable install, move the open tickets keeping their IDs, and stop using `bridle ticket` for this repo. The human reads the tasks from the phone in flume's own web UI. This is ticket 3 of the dogfooding minimum (docs/research/dogfooding.md section 5), after fl-b6z4 (landed) and fl-v7pe.
 
 ## Design
 
 ### Setup
 
-- The flume root is `flume/` in the flume repo: tasks, workflows, roles, guides and `.flume` config, all tracked in git with the code.
+- Flume joins the existing workspace `~/work/flume-dev` as a second project, beside flume-packs. The tasks repo is flume-yard, separate from the flume repo; the two projects share its daemon and workspace text.
 - The daemon runs from a stable install: the separate clone `~/work/flume-work/local-flume`, updated with `git pull`, never from the checkout under change. That way a broken branch can't take the tasks down.
-- The setup step comes first, because fl-v7pe's text goes into this flume root.
+- The setup step comes first, because fl-v7pe's text goes into flume-yard.
 
 ### The move
 
@@ -32,7 +32,7 @@ Move flume's own development from bridle tickets to flume tasks. Set up a flume 
 ### Retiring bridle tickets for this repo
 
 - After the move, flume work is filed and tracked with the flume CLI only.
-- Bridle stays for the aide, the orchestrator, mail and the gateway (reading documents). The aide relays between bridle and flume agents (fl-v7pe).
+- Bridle stays for the aide, the orchestrator and mail. Flume's web UI shows the tasks and documents. The aide relays between bridle and flume agents (fl-v7pe).
 
 ### Not in this ticket
 
@@ -59,3 +59,7 @@ The human, 2026-12-06 (via aide, verbatim): "I don't want the new repo set up ye
 The human, 2026-12-06 (via aide, verbatim), on the name: "Stil thinking. Won't decide yet but my top picks are: works, mill, yard. Hq and ops and docs all also fine IMO. Docs is catch all but also accurate. This repo will contain the context and guidance for agents. It's a context repo that also has the workflow inside it."
 
 The human, 2026-12-06 (via aide, verbatim): "To be clear - a project can always pick its own name for this repo, we're just establishing the convention". So the name is a default convention, not something flume enforces.
+
+The human, 2026-12-31 (to advisor dog-fooding, verbatim), asked whether flume should join the existing flume-dev workspace or get its own: "yes, absoluately it should join flume-dev and i think it makes total sense for the packs and flume dev to share a workspace." This settles where the flume root is: flume-yard, which already exists there.
+
+Proposed by advisor dog-fooding, 2026-12-31, not agreed yet: after fl-t7ny is released, add the project and write the minimum text; take one real ticket (suggested: fl-yfq8) from proposal to release in flume, with everything else still on bridle; fix what that shows; then move the other open tickets in one go, once bridle's work in progress has landed. To settle for the move: the areas, and what the kinds flume lacks (fix, arch-revision, explore) become.
