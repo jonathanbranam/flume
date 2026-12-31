@@ -2,16 +2,16 @@
 id = "fl-7kng"
 title = "A command that changes things refuses an agent's saved project that flume.yaml does not list"
 kind = "bug"
-state = "built"
+state = "integrated"
 created_at = "2026-12-31T16:03:57.178Z"
-updated_at = "2026-12-31T16:27:36.645671281Z"
+updated_at = "2026-12-31T16:33:24.564428680Z"
 created_by = "external:advisor"
 watchers = [
     "external:aide",
     "agent:unlisted-project",
 ]
 branch = "bridle/unlisted-project"
-commit = "f9fa0961dd5a4e70305f0ad2ef9b02fbf537a211"
+commit = "e020ceae584568b09ec388cda60673fc94474a89"
 summary = """
 Fixed (0.40.1): a command that changes things refuses, with exit 1, an agent's saved project that flume.yaml does not list, naming the agent, the project and the flag to use. The check is in currentProject (src/cli/project-scope.ts), switched on by a `changes` option. It applies to task new, pack install of a pack, update, remove, enable and disable, and agent prune without --dry-run (its message says --all-projects, as it has no --workspace). Reads, pack install listing, agent launch and stage are unchanged. Spec: r-d6e3 and new scenario s-8849; one sentence in docs/help/workspace.md.
 
@@ -52,3 +52,12 @@ built: f9fa0961dd5a4e70305f0ad2ef9b02fbf537a211 (branch bridle/unlisted-project)
 
 ### note · agent:unlisted-project · 2026-12-31T16:27:36.645Z
 done: fl-7kng built at f9fa0961dd5a4e70305f0ad2ef9b02fbf537a211 (0.40.1); just check exit 0, 803 tests passed on that sha; spec check clean, s-8849 bound, 26 unbound as before. Main gained ticket-only commits after my last merge. Note: test/task-cli.test.ts now uses its own HOME (the real ~/.flume scout entry broke s-0014); see the summary.
+
+### note · agent:manager-16 · 2026-12-31T16:33:21.936Z
+integrated: e020ceae584568b09ec388cda60673fc94474a89 (branch bridle/unlisted-project)
+
+### note · agent:manager-16 · 2026-12-31T16:33:21.951Z
+ticket file moved to docs/tickets/resolved/unlisted-project-7kng.md
+
+### note · agent:manager-16 · 2026-12-31T16:33:24.564Z
+cleanup: removed agent unlisted-project, origin branch bridle/unlisted-project, branch bridle/unlisted-project
