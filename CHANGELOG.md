@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed: a command that changes things no longer uses an agent's saved project that flume.yaml does not list; use --project or --workspace (fl-7kng)
+
 ## 0.40.0 - 2026-12-31
 
 - Changed: light has a design step, and light and standard have a fuller proposal template; standard no longer reads a shared templates/body.md overlay; a light body overlay now starts with # Proposal (fl-t7ny)

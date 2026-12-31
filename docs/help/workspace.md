@@ -125,6 +125,7 @@ flume root; the first task change after it ends that.
 - A project is one git repo. Its folder is `<workspace>/<name>`.
 - A command's project is the one whose repo, folder or git worktree you are in. Elsewhere in the
   workspace a flume agent works on its registered project: `flume agent` sets `$AGENT_PROJECT`.
+  A command that changes things refuses a registered project that `flume.yaml` does not list.
 - `--project <p>` names another project from any folder. `--workspace` means the workspace itself,
   from inside a project.
 - `flume help tasks` says what the project does to `task new` and `task list`.

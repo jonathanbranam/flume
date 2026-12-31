@@ -21,6 +21,7 @@ const out = (s: string) => process.stdout.write(`${s}\n`);
 interface Scope {
   project?: string;
   workspace?: boolean;
+  changes?: "--workspace";
 }
 
 /** The task root and the project whose layer the command works on ("" the workspace's). */
@@ -72,7 +73,7 @@ function list(
 
 /** `flume pack enable|disable NAME [--project P | --workspace]`. */
 function toggle(cwd: string, name: string, o: Scope, on: boolean): number {
-  const at = root(cwd, o);
+  const at = root(cwd, { ...o, changes: "--workspace" });
   if (at === undefined) return 1;
   const { taskRoot, project } = at;
   const layer = project;
@@ -161,8 +162,11 @@ export function packCommand(): CommandUnknownOpts {
     .addHelpText("after", help)
     .option(...force)
     .action(function (source, path, o) {
+      // With no pack named it only lists the source's packs.
+      const listing = (o.builtin ? source : path) === undefined;
+      const scope: Scope = listing ? o : { ...o, changes: "--workspace" };
       return act(this, () =>
-        run(process.cwd(), o, (r, p) => install(r, source, path, { ...o, project: p })),
+        run(process.cwd(), scope, (r, p) => install(r, source, path, { ...o, project: p })),
       );
     });
   group
@@ -176,7 +180,9 @@ export function packCommand(): CommandUnknownOpts {
     .option(...force)
     .action(function (name, o) {
       return act(this, () =>
-        run(process.cwd(), o, (r, p) => update(r, name, { ...o, project: p })),
+        run(process.cwd(), { ...o, changes: "--workspace" }, (r, p) =>
+          update(r, name, { ...o, project: p }),
+        ),
       );
     });
   group
@@ -189,7 +195,9 @@ export function packCommand(): CommandUnknownOpts {
     .option(...force)
     .action(function (name, o) {
       return act(this, () =>
-        run(process.cwd(), o, (r, p) => remove(r, name, { ...o, project: p })),
+        run(process.cwd(), { ...o, changes: "--workspace" }, (r, p) =>
+          remove(r, name, { ...o, project: p }),
+        ),
       );
     });
   for (const on of [true, false]) {

@@ -141,6 +141,46 @@ describe("the current project", () => {
     expect(as("other")).not.toContain("proj-guide");
   });
 
+  it("s-8849 an agent whose saved project flume.yaml does not name", () => {
+    entry("w", "web");
+    const as = (...args: string[]) => run({ ...env, AGENT_NAME: "w" }, ws, args);
+    const src = join(top, "web-src");
+    write(src, { "pack.yaml": "name: webby\ndescription: d\n" });
+    const state = () => [commits(), git(join(ws, "raft-flume"), "status", "--porcelain")];
+    const before = state();
+    const refused = (flag: string, ...args: string[]) => {
+      const r = as(...args);
+      expect([r.status, r.stdout, r.stderr], args.join(" ")).toEqual([
+        1,
+        "",
+        `flume: agent w's saved project web is not in flume.yaml; use --project or ${flag}\n`,
+      ]);
+    };
+    refused("--workspace", "pack", "install", src, ".", "--force");
+    refused("--workspace", "pack", "update", "webby", "--force");
+    refused("--workspace", "pack", "remove", "webby", "--force");
+    refused("--workspace", "pack", "enable", "webby");
+    refused("--workspace", "pack", "disable", "webby");
+    refused("--workspace", "task", "new", "--area", "misc", "X");
+    refused("--all-projects", "agent", "prune");
+    expect(saved("w")).toContain('project: "web"');
+    expect(state()).toEqual(before);
+    for (const args of [
+      ["pack", "list"],
+      ["pack", "install", src],
+      ["task", "list"],
+      ["agent", "prune", "--dry-run"],
+      ["prime", "--name", "w"],
+      ["agent", "--name", "w"],
+    ]) {
+      const r = as(...args);
+      expect(r.status, `${args.join(" ")}: ${r.stderr}`).toBe(0);
+    }
+    const r = as("pack", "install", src, ".", "--force", "--workspace");
+    expect(r.status, r.stderr).toBe(0);
+    expect(existsSync(flumeRoot("workspace/packs/webby/pack.yaml"))).toBe(true);
+  });
+
   it("s-8e26 the tmux pane's name does not choose a project", () => {
     entry("a", "proj");
     const inPane = (...args: string[]) => run({ ...env, TMUX_PANE: "%1" }, ws, args);

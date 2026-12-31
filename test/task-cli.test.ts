@@ -18,8 +18,11 @@ import { currentForm, register } from "./layout-fixture.ts";
 import { serveAddress } from "./serve-ready.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
+// A home of its own: the agent registry of whoever runs the tests must not reach them.
+const home = mkdtempSync(join(tmpdir(), "flume-taskcli-home-"));
 const env = {
   ...process.env,
+  HOME: home,
   GIT_AUTHOR_NAME: "t",
   GIT_AUTHOR_EMAIL: "t@example.com",
   GIT_COMMITTER_NAME: "t",
@@ -32,7 +35,7 @@ const env = {
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", args, { cwd, encoding: "utf8", env }).trim();
 
-const dirs: string[] = [];
+const dirs: string[] = [home];
 const pids: number[] = [];
 afterAll(() => {
   for (const pid of pids) {

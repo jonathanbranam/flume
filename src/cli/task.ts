@@ -115,9 +115,9 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
     const show = (t: Task, text: string) => out(json ? JSON.stringify(t) : text);
     const enc = encodeURIComponent;
     // With FLUME_URL set and no workspace here, the daemon says where its flume.yaml is.
-    const scope = async (project = o.project) => {
+    const scope = async (project = o.project, changes?: "--workspace") => {
       const root = findWorkspace(cwd) ? undefined : (await call("GET", "/api/status")).root;
-      return currentProject(cwd, { project, workspace: o.workspace, root });
+      return currentProject(cwd, { project, workspace: o.workspace, root, changes });
     };
 
     if (sub === "new") {
@@ -128,7 +128,7 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       if (o.area !== undefined) payload.area = o.area;
       if (o.slug !== undefined) payload.slug = o.slug;
       if (o.parent !== undefined) payload.parent = o.parent;
-      const project = await scope();
+      const project = await scope(o.project, "--workspace");
       if (project) payload.project = project;
       if (body !== undefined) payload.body = body;
       if (o.blockedBy !== undefined) payload.blocked_by = ids(o.blockedBy);

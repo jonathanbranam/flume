@@ -44,7 +44,12 @@ async function prune(o: {
   allProjects?: boolean;
 }): Promise<number> {
   notBoth(o);
-  const only = o.allProjects ? "" : currentProject(process.cwd(), { project: o.project });
+  const only = o.allProjects
+    ? ""
+    : currentProject(process.cwd(), {
+        project: o.project,
+        changes: o.dryRun ? undefined : "--all-projects",
+      });
   const cutoff = o.olderThan === undefined ? undefined : parseDuration(o.olderThan);
   const url = daemonUrl(process.cwd());
   const r = url
