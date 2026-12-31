@@ -19,12 +19,12 @@ Write the instructions flume agents need to develop flume with flume instead of 
 
 ### What gets written
 
-- **Workflow:** how a change moves through flume's development. Start from `light`: a task per code change; test, merge, close.
+- **Workflow:** flume's own, intent-driven, not `light`. It records intent, provenance, acceptance tests and architecture, building on how flume works under bridle today (rule intent-as-we-build).
 - **Roles:**
-  - advisor: discussion and research with the human, filing tasks;
-  - manager: plans, reviews and lands workers' work;
-  - worker: claims a task, builds it on a branch, reports.
-  The human starts every agent in a pane. No role spawns agents.
+  - advisor: talks with the human, files tasks, and writes the proposal and the intent with them;
+  - worker: generic, does one step of one task; its role file is very short and the step's instructions guide it;
+  - dispatcher: mechanical, and the human rarely talks to it. It starts a worker for the next step, keeps to the agent limit, notices stuck agents and cleans up. It makes no plans, design decisions or code reviews.
+  Flume's agent management is on, and the dispatcher starts the workers.
 - **Guides:**
   - messaging: agents message each other with Claude Code's own messaging (local sessions on one machine), not bridle. Bridle stays only for the human's aide, the orchestrator and mail.
   - handover: when and how to write a note with `flume agent handover write` (fl-b6z4).
@@ -74,4 +74,11 @@ let's talk more about roles, though. The coordinator is a mechanical role that m
 
 flume dev should definitely  use flume's agent management"
 
-So the Design above is out of date where it starts from `light`, says the human starts every agent, and has a manager role. It is rewritten when the roles and the workflow are agreed.
+Advisor dog-fooding, 2026-12-31, asked: "Do these three roles match what you have in mind, with the advisor as the one you talk to and "dispatcher" as the name?" The human (verbatim): "yes, i'm on the fence about that intents workflow pack long-term. I think it should be merged into flume itself as a standard pack, but I'm not entirely sure what we should do first." The Design has the roles as agreed.
+
+Proposed by the advisor, not agreed yet:
+
+- Steps: proposal, intent (intent, provenance and acceptance tests; the human approves), design (with architecture changes), plan, code, review (by a fresh worker), land (copies intent, provenance and architecture into docs/).
+- Phases: prepare the text in flume-yard; pilot one task, with bridle still doing the final merge and release; start new work in flume; move the remaining tickets and retire bridle here. The human gives the go for each.
+- The workflow is written in flume-yard first, for the flume project; once it has proved itself it ships inside flume. Task ybh3 in flume-yard (the intent pack) stays on hold until then.
+- A limit of 4 agents across flume-dev; the human has not answered this.
