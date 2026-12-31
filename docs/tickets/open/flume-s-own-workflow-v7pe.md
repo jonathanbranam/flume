@@ -34,7 +34,8 @@ Write the instructions flume agents need to develop flume with flume instead of 
 
 ### The aide as bridge
 
-- The human's aide stays a bridle session. It relays between bridle (the human, other projects, mail) and flume agents over Claude Code messaging. The messaging guide says so: a flume agent reaches the human through the aide's session (`aide-flume` in ListAgents), and the aide carries the answer back.
+- The human's aide (`aide-flume`) stays a bridle session after the move too. Other bridle projects reach flume's development through it, and the human can email it from their work laptop.
+- It relays both ways. It relays between bridle (the human, other projects, mail) and flume agents over Claude Code messaging. The messaging guide says so: a flume agent reaches the human through the aide's session (`aide-flume` in ListAgents), and the aide carries the answer back.
 - The aide uses the flume CLI as agent `aide` (`AGENT_NAME=aide`) to read and file tasks.
 - A project note for the aide (`.bridle/roles/aide.md`) describes the bridge.
 
@@ -82,3 +83,5 @@ Proposed by the advisor, not agreed yet:
 - Phases: prepare the text in flume-yard; pilot one task, with bridle still doing the final merge and release; start new work in flume; move the remaining tickets and retire bridle here. The human gives the go for each.
 - The workflow is written in flume-yard first, for the flume project; once it has proved itself it ships inside flume. Task ybh3 in flume-yard (the intent pack) stays on hold until then.
 - A limit of 4 agents across flume-dev; the human has not answered this.
+
+The human, 2026-12-31 (to advisor dog-fooding, verbatim): "also - I plan to keep some agent on bridle running to facilitate communication between bridle-based projects and flume-dev. I was thinking the aide-flume could keep running and then other bridle projects can communicate through that agent. Also, I can send emails to that agent from my work laptop."

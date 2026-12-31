@@ -32,6 +32,7 @@ Move flume's own development from bridle tickets to flume tasks. Add flume to th
 ### Retiring bridle tickets for this repo
 
 - After the move, flume work is filed and tracked with the flume CLI only.
+- Only the tickets are retired: flume's bridle daemon keeps running for the aide, which is how other bridle projects and the human's work email reach flume's development (fl-v7pe).
 - Bridle stays for the aide, the orchestrator and mail. Flume's web UI shows the tasks and documents. The aide relays between bridle and flume agents (fl-v7pe).
 
 ### Not in this ticket
@@ -65,3 +66,7 @@ The human, 2026-12-31 (to advisor dog-fooding, verbatim), asked whether flume sh
 Proposed by advisor dog-fooding, 2026-12-31, not agreed yet: after fl-t7ny is released, add the project and write the minimum text; take one real ticket (suggested: fl-yfq8) from proposal to release in flume, with everything else still on bridle; fix what that shows; then move the other open tickets in one go, once bridle's work in progress has landed. To settle for the move: the areas, and what the kinds flume lacks (fix, arch-revision, explore) become.
 
 The human, 2026-12-31 (to advisor dog-fooding, verbatim), approving the order proposed on fl-v7pe (drafts for review, install in flume-yard, a pilot task, then a decision on what moves into flume): "great suggestion, yes, I approve this. We will wait for the final migration until after 7kng lands." So the open tickets move only after fl-7kng has landed.
+
+The human, 2026-12-31 (to advisor dog-fooding, verbatim): "also - I plan to keep some agent on bridle running to facilitate communication between bridle-based projects and flume-dev. I was thinking the aide-flume could keep running and then other bridle projects can communicate through that agent. Also, I can send emails to that agent from my work laptop."
+
+Open, from advisor dog-fooding: other projects may still file work with `bridle ticket submit --project flume`. Proposed: the aide files each as a flume task and drops the bridle row, naming the task.
