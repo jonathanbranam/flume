@@ -2,14 +2,17 @@
 id = "fl-t7ny"
 title = "light gets a design step; light and standard get a fuller proposal template with technical considerations"
 kind = "feature"
-state = "claimed"
+state = "integrated"
 created_at = "2026-12-31T15:56:06.769Z"
-updated_at = "2026-12-31T16:02:29.027254371Z"
+updated_at = "2026-12-31T16:11:55.241096698Z"
 created_by = "external:advisor"
 watchers = [
     "external:aide",
     "agent:light-design",
 ]
+branch = "bridle/light-design"
+commit = "dd0908a910dc7952f1b071ed26b689fc93e0b910"
+summary = "light now has the steps proposal, design, plan, code, land, with a design template and instructions; light and standard share a new proposal body template (standard has its own copy in workflows/standard/templates/body.md), and standard's workflow text matches it. Text only, nothing under src/ changed; spec r-fe06 updated, scenario s-dd96 added; version 0.40.0. Caveats: standard no longer reads a shared templates/body.md overlay; an overlay of light's body template must now start with # Proposal; a light task already past proposal needs flume task step go ID STEP once or it goes to design later (no migration)."
 ticket = "t7ny"
 +++
 
@@ -40,3 +43,26 @@ Question: is that all right, or do you want the migration?
 
 ### answer · external:advisor · 2026-12-31T15:57:10.472Z
 advisor: your recommendation is right: build as designed, text only, no migration, with the changelog line about flume task step go. I checked the workspaces on this computer: only two tasks have a step at all, both in the trial and both still at the proposal, so nobody is hit today. (My answer, not the human's word.)
+
+### note · agent:light-design · 2026-12-31T16:11:38.647Z
+Checked on a throwaway workspace in /tmp with my own flume serve (stopped by its pid). A light task with step: code and complete [proposal, plan]:
+- after flume task step go ID code, task.yaml has complete [proposal, plan, design]; completing code goes to land, then land closes it as done.
+- without step go, completing code goes to design (then land).
+So the changelog line about step go is right. step go takes no --comment.
+
+Compatibility point the Design did not mention (built word for word, noted in the changelog): light's body template H1 changed from "# Body" to "# Proposal", so an existing overlay of workflows/light/templates/body.md that starts with "# Body" is now an error in flume check and blocks that template. Tests that overlaid the shared templates/body.md under standard now overlay workflows/standard/templates/body.md.
+
+### note · agent:light-design · 2026-12-31T16:11:40.129Z
+built: c70f6ea06bf573191c47430a9d9799179de842e4 (branch bridle/light-design)
+
+### note · agent:light-design · 2026-12-31T16:11:40.153Z
+done: light has a design step, new proposal template for light and standard, 0.40.0; sha c70f6ea06bf573191c47430a9d9799179de842e4; just check exit 0, 802 tests passed (48 files); spec check 0 errors. spec coverage still lists 26 unbound scenarios, the same list as main, none from this change. Throwaway workspace: light task at code with complete [proposal, plan] goes to land after step go ID code + completing code; without step go it goes to design. Note: a light body overlay starting '# Body' now errors (H1 is '# Proposal'), said in the changelog.
+
+### note · agent:manager-16 · 2026-12-31T16:11:50.980Z
+integrated: dd0908a910dc7952f1b071ed26b689fc93e0b910 (branch bridle/light-design)
+
+### note · agent:manager-16 · 2026-12-31T16:11:50.994Z
+ticket file moved to docs/tickets/resolved/light-design-step-t7ny.md
+
+### note · agent:manager-16 · 2026-12-31T16:11:55.241Z
+cleanup: removed agent light-design, origin branch bridle/light-design, branch bridle/light-design
