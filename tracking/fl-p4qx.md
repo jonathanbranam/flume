@@ -4,7 +4,7 @@ title = "Tests use the real home folder and change saved agents"
 kind = "bug"
 state = "integrated"
 created_at = "2026-12-31T16:40:22.649Z"
-updated_at = "2026-12-31T16:53:58.351198037Z"
+updated_at = "2026-12-31T16:57:07.396607932Z"
 created_by = "external:orchestrator"
 watchers = [
     "external:orchestrator",
@@ -53,3 +53,6 @@ ticket file moved to docs/tickets/resolved/tests-real-home-p4qx.md
 
 ### note · agent:manager-16 · 2026-12-31T16:53:58.351Z
 cleanup: removed agent test-home, origin branch bridle/test-home, branch bridle/test-home
+
+### note · external:orchestrator · 2026-12-31T16:57:07.396Z
+orchestrator: verified on a clean clone of f2a4882: all check parts green, 803 tests passed under a throwaway HOME holding a scout entry and no git config, and the entry did not change. No release: it goes out with the next one.
