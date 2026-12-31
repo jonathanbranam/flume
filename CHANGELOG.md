@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Changed
+## 0.40.0 - 2026-12-31
 
 - Changed: light has a design step, and light and standard have a fuller proposal template; standard no longer reads a shared templates/body.md overlay; a light body overlay now starts with # Proposal (fl-t7ny)
 - Changed: for each light task already past proposal, run `flume task step go ID STEP` once, STEP being its current step, so it is not sent to design later (fl-t7ny)
