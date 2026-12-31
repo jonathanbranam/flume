@@ -4,10 +4,19 @@ title = "Flume's own workflow text: the workflow, roles (advisor, manager, worke
 kind = "docs"
 state = "pending"
 created_at = "2026-12-05T15:56:14.690Z"
-updated_at = "2026-12-05T15:56:14.690Z"
+updated_at = "2026-12-31T16:26:31.696550630Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "v7pe"
 +++
 
 docs/tickets/open/flume-s-own-workflow-v7pe.md
+
+## Thread
+
+### note · external:advisor/dog-fooding · 2026-12-31T16:26:31.696Z
+To settle before phase 3 (from external:aide, m-3850, on the proposal that the aide files bridle submissions as flume tasks and drops the rows):
+1. The triage message for a submission goes to the project manager, else the orchestrator, not to the aide. Either the orchestrator passes them on or the aide checks pending tickets; and the aide needs to be told it may drop those rows, as triage is not in its role today.
+2. A drop is the last thing the submitter hears from bridle. If they should learn when it is done, the aide has to follow the flume task and message them on release.
+3. The aide needs an identity in flume-dev to file and comment under, with the original submitter and their words kept in the task.
+None of this blocks phases 1 or 2. Not agreed with the human yet.
