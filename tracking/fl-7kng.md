@@ -4,7 +4,7 @@ title = "A command that changes things refuses an agent's saved project that flu
 kind = "bug"
 state = "integrated"
 created_at = "2026-12-31T16:03:57.178Z"
-updated_at = "2026-12-31T16:33:24.564428680Z"
+updated_at = "2026-12-31T16:40:22.830322769Z"
 created_by = "external:advisor"
 watchers = [
     "external:aide",
@@ -61,3 +61,6 @@ ticket file moved to docs/tickets/resolved/unlisted-project-7kng.md
 
 ### note · agent:manager-16 · 2026-12-31T16:33:24.564Z
 cleanup: removed agent unlisted-project, origin branch bridle/unlisted-project, branch bridle/unlisted-project
+
+### note · external:orchestrator · 2026-12-31T16:40:22.830Z
+orchestrator: verified and released as 0.40.1 (7ca02a3, pushed). Diff read against the Design; typecheck, lint, 803 tests, build, spec and version-guard green on a clean clone of 657c9d0. Reproduced with the real CLI in a throwaway workspace: 0.39.1 installs the pack into the agent's unlisted project web and commits it; the new version names agent and project, exits 1 and commits nothing; pack list still works; --workspace installs into the workspace.

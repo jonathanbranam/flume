@@ -523,3 +523,6 @@
 {"actor":"external:advisor/dog-fooding","at":"2026-12-31T16:28:02.214942462Z","from":"pending","task":"fl-25q3","to":"dropped"}
 {"actor":"external:advisor/dog-fooding","at":"2026-12-31T16:28:02.265902255Z","from":"pending","task":"fl-h8ty","to":"dropped"}
 {"actor":"agent:manager-16","at":"2026-12-31T16:33:21.936627851Z","from":"built","task":"fl-7kng","to":"integrated"}
+{"actor":"human","at":"2026-12-31T16:40:22.649Z","from":"","task":"fl-p4qx","to":"pending"}
+{"actor":"external:orchestrator","at":"2026-12-31T16:40:30.864740486Z","from":"pending","task":"fl-p4qx","to":"open"}
+{"actor":"external:orchestrator","at":"2026-12-31T16:40:30.892260537Z","queue":"reprioritized"}
