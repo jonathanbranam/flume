@@ -8,6 +8,7 @@ import { defineConfig } from "vitest/config";
 // machine starved the CLI tests past their timeouts; 6 passes under that load (fl-mhjm).
 export default defineConfig({
   test: {
+    globalSetup: "./test/global-home.ts",
     testTimeout: 30_000,
     maxWorkers: 6,
   },
