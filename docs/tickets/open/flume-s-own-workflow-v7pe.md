@@ -38,10 +38,10 @@ Write the instructions flume agents need to develop flume with flume instead of 
 - The aide uses the flume CLI as agent `aide` (`AGENT_NAME=aide`) to read and file tasks.
 - A project note for the aide (`.bridle/roles/aide.md`) describes the bridge.
 
-### Reading in the bridle gateway
+### Where it lives
 
-- Requirement: the human can read every flume document, tasks included, in the bridle gateway (on the phone or remotely). Commenting and tickets in the gateway need not work.
-- How: flume's tasks live in the flume repo, in its flume root (`flume/`, set up by ticket 3), so the gateway's document pages show them with no code.
+- In flume-yard, the tasks repo of the flume-dev workspace, which flume joins (fl-g4yx). Text only flume needs goes in its project layer (`projects/flume/`); text shared with flume-packs goes in the workspace layer.
+- The human reads it, and the tasks, in flume's own web UI, on the phone too.
 
 ## Discussion (for reference, not authoritative)
 
@@ -63,3 +63,5 @@ The human, 2026-12-06 (via aide, verbatim), agreeing that flume's tasks live ins
 The human, 2026-12-06 (via aide, verbatim), reopening where the flume root lives: "For flumes own workflow, I'm not entirely sure. It does not live inside the flume system itself. It definitely lives in flume's own workflow definition for the flume project, but should that be in the main flume git repo itself? I don't kind necessarily but it might be messy with a lot of commits and merge issues from work trees and branches". Open again: is the flume root `flume/` in the flume repo, or a separate repo? Settled: the text is not a built-in workflow (option b is out).
 
 The human, 2026-12-06 (via aide, verbatim), choosing a separate repo (option B) over a `flume/` folder in the flume repo (A) and a separate branch (C): "My intuition is that flume workflow in a separate repo will be easiest for initial dogfooding work and agree with your points. C would work fine also except for the issue with bridle gateway. I don't want too much change and adding "flume-flume" or "flume-workflow" as a separate git repo feels like the easiest bridge to flume from bridle POV. Also many projects will live in workspaces with other projects so that pattern will be common." On the name: "flume-workflow" feels best so far; "workspace" is kept for the top-level folder holding this repo and the project repos (here ~/work/flume-work). The name is still open.
+
+The human, 2026-12-31 (to advisor dog-fooding, verbatim), asked whether flume should join the existing flume-dev workspace or get its own: "yes, absoluately it should join flume-dev and i think it makes total sense for the packs and flume dev to share a workspace." This settles where the flume root is: flume-yard, which already exists there.
