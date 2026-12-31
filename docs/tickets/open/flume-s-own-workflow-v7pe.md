@@ -65,3 +65,13 @@ The human, 2026-12-06 (via aide, verbatim), reopening where the flume root lives
 The human, 2026-12-06 (via aide, verbatim), choosing a separate repo (option B) over a `flume/` folder in the flume repo (A) and a separate branch (C): "My intuition is that flume workflow in a separate repo will be easiest for initial dogfooding work and agree with your points. C would work fine also except for the issue with bridle gateway. I don't want too much change and adding "flume-flume" or "flume-workflow" as a separate git repo feels like the easiest bridge to flume from bridle POV. Also many projects will live in workspaces with other projects so that pattern will be common." On the name: "flume-workflow" feels best so far; "workspace" is kept for the top-level folder holding this repo and the project repos (here ~/work/flume-work). The name is still open.
 
 The human, 2026-12-31 (to advisor dog-fooding, verbatim), asked whether flume should join the existing flume-dev workspace or get its own: "yes, absoluately it should join flume-dev and i think it makes total sense for the packs and flume dev to share a workspace." This settles where the flume root is: flume-yard, which already exists there.
+
+The human, 2026-12-31 (to advisor dog-fooding, verbatim), after the advisor proposed the shipped coordinator and worker roles, no advisor role, and a coordinator that starts workers: "we need to do the work in phases and coordinate carefully with bridle, but yes, I'm ready to begin this transition.
+
+I don't want flume to keep using the light workflow. It should follow an intent-driven workflow or something similar that builds on what we have within brilde flume today, recording intent, provenance, acceptance (evaluations) and architecture.
+
+let's talk more about roles, though. The coordinator is a mechanical role that mostly should do what the orchestrator does for bridle. I would limit interactions with the coordinator role. And IDK if that  name is very good. We should have a generic 'worker' role, yes, that can be used for various things. in particular, I think a 'worker' role would be used for many steps in the flume workflow that should then be guided primarily by the step instructions rather than a role file.
+
+flume dev should definitely  use flume's agent management"
+
+So the Design above is out of date where it starts from `light`, says the human starts every agent, and has a manager role. It is rewritten when the roles and the workflow are agreed.
