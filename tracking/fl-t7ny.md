@@ -4,7 +4,7 @@ title = "light gets a design step; light and standard get a fuller proposal temp
 kind = "feature"
 state = "integrated"
 created_at = "2026-12-31T15:56:06.769Z"
-updated_at = "2026-12-31T16:11:55.241096698Z"
+updated_at = "2026-12-31T16:16:37.938440619Z"
 created_by = "external:advisor"
 watchers = [
     "external:aide",
@@ -66,3 +66,6 @@ ticket file moved to docs/tickets/resolved/light-design-step-t7ny.md
 
 ### note · agent:manager-16 · 2026-12-31T16:11:55.241Z
 cleanup: removed agent light-design, origin branch bridle/light-design, branch bridle/light-design
+
+### note · external:orchestrator · 2026-12-31T16:16:37.938Z
+orchestrator: verified and released as 0.40.0 (7bf48d5, pushed). Diff read against the Design; npm run check green on a clean clone of f1a0ea9. Tried with the real CLI in a throwaway workspace: a fresh light task went proposal, design, plan, code, land, done, with the new templates and instructions printed; standard prints the new body template; flume check passes. Update case, tasks taken to code on 0.39.1 and then served by 0.40.0: with 'flume task step go ID code' the task went on to land and done; without it, completing code went to design, then land, then done, so it still finishes.
