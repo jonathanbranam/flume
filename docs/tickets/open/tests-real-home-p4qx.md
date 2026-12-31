@@ -23,9 +23,17 @@ Checked by running each test file that names scout with a HOME of its own holdin
 
 - Set HOME once for the whole test run to a new temporary folder (a vitest setup or global setup file named in vitest.config.ts), with a git identity in it, and remove it afterwards. Every file then gets it without having to remember. Tests that set their own HOME keep it.
 - Take out the separate HOME that fl-7kng gave test/task-cli.test.ts if it is no longer needed.
-- Tests only: no change to src, no version bump unless version-guard asks for one, no changelog line.
+- Tests only: no change to src, no version bump, one changelog line under Internal.
 
-## Acceptance
+---
+
+## Intent
+
+None. Tests only; nothing lasting is decided.
+
+---
+
+## Acceptance tests
 
 - With a copy of an agent entry named scout in a HOME used to run the full test suite, no file under that HOME's .flume changes.
 - The full suite passes, also when that HOME has no git config.
