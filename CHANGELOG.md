@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Fixed
+## 0.40.1 - 2026-12-31
 
 - Fixed: a command that changes things no longer uses an agent's saved project that flume.yaml does not list; use --project or --workspace (fl-7kng)
 
