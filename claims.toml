@@ -1,1 +1,4 @@
-claim = []
+[[claim]]
+task = "fl-p4qx"
+claimed_by = "agent:test-home"
+claimed_at = "2026-12-31T16:46:26.157894766Z"

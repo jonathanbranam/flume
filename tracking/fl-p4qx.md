@@ -2,11 +2,14 @@
 id = "fl-p4qx"
 title = "Tests use the real home folder and change saved agents"
 kind = "bug"
-state = "open"
+state = "claimed"
 created_at = "2026-12-31T16:40:22.649Z"
-updated_at = "2026-12-31T16:40:50.922437076Z"
+updated_at = "2026-12-31T16:46:26.157894766Z"
 created_by = "external:orchestrator"
-watchers = ["external:orchestrator"]
+watchers = [
+    "external:orchestrator",
+    "agent:test-home",
+]
 ticket = "p4qx"
 +++
 
