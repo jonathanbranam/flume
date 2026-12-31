@@ -1,6 +1,6 @@
 ---
 name: light
-description: a task for each code change, in four steps
+description: a task for each code change, in five steps
 ---
 
 # Flume workflow

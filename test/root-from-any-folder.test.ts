@@ -17,7 +17,7 @@ function overlays(layer: string, mark: string): Record<string, string> {
     [`${layer}/workflows/standard/workflow.md`]: doc("Flume workflow", "workflow"),
     [`${layer}/project.md`]: doc("Project", "project"),
     [`${layer}/first-prompt.md`]: doc("First prompt", "first"),
-    [`${layer}/templates/body.md`]: doc("Body", "template"),
+    [`${layer}/workflows/standard/templates/body.md`]: doc("Proposal", "template"),
     [`${layer}/guides/g.md`]: `---\nname: g\ndescription: a guide\n---\n${mark === "WS" ? doc("G", "guide").replace(" @add", "") : doc("G", "guide")}`,
     [`${layer}/roles/bad.md`]: "# Bad\n\n## Bogus @frobnicate\n",
   };

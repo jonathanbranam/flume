@@ -53,7 +53,7 @@ describe("--layers prints a merged document", () => {
       "workspace/roles/worker.md": "# Worker\n\nRole text.\n",
       "workspace/workspace.md": "# Workspace\n\nSpace text.\n",
       "workspace/guides/g.md": "---\nname: g\ndescription: a guide\n---\n# G\n\nGuide text.\n",
-      "workspace/templates/body.md": "# Body\n\nTemplate text.\n",
+      "workspace/workflows/standard/templates/body.md": "# Proposal\n\nTemplate text.\n",
       "workspace/first-prompt.md": "# First prompt\n\nFirst text.\n",
     });
     const role = flume(d, "prime", "--layers", "--role", "worker");

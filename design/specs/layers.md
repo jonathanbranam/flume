@@ -115,15 +115,15 @@ flume SHALL have the built-in named workflows standard, light and none, availabl
 - **WHEN** flume.yaml chooses standard, light and none in turn and flume prime is run for each
 - **THEN** each prime holds that workflow's text and none of the others', and flume check passes
 
-### Requirement: The light workflow has four steps  {#r-fe06}
-The built-in workflow light SHALL declare the steps proposal (writes body), plan (needs proposal, writes plan), code (needs plan) and land (needs code), each with instructions of its own, and SHALL have its own templates for body and plan; its general text SHALL say that a task with steps is ended with flume task step complete and not flume task close. No instructions of a step SHALL name another step. The built-in workflows standard and none SHALL declare no steps.
+### Requirement: The light workflow has five steps  {#r-fe06}
+The built-in workflow light SHALL declare the steps proposal (writes body), design (needs proposal, writes design), plan (needs design, writes plan), code (needs plan) and land (needs code), each with instructions of its own, and SHALL have its own templates for body, design and plan; its general text SHALL say that a task with steps is ended with flume task step complete and not flume task close. No instructions of a step SHALL name another step. The built-in workflows standard and none SHALL declare no steps. The built-in workflow standard SHALL have its own template for body, the same as light's.
 
 *Intent*: i-891f, i-2d0b, i-b805
 
 #### Scenario: A light task goes through its steps  {#s-cbb1}
 *Verification*: **executable**
 - **GIVEN** a new workspace whose flume.yaml chooses light, and a task claimed by an agent
-- **WHEN** the agent completes proposal, plan, code and land with flume task step complete, sending the task back once from land to code with a comment
+- **WHEN** the agent completes proposal, design, plan, code and land with flume task step complete, sending the task back once from land to code with a comment
 - **THEN** the claim and each move print that step's instructions and the templates of what it writes, the comment can be read on the task, and after land the task is closed as done
 
 #### Scenario: A new workspace with light passes check  {#s-e736}
@@ -137,6 +137,12 @@ The built-in workflow light SHALL declare the steps proposal (writes body), plan
 - **GIVEN** a task in a workspace that chooses light
 - **WHEN** the plan template as printed is written as the task's plan
 - **THEN** flume task write accepts it
+
+#### Scenario: Standard has its own body template  {#s-dd96}
+*Verification*: **executable**
+- **GIVEN** a workspace with a shared workspace template for body holding SHARED, and a flume.yaml choosing standard
+- **WHEN** flume task template body is run
+- **THEN** it prints the headings Why, What changes, Not included, Technical considerations, Questions and Ask, and not SHARED
 
 ### Requirement: Init can choose a workflow  {#r-00d6}
 When flume init --workflow NAME is run, NAME being standard, light or none, flume SHALL write workflows with the default list holding NAME into flume.yaml of the tasks repository, keeping what else it holds, commit it and copy no file; when flume.yaml already says exactly that, it SHALL leave it as it is. When NAME is not a built-in workflow (exit code 2), or flume.yaml already has other workflows or uncommitted changes that would be committed with the choice (exit code 1, naming flume.yaml), flume SHALL set up and change nothing.

@@ -258,7 +258,11 @@ describe("layers through the commands", () => {
     expect(out).toContain(
       `<flume_orientation>\n${shipped("orientation.md")}</flume_orientation>\n\n<project>\n${project}</project>\n\n<workflow>\n${base}</workflow>\n`,
     );
-    for (const p of ["body", "design", "spec", "plan"])
+    // standard has its own body template.
+    expect(w.flume("task", "template", "body").stdout).toBe(
+      shipped("workflows/standard/templates/body.md"),
+    );
+    for (const p of ["design", "spec", "plan"])
       expect(w.flume("task", "template", p).stdout).toBe(shipped(`templates/${p}.md`));
     w.flume("agent", "--name", "a");
     const first = shipped("first-prompt.md").split("\n").slice(2).join("\n");
@@ -293,7 +297,7 @@ describe("layers through the commands", () => {
       "workspace/guides/g.md": GUIDE,
       "projects/web/guides/g.md": "---\nname: g\ndescription: d\n---\n# G\n\n## Nope\n\ny\n",
       "projects/web/workflows/standard/workflow.md": "# Flume workflow\n\n## Nope\n\ny\n",
-      "projects/web/templates/body.md": "# Body\n\n## Nope\n\ny\n",
+      "projects/web/workflows/standard/templates/body.md": "# Proposal\n\n## Nope\n\ny\n",
     });
     const cases: [string[], string][] = [
       [
@@ -304,7 +308,10 @@ describe("layers through the commands", () => {
         ["agent", "--name", "a", "--project", "web"],
         "projects/web/workflows/standard/workflow.md: line 3",
       ],
-      [["task", "template", "body", "--project", "web"], "projects/web/templates/body.md: line 3"],
+      [
+        ["task", "template", "body", "--project", "web"],
+        "projects/web/workflows/standard/templates/body.md: line 3",
+      ],
       [["guide", "g", "--project", "web"], "projects/web/guides/g.md: line 7"],
     ];
     for (const [args, where] of cases) {

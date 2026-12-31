@@ -60,27 +60,39 @@ describe("light's steps", () => {
     expect(JSON.parse(ok(["check", "--json"]))).toEqual([]);
     expect(workflowSteps(repo, "", "light")).toEqual([
       { name: "proposal", needs: [], writes: ["body"] },
-      { name: "plan", needs: ["proposal"], writes: ["plan"] },
+      { name: "design", needs: ["proposal"], writes: ["design"] },
+      { name: "plan", needs: ["design"], writes: ["plan"] },
       { name: "code", needs: ["plan"], writes: [] },
       { name: "land", needs: ["code"], writes: [] },
     ]);
     // standard and none are text only.
     for (const name of ["standard", "none"]) expect(workflowSteps(repo, "", name)).toEqual([]);
-    for (const s of ["proposal", "plan", "code", "land"]) {
+    for (const s of ["proposal", "design", "plan", "code", "land"]) {
       const text = readFileSync(
         new URL(`../base/workflows/light/instructions/${s}.md`, import.meta.url),
         "utf8",
       ).split("\n");
       // No instructions name another step (i-2d0b); "plan" is an ordinary word.
-      expect(text.join("\n")).not.toMatch(/next step|proposal step|code step|land step/i);
+      expect(text.join("\n")).not.toMatch(
+        /next step|proposal step|design step|code step|land step/i,
+      );
     }
   });
 
   it("s-cbb1 a light task goes through its steps and is closed as done", () => {
     const [id, first] = claimed();
-    for (const t of ["is at step proposal", "Read the ask", "Document to write: body", "## Ask"])
+    for (const t of [
+      "is at step proposal",
+      "Read the ask",
+      "Document to write: body",
+      "## Technical considerations",
+      "## Ask",
+    ])
       expect(first).toContain(t);
     const done = ["--comment", "did it"];
+    const design = step("complete", id, ...done);
+    for (const t of ["is at step design", "Document to write: design", "## Approach"])
+      expect(design).toContain(t);
     const plan = step("complete", id, ...done);
     for (const t of [
       "is at step plan",

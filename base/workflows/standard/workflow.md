@@ -37,23 +37,26 @@ write one with `flume task write ID PART`, starting from its template
 
 ### Proposal
 
-Check that the task has a clear proposal, goal and scope.
+Check that the task has a clear proposal: why, what changes, what is not
+included and the technical considerations, with the human's ask word for word
+at the end.
 
 - Read the task: `flume task show ID body`.
-- If the proposal, goal or scope is unclear, ask the human (lend them the task:
+- If any of it is unclear, ask the human (lend them the task:
   `flume task ask ID human --for input "the question"`).
 - Write them in the body: `flume task write ID body`, starting from the
-  template (or the existing text).
+  template (or the existing text). Keep the ask word for word.
 
 ### Design
 
-When goal and scope are clear, think through the design questions and write the
+When the proposal is clear, think through the design questions and write the
 design.
 
 - Read the body: `flume task show ID body`.
 - Write the design: `flume task write ID design`.
-- Record each decision, the alternatives and why this one. Ask the human about
-  anything open.
+- Record each decision, the alternatives and why this one. Answer every point
+  in the proposal's Technical considerations. Ask the human about anything
+  open.
 
 ### Specs
 

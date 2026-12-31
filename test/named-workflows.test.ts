@@ -180,7 +180,7 @@ describe("named workflows", () => {
 
   it("s-98e6 check does not report a folder that overlays part of a workflow", () => {
     const d = project("projects:\n  web: {}\n", {
-      "projects/web/workflows/light/templates/body.md": "# Body\n\nx\n",
+      "projects/web/workflows/light/templates/body.md": "# Proposal\n\nx\n",
       "workspace/workflows/review/instructions/draft.md": "# draft\n\nX\n",
       "projects/web/workflows/review/workflow.md": workflow("review", "# Review\n\nx\n"),
       "projects/web/workflows/review/workflow.yaml": "steps:\n  draft:\n",
@@ -241,5 +241,24 @@ describe("named workflows", () => {
     ]);
     const workspace = flume(d, "workflow", "show");
     expect(workspace.stdout).toMatch(/^standard +default +\S/m);
+  });
+
+  it("s-dd96 standard has its own body template", async () => {
+    const d = project("workflows:\n  default: [standard]\n", {
+      "workspace/templates/body.md": "# Body\n\nSHARED\n",
+    });
+    await serve(d);
+    const r = flume(d, "task", "template", "body");
+    expect(r.status, r.stderr).toBe(0);
+    for (const h of [
+      "Why",
+      "What changes",
+      "Not included",
+      "Technical considerations",
+      "Questions",
+      "Ask",
+    ])
+      expect(r.stdout).toContain(`## ${h}\n`);
+    expect(r.stdout).not.toContain("SHARED");
   });
 });
