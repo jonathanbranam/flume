@@ -7,7 +7,7 @@ created_by: external:aide
 repos: [flume]
 changes: []
 specs: []
-blocked_by: []
+blocked_by: [fl-7kng]
 related: [fl-v7pe, fl-jz9b]
 ---
 
@@ -63,3 +63,5 @@ The human, 2026-12-06 (via aide, verbatim): "To be clear - a project can always 
 The human, 2026-12-31 (to advisor dog-fooding, verbatim), asked whether flume should join the existing flume-dev workspace or get its own: "yes, absoluately it should join flume-dev and i think it makes total sense for the packs and flume dev to share a workspace." This settles where the flume root is: flume-yard, which already exists there.
 
 Proposed by advisor dog-fooding, 2026-12-31, not agreed yet: after fl-t7ny is released, add the project and write the minimum text; take one real ticket (suggested: fl-yfq8) from proposal to release in flume, with everything else still on bridle; fix what that shows; then move the other open tickets in one go, once bridle's work in progress has landed. To settle for the move: the areas, and what the kinds flume lacks (fix, arch-revision, explore) become.
+
+The human, 2026-12-31 (to advisor dog-fooding, verbatim), approving the order proposed on fl-v7pe (drafts for review, install in flume-yard, a pilot task, then a decision on what moves into flume): "great suggestion, yes, I approve this. We will wait for the final migration until after 7kng lands." So the open tickets move only after fl-7kng has landed.
