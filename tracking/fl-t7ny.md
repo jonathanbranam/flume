@@ -2,11 +2,14 @@
 id = "fl-t7ny"
 title = "light gets a design step; light and standard get a fuller proposal template with technical considerations"
 kind = "feature"
-state = "open"
+state = "claimed"
 created_at = "2026-12-31T15:56:06.769Z"
-updated_at = "2026-12-31T15:57:10.472377633Z"
+updated_at = "2026-12-31T16:02:29.027254371Z"
 created_by = "external:advisor"
-watchers = ["external:aide"]
+watchers = [
+    "external:aide",
+    "agent:light-design",
+]
 ticket = "t7ny"
 +++
 

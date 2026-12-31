@@ -506,3 +506,4 @@
 {"actor":"human","at":"2026-12-31T15:56:06.769Z","from":"","task":"fl-t7ny","to":"pending"}
 {"actor":"external:advisor","at":"2026-12-31T15:56:06.925161614Z","from":"pending","task":"fl-t7ny","to":"open"}
 {"actor":"human","at":"2026-12-31T16:00:59.943Z","from":"","task":"fl-yfq8","to":"pending"}
+{"actor":"agent:manager-16","at":"2026-12-31T16:02:11.737387237Z","from":"open","task":"fl-t7ny","to":"planned"}
