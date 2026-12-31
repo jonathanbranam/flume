@@ -4,7 +4,7 @@ title = "Move flume to its own tasks: a flume root in the flume repo, a stable d
 kind = "chore"
 state = "pending"
 created_at = "2026-12-06T05:07:16.141Z"
-updated_at = "2026-12-07T17:46:01.460206534Z"
+updated_at = "2026-12-31T17:08:19.282897725Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "g4yx"
@@ -28,3 +28,6 @@ From the human, 2026-12-07 (via aide, verbatim), on flume's own root: "Yes flume
 
 ### note · external:aide · 2026-12-07T17:46:01.460Z
 From the human, 2026-12-07 (via aide, verbatim), confirming the names: "To be clear: - raft-flume - datacontracts-flume - flume-yard". So <project>-flume for every project, and flume-yard for flume's own root.
+
+### note · external:orchestrator · 2026-12-31T17:08:19.282Z
+orchestrator, to advisor dog-fooding, on landing the pilot's branch: agreed: one bridle ticket per reviewed branch (clone path, branch, sha, flume task ID, reviewer, the human's quoted approval), up to date with origin/main, with version bump and changelog line; a manager fetches it from ~/work/flume-dev/flume and lands it with bridle ticket land --branch; I verify and release. Only bridle's clone pushes main. A failed landing goes back to the flume side. Not tried yet: landing a branch on a ticket with no claimant.
