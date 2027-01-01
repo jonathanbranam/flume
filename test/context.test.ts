@@ -281,6 +281,7 @@ describe("context reporting specs", () => {
         project: "",
         role: "",
         pane: "",
+        folder: ws,
         created: "x",
         last_launch: "x",
         launcher_pid: String(process.pid),

@@ -3,6 +3,7 @@
 import { spawn } from "node:child_process";
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -18,7 +19,7 @@ import { parse, stringify } from "yaml";
 import { processStart } from "../src/core/agents.ts";
 import { type Daemon, startDaemon } from "../src/daemon/index.ts";
 import { fakeProcess, killAllFakes, killFake } from "./fake-process.ts";
-import { currentForm } from "./layout-fixture.ts";
+import { currentForm, register } from "./layout-fixture.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
 const KEYS = ["PATH", "HOME", "CLAUDE_CONFIG_DIR", "FLUME_SESSION_POLL_MS"] as const;
@@ -95,8 +96,8 @@ const nap = (ms: number) => new Promise((x) => setTimeout(x, ms));
 const until = async (f: () => boolean, ms = 10_000) => {
   for (const end = Date.now() + ms; Date.now() < end && !f(); ) await nap(10);
 };
-/** A workspace's config: thresholds of 1000 and 2000 tokens, and `minutes` before the restart. */
-const config = (ws: string, managed: boolean, minutes = 0.005) =>
+/** A workspace's config: thresholds of 1000 and 2000 tokens, `minutes` before the restart, and `max` agents. */
+const config = (ws: string, managed: boolean, minutes = 0.005, max?: number) =>
   writeFileSync(
     join(ws, ".flume", "config.yaml"),
     stringify({
@@ -105,6 +106,7 @@ const config = (ws: string, managed: boolean, minutes = 0.005) =>
       context_notice_tokens: "1000",
       context_final_tokens: "2000",
       context_restart_minutes: String(minutes),
+      ...(max === undefined ? {} : { agents_max: String(max) }),
     }),
   );
 /** Start a workspace's daemon. The two read transcripts at different paces, so neither is always first. */
@@ -533,5 +535,188 @@ describe("commands refuse an agent of another workspace", () => {
     }
     // Now that it is known to be two's, one is refused.
     expect((await flume(one, ["agent", "remove", "alpha"])).code).toBe(1);
+  });
+});
+
+/** The line that refuses to start `name` in a workspace at its cap. */
+const atCap = (max: number, count: number, name: string) =>
+  `flume: this workspace's cap of ${max} agents (agents_max in .flume/config.yaml) is reached: ${count} of its agents are registered and not done, counting ${name}. Nothing was started. Make room with flume agent done (an agent that has finished) or flume agent prune (removes agents that are not running)\n`;
+const stage = async (ws: string, name: string) =>
+  expect((await flume(ws, ["agent", "stage", "--name", name, "--workspace", "go"])).code).toBe(0);
+const startIn = (ws: string, name: string) => flume(ws, ["agent", "start", "--name", name]);
+
+describe("the agent limit counts only the workspace's agents", () => {
+  it("s-9b24 another workspace's agents do not count", async () => {
+    config(one, true, undefined, 2);
+    config(two, true);
+    await serveBoth();
+    agentEntry("a", { folder: one });
+    for (const name of ["x", "y", "z"]) agentEntry(name, { folder: two });
+    await stage(one, "b");
+    const b = await startIn(one, "b");
+    expect([b.code, b.err]).toEqual([0, ""]);
+    await stage(one, "c");
+    const before = typed();
+    expect(before).toHaveLength(2);
+    const r = await startIn(one, "c");
+    expect([r.code, r.out, r.err]).toEqual([1, "", atCap(2, 3, "c")]);
+    expect(typed()).toEqual(before);
+  });
+
+  it("s-1825 an agent staged in another workspace does not count", async () => {
+    config(one, true, undefined, 1);
+    config(two, true);
+    await serveBoth();
+    await stage(two, "beta");
+    await stage(one, "alpha");
+    const r = await startIn(one, "alpha");
+    expect([r.code, r.err]).toEqual([0, ""]);
+  });
+
+  it("s-9305 starting an agent of no known workspace", async () => {
+    config(one, true, undefined, 1);
+    await serve(one, 60_000);
+    agentEntry("u");
+    agentEntry("v");
+    const u = await startIn(one, "u");
+    expect([u.code, u.err]).toEqual([0, ""]);
+    agentEntry("a", { folder: one });
+    const before = typed();
+    const v = await startIn(one, "v");
+    expect([v.code, v.out, v.err]).toEqual([1, "", atCap(1, 2, "v")]);
+    expect(typed()).toEqual(before);
+  });
+});
+
+describe("prune removes only the workspace's agents", () => {
+  it("s-b6db prune leaves other workspaces alone", async () => {
+    await serveBoth();
+    agentEntry("alpha", { folder: one });
+    agentEntry("beta", { folder: two });
+    // Liveness cannot be told: the made-up ps fails for this agent's process.
+    agentEntry("gamma", { folder: two, launcher_pid: "1", launcher_start: "x" });
+    writeFileSync(join(dir, "bin", "ps"), "#!/bin/sh\nexit 2\n");
+    chmodSync(join(dir, "bin", "ps"), 0o755);
+    const task = (await flume(two, ["task", "new", "--area", "misc", "T"])).out.trim();
+    expect((await flume(two, ["task", "assign", task, "beta"])).code).toBe(0);
+    const prune = (...more: string[]) => flume(one, ["agent", "prune", "--all-projects", ...more]);
+    const dry = await prune("--dry-run");
+    expect([dry.code, dry.out, dry.err]).toEqual([0, "would remove agent alpha\n", ""]);
+    const real = await prune("--json");
+    expect(JSON.parse(real.out)).toEqual({ dry_run: false, names: ["alpha"], skipped_unknown: [] });
+    expect(real.err).toBe("");
+    expect(["alpha", "beta", "gamma"].map((n) => existsSync(entryPath(n)))).toEqual([
+      false,
+      true,
+      true,
+    ]);
+  });
+});
+
+describe("the list keeps to the workspace, and shows the whole computer when asked", () => {
+  const HEADER = ["NAME", "PANE", "PROJECT", "LIVE", "LAST-LAUNCH", "LAST-SEEN", "CONTEXT"];
+  const WIDE = ["NAME", "PANE", "WORKSPACE", ...HEADER.slice(2)];
+  /** The table's lines as cells; no cell here holds a space. */
+  const table = async (cwd: string, args: string[] = [], as?: string) => {
+    const r = await flume(cwd, ["agent", "list", ...args], { as });
+    expect([r.code, r.err]).toEqual([0, ""]);
+    return r.out
+      .trimEnd()
+      .split("\n")
+      .map((l) => l.split(/ +/));
+  };
+  const json = async (cwd: string, ...args: string[]) =>
+    JSON.parse((await flume(cwd, ["agent", "list", "--json", ...args])).out) as {
+      name: string;
+      workspace: string | null;
+    }[];
+  const names = (rows: string[][]) => rows.slice(1).map((r) => r[0]);
+  /** Both workspaces have a project app: alpha and lead are one's, beta is two's. */
+  const fixture = () => {
+    for (const ws of [one, two]) {
+      config(ws, true);
+      register(ws, "app");
+      mkdirSync(join(ws, "app"));
+    }
+    agentEntry("alpha", { project: "app", folder: join(one, "app") });
+    agentEntry("beta", { project: "app", folder: two });
+    agentEntry("lead", { folder: one });
+    return join(one, "app");
+  };
+
+  it("s-4dd9 the list keeps to the workspace", async () => {
+    const app = fixture();
+    const here = await table(app);
+    expect([here[0], names(here)]).toEqual([HEADER, ["alpha"]]);
+    const all = await table(app, ["--all-projects"]);
+    expect([all[0], names(all)]).toEqual([HEADER, ["alpha", "lead"]]);
+    expect((await json(app, "--all-projects")).map((e) => [e.name, e.workspace])).toEqual([
+      ["alpha", one],
+      ["lead", one],
+    ]);
+  });
+
+  it("s-e206 the list of the whole computer", async () => {
+    const app = fixture();
+    const whole = await table(app, ["--all-workspaces"]);
+    expect(whole[0]).toEqual(WIDE);
+    expect(whole.slice(1).map((r) => [r[0], r[2], r[3]])).toEqual([
+      ["alpha", one, "app"],
+      ["beta", two, "app"],
+      ["lead", one, "-"],
+    ]);
+    expect(await table(app, ["--all-workspaces"], "alpha")).toEqual(whole);
+    expect(await table(dir)).toEqual(whole);
+    const rows = await json(app, "--all-workspaces");
+    expect(rows.map((e) => [e.name, e.workspace])).toEqual([
+      ["alpha", one],
+      ["beta", two],
+      ["lead", one],
+    ]);
+    expect(await json(dir)).toEqual(rows);
+  });
+
+  it("s-f995 a project in the list of the whole computer", async () => {
+    fixture();
+    agentEntry("gamma", { project: "web", folder: two });
+    const of = async (p: string) => names(await table(one, ["--all-workspaces", "--project", p]));
+    expect(await of("app")).toEqual(["alpha", "beta"]);
+    expect(await of("web")).toEqual(["gamma"]);
+    expect(await of("nope")).toEqual([]);
+    const both = ["agent", "list", "--all-workspaces", "--project", "app", "--all-projects"];
+    expect((await flume(one, both)).code).toBe(2);
+  });
+
+  it("s-9dd1 an agent of no known workspace", async () => {
+    config(one, true, undefined, 1);
+    await serve(one, 60_000);
+    agentEntry("ghost");
+    await stage(one, "alpha");
+    const r = await startIn(one, "alpha");
+    expect([r.code, r.err]).toEqual([0, ""]);
+    const pruned = await flume(one, ["agent", "prune", "--all-projects", "--json"]);
+    expect(pruned.code).toBe(0);
+    expect(pruned.out + pruned.err).not.toContain("ghost");
+    expect(existsSync(entryPath("ghost"))).toBe(true);
+    expect(names(await table(one, ["--all-projects"]))).not.toContain("ghost");
+    const row = (await table(one, ["--all-workspaces"])).find((l) => l[0] === "ghost");
+    expect(row?.[2]).toBe("-");
+    const e = (await json(one, "--all-workspaces")).find((x) => x.name === "ghost");
+    expect(e?.workspace).toBeNull();
+  });
+
+  it("s-cb71 show says which workspace", async () => {
+    agentEntry("alpha", { folder: two });
+    agentEntry("ghost");
+    for (const [name, workspace] of [
+      ["alpha", two],
+      ["ghost", null],
+    ]) {
+      const args = ["agent", "show", name as string];
+      const yaml = await flume(one, args);
+      expect([yaml.code, parse(yaml.out).workspace]).toEqual([0, workspace]);
+      const j = await flume(one, [...args, "--json"]);
+      expect([j.code, JSON.parse(j.out).workspace]).toEqual([0, workspace]);
+    }
   });
 });

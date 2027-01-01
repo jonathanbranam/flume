@@ -337,15 +337,15 @@ describe("the cap", () => {
   it("s-f8b2 past the cap nothing starts", async () => {
     writeFileSync(join(ws, ".flume", "config.yaml"), "agents: managed\nagents_max: 2\n");
     await startD();
-    entry("a");
-    entry("b");
-    entry("c");
+    entry("a", { workspace: ws });
+    entry("b", { workspace: ws });
+    entry("c", { workspace: ws });
     const panes = allPanes();
     const wins = windows();
     let r = await flume(["agent", "start", "--name", "c"]);
     expect(r.code).toBe(1);
     expect(r.err).toContain("cap of 2");
-    expect(r.err).toContain("3 agents");
+    expect(r.err).toContain("3 of its agents");
     expect(r.err).toContain("flume agent done");
     expect(r.err).toContain("flume agent prune");
     expect(allPanes()).toEqual(panes);
@@ -360,11 +360,11 @@ describe("the cap", () => {
 
   it("s-f8b3 the default cap is 12", async () => {
     await startD();
-    for (let i = 0; i < 13; i++) entry(`a${i}`);
+    for (let i = 0; i < 13; i++) entry(`a${i}`, { workspace: ws });
     const r = await flume(["agent", "start", "--name", "a12"]);
     expect(r.code).toBe(1);
     expect(r.err).toContain("cap of 12");
-    expect(r.err).toContain("13 agents");
+    expect(r.err).toContain("13 of its agents");
     expect(windows().length).toBe(2);
   });
 });
@@ -377,6 +377,7 @@ describe("done", () => {
     const launcher = await fakeProcess();
     entry("alpha", {
       pane,
+      folder: ws,
       launcher_pid: String(launcher),
       launcher_start: processStart(launcher) as string,
     });

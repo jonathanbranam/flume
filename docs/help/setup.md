@@ -134,15 +134,15 @@ by enterprise policy; turn it off there. Agents are expected to be launched from
 With `agents: managed`, any agent may launch an agent it staged: `flume agent stage --name N ...`, then
 `flume agent start --name N --task <id>` (or `--epic <id>`). Flume picks the pane: an idle shell pane in
 a tmux window of the task's epic, else a split of such a window (6 panes at most, tiled), else a new
-window named for the epic. At most `agents_max` agents (default 12) may be registered and not done:
+window named for the epic. At most `agents_max` (default 12) agents of this workspace may be
+registered and not done; agents of other workspaces do not count:
 
 ```yaml
 agents: managed
 agents_max: 12
 ```
 
-Past that, `start` refuses and names `flume agent done` (an agent that has finished; its pane stays
-open) and `flume agent prune`.
+Past that, `start` refuses and names `flume agent done` (the pane stays open) and `flume agent prune`.
 
 ## Next
 

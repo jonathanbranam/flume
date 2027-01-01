@@ -402,7 +402,7 @@ The daemon SHALL answer POST /api/agents/{name}/start, /stop and /restart (the a
 
 ### Requirement: Agent start places and caps; done  {#r-f8d1}
 
-The daemon SHALL accept in the POST /api/agents/{name}/start body the optional strings task and epic (not both: 400), the task or epic's reference, and ask_pane, the tmux pane of whoever asked, and SHALL place a staged, never-launched agent as the agent spec's requirement "Start places a staged agent in a pane" says: 404 for a task that does not exist, 400 for an epic that is not an epic, each before anything is opened or typed; 409 with an error naming the cap, the count and the ways out when the cap of the agent spec's requirement "A cap on agents" is exceeded. The daemon SHALL answer POST /api/agents/{name}/done as that spec's requirement "An agent is done" says: 409 for an agent known to belong to another workspace and without "agents: managed", as the other session endpoints, 404 for an agent with no entry, 400 for a name that is not allowed, 200 at once with name, pane and scheduled (false when the agent was not running and was marked at once), 405 for any other method.
+The daemon SHALL accept in the POST /api/agents/{name}/start body the optional strings task and epic (not both: 400), the task or epic's reference, and ask_pane, the tmux pane of whoever asked, and SHALL place a staged, never-launched agent as the agent spec's requirement "Start places a staged agent in a pane" says: 404 for a task that does not exist, 400 for an epic that is not an epic, each before anything is opened or typed; 409 with an error naming the workspace's cap, the count of its agents and the ways out when the cap of the agent spec's requirement "A cap on agents" is exceeded. The daemon SHALL answer POST /api/agents/{name}/done as that spec's requirement "An agent is done" says: 409 for an agent known to belong to another workspace and without "agents: managed", as the other session endpoints, 404 for an agent with no entry, 400 for a name that is not allowed, 200 at once with name, pane and scheduled (false when the agent was not running and was marked at once), 405 for any other method.
 
 #### Scenario: Start and done over HTTP  {#s-f8d2}
 
@@ -461,13 +461,15 @@ The daemon SHALL answer POST /api/agents/{name}/stage, with a JSON body holding 
 
 ### Requirement: Agent prune endpoint  {#r-55ae}
 
-The daemon SHALL answer POST /api/agents/prune, with an optional JSON body holding project (a string; only that project's agents, all when absent or empty), older_than_ms (a non-negative number; only entries last seen at least that long ago) and dry_run (a boolean), by removing every agent in scope that is not live and holds no open task, and answering 200 with dry_run, names (the agents removed, or that would be) and skipped_unknown (the agents it left alone because their liveness is unknown). It answers 400 for a bad body field and 405 for any other method. Ticket: fl-6wzr.
+The daemon SHALL answer POST /api/agents/prune, with an optional JSON body holding project (a string; only that project's agents, all when absent or empty), older_than_ms (a non-negative number; only entries last seen at least that long ago) and dry_run (a boolean), by removing every agent of the daemon's own workspace in scope that is not live and holds no open task, and answering 200 with dry_run, names (the agents removed, or that would be) and skipped_unknown (the agents it left alone because their liveness is unknown). Agents of other workspaces, or of no known one, are in neither list, and a daemon with no workspace prunes nothing. It answers 400 for a bad body field and 405 for any other method. Ticket: fl-6wzr.
+
+*Intent*: i-bac7
 
 #### Scenario: Prune over HTTP  {#s-5718}
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon, an idle agent beta and an agent alpha with a live launcher
+- **GIVEN** a running daemon, and of its workspace an idle agent beta and an agent alpha with a live launcher
 - **WHEN** POST /api/agents/prune is requested with dry_run true, with older_than_ms -1, with an empty body, and GET /api/agents/prune is requested
 - **THEN** the answers are 200 with names holding beta only and the entry kept, 400, 200 with names holding beta and the entry gone, and 405
 

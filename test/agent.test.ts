@@ -464,8 +464,8 @@ describe("flume agent specs", () => {
     const r = flume(["agent", "list"], inTmux);
     const row = (n: string) =>
       (r.out.split("\n").find((l) => l.startsWith(`${n} `)) ?? "").split(/\s+/);
-    expect(r.out).toMatch(/^NAME\s+PANE\s+PROJECT\s+LIVE\s+LAST-LAUNCH/);
-    expect(["a", "b", "c", "d"].map((n) => row(n)[3])).toEqual(["yes", "no", "no", "no"]);
+    expect(r.out).toMatch(/^NAME\s+PANE\s+WORKSPACE\s+PROJECT\s+LIVE\s+LAST-LAUNCH/);
+    expect(["a", "b", "c", "d"].map((n) => row(n)[4])).toEqual(["yes", "no", "no", "no"]);
   });
 
   it("s-b1c2 list as JSON", async () => {
@@ -488,7 +488,7 @@ describe("flume agent specs", () => {
     listEntry("a", "%1", "", await launcherOf("live"));
     const r = flume(["agent", "list"], env);
     expect(r.code).toBe(0);
-    expect(r.out.split("\n")[1]).toMatch(/^a\s+%1\s+-\s+yes\s+t-a\s+-\s+-$/);
+    expect(r.out.split("\n")[1]).toMatch(/^a\s+%1\s+-\s+-\s+yes\s+t-a\s+-\s+-$/);
     const j = flume(["agent", "list", "--json"], env);
     expect(j.code).toBe(0);
     expect(JSON.parse(j.out)[0].live).toBe("yes");
@@ -497,13 +497,15 @@ describe("flume agent specs", () => {
   it("s-ee9a agent list with no header and empty", () => {
     const empty = flume(["agent", "list"]);
     expect(empty.code).toBe(0);
-    expect(empty.out).toBe("NAME  PANE  PROJECT  LIVE  LAST-LAUNCH  LAST-SEEN  CONTEXT\n");
+    expect(empty.out).toBe(
+      "NAME  PANE  WORKSPACE  PROJECT  LIVE  LAST-LAUNCH  LAST-SEEN  CONTEXT\n",
+    );
     const nothing = flume(["agent", "list", "--no-header"]);
     expect([nothing.code, nothing.out]).toEqual([0, ""]);
     writeEntry("alpha", { name: "alpha", project: "", pane: "", created: "c", last_launch: "l" });
     const one = flume(["agent", "list", "--no-header"]);
     expect(one.code).toBe(0);
-    expect(one.out).toMatch(/^alpha +- +- +no +l +- +-\n$/);
+    expect(one.out).toMatch(/^alpha +- +- +- +no +l +- +-\n$/);
   });
 
   it("s-b2c1 show", () => {

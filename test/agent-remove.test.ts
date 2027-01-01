@@ -54,10 +54,14 @@ const flume = (cwd: string, args: string[], input = "") =>
 const entryPath = (n: string) => join(home, ".flume", "agents", `${n}.yaml`);
 const notePath = (repo: string, n: string) => join(repo, "flume", "agents", n, "handover.md");
 
+/** The workspace folder that project() made last; the entries below are launched in it. */
+let workspace = "";
+
 /** A repo with a real `flume serve`. */
 async function project(): Promise<string> {
   rmSync(join(home, ".flume"), { recursive: true, force: true });
   const repo = temp("flume-rm-");
+  workspace = repo;
   git(repo, "init", "-q", "-b", "main");
   writeFileSync(join(repo, "README.md"), "x\n");
   git(repo, "add", "-A");
@@ -76,6 +80,7 @@ function entry(name: string, o: { live?: boolean; seen?: string } = {}) {
     project: "",
     role: "",
     pane: "",
+    folder: workspace,
     created: "2026-01-01T00:00:00.000Z",
     last_launch: "2026-01-01T00:00:00.000Z",
   };

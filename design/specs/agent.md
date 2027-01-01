@@ -485,13 +485,15 @@ When flume prime or flume agent builds the prime text and the daemon returns gui
 
 ### Requirement: list  {#r-b1c0}
 
-When the user runs "flume agent list", flume SHALL list the entries of the current project (cli spec; every entry when there is none, or with --all-projects) and print a list (cli spec, r-cafd) with the columns NAME, PANE, PROJECT, LIVE, LAST-LAUNCH, LAST-SEEN and CONTEXT, one line per entry, where LIVE is yes when the agent is running (the requirement "Running means the launcher is alive": its recorded launcher is alive) and no otherwise, in or outside tmux. LAST-SEEN is the entry's last_seen, or - when it has none. CONTEXT is the context in use that the agent last reported (see the Context reporting requirement) in thousands of tokens, such as 123k, or - when it has reported none. With --json, flume SHALL print one JSON array with one object per entry instead, holding the entry's fields, context_tokens (a number, or null when none was reported) and live ("yes" or "no"). In every case flume SHALL exit with code 0.
+When the user runs "flume agent list", flume SHALL print a list (cli spec, r-cafd) of agent entries, one line per entry, in one of two forms. Run in a workspace, it SHALL list only that workspace's agents (the requirement "A workspace's daemon acts only on its own agents"): those of the current project (cli spec), or of every project when there is none or with --all-projects. With --all-workspaces, or run outside any workspace, it SHALL list every agent on the computer, whatever its workspace, an agent of no known workspace too; --project P then keeps the agents whose project has that name, in any workspace, whether or not a flume.yaml names it, and neither the current folder nor the project saved for the calling agent plays a part. The columns are NAME, PANE, PROJECT, LIVE, LAST-LAUNCH, LAST-SEEN and CONTEXT, and in the second form also WORKSPACE, before PROJECT: the full path of the workspace folder, or - when it is not known, where LIVE is yes when the agent is running (the requirement "Running means the launcher is alive": its recorded launcher is alive) and no otherwise, in or outside tmux. LAST-SEEN is the entry's last_seen, or - when it has none. CONTEXT is the context in use that the agent last reported (see the Context reporting requirement) in thousands of tokens, such as 123k, or - when it has reported none. With --json, flume SHALL print one JSON array with one object per entry instead, holding the entry's fields, context_tokens (a number, or null when none was reported), workspace (in both forms: the full path of the agent's workspace folder, or null when it is not known) and live ("yes" or "no"). In every case flume SHALL exit with code 0, but for --project with --all-projects, which SHALL exit with code 2, also with --all-workspaces.
+
+*Intent*: i-bac7
 
 #### Scenario: Live column  {#s-b1c1}
 
 *Verification*: **executable**
 
-- **GIVEN** entries for a (launcher process alive), b (no launcher recorded), c (launcher process gone) and d (launcher process ID alive but with another start time than recorded), where a runs in a pane whose command is node
+- **GIVEN** outside any workspace, entries for a (launcher process alive), b (no launcher recorded), c (launcher process gone) and d (launcher process ID alive but with another start time than recorded), where a runs in a pane whose command is node
 - **WHEN** the user runs flume agent list
 - **THEN** the lines for a, b, c and d show yes, no, no and no in the LIVE column
 
@@ -499,7 +501,7 @@ When the user runs "flume agent list", flume SHALL list the entries of the curre
 
 *Verification*: **executable**
 
-- **GIVEN** entries for a (launcher alive) and b (no launcher)
+- **GIVEN** outside any workspace, entries for a (launcher alive) and b (no launcher)
 - **WHEN** the user runs flume agent list --json
 - **THEN** standard output is a JSON array of two objects, a with live yes and b with live no, each with name, project and last_launch
 
@@ -507,15 +509,48 @@ When the user runs "flume agent list", flume SHALL list the entries of the curre
 
 *Verification*: **executable**
 
-- **GIVEN** an entry for a with a live launcher, and tmux not answering
+- **GIVEN** outside any workspace, an entry for a with a live launcher, and tmux not answering
 - **WHEN** the user runs flume agent list and flume agent list --json outside tmux, or inside tmux when the pane query fails
 - **THEN** the list prints yes in the LIVE column, the JSON holds live yes, and the exit code is 0
 
 #### Scenario: Agent list with no header and empty  {#s-ee9a}
 *Verification*: **executable**
-- **GIVEN** no agent entries
+- **GIVEN** no agent entries, outside any workspace
 - **WHEN** flume agent list and flume agent list --no-header are run, then an entry alpha is added and flume agent list --no-header is run
 - **THEN** the first prints the header line alone, the second prints nothing, the last prints one line starting with alpha, and every exit code is 0
+
+#### Scenario: The list keeps to the workspace  {#s-4dd9}
+
+*Verification*: **executable**
+
+- **GIVEN** workspaces one and two, each with a project named app in its flume.yaml, agents of one in app and in no project, and an agent of two in app
+- **WHEN** the user runs flume agent list in the folder of app in one, and then with --all-projects
+- **THEN** the first lists only one's agent of app, the second both agents of one and none of two's, and neither has the column WORKSPACE
+
+#### Scenario: The list of the whole computer  {#s-e206}
+
+*Verification*: **executable**
+
+- **GIVEN** the workspaces and agents of the scenario "The list keeps to the workspace"
+- **WHEN** the user runs flume agent list --all-workspaces in the folder of app in one, also as an agent whose saved project is app, and flume agent list in a folder outside any workspace
+- **THEN** each prints the same: the agents of both workspaces, with the full path of each one's workspace folder in the column WORKSPACE, before PROJECT, and with --json in workspace
+
+#### Scenario: A project in the list of the whole computer  {#s-f995}
+
+*Verification*: **executable**
+
+- **GIVEN** the workspaces and agents of the scenario "The list keeps to the workspace", and an agent of two with the project web, which one's flume.yaml does not name
+- **WHEN** the user runs flume agent list --all-workspaces in one with --project app, with --project web, with --project nope, and with --project app --all-projects
+- **THEN** the first lists the agents of app in both workspaces, the second the agent of web, the third none, each with exit code 0, and the last exits with code 2
+
+#### Scenario: An agent of no known workspace  {#s-9dd1}
+
+*Verification*: **executable**
+
+- **GIVEN** the running daemon of workspace one, management on, agents_max 1 in its config, an idle agent ghost whose workspace is not known, and an agent alpha staged in one
+- **WHEN** the user runs in one flume agent start for alpha, flume agent prune --all-projects with --json, flume agent list --all-projects, and flume agent list --all-workspaces
+- **THEN** the start exits 0, the prune does not name ghost and its entry is still there, and the workspace's list does not show ghost
+- **AND** the list of the whole computer shows ghost with - in the column WORKSPACE, and with --json with workspace null
 
 ### Requirement: stage  {#r-dba1}
 
@@ -557,7 +592,7 @@ When the user runs "flume agent stage --name <name>" with a prompt (as the argum
 
 ### Requirement: show  {#r-b2c0}
 
-When the user runs "flume agent show <name>", flume SHALL print the entry, with its model (the saved value, or null) and its context_tokens (a number, or null when none was reported) and context_updated (the time of the report, or null), as YAML and exit with code 0, with live (yes or no, as the list shows it) added; with --json it SHALL print that as one JSON object instead; and for an unknown name SHALL print an error to standard error and exit with code 1.
+When the user runs "flume agent show <name>", flume SHALL print the entry, with its model (the saved value, or null) and its context_tokens (a number, or null when none was reported) and context_updated (the time of the report, or null), as YAML and exit with code 0, with live (yes or no, as the list shows it) and workspace (the full path of the agent's workspace folder, or null when it is not known) added, for an agent of any workspace; with --json it SHALL print that as one JSON object instead; and for an unknown name SHALL print an error to standard error and exit with code 1.
 
 #### Scenario: Show  {#s-b2c1}
 
@@ -574,6 +609,14 @@ When the user runs "flume agent show <name>", flume SHALL print the entry, with 
 - **GIVEN** an agent alpha with project web
 - **WHEN** the user runs flume agent show alpha --json
 - **THEN** standard output is one JSON object holding "project": "web" and the exit code is 0
+
+#### Scenario: Show says which workspace  {#s-cb71}
+
+*Verification*: **executable**
+
+- **GIVEN** workspaces one and two, an agent alpha of two and an agent ghost whose workspace is not known
+- **WHEN** the user runs flume agent show for each in one, as YAML and with --json
+- **THEN** each exits 0, and workspace is the full path of two's folder for alpha and null for ghost
 
 ### Requirement: roles  {#r-73b1}
 When flume agent roles is run, flume SHALL list each role of the current project (the one the current project requirement of the cli spec names; none being the workspace) once, by name, with the columns NAME and LAYERS: the layers that have a file roles/NAME.md for it, lowest first and separated by a comma and a space, from base, workspace pack P, workspace, project pack P and project. These are the layers flume prime --role reads, so a disabled pack's roles are not listed. It SHALL take --project, --all-projects, --no-header and --json; with --json it SHALL print one array of objects with name and layers (an array of the same strings). With --all-projects it SHALL show, with a first column PROJECT (in --json the field project, empty for the workspace), the workspace's roles, then for each project of flume.yaml the roles that the project's own folder or packs have a file for; --all-projects with --project SHALL exit with code 2. With no role to list it SHALL print the header row alone (--json: an empty array), say on standard error that flume pack install --builtin coordinator adds some, and exit with code 0. It needs no daemon. It SHALL be a subcommand of flume agent: flume has no top-level command for roles.
@@ -656,7 +699,7 @@ When the daemon receives a request carrying the header X-Flume-Agent with the na
 
 *Verification*: **executable**
 
-- **GIVEN** an entry for alpha with last_seen 2026-11-17T10:00:00.000Z and an entry for b with none
+- **GIVEN** outside any workspace, an entry for alpha with last_seen 2026-11-17T10:00:00.000Z and an entry for b with none
 - **WHEN** the user runs flume agent show alpha --json, and flume agent list
 - **THEN** the JSON holds that last_seen, the list line for alpha shows it under LAST-SEEN, and the line for b shows - there
 
@@ -1189,13 +1232,15 @@ When management is on and the user runs flume agent start --name N for an agent 
 
 ### Requirement: A cap on agents  {#r-f8b1}
 
-When the user runs flume agent start for an agent that is not running, and the number of registered agents that are not done, counting that agent whether or not it is done, is above the cap, flume SHALL start nothing, open no window and exit with code 1, saying on standard error the cap, the count, and the ways out (flume agent done, and flume agent prune). The cap is the key agents_max in the workspace's .flume/config.yaml, a whole number of at least 1, and 12 when the key is missing or not such a number. Agents that are running, idle and waiting for the human all count. flume agent restart SHALL NOT be capped.
+When the user runs flume agent start for an agent that is not running, and the number of the workspace's own agents that are registered and not done, counting that agent even when it is done or its workspace is not known, is above the workspace's cap, flume SHALL start nothing, open no window and exit with code 1, saying on standard error that the cap is this workspace's, the cap, the count, and the ways out (flume agent done, and flume agent prune). Agents of other workspaces, and agents whose workspace is not known (the requirement "A workspace's daemon acts only on its own agents"), SHALL NOT count, except the one being started; there is no cap for the whole computer. The cap is the key agents_max in the workspace's .flume/config.yaml, a whole number of at least 1, and 12 when the key is missing or not such a number. Agents that are running, idle and waiting for the human all count. flume agent restart SHALL NOT be capped.
+
+*Intent*: i-bac7
 
 #### Scenario: Past the cap nothing starts  {#s-f8b2}
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon, management on, agents_max 2 in the config, agents a and b registered and not done, and a staged agent c
+- **GIVEN** a running daemon, management on, agents_max 2 in the config, agents a and b of the workspace registered and not done, and an agent c staged in it
 - **WHEN** the user runs flume agent start --name c, then flume agent restart --name a (a is not running), then flume agent done --name a, then flume agent start --name c again
 - **THEN** the first exits 1 with an error that says the cap is 2 and the count is 3, and names flume agent done and flume agent prune, and nothing is typed and no window is opened
 - **AND** the restart is not refused for the cap, and after a is done the last start exits 0
@@ -1204,9 +1249,35 @@ When the user runs flume agent start for an agent that is not running, and the n
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon, management on, no agents_max in the config, 12 agents registered and not done, and a 13th staged agent
+- **GIVEN** a running daemon, management on, no agents_max in the config, 12 agents of the workspace registered and not done, and a 13th staged in it
 - **WHEN** the user runs flume agent start for the 13th
 - **THEN** it exits 1 and the error says the cap is 12 and the count is 13
+
+#### Scenario: Another workspace's agents do not count  {#s-9b24}
+
+*Verification*: **executable**
+
+- **GIVEN** the running daemons of workspaces one and two, management on, agents_max 2 in the config of one, one agent of one and three agents of two, all registered and not done, and an agent b staged in one
+- **WHEN** the user runs flume agent start in one for b, and then stages an agent c in one and runs flume agent start for it
+- **THEN** the first exits 0
+- **AND** the second exits 1 with an error that says this workspace's cap is 2 and 3 of its agents are registered and not done, and names flume agent done and flume agent prune, and nothing is typed and no window is opened for it
+
+#### Scenario: An agent staged in another workspace does not count  {#s-1825}
+
+*Verification*: **executable**
+
+- **GIVEN** the running daemons of workspaces one and two, management on, agents_max 1 in the config of one, an agent staged in two and never launched, and an agent alpha staged in one
+- **WHEN** the user runs flume agent start in one for alpha
+- **THEN** it exits 0
+
+#### Scenario: Starting an agent of no known workspace  {#s-9305}
+
+*Verification*: **executable**
+
+- **GIVEN** the running daemon of workspace one, management on, agents_max 1 in its config, and agents u and v whose workspace is not known
+- **WHEN** the user runs flume agent start in one for u, and then, once one has an agent of its own that is not done, for v
+- **THEN** the first exits 0
+- **AND** the second exits 1 with an error that says 2 of the workspace's agents are registered and not done, counting v, and nothing is typed and no window is opened for it
 
 ### Requirement: An agent is done  {#r-f8c1}
 
@@ -1216,7 +1287,7 @@ When the user runs flume agent done (with --name, else the calling agent's tag, 
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon, management on, agent alpha running (live launcher) in a pane tagged alpha at a shell prompt
+- **GIVEN** a running daemon, management on, agent alpha of the workspace running (live launcher) in a pane tagged alpha at a shell prompt
 - **WHEN** the user runs flume agent done --name alpha, and alpha's launcher then exits
 - **THEN** it exits 0, "/exit" is typed into the pane, the pane is then no longer tagged, still exists, and the entry of alpha is done
 - **AND** flume agent list shows alpha as done, and --json has done true
@@ -1587,7 +1658,7 @@ When the user runs "flume agent remove <name>", flume SHALL do it through the da
 
 *Verification*: **executable**
 
-- **GIVEN** an entry for a that records a launcher process, and the process-listing tool not available to flume
+- **GIVEN** an entry for an agent a of the workspace that records a launcher process, and the process-listing tool not available to flume
 - **WHEN** the user runs flume agent list --json and flume agent show a
 - **THEN** the JSON has live unknown for a and the YAML says live unknown, and the exit code is 0
 
@@ -1619,13 +1690,15 @@ When the user runs "flume agent remove <name>", flume SHALL do it through the da
 
 ### Requirement: Prune agents  {#r-49df}
 
-When the user runs "flume agent prune", flume SHALL remove the entry and handover note of every agent in the project scope that is not live and holds no open task, through the daemon, and print the names removed; an agent whose liveness is unknown SHALL be skipped, and flume SHALL say on standard error how many it skipped and why (the JSON object also holds skipped_unknown, the names); with --older-than <duration> (a number and m, h or d) flume SHALL remove only entries last seen before that long ago (the last launch when never seen); with --dry-run flume SHALL print the names it would remove and remove nothing; with --json flume SHALL print one JSON object with dry_run, names and skipped_unknown. The project scope is that of every agent command: --project, --all-projects, else the current folder's project. Ticket: fl-fcut.
+When the user runs "flume agent prune", flume SHALL remove the entry and handover note of every agent of this workspace in the project scope that is not live and holds no open task, through the daemon, and print the names removed; an agent whose liveness is unknown SHALL be skipped, and flume SHALL say on standard error how many it skipped and why (the JSON object also holds skipped_unknown, the names); with --older-than <duration> (a number and m, h or d) flume SHALL remove only entries last seen before that long ago (the last launch when never seen); with --dry-run flume SHALL print the names it would remove and remove nothing; with --json flume SHALL print one JSON object with dry_run, names and skipped_unknown. The project scope is that of every agent command: --project, --all-projects, else the current folder's project; also with --all-projects it holds only this workspace's agents (the requirement "A workspace's daemon acts only on its own agents"). An agent of another workspace, or of no known one, SHALL be neither removed nor named, in the output, the JSON object or the count of those skipped. Ticket: fl-fcut.
+
+*Intent*: i-bac7
 
 #### Scenario: Prune the idle  {#s-97d2}
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon, an idle agent old, a live agent busy and an agent tasked that holds an open task
+- **GIVEN** a running daemon, and of its workspace an idle agent old, a live agent busy and an agent tasked that holds an open task
 - **WHEN** the user runs flume agent prune --all-projects
 - **THEN** the output names old only, and only the entry of old is gone
 
@@ -1633,7 +1706,7 @@ When the user runs "flume agent prune", flume SHALL remove the entry and handove
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon and two idle agents, one last seen 10 days ago and one just now
+- **GIVEN** a running daemon and two idle agents of its workspace, one last seen 10 days ago and one just now
 - **WHEN** the user runs flume agent prune --older-than 7d --all-projects
 - **THEN** only the entry last seen 10 days ago is removed
 
@@ -1641,7 +1714,7 @@ When the user runs "flume agent prune", flume SHALL remove the entry and handove
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon and an idle agent old
+- **GIVEN** a running daemon and an idle agent old of its workspace
 - **WHEN** the user runs flume agent prune --dry-run --all-projects
 - **THEN** the output names old and every entry still exists
 
@@ -1649,16 +1722,24 @@ When the user runs "flume agent prune", flume SHALL remove the entry and handove
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon and an idle agent old
+- **GIVEN** a running daemon and an idle agent old of its workspace
 - **WHEN** the user runs flume agent prune --json --all-projects
 - **THEN** standard output is one JSON object with dry_run false and names holding old
 #### Scenario: Prune skips unknown liveness  {#s-4933}
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon whose process check cannot run, an agent alpha that records a launcher process and an agent beta that records none
+- **GIVEN** a running daemon whose process check cannot run, and of its workspace an agent alpha that records a launcher process and an agent beta that records none
 - **WHEN** the user runs flume agent prune --all-projects
 - **THEN** beta is removed, alpha still exists, and standard error says one agent was skipped because its liveness could not be checked
 - **AND** with --json the object holds skipped_unknown with alpha
+
+#### Scenario: Prune leaves other workspaces alone  {#s-b6db}
+
+*Verification*: **executable**
+
+- **GIVEN** the running daemon of workspace one, an idle agent alpha of one, an idle agent beta of workspace two that holds an open task there, and an agent gamma of two whose liveness is unknown
+- **WHEN** the user runs flume agent prune --all-projects in one, with --dry-run, and then with --json
+- **THEN** both name alpha only, skipped_unknown is empty, and only the entry of alpha is gone
 
 

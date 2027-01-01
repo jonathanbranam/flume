@@ -138,9 +138,9 @@ session. An agent that already has a pane keeps it. An unknown task, or an --epi
 refused and nothing is started, and so is a task that task assign would refuse to this caller (held by
 someone else, or lent) for an agent; the human is never refused. An agent that already owns the task
 changes nothing.
-At most agents_max agents (a flat key in .flume/config.yaml, default 12) may be registered and not done: past
-that, start refuses and names the count and the ways out, flume agent done and flume agent prune. restart is
-not capped.`,
+At most agents_max agents of this workspace (a flat key in its .flume/config.yaml, default 12) may be
+registered and not done; agents of other workspaces do not count. Past that, start refuses and names the
+count and the ways out, flume agent done and flume agent prune. restart is not capped.`,
         );
     if (what === "restart")
       c.option("--no-handover", "restart without asking the agent for a handover note first");

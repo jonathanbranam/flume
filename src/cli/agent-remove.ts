@@ -97,13 +97,15 @@ An agent of another workspace is refused too, with --force as well: run the comm
     });
   const pr = new Command("prune")
     .helpOption("-h, --help")
-    .description("remove every agent entry that is not live and holds no open task")
+    .description(
+      "remove every agent entry of this workspace that is not live and holds no open task",
+    )
     .option("--older-than <duration>", "only entries last seen before then (7d, 12h, 30m)")
     .option("--dry-run", "list what would be removed; remove nothing")
-    .option("--project <p>", "only this project's agents, from any folder")
-    .option("--all-projects", "every project's agents, from any folder")
+    .option("--project <p>", "only this project's agents, from any folder of the workspace")
+    .option("--all-projects", "the agents of every project of this workspace")
     .option("--json", "print JSON: dry_run and the names")
-    .addHelpText("after", defaultHelp("every agent is a candidate"))
+    .addHelpText("after", defaultHelp("every agent of this workspace is a candidate"))
     .action(function (o) {
       return act(this, () => prune(o));
     });

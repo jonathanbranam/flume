@@ -311,8 +311,8 @@ function begin(name: string, cwd: string, where: Where): { name: string; pane: s
 }
 
 /**
- * Start an agent (fl-g8xa: capped). The cap counts every registered agent that is not done, the
- * one being started included; past `max` nothing is started.
+ * Start an agent (fl-g8xa: capped). The cap counts the agents of the workspace `cwd` that are not
+ * done (ascq), and the one being started whatever its state; past `max` nothing is started.
  */
 export function startAgent(
   name: string,
@@ -320,12 +320,13 @@ export function startAgent(
   where: Where & { max?: number } = {},
 ): { name: string; pane: string } {
   const e = known(name);
-  const count = listEntries().filter((x) => x.done !== "true" && x.name !== name).length + 1;
+  const others = listEntries().filter((x) => x.done !== "true" && x.name !== name && isOwn(cwd, x));
+  const count = others.length + 1;
   const max = where.max ?? 12;
   if (!isRunning(e) && count > max)
     throw new SessionError(
       409,
-      `the cap of ${max} agents (agents_max in .flume/config.yaml) is reached: ${count} agents are registered and not done, counting ${name}. Nothing was started. Make room with flume agent done (an agent that has finished) or flume agent prune (removes agents that are not running)`,
+      `this workspace's cap of ${max} agents (agents_max in .flume/config.yaml) is reached: ${count} of its agents are registered and not done, counting ${name}. Nothing was started. Make room with flume agent done (an agent that has finished) or flume agent prune (removes agents that are not running)`,
     );
   return begin(name, cwd, where);
 }

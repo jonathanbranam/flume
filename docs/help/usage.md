@@ -63,12 +63,12 @@ workers) and `worker` (claims a task and works it). Your own `roles/<role>.md` o
 
 ```sh
 flume agent --name scout [--project P | --workspace] [--role R] ["a prompt"]   # launch Claude as scout
-flume agent list                  # agents, with live and last seen (--json too)
+flume agent list [--all-workspaces]   # the workspace's agents, or all (--json too)
 flume agent show scout            # one agent's entry
 flume agent roles                 # the roles --role takes
 flume agent stage --name scout --project web "first task"   # pre-register an agent and its first prompt; launch with: flume agent --name scout
 flume agent remove scout [--force]   # delete an entry and its note; not if live or holding an open task
-flume agent prune [--older-than 7d] [--dry-run] [--json]   # remove every idle entry (needs the daemon)
+flume agent prune [--older-than 7d] [--dry-run] [--json]   # remove the workspace's idle entries (needs the daemon)
 flume agent start|stop|restart [--name N] [--json] [--no-handover]   # session management, see below
 flume prime --name scout          # print the prime text an agent starts with
 flume guide                       # list the guides (flume guide list is the same)
@@ -80,8 +80,8 @@ flume guide <name>                # print one
 - A launch sets `$AGENT_NAME`, and `$AGENT_PROJECT` when the agent has a project. Entries are in
   `~/.flume/agents/<name>.yaml` (your home folder, not the workspace).
 - `flume agent` needs `claude` on PATH (`tmux` is optional). A launch is refused only when the agent
-  runs in another pane; `--force` overrides. In tmux, `flume agent list` shows LIVE as `yes`, `no`
-  or `other` (that pane is no longer the agent's).
+  runs in another pane; `--force` overrides. `flume agent list` shows LIVE as `yes`, `no`,
+  `unknown` (could not check) or `done`.
 
 ## Handover notes
 

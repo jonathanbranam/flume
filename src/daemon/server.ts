@@ -77,7 +77,7 @@ import { createContext } from "./context.ts";
 import { answerRead, readRoute, UI_DIR } from "./documents.ts";
 import { type Caller, callerOf } from "./host.ts";
 import { pushFacts, startPusher } from "./push.ts";
-import { agentsManaged, agentsMax, foreignRefusal, real, uiHost } from "./record.ts";
+import { agentsManaged, agentsMax, foreignRefusal, isOwn, real, uiHost } from "./record.ts";
 import { doneAgent, restartAgent, SessionError, startAgent, stopAgent } from "./sessions.ts";
 
 /**
@@ -372,7 +372,7 @@ export function startDaemon(opts: {
     return [200, { name, project: entry.project, role: entry.role, staged: clear !== true }];
   };
 
-  /** POST /api/agents/prune (fl-6wzr): remove idle agents; unknown liveness is skipped and counted. */
+  /** POST /api/agents/prune (fl-6wzr): remove this workspace's idle agents (ascq); unknown liveness is skipped and counted. */
   const agentPrune = (method: string, body: Json): [number, unknown] => {
     if (method !== "POST") throw new HttpError(405, `${method} not allowed here`);
     const { project, older_than_ms: age, dry_run: dry } = body;
@@ -385,6 +385,7 @@ export function startDaemon(opts: {
     const names: string[] = [];
     const skipped: string[] = [];
     for (const e of listEntries() as Entry[]) {
+      if (!isOwn(opts.workspace, e)) continue;
       if (project && e.project !== project) continue;
       const live = liveness(e);
       if (live === "yes" || busy.has(e.name)) continue;

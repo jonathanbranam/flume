@@ -7,3 +7,12 @@ Agents are the Claude Code sessions flume launches, tracks and, when the workspa
 A daemon watches, notifies, starts, restarts and ends only the agents of its own workspace. It does nothing to an agent of another workspace, and a command run in one workspace that would do so is refused, naming the workspace the agent belongs to. An agent whose workspace is not known gets nothing done to it automatically.
 
 Why: several workspaces run on one computer, each with its own daemon, settings and records. A daemon looks for an agent's notes and tasks in its own workspace, so for any other agent it acts on wrong facts: it can tell it the same thing twice, or end or start it for no reason.
+
+## i-bac7 The agent limit and the agent commands keep to the workspace
+
+How many agents may run is set for each workspace and counts only that workspace's agents. Flume has no limit for the whole
+computer: what it can carry in all is for the user to manage. Commands about agents, run in a workspace, show and change only
+that workspace's agents. Only looking can go further: the user can ask to see the agents of every workspace.
+
+Why: each workspace is set up by itself and knows only its own tasks. Counting other workspaces' agents lets one workspace stop
+the work in another, and changing them acts on agents whose tasks it cannot see.

@@ -11,3 +11,16 @@ Task jvx5.
 - The human, 2026-12-31 (on ascq, about the limit, list and prune), verbatim, in part: "when running list and prune from within a workspace, I expect only the workspaces list, generally."
 - general-advisor's additions, not the human's words: a command for another workspace's agent is refused and names that workspace; an agent of unknown workspace is left alone.
 - Rejected: one daemon for the whole computer. Each workspace has its own records and settings.
+
+## i-bac7 The agent limit and the agent commands keep to the workspace
+
+Task ascq.
+
+- The human, 2026-12-31 (to general-advisor), asked whether the limit is per workspace or per computer, and whether list and prune
+  keep to the workspace: "1. agent limit is per workspace; it's up to the user to manage this across the computer" and "2. I think
+  we should separate the behavior. when running list and prune from within a workspace, I expect only the workspaces list,
+  generally. I think it should be an option to list across all workspaces (the entire computer)".
+- The human, 2027-01-01 (to general-advisor), asked to approve the proposal and this item: "Yes, I approve ASCQ."
+- General-advisor's proposal: that prune has no such option, as a daemon cannot see the tasks agents hold in other
+  workspaces. The human named the option for listing only.
+- Rejected: one limit for the computer, as the count worked until then. It let one workspace's agents stop another's work.

@@ -34,7 +34,7 @@ const OUTSIDE = [".", "raft-flume"];
 
 const entry = (name: string, project: string) =>
   write(home, {
-    [`.flume/agents/${name}.yaml`]: `name: ${name}\nproject: "${project}"\nrole: ""\npane: ""\ncreated: x\nlast_launch: x\n`,
+    [`.flume/agents/${name}.yaml`]: `name: ${name}\nproject: "${project}"\nrole: ""\npane: ""\nfolder: ${ws}\ncreated: x\nlast_launch: x\n`,
   });
 const saved = (name: string) =>
   readFileSync(join(home, ".flume", "agents", `${name}.yaml`), "utf8");

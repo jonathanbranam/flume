@@ -29,7 +29,7 @@ import {
   outsideWorkspace,
   request,
 } from "../daemon/index.ts";
-import { remoteControlOn } from "../daemon/record.ts";
+import { isOwn, remoteControlOn, workspaceOf } from "../daemon/record.ts";
 import { removeCommands } from "./agent-remove.ts";
 import { stageCommand } from "./agent-stage.ts";
 import { handoverCommand } from "./handover.ts";
@@ -345,35 +345,59 @@ function badName(name: string): string | undefined {
 type Live = Liveness;
 const liveText = (e: Entry): Live => liveness(e);
 
-/** `flume agent list`: a table of the entries of a project (or all), or a JSON array plus live. */
+/** An agent as list and show print it: its workspace is worked out (ascq), not the entry's field. */
+const withState = (e: Entry) => ({
+  ...withContext(e),
+  workspace: workspaceOf(e) ?? null,
+  live: liveText(e),
+});
+
+/**
+ * `flume agent list`: a table, or a JSON array, of this workspace's agents of a project (or all).
+ * With --all-workspaces, or outside any workspace, of every agent on the computer (ascq): the
+ * current project then plays no part, and --project only compares names.
+ */
 function list(o: {
   project?: string;
   allProjects?: boolean;
+  allWorkspaces?: boolean;
   json?: boolean;
   header: boolean;
 }): number {
   notBoth(o);
-  const only = o.allProjects ? "" : currentProject(process.cwd(), { project: o.project });
+  const ws = o.allWorkspaces ? undefined : findWorkspace(process.cwd());
+  const only =
+    !ws || o.allProjects ? o.project : currentProject(process.cwd(), { project: o.project });
   const dir = agentsDir();
   let files: string[] = [];
   try {
     files = readdirSync(dir).filter((f) => f.endsWith(".yaml"));
   } catch {}
-  const entries: (ReturnType<typeof withContext> & { live: Live })[] = [];
+  const entries: ReturnType<typeof withState>[] = [];
   for (const f of files.sort()) {
     const e = readEntry(f.slice(0, -5));
-    if (!e || (only && e.project !== only)) continue;
-    entries.push({ ...withContext(e), live: liveText(e) });
+    if (!e || (ws && !isOwn(ws, e)) || (only && e.project !== only)) continue;
+    entries.push(withState(e));
   }
   if (o.json) {
     process.stdout.write(`${JSON.stringify(entries)}\n`);
     return 0;
   }
   printTable(
-    ["NAME", "PANE", "PROJECT", "LIVE", "LAST-LAUNCH", "LAST-SEEN", "CONTEXT"],
+    [
+      "NAME",
+      "PANE",
+      ...(ws ? [] : ["WORKSPACE"]),
+      "PROJECT",
+      "LIVE",
+      "LAST-LAUNCH",
+      "LAST-SEEN",
+      "CONTEXT",
+    ],
     entries.map((e) => [
       e.name,
       e.pane || "-",
+      ...(ws ? [] : [e.workspace ?? "-"]),
       e.project || "-",
       e.done ? "done" : (e.live ?? ""),
       e.last_launch,
@@ -439,7 +463,7 @@ function show(name: string, json: boolean): number {
     process.stderr.write(`flume: no agent '${name}'\n`);
     return 1;
   }
-  const out = { ...withContext(e), live: liveText(e) };
+  const out = withState(e);
   process.stdout.write(json ? `${JSON.stringify(out, null, 2)}\n` : stringify(out));
   return 0;
 }
@@ -728,10 +752,19 @@ export function agentCommand(): CommandUnknownOpts {
   group
     .command("list")
     .helpOption("-h, --help")
-    .description("list the agent entries; with --json an array of entries plus live")
+    .description(
+      "list this workspace's agents; with --json an array of entries plus workspace and live",
+    )
     .option("--project <p>", "only this project's agents, from any folder")
-    .option("--all-projects", "every agent, from any folder")
-    .addHelpText("after", defaultHelp("every agent is listed"))
+    .option("--all-projects", "the agents of every project of this workspace")
+    .option("--all-workspaces", "every agent on the computer, with its workspace")
+    .addHelpText("after", defaultHelp("every agent of this workspace is listed"))
+    .addHelpText(
+      "after",
+      `
+With --all-workspaces, and outside any workspace, every agent on the computer is listed, and --project
+keeps those whose project has that name, in any workspace. WORKSPACE is - when it is not known.`,
+    )
     .option(...NO_HEADER)
     .option("--json", "print JSON")
     .action(function (o) {
@@ -752,7 +785,7 @@ export function agentCommand(): CommandUnknownOpts {
   group
     .command("show")
     .helpOption("-h, --help")
-    .description("one agent's entry as YAML, or as a JSON object with --json")
+    .description("one agent's entry and its workspace, as YAML, or as a JSON object with --json")
     .argument("<name>")
     .option("--json", "print JSON")
     .action(function (name, o) {

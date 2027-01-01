@@ -147,7 +147,10 @@ describe("flume agent stage", () => {
     expect([l1.status, l1.stderr]).toEqual([0, ""]);
     expect(launched()).toEqual({ project: "web", prompt: "build X" });
     const after = show(repo, "alpha");
-    expect([after.workspace, after.folder]).toEqual([undefined, repo]);
+    expect([after.workspace, after.folder]).toEqual([repo, repo]);
+    // show works the workspace out (ascq); the entry itself no longer names one.
+    const file = join(home, ".flume", "agents", "alpha.yaml");
+    expect(parse(readFileSync(file, "utf8"))).not.toHaveProperty("workspace");
     expect(show(repo, "alpha").staged_prompt).toBeNull();
     expect(flume(repo, ["agent", "handover", "show", "--name", "alpha"]).stdout).toContain(
       "note body",
