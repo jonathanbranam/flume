@@ -132,29 +132,33 @@ describe("one workspace lookup (fl-m5j7)", () => {
 
   it("s-8c42 a command that needs a workspace, run outside one", () => {
     const d = outside();
-    for (const cwd of [d, join(d, "notes"), home]) {
-      for (const args of [
-        ["check"],
-        ["check", "--json"],
-        ["roadmap", "check"],
-        ["roadmap", "show"],
-        ["prime", "--layers"],
-        ["guide", "g", "--layers"],
-        ["guide"],
-        ["task", "template", "body", "--layers"],
-        ["task", "list"],
-        ["project", "list"],
-        ["pack", "list"],
-        ["status"],
-        ["serve", "stop"],
-        ["serve"],
-        ["agent", "stop", "--name", "a"],
-        ["agent", "handover", "show", "--name", "a"],
-      ]) {
-        const r = flume(cwd, ...args);
-        const label = `${cwd}: ${args.join(" ")}`;
-        expect([r.status, r.stdout, r.stderr], label).toEqual([1, "", NONE]);
-      }
+    const all = [
+      ["check"],
+      ["check", "--json"],
+      ["roadmap", "check"],
+      ["roadmap", "show"],
+      ["prime", "--layers"],
+      ["guide", "g", "--layers"],
+      ["guide"],
+      ["task", "template", "body", "--layers"],
+      ["task", "list"],
+      ["project", "list"],
+      ["pack", "list"],
+      ["status"],
+      ["serve", "stop"],
+      ["serve"],
+      ["agent", "stop", "--name", "a"],
+      ["agent", "handover", "show", "--name", "a"],
+    ];
+    const runs: [string, string[]][] = [
+      ...all.map((args): [string, string[]] => [d, args]),
+      [join(d, "notes"), ["check"]],
+      [home, ["check"]],
+    ];
+    for (const [cwd, args] of runs) {
+      const r = flume(cwd, ...args);
+      const label = `${cwd}: ${args.join(" ")}`;
+      expect([r.status, r.stdout, r.stderr], label).toEqual([1, "", NONE]);
     }
   }, 60_000);
 

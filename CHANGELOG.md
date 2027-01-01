@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Changed: flume's commands start faster, through a cache in ~/.cache/flume that can be deleted at any time (2j3f)
+
 ## 0.46.0 - 2027-01-01
 
 - Changed: flume agent start and restart bring an agent back in its own pane whatever its label says, else in a free or new pane among the agents' panes; a new window opens only when those windows are full (jbzp)

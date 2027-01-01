@@ -208,8 +208,8 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
       const r = flume(repo, args, as(who));
       expect(r.status, args.join(" ")).toBe(1);
       expect(r.stderr).toContain(says);
-      expect(snap(repo, ids)).toBe(before);
     }
+    expect(snap(repo, ids)).toBe(before);
     stop(repo);
   });
 
@@ -231,8 +231,8 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
       const r = flume(repo, ["task", "ask", id, "human", "--for", bad], as("scout"));
       expect(r.status, JSON.stringify(bad)).toBe(1);
       expect(r.stderr).toContain("flume:");
-      expect(snap(repo, [id])).toBe(before);
     }
+    expect(snap(repo, [id])).toBe(before);
     const ok = flume(repo, ["task", "ask", id, "human", "--for", "x".repeat(40)], as("scout"));
     expect(ok.status).toBe(0);
     expect(show(repo, id).asked_for).toBe("x".repeat(40));
@@ -255,8 +255,8 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
       const r = flume(repo, args, who ? as(who) : {});
       expect(r.status, args.join(" ")).toBe(1);
       expect(r.stderr).toContain(says);
-      expect(snap(repo, [lent, plain])).toBe(before);
     }
+    expect(snap(repo, [lent, plain])).toBe(before);
     stop(repo);
   });
 

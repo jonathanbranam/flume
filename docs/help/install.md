@@ -50,6 +50,8 @@ flume --version
 prints `<version> (<commit>)`. Put that line in any bug report (`flume help bug` prints a template to
 paste into an email).
 
+Flume keeps a cache in `~/.cache/flume` that makes it start faster; you can delete it at any time.
+
 ## Updating
 
 Updates arrive only by `git pull` from the public repo; nothing is built or pushed. From the

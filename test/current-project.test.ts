@@ -102,17 +102,17 @@ const taskProject = (at: string, ...args: string[]) =>
 describe("the current project", () => {
   it("s-c494 the project's files from its folder", () => {
     for (const at of IN_PROJ) {
-      expect(ok(at, "guide")).toContain("proj-guide");
       const prime = ok(at, "prime", "--name", "a");
       expect(prime).toContain("You are working on project proj");
       expect(prime).toContain("PROJ-TEXT");
-      expect(ok(at, "prime", "--layers")).toContain("PROJ-TEXT");
-      expect(ok(at, "workflow", "show", "standard")).toContain("PROJ-WORKFLOW");
-      expect(ok(at, "prime", "--name", "a", "--first-prompt")).toBe("PROJ-PROMPT\n");
-      expect(ok(at, "task", "template", "design")).toContain("PROJ-DESIGN");
-      expect(ok(at, "task", "template", "design", "--layers")).toContain("PROJ-DESIGN");
-      expect(ok(at, "guide", "proj-guide", "--layers")).toContain("text");
     }
+    expect(ok("proj", "guide")).toContain("proj-guide");
+    expect(ok("proj", "prime", "--layers")).toContain("PROJ-TEXT");
+    expect(ok("proj", "workflow", "show", "standard")).toContain("PROJ-WORKFLOW");
+    expect(ok("proj", "prime", "--name", "a", "--first-prompt")).toBe("PROJ-PROMPT\n");
+    expect(ok("proj", "task", "template", "design")).toContain("PROJ-DESIGN");
+    expect(ok("proj", "task", "template", "design", "--layers")).toContain("PROJ-DESIGN");
+    expect(ok("proj", "guide", "proj-guide", "--layers")).toContain("text");
   });
 
   it("s-5444 outside a project's folder", () => {

@@ -61,6 +61,7 @@ function flume(args: string[], env: Record<string, string> = {}) {
   const e: Record<string, string> = {
     PATH: `${join(dir, "bin")}:${process.env.PATH}`,
     HOME: join(dir, "home"),
+    NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE ?? "",
     ...env,
   };
   const r = spawnSync("node", [bin, ...args], { encoding: "utf8", env: e, cwd: dir });

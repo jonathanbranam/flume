@@ -11,6 +11,9 @@ export default function setup(): () => void {
   const home = mkdtempSync(join(tmpdir(), "flume-test-home-"));
   writeFileSync(join(home, ".gitconfig"), "[user]\n\tname = t\n\temail = t@example.com\n");
   process.env.HOME = home;
+  // Where flume keeps its cache in this HOME (bin/flume.js), over any value the person has. Named here
+  // too, so that tests with a home folder of their own share one warm cache (2j3f).
+  process.env.NODE_COMPILE_CACHE = join(home, ".cache", "flume", "compile");
   // These name a config folder or file directly, so a HOME of our own does not cover them.
   delete process.env.XDG_CONFIG_HOME;
   delete process.env.GIT_CONFIG_GLOBAL;
