@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Changed
+## 0.49.0 - 2027-01-01
 
 - Changed: the web UI opens a document or folder of a large repository about as fast as one of a small repository, and search and Recently changed no longer hold up flume serve (dmqu)
 - Changed: flume serve starts far fewer processes to watch its agents, and looks less and less often while it waits for one, so a notice or /exit may be typed up to 10 s after the agent's turn ends; restart each workspace's flume serve after updating (dmqu)
