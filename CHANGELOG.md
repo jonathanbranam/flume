@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Added
+## 0.45.0 - 2027-01-01
 
 - Added: a login for the web UI on your other devices: set one username and password with `flume ui hash-password <username> >> .flume/.env`; each device then logs in once before it is shown anything, and this computer needs no login (htdj)
 - Added: flume serve and flume doctor say when no login is set, or what is wrong with it; until you set one, reading from your other devices works as before (htdj)
