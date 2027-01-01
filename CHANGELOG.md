@@ -2,12 +2,9 @@
 
 ## Unreleased
 
-### Fixed
+## 0.43.1 - 2027-01-01
 
 - Fixed: flume agent labels a tmux pane, and records it, only when it is launched at that pane's own terminal and no other agent runs there; otherwise it leaves the label alone and says why (8ess)
-
-### Internal
-
 - Internal: flume's tests reach no real tmux pane, agent, daemon or workspace, wherever they are run (8ess)
 
 ## 0.43.0 - 2027-01-01
