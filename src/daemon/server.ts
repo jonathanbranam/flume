@@ -59,6 +59,7 @@ import {
   SEGMENT_RE,
   type StepMove,
   sendBack,
+  stepNow,
   stepsLeft,
   type TaskEntry,
   taskObject,
@@ -241,7 +242,7 @@ export function startDaemon(opts: {
               from,
               to: name,
             });
-          if (r.start) logStart(r.entry, by, r.start.step);
+          if (r.start?.step) logStart(r.entry, by, r.start.step);
           if (r.changed || r.start) commit(t.nameId, `assign to ${name}`, [t.path]);
         }
         return [200, started];
@@ -394,7 +395,7 @@ export function startDaemon(opts: {
       return f();
     } catch (e) {
       if (e instanceof HttpError) throw e;
-      // 422: a layered workflow file has an error; clients print it and exit 1.
+      // 422: a layered file has an error; clients print it and exit 1.
       if (e instanceof BrokenLayers) throw new HttpError(422, e.message);
       throw new HttpError(400, (e as Error).message);
     }
@@ -745,7 +746,7 @@ export function startDaemon(opts: {
             instructions: "",
             documents: [],
           }
-        : bad(() => taskStep(root, u.nameId));
+        : bad(() => stepNow(root, u.nameId));
       return [200, { ...reply, ended: move.from, blocks }];
     }
     if (parts.length === 5 && c === "plan") {
@@ -853,7 +854,7 @@ export function startDaemon(opts: {
             from: taskObject(e).assignee,
             to: assignee,
           });
-        if (r.start) logStart(r.entry, by, r.start.step);
+        if (r.start?.step) logStart(r.entry, by, r.start.step);
         if (r.changed || r.start) commit(e.nameId, `assign to ${assignee}`, [e.path]);
         return [200, view(r.entry)];
       }

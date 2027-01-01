@@ -229,7 +229,7 @@ function fill(text: string, vars: Record<string, string>): string {
 }
 
 function serverNotRunning(ws: string): string {
-  return `Flume looks set up in ${ws}, but its server is not running, so the workflow text is missing.
+  return `Flume looks set up in ${ws}, but its server is not running, so the workspace's, project's and role's text is missing.
 Ask the human to run: flume serve (in ${ws}, in its own pane). Do not start it yourself.`;
 }
 
@@ -252,11 +252,11 @@ interface Prime {
 
 /**
  * The prime text: one flume_prime element holding the identity lines (built here, first, outside
- * every layer) and then one element per document (orientation.md, workspace.md, project.md,
- * the workflow and the role, which the daemon builds from the built-in files and the flume-root's),
- * then the guides. With no daemon (or a refusal) the elements hold the base documents
+ * every layer) and then one element per document (orientation.md, workspace.md, project.md and the
+ * role, which the daemon builds from the built-in files and the flume-root's), then the guides. An
+ * agent gets a workflow with its task, not here. With no daemon (or a refusal) the elements hold the base documents
  * alone, followed by a server_not_running element (a workspace was found), a flume_not_set_up
- * element (none was) or a workflow_missing element (refused) saying why the rest is missing.
+ * element (none was) or an instructions_missing element (refused) saying why the rest is missing.
  * Throws when a layered file has an error.
  */
 async function primeText(name: string, project: string, role: string): Promise<Prime> {
@@ -264,7 +264,7 @@ async function primeText(name: string, project: string, role: string): Promise<P
   const url = daemonUrl(process.cwd());
   const q = new URLSearchParams({ project, role });
   const r = url ? await request(url, "GET", `/api/prime?${q}`) : undefined;
-  if (r?.status === 422) throw new Error(r.body?.error ?? "a workflow file has an error");
+  if (r?.status === 422) throw new Error(r.body?.error ?? "a layered file has an error");
   if (r?.status === 404) throw new Error(r.body?.error ?? "not found");
   let docs: PrimeDocuments;
   const after: string[] = [];
@@ -284,7 +284,13 @@ async function primeText(name: string, project: string, role: string): Promise<P
     if (project) docs.project = documentText(undefined, "", "project.md");
     if (r) {
       const why = r.body?.error ?? `request failed (${r.status})`;
-      after.push(xmlBlock("workflow_missing", {}, `The workflow text is missing: ${why}`));
+      after.push(
+        xmlBlock(
+          "instructions_missing",
+          {},
+          `The workspace's, project's and role's text is missing: ${why}`,
+        ),
+      );
     } else {
       const ws = findWorkspace(process.cwd());
       if (ws) after.push(xmlBlock("server_not_running", {}, serverNotRunning(ws)));
@@ -297,7 +303,6 @@ async function primeText(name: string, project: string, role: string): Promise<P
     ...element("flume_orientation", fill(docs.orientation, vars)),
     ...element("workspace", fill(docs.workspace, vars)),
     ...element("project", fill(docs.project, vars)),
-    ...element("workflow", fill(docs.workflow, vars)),
     ...element("role_instructions", docs.role),
     ...after,
     ...(warn ? [xmlBlock("daemon_version_mismatch", {}, warn)] : []),
@@ -565,7 +570,6 @@ export async function prime(p: {
           { key: "orientation", target: "orientation", optional: true },
           { key: "workspace", target: "workspace", optional: true },
           ...(project ? [{ key: "project", target: "project", optional: true } as Doc] : []),
-          { key: "workflow", target: "workflow" },
           ...(role ? [{ key: "role", target: "role", arg: role } as Doc] : []),
         ];
     return showLayers(docs, { project, json: p.json, keyed: !p.firstPrompt });

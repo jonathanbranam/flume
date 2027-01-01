@@ -79,19 +79,25 @@ const record = (repo: string) => {
 const flumeYaml = (repo: string) => readFileSync(join(repo, "flume.yaml"), "utf8");
 
 describe("shipped workflows", () => {
-  it("s-204c each built-in workflow is what prime shows", async () => {
+  it("s-204c each built-in workflow is what a claim prints", async () => {
     const repo = project();
     await serve(repo);
     const text = {
       standard: "## The human is in control",
-      light: "need no task: just do them.",
-      none: "This repo does not follow a set workflow.",
+      light: "its last step closes it.",
+      none: "This workflow has no steps.",
     };
     const yaml = flumeYaml(repo);
     for (const [name, mine] of Object.entries(text)) {
       writeFileSync(join(repo, "flume.yaml"), `${yaml}workflows:\n  default: [${name}]\n`);
-      const prime = flume(repo, "prime", "--name", "a").stdout;
-      for (const t of Object.values(text)) expect(prime.includes(t), t).toBe(t === mine);
+      const id = flume(repo, "task", "new", "x", "--area", "misc").stdout.trim();
+      const claim = spawnSync("node", [bin, "task", "claim", id], {
+        cwd: repo,
+        encoding: "utf8",
+        env: { ...env, AGENT_NAME: "scout" },
+      });
+      expect(claim.status, claim.stderr).toBe(0);
+      for (const t of Object.values(text)) expect(claim.stdout.includes(t), t).toBe(t === mine);
       expect(flume(repo, "check").status).toBe(0);
     }
   });

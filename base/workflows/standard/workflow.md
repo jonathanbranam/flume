@@ -94,4 +94,4 @@ Do the plan, one group at a time.
 ## Guides
 
 Guides are how-to notes. List them with `flume guide` and read any that matter
-for your work (`flume guide NAME`).
+for the task (`flume guide NAME`).

@@ -7,7 +7,7 @@ const ENVELOPE = [
   "flume_orientation",
   "role_instructions",
   "workflow",
-  "workflow_missing",
+  "instructions_missing",
   "server_not_running",
   "flume_not_set_up",
   "guides",

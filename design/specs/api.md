@@ -208,19 +208,19 @@ When GET /api/roadmap is requested, the daemon SHALL answer 200 with sections, a
 - **THEN** the status is 404 and the body has an error message
 
 ### Requirement: Prime text from the flume root  {#r-216d}
-When GET /api/prime is requested with the optional query parameters project and role, the daemon SHALL answer 200 with an object holding parts, an object with orientation (the merged orientation.md), workspace (the merged workspace.md), project (the merged project.md, "" with no project), workflow (the merged workflow.md of the chosen workflow) and role (the merged roles/ROLE.md, "" with no role), merged as the layers spec says with placeholders left as written, each "" when its document has nothing under its H1; text, the non-empty parts in that order separated by a blank line; and first_prompt, the text under the H1 of the merged first-prompt.md. A role with no file in any layer (base, packs, workspace or project) SHALL answer 404 with the error no role ROLE (flume agent roles lists the roles). A project or role that is not one plain name (letters, digits, dots, hyphens and underscores, starting with a letter or digit) SHALL answer 400 with an error message, and a merge error in one of these documents SHALL answer 422 with an error message holding every such error's file, line and heading.
+When GET /api/prime is requested with the optional query parameters project and role, the daemon SHALL answer 200 with an object holding parts, an object with orientation (the merged orientation.md), workspace (the merged workspace.md), project (the merged project.md, "" with no project) and role (the merged roles/ROLE.md, "" with no role), merged as the layers spec says with placeholders left as written, each "" when its document has nothing under its H1; text, the non-empty parts in that order separated by a blank line; and first_prompt, the text under the H1 of the merged first-prompt.md. A role with no file in any layer (base, packs, workspace or project) SHALL answer 404 with the error no role ROLE (flume agent roles lists the roles). A project or role that is not one plain name (letters, digits, dots, hyphens and underscores, starting with a letter or digit) SHALL answer 400 with an error message, and a merge error in one of these documents SHALL answer 422 with an error message holding every such error's file, line and heading.
 
 #### Scenario: Layers in order  {#s-1581}
 *Verification*: **executable**
-- **GIVEN** a flume root with workspace/workflows/standard/workflow.md adding BASE, projects/web/workflows/standard/workflow.md adding WEB, workspace/roles/worker.md holding ROLE and projects/web/roles/worker.md appending WEBROLE
+- **GIVEN** a flume root with workspace/workspace.md holding SPACE, projects/web/project.md adding WEB, workspace/roles/worker.md holding ROLE, projects/web/roles/worker.md appending WEBROLE and workspace/workflows/standard/workflow.md adding FLOW
 - **WHEN** GET /api/prime is requested with project web and role worker
-- **THEN** the status is 200, parts.workflow is the built-in workflow with BASE and then WEB added, parts.project is the built-in project document, parts.role holds ROLE then WEBROLE, parts.orientation is the built-in orientation, parts.workspace is empty, text joins the non-empty parts and first_prompt is the built-in first prompt
+- **THEN** the status is 200, parts.workspace holds SPACE, parts.project is the built-in project document with WEB added, parts.role holds ROLE then WEBROLE, parts.orientation is the built-in orientation, there is no parts.workflow, text joins the parts in the order orientation, workspace, project, role and does not hold FLOW, and first_prompt is the built-in first prompt
 
 #### Scenario: Missing files are skipped  {#s-3fa0}
 *Verification*: **executable**
 - **GIVEN** a flume root with no layered files
 - **WHEN** GET /api/prime is requested with no role
-- **THEN** the status is 200, parts.orientation and parts.workflow are the built-in documents, parts.workspace, parts.project and parts.role are empty and text joins the two
+- **THEN** the status is 200, parts.orientation is the built-in document, parts.workspace, parts.project and parts.role are empty, there is no parts.workflow and text is the orientation
 
 #### Scenario: A role with no file  {#s-6a1d}
 *Verification*: **executable**
@@ -230,9 +230,9 @@ When GET /api/prime is requested with the optional query parameters project and 
 
 #### Scenario: A broken layer  {#s-0f6e}
 *Verification*: **executable**
-- **GIVEN** a flume root whose workspace/workflows/standard/workflow.md has a heading Nope that matches nothing
+- **GIVEN** a flume root whose workspace/workspace.md has a heading Nope that matches nothing
 - **WHEN** GET /api/prime is requested
-- **THEN** the status is 422 and the error names flume/workspace/workflows/standard/workflow.md, the line and the heading
+- **THEN** the status is 422 and the error names flume/workspace/workspace.md, the line and the heading
 
 #### Scenario: A path-like name is refused  {#s-f8c8}
 *Verification*: **executable**
@@ -482,13 +482,13 @@ The daemon SHALL send the header x-flume-version on every reply, holding "<versi
 - **THEN** the reply has an x-flume-version header equal to the body's version followed by the commit in parentheses
 
 ### Requirement: Step endpoints  {#r-2c19}
-When GET /api/tasks/{id}/step, or POST /api/tasks/{id}/step/complete (JSON optional comment and next), /step/back (JSON step and optional comment) or /step/go (JSON step) is requested, the daemon SHALL do as flume task step does for the actor of the X-Flume-Agent header (human without it), commit each change as one commit naming the task, and answer 200 with id, state, workflow, step, complete, instructions and documents (each part and template), a POST also with ended (the step left) and blocks (the open tasks that list a task it closed in blocked_by); a refused request SHALL answer 400 and change nothing, an unknown task 404, and POST /api/tasks/{id}/close with no dropped by an actor other than human on a task with a step left to do 409.
+When GET /api/tasks/{id}/step, or POST /api/tasks/{id}/step/complete (JSON optional comment and next), /step/back (JSON step and optional comment) or /step/go (JSON step) is requested, the daemon SHALL do as flume task step does for the actor of the X-Flume-Agent header (human without it), commit each change as one commit naming the task, and answer 200 with id, state, workflow, step, complete, instructions and documents (each part and template), the GET also with workflow_text (the workflow's merged text for the task's project) and, when the task has no current step or is at one its workflow no longer has, problem (the message; step, instructions and documents are then empty), a POST with neither of these but with ended (the step left) and blocks (the open tasks that list a task it closed in blocked_by); a refused request SHALL answer 400 and change nothing, an unknown task 404, and POST /api/tasks/{id}/close with no dropped by an actor other than human on a task with a step left to do 409.
 
-*Intent*: i-891f, i-2d0b, i-b805
+*Intent*: i-891f, i-2d0b, i-b805, i-4223
 
 #### Scenario: Steps over HTTP  {#s-9ec0}
 *Verification*: **executable**
 - **GIVEN** a running daemon and a task assigned over the API with a workflow that has steps
-- **WHEN** the step is read, completed by scout with no comment and then with one, sent back, moved by scout and then with no actor header, and the task closed by scout
-- **THEN** the read answers 200 with the instructions, the completion with no comment answers 400, with one 200 with ended and the next step in one commit, the move answers 400 for scout and 200 without the header, and the close answers 409
+- **WHEN** the step is read, completed by scout with no comment and then with one, sent back, moved by scout and then with no actor header, and the task closed by scout, and the step of a task reopened after its last step is read
+- **THEN** the read answers 200 with the instructions and the workflow's text, which no POST reply holds, the completion with no comment answers 400, with one 200 with ended and the next step in one commit, the move answers 400 for scout and 200 without the header, the close answers 409, and the last read answers 200 with the workflow's text and the problem
 

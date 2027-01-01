@@ -13,7 +13,7 @@ import {
 import { flumeRoot, rel } from "./layout.ts";
 import { chainFolders, layerFolder, ownLayerFolders, packFolders, packsFolder } from "./packs.ts";
 import { SEGMENT_RE } from "./prime.ts";
-import { chosenWorkflow, STANDARD, workflowDoc, workflowFolders } from "./workflows.ts";
+import { STANDARD, workflowDoc, workflowFolders } from "./workflows.ts";
 
 /** The base layer: the documents flume ships, read at run time. */
 export const SHIPPED_DIR = fileURLToPath(new URL("../../base", import.meta.url));
@@ -96,8 +96,6 @@ export interface PrimeDocuments {
   workspace: string;
   /** project.md, merged; "" with no project. */
   project: string;
-  /** The workflow flume.yaml chooses, merged. */
-  workflow: string;
   /** roles/ROLE.md, merged; "" with no role or no file. */
   role: string;
   /** The text under the H1 of first-prompt.md. */
@@ -128,13 +126,11 @@ export function primeDocuments(
     const d = merged(doc);
     return d && !bareTitle(d) ? renderSection(d) : "";
   };
-  const chosen = root === undefined ? STANDARD : chosenWorkflow(root, project);
   const first = merged("first-prompt.md");
   const out = {
     orientation: text("orientation.md"),
     workspace: text("workspace.md"),
     project: project ? text("project.md") : "",
-    workflow: text(workflowDoc(chosen)),
     role: role ? text(`roles/${role}.md`) : "",
     first_prompt: first ? sectionBody(first).replace(/\n+$/, "") : "",
   };
@@ -144,7 +140,7 @@ export function primeDocuments(
 
 /** The documents' texts in prime's order joined by a blank line, empty ones left out. */
 export const joinedText = (d: PrimeDocuments): string =>
-  [d.orientation, d.workspace, d.project, d.workflow, d.role].filter((x) => x !== "").join("\n");
+  [d.orientation, d.workspace, d.project, d.role].filter((x) => x !== "").join("\n");
 
 export function listFiles(dir: string): string[] {
   try {

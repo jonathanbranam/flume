@@ -1,12 +1,9 @@
 ---
 name: none
-description: 'no workflow: do what the human asks; flume is there for tasks if wanted'
+description: 'no steps: do what the task asks, then close it'
 ---
 
 # Flume workflow
 
-This repo does not follow a set workflow. Do what the human asks, directly: no
-task, no worktree, unless they ask for one.
-
-Flume is available if a task would help (to track work, or hand it to another
-agent): run `flume --help`.
+This workflow has no steps. Do what the task asks, then close it:
+`flume task close ID`.

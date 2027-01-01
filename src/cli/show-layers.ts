@@ -3,6 +3,7 @@ import { guideLayers } from "../core/guides.ts";
 import { BrokenLayers, type Layer, mergeLayers, type Section } from "../core/layers.ts";
 import { templateDoc } from "../core/parts.ts";
 import { SEGMENT_RE } from "../core/prime.ts";
+import { instructionsDoc } from "../core/steps.ts";
 import { chosenWorkflow, workflowDoc } from "../core/workflows.ts";
 import { findRoot } from "./root.ts";
 
@@ -12,6 +13,7 @@ export type Target =
   | "workspace"
   | "project"
   | "workflow"
+  | "step"
   | "first-prompt"
   | "role"
   | "guide"
@@ -27,18 +29,18 @@ export interface LayerOptions {
 /** The layers of one document, lowest first, and the document's path for messages. */
 function layersFor(
   root: string,
-  target: Target,
-  arg: string | undefined,
+  { target, arg, workflow }: Doc,
   project: string,
 ): { doc: string; layers: Layer[] } {
   const named = (doc: string) => ({ doc, layers: layersOf(root, project, doc) });
+  const flow = () => workflow ?? chosenWorkflow(root, project);
   switch (target) {
     case "orientation":
       return named("orientation.md");
     case "workspace":
       return named("workspace.md");
     case "workflow":
-      return named(workflowDoc(chosenWorkflow(root, project)));
+      return named(workflowDoc(flow()));
     case "project":
       return named("project.md");
     case "first-prompt":
@@ -47,7 +49,9 @@ function layersFor(
       if (!SEGMENT_RE.test(arg as string)) throw new Error(`role '${arg}' is not a plain name`);
       return named(`roles/${arg}.md`);
     case "template":
-      return named(templateDoc(root, project, chosenWorkflow(root, project), arg as string));
+      return named(templateDoc(root, project, flow(), arg as string));
+    case "step":
+      return named(instructionsDoc(flow(), arg as string));
     case "guide": {
       if (!SEGMENT_RE.test(arg as string)) throw new Error(`guide '${arg}' is not a plain name`);
       const found = guideLayers(root, project, arg as string);
@@ -84,6 +88,8 @@ export interface Doc {
   key: string;
   target: Target;
   arg?: string;
+  /** For a workflow, step or template: the workflow's name; the chosen one when left out. */
+  workflow?: string;
   /** Left out, not an error, when no layer has anything for it (as prime leaves it out). */
   optional?: boolean;
 }
@@ -104,7 +110,7 @@ export function showLayers(docs: Doc[], o: LayerOptions): number {
     const texts: string[] = [];
     const json: Record<string, unknown> = {};
     for (const d of docs) {
-      const { doc, layers } = layersFor(root, d.target, d.arg, project);
+      const { doc, layers } = layersFor(root, d, project);
       const r = mergeLayers(layers);
       if (r.errors.length > 0) throw new BrokenLayers(r.errors);
       if (d.optional && (!r.doc || bareTitle(r.doc))) continue;

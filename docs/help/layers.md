@@ -32,12 +32,10 @@ and the result is the **layered document**. Roles (`roles/<role>.md`) and guides
 | `orientation.md` | `flume_orientation` | how an agent uses flume (built in) |
 | `workspace.md` | `workspace` | what this workspace is and what every agent in it must know; empty until you write it |
 | `project.md` | `project` | instructions for one project (only when the agent has a project) |
-| `workflows/<name>/workflow.md` | `workflow` | how to work a task: the chosen workflow ("Workflows" below) |
 | `roles/<role>.md` | `role_instructions` | instructions for one role |
 
-Keep instructions every agent needs out of a workflow: replacing a workflow
-(`# Flume workflow @replace`) drops only workflow text, so `orientation.md` and `workspace.md`
-still reach that project's agents. A project can overlay `orientation.md` and `workspace.md` too,
+A workflow (`workflows/<name>/workflow.md`, how to work a task) is not among them: an agent gets it
+with its task ("Workflows" below). So instructions every agent needs do not go in a workflow. A project can overlay `orientation.md` and `workspace.md` too,
 but that is rarely wanted. For example, `workspace/workspace.md` in the flume root:
 
 ```markdown
@@ -48,6 +46,19 @@ Flume is an early release here: report bugs in it to the human.
 
 The built-in `workspace.md` has no sections, so add yours as text under the H1, or as
 `## Name @add` sections.
+
+A rule that holds with no task, such as when to make one, goes in `project.md` for a project and
+`workspace.md` for the workspace, not in a workflow, which an agent gets only with a task. Flume's
+general rule (a task for a change to code, or when the human asks for one) says that yours comes
+first. For example, `projects/web/project.md`:
+
+```markdown
+# Project
+
+## When to make a task @add
+
+A change to the docs needs a task too.
+```
 
 ## Merging by heading
 
@@ -88,23 +99,29 @@ its file and line, and every guide whose front matter is bad. It needs no daemon
 ```sh
 flume prime --layers --project P --role worker   # prime's documents, each section preceded by the file it came from
 flume prime --first-prompt --layers              # the first prompt, the same way
+flume workflow show NAME                         # a workflow's text, the same way, also one not chosen
+flume workflow show NAME --step STEP             # only the instructions of one step
+flume workflow show NAME --template PART         # only the template it uses for a part
 flume guide NAME --layers                        # a guide, with the file each section came from
 flume task template PART --layers                # a part's template, from the chosen workflow
 flume guide NAME --layers --json                 # the sections as JSON, each with its sources
 flume guide NAME                                 # a guide as an agent would get it (needs the daemon)
 ```
 
-`--layers` reads the files, so it needs no daemon. A layer error prints its file, line and heading and exits 1.
+`--layers` and `flume workflow` read the files, so they need no daemon. A layer error prints its file, line and heading and exits 1.
 
 ## Workflows
 
-A workspace can hold several workflows, and `flume.yaml` says which one agents follow. Flume ships
+A workspace can hold several workflows, and `flume.yaml` says which one a project's tasks follow. Flume ships
 three, usable by name everywhere with nothing copied: `standard` (the default), `light` and `none`.
 
 ```sh
 flume workflow                    # the chosen and the available workflows (--json too)
 flume workflow --project web      # another project's
 ```
+
+`flume workflow show NAME` prints a workflow's merged text. It is for writing and checking workflows:
+an agent gets its workflow with its task.
 
 ### Choosing
 
@@ -113,7 +130,7 @@ In `flume.yaml` (top of the tasks repo), for the workspace and, if it differs, f
 ```yaml
 dir: flume
 workflows:
-  default: [standard, light]     # the first is the default, which flume prime gives
+  default: [standard, light]     # the first is the default, which new tasks follow
 projects:
   web:
     url: git@example.com:web.git
@@ -121,13 +138,13 @@ projects:
       default: [light]           # replaces the workspace's default list for web
 ```
 
-With no `workflows` anywhere, agents get `standard`. Commit `flume.yaml` yourself and run
-`flume check`: it reports a name that is no workflow. `flume prime` stops with a message when the
-default it needs is such a name.
+With no `workflows` anywhere, tasks follow `standard`. Commit `flume.yaml` yourself and run
+`flume check`: it reports a name that is no workflow. A task cannot be
+claimed or assigned for the first time while the default it needs is such a name.
 
 ### Changing a workflow or writing one
 
-A workflow is the folder `workflows/<name>/` with a `workflow.md` in it: the text agents get. Any
+A workflow is the folder `workflows/<name>/` with a `workflow.md` in it: the text an agent gets with a task. Any
 layer (a pack, `workspace/` or `projects/<project>/`) may have the folder, holding only what it
 changes; the `workflow.md` files are layered by heading like any document. To change one section of
 `light` for a project, write `projects/<project>/workflows/light/workflow.md`:
@@ -159,7 +176,7 @@ workflow outright, tag its H1: `# Flume workflow @replace`.
 ### Steps
 
 A workflow with no steps is text only (`standard`, `none`). One with steps (`light`) has, beside
-`workflow.md`, which agents get at every step:
+`workflow.md`, which an agent gets once with the task it claims, not again at every step:
 
 ```
 workflows/<name>/workflow.yaml          the steps
@@ -179,9 +196,12 @@ steps:
 empty. `design` and `specs` here are a branch: whoever completes `proposal` may choose with
 `--next`, else the first in the file comes first. Completing the last step closes the task.
 
-A task gets its workflow and first step when it is first claimed or assigned. `flume task step ID`
-prints the step: its instructions, then each part to write and its template, then how to end it.
-So instructions say only what to do in the step; they name no next step, as flume works that out.
+A task gets its workflow, and its first step if the workflow has steps, when it is first claimed or
+assigned, and keeps them when `flume.yaml` changes. `flume task claim ID` prints the text of
+`workflow.md` and then the step: its instructions, then each part to write and its template, then how
+to end it. `flume task step ID` prints the same at any time, as for an agent that was assigned the
+task or restarted. Completing a step or sending it back prints only the step that comes next. So
+instructions say only what to do in the step; they name no next step, as flume works that out.
 A template not in the workflow's folder is taken from the shared `templates/<part>.md`.
 
 To change one part, put only that file in the folder of a higher layer. Instructions and templates

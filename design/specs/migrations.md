@@ -167,8 +167,8 @@ The migration workflow-folders (from 0.29.0 to 0.36.0) SHALL move, in the worksp
 #### Scenario: Workflow files become folders  {#s-597f}
 *Verification*: **executable**
 - **GIVEN** a tasks repository in the form of 0.29.0 with workflow files in the workspace, a project and a pack of each, and lent and resolved tasks
-- **WHEN** flume serve is run, and then flume prime for the project and flume check
-- **THEN** each file is in its folder with the same text, the prime holds the workspace's, the project's and the packs' workflow text, check reports nothing and no task file has changed
+- **WHEN** flume serve is run, and then flume workflow show standard for the project and flume check
+- **THEN** each file is in its folder with the same text, the workflow shown holds the workspace's, the project's and the packs' workflow text, check reports nothing and no task file has changed
 
 #### Scenario: Two files for the standard workflow  {#s-0b84}
 *Verification*: **executable**

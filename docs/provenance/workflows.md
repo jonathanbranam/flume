@@ -85,3 +85,27 @@ Where each intent item in [workflows](../intent/workflows.md) came from. For ref
   messages to each other that are then lost and not tracked in the task history."
 - Rejected: review results sent as a message between agents.
 - That a message may still point someone to the task is the advisor's addition, for the human to confirm.
+
+## i-ff22 A workflow applies to a task, not to a project
+
+- The human, 2026-12-31 (to kinds-advisor), on where the rules go that an agent needs before it has a task:
+
+  > A - these rules are outside a workflow and are workspace-wide or project-wide rules. They should not be associated with a
+  > specific workflow.
+  >
+  > The light or none workflows need to follow the new conventions. The new intent and rule is that a workflow is not active
+  > project-wide but only on a per-task basis. So, it is not appropriate for a workflow to have specifications that would
+  > apply outside of a particular task.
+
+- The why is the advisor's wording, approved by the human the same day ("I reviewed the intent for f53y and approve").
+- Rejected: such rules as a short part of a workflow, given at startup.
+
+## i-4223 An agent gets a workflow with its task
+
+- The human, 2026-12-31 (to kinds-advisor): "An agent does not need to be told a workflow at startup since workflows vary by
+  task and kind."
+- That it can get the workflow again while the task is open is the advisor's addition, in the proposal the human approved the
+  same day ("yes approved f53y"). The why is the advisor's wording, approved
+  with the item ("I reviewed the intent for f53y and approve").
+- Rejected: giving the default workflow at startup, and another one only when a task follows another (the advisor's first
+  proposal, on h8ty).

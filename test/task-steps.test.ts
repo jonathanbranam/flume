@@ -1,5 +1,13 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -52,7 +60,10 @@ const file = (path: string, text: string) => {
 /** A workflow of the workspace with `steps` (name: needs), instructions and all. */
 function workflow(name: string, steps: Record<string, string[]>, writes: string[] = []) {
   const dir = `flume/workspace/workflows/${name}`;
-  file(`${dir}/workflow.md`, `---\nname: ${name}\ndescription: mine\n---\n\n# ${name}\n\nX\n`);
+  file(
+    `${dir}/workflow.md`,
+    `---\nname: ${name}\ndescription: mine\n---\n\n# ${name}\n\nHow ${name} works.\n`,
+  );
   const yaml = Object.entries(steps).map(
     ([s, needs], i) =>
       `  ${s}: { needs: [${needs.join(", ")}]${i === 0 && writes.length ? `, writes: [${writes.join(", ")}]` : ""} }\n`,
@@ -107,6 +118,11 @@ const claimed = (project: string) => {
   ok(["task", "claim", id], scout);
   return id;
 };
+/** `text` as printed for whoever takes a task: the workflow's text, then what follows it. */
+const taken = (text: string) => {
+  const m = /^<workflow name="([^"]+)">\n([\s\S]*?)\n<\/workflow>\n\n([\s\S]*)$/.exec(text);
+  return { name: m?.[1], workflow: m?.[2] ?? "", rest: m?.[3] ?? "" };
+};
 const show = (id: string) => JSON.parse(ok(["task", "show", id, "--json"]));
 const read = (id: string, name: string) => {
   try {
@@ -136,8 +152,12 @@ describe("a task's step", () => {
   it("s-4c9f claim records the step and prints it", () => {
     const id = add("line");
     const printed = ok(["task", "claim", id], scout);
+    const { name, workflow: general, rest } = taken(printed);
+    expect(name).toBe("line");
+    expect(general).toBe("# line\n\nHow line works.");
     for (const text of ["is at step draft", "Do the draft of line.", "LINE TEMPLATE"])
-      expect(printed).toContain(text);
+      expect(rest).toContain(text);
+    expect(ok(["task", "step", id], scout)).toBe(printed);
     expect(read(id, "task.yaml")).toContain("workflow: line");
     expect(read(id, "task.yaml")).toContain("step: draft");
     expect(ok(["task", "show", id])).toContain("step: draft");
@@ -158,18 +178,28 @@ describe("a task's step", () => {
     expect(show(id)).toMatchObject({ workflow: "move", step: "one" });
   });
 
-  it("s-0008 a task with no step gets one when claimed again; an epic never", () => {
+  it("s-0008 a task with no steps keeps its workflow; an epic gets none", () => {
     const id = claimed("plain");
     const epic = add("plain", "-k", "epic", "--slug", "big");
     ok(["task", "claim", epic], scout);
-    expect(read(id, "task.yaml")).not.toContain("step");
+    expect(read(id, "task.yaml")).toContain("workflow: standard");
     expect(ok(["task", "list", "--project", "plain"])).not.toContain("STEP");
     writeFileSync(join(repo, "flume.yaml"), yaml({ plain: "line" }));
-    expect(ok(["task", "claim", id], scout)).toContain("is at step draft");
-    ok(["task", "claim", epic], scout);
+    expect(taken(ok(["task", "claim", id], scout)).name).toBe("standard");
+    expect(ok(["task", "claim", epic], scout)).toBe("");
+    // Held from the start is recorded the same way.
+    const held = add("api", "--assignee", "human");
+    writeFileSync(join(repo, "flume.yaml"), yaml({ api: "standard" }));
+    const plain = add("api", "--assignee", "human");
     writeFileSync(join(repo, "flume.yaml"), yaml());
-    expect(show(id).step).toBe("draft");
-    expect(read(epic, "task.yaml")).not.toContain("step");
+    expect(show(held)).toMatchObject({ workflow: "line", step: "draft" });
+    expect(show(plain)).toMatchObject({ workflow: "standard", step: "" });
+    for (const t of [id, plain]) {
+      expect(read(t, "task.yaml")).not.toMatch(/^step:/m);
+      expect(history(t).map((h) => h.action)).toEqual(["create", "assign"]);
+    }
+    expect(show(id).workflow).toBe("standard");
+    expect(read(epic, "task.yaml")).not.toMatch(/^(workflow|step):/m);
   });
 
   it("s-bf8f task step prints the current step, as text and JSON", () => {
@@ -183,6 +213,65 @@ describe("a task's step", () => {
     expect(json.documents).toEqual([
       { part: "body", template: expect.stringContaining("LINE TEMPLATE") },
     ]);
+  });
+
+  it("s-62fc a task someone else assigned gives its workflow and step, each time", () => {
+    const id = add("line");
+    expect(ok(["task", "assign", id, "scout"])).toBe("");
+    for (let i = 0; i < 2; i++) {
+      const got = taken(ok(["task", "step", id], scout));
+      expect(got.workflow).toContain("How line works.");
+      expect(got.rest).toContain(`Task ${id} is at step draft`);
+    }
+  });
+
+  it("s-6e38 a workflow without steps gives its text", () => {
+    const id = add("plain");
+    const line = `Task ${id} follows workflow standard, which has no steps.\n`;
+    for (const what of ["claim", "step"]) {
+      const got = taken(ok(["task", what, id], scout));
+      expect(got).toMatchObject({ name: "standard", rest: line });
+      expect(got.workflow).toMatch(/^# Flume workflow\n/);
+    }
+    const json = JSON.parse(ok(["task", "step", id, "--json"], scout));
+    expect(json).toMatchObject({ workflow: "standard", step: "", documents: [] });
+    expect(json.workflow_text).toContain("# Flume workflow");
+    expect(json).not.toHaveProperty("problem");
+  });
+
+  it("s-6130 a reopened task still gives its workflow", () => {
+    const id = claimed("line");
+    complete(id);
+    complete(id);
+    ok(["task", "reopen", id]);
+    const text = '<workflow name="line">\n# line\n\nHow line works.\n</workflow>\n';
+    const step = flume(["task", "step", id], scout);
+    expect([step.status, step.stdout]).toEqual([1, text]);
+    expect(step.stderr).toContain("flume: task");
+    expect(step.stderr).toContain("has no current step");
+    const json = flume(["task", "step", id, "--json"], scout);
+    expect(json.status).toBe(1);
+    expect(JSON.parse(json.stdout).problem).toContain("has no current step");
+    const claim = flume(["task", "claim", id], scout);
+    expect([claim.status, claim.stdout]).toEqual([0, text]);
+    expect(claim.stderr).toMatch(/^warning: .*has no current step/);
+  });
+
+  it("s-19ba a workflow the project no longer has", () => {
+    const id = claimed("gone");
+    const dir = join(repo, "flume/workspace/workflows/gone");
+    renameSync(dir, join(home, "gone"));
+    const r = flume(["task", "step", id], scout);
+    renameSync(join(home, "gone"), dir);
+    expect([r.status, r.stdout]).toEqual([1, ""]);
+    expect(r.stderr).toContain("follows workflow gone");
+  });
+
+  it("s-2a42 a task nobody has held has no workflow yet", () => {
+    const id = add("line");
+    const r = flume(["task", "step", id], scout);
+    expect([r.status, r.stdout]).toEqual([1, ""]);
+    expect(r.stderr).toContain(`flume task claim ${id}`);
   });
 
   it("s-2163 a project changes one part of a workflow", () => {
@@ -216,6 +305,8 @@ describe("a task's step", () => {
       expect(said).toContain("step two");
       expect(said).toContain("one, three");
     }
+    expect(flume(["task", "step", id], scout).stdout).toContain("How gone works.");
+    expect(flume(["task", "step", "complete", id, "--comment", "x"], scout).stdout).toBe("");
     expect(read(id, "task.yaml")).toBe(before);
     expect(show(id).step).toBe("two");
     ok(["task", "step", "go", id, "three"]);
@@ -262,6 +353,33 @@ describe("a task's step", () => {
     expect(one).toContain("waits for design.");
     expect(one).toContain("can start: design");
     expect(step(id)).toEqual(["specs", "proposal"]);
+  });
+
+  it("s-f1f1 the workflow's text is not repeated", () => {
+    const id = claimed("line");
+    const moves = [
+      [complete(id), "ship"],
+      [back(id, "draft"), "draft"],
+      [ok(["task", "step", "go", id, "ship"]), "ship"],
+    ] as const;
+    for (const [printed, at] of moves) {
+      expect(printed).toMatch(new RegExp(`^Task ${id} is at step ${at} `));
+      expect(printed).not.toContain("How line works.");
+      expect(printed).not.toContain("<workflow");
+    }
+  });
+
+  it("s-fd33 a workflow with no steps has none to end", () => {
+    const id = claimed("plain");
+    const before = read(id, "task.yaml");
+    const said = [
+      no(["task", "step", "complete", id, "--comment", "x"], scout),
+      no(["task", "step", "back", id, "draft", "--comment", "x"], scout),
+      no(["task", "step", "go", id, "draft"]),
+    ];
+    for (const s of said) expect(s).toContain(`flume task close ${id}`);
+    expect(read(id, "task.yaml")).toBe(before);
+    expect(comments(id)).toBe("");
   });
 
   it("s-69ca the step comment is added and headed by flume", () => {
@@ -427,16 +545,31 @@ describe("a task's step", () => {
     const got = await call("GET", "/step");
     expect(got.body).toMatchObject({ step: "draft", workflow: "line" });
     expect(got.body.instructions).toContain("Do the draft");
+    expect(got.body.workflow_text).toBe("# line\n\nHow line works.\n");
+    expect(got.body).not.toHaveProperty("problem");
     expect((await call("POST", "/step/complete", {}, "scout")).status).toBe(400);
     const before = commits();
     const done = await call("POST", "/step/complete", { comment: "x" }, "scout");
     expect(done).toMatchObject({ status: 200, body: { ended: "draft", step: "ship" } });
     expect(commits()).toBe(before + 1);
-    expect(
-      (await call("POST", "/step/back", { step: "draft", comment: "y" }, "scout")).status,
-    ).toBe(200);
+    const sent = await call("POST", "/step/back", { step: "draft", comment: "y" }, "scout");
+    expect(sent.status).toBe(200);
     expect((await call("POST", "/step/go", { step: "ship" }, "scout")).status).toBe(400);
-    expect((await call("POST", "/step/go", { step: "ship" })).status).toBe(200);
+    const moved = await call("POST", "/step/go", { step: "ship" });
+    expect(moved.status).toBe(200);
+    for (const { body } of [done, sent, moved])
+      for (const key of ["workflow_text", "problem"]) expect(body).not.toHaveProperty(key);
     expect((await call("POST", "/close", undefined, "scout")).status).toBe(409);
+    await call("POST", "/step/complete", { comment: "z" }, "scout");
+    await call("POST", "/reopen");
+    expect(await call("GET", "/step")).toMatchObject({
+      status: 200,
+      body: {
+        step: "",
+        documents: [],
+        workflow_text: "# line\n\nHow line works.\n",
+        problem: expect.stringContaining("has no current step"),
+      },
+    });
   });
 });

@@ -31,9 +31,9 @@ agent` does this); with neither it nor Claude Code set, a command counts as the 
 
 ## Steps
 
-With a workflow of steps (`light`), `flume task step ID` prints the current one; `step complete
-ID` or `step back ID STEP`, with `--comment`, ends it; the last closes the task. `step go` is the
-human's. To write one: `flume help layers`.
+`flume task claim ID` prints the task's workflow and step; so does `flume task step ID`.
+`step complete ID` or `step back ID STEP`, with `--comment`, ends a step; the last closes
+the task. `step go` is the human's. See `flume help layers`.
 
 ## The daemon
 
@@ -42,7 +42,7 @@ Only the human starts the daemon, with `flume serve` in the workspace folder. Co
 ```
 needs the daemon       task, guide (not --layers), roadmap show, agent handover
 works without it       help, init, clone, project, check, pack, workflow, guide --layers
-degrades without it    prime (base text only), agent launch (no workflow text), statusline
+degrades without it    prime and agent launch (base text only), statusline
 ```
 
 When a command finds no daemon, it says so and asks the human to run `flume serve`. Tell the human;

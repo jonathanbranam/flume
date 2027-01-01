@@ -57,12 +57,12 @@ describe("packs as layers", () => {
       "projects/web/packs/packs.yaml": yamlOf("name: webpack"),
       "projects/web/packs/webpack/workflows/standard/workflow.md": over("Alpha", "from web pack"),
     });
-    const ws = flume(d, "prime", "--layers");
+    const ws = flume(d, "workflow", "show", "standard");
     expect(ws.status).toBe(0);
     expect(ws.stdout).toContain("## Alpha\n\nfrom two");
     expect(ws.stdout).toContain("## Beta\n\nfrom workspace");
     expect(ws.stdout).not.toContain("pack beta");
-    const web = flume(d, "prime", "--layers", "--project", "web");
+    const web = flume(d, "workflow", "show", "standard", "--project", "web");
     expect(web.status).toBe(0);
     expect(web.stdout).toContain("## Alpha\n\nfrom web pack");
     expect(web.stdout).toContain("## Beta\n\nfrom workspace");
@@ -74,7 +74,7 @@ describe("packs as layers", () => {
       "workspace/packs/off/workflows/standard/workflow.md": wf("Off", "off text"),
       "workspace/packs/loose/workflows/standard/workflow.md": wf("Loose", "loose text"),
     });
-    const r = flume(d, "prime", "--layers");
+    const r = flume(d, "workflow", "show", "standard");
     expect(r.status).toBe(0);
     expect(r.stdout).not.toContain("off text");
     expect(r.stdout).not.toContain("loose text");

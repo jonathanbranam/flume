@@ -484,9 +484,9 @@ describe("the migration workflow-folders", () => {
     }
     expect(tasks()).toEqual(before);
     expect(flume(d, "check")).toEqual({ status: 0, stdout: "", stderr: "" });
-    const prime = flume(d, "prime", "--layers", "--project", "web").stdout;
-    for (const t of ["WSTEXT", "WSPACKTEXT", "WEBTEXT", "WEBPACKTEXT"]) expect(prime).toContain(t);
-    expect(prime).not.toContain("LIGHTTEXT");
+    const shown = flume(d, "workflow", "show", "standard", "--project", "web").stdout;
+    for (const t of ["WSTEXT", "WSPACKTEXT", "WEBTEXT", "WEBPACKTEXT"]) expect(shown).toContain(t);
+    expect(shown).not.toContain("LIGHTTEXT");
   });
 
   it("s-0b84 two files for the standard workflow are named, and nothing changes", () => {

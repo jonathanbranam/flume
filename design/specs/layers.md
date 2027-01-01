@@ -16,7 +16,7 @@ flume SHALL have the base documents orientation.md, workspace.md, project.md, wo
 #### Scenario: Base documents alone  {#s-0df4}
 *Verification*: **executable**
 - **GIVEN** a running daemon whose flume root has no layered files
-- **WHEN** the user runs flume prime for project web, flume task template for each built-in part, and flume agent with no prompt
+- **WHEN** the user runs flume prime for project web, claims a task of web, and runs flume task template for each built-in part, and flume agent with no prompt
 - **THEN** each shows the base documents word for word (placeholders filled), and claude's last argument is the text under the H1 of the built-in first prompt
 
 ### Requirement: Replace is the default  {#r-2cff}
@@ -76,15 +76,15 @@ When a project's files override the base documents, flume SHALL show the project
 #### Scenario: A replaced and an extended workflow  {#s-47cb}
 *Verification*: **executable**
 - **GIVEN** a project docs whose standard workflow.md replaces the whole document, and a project web whose standard workflow.md replaces the Guides section and adds a Review section, with its own first-prompt.md
-- **WHEN** flume prime is run for docs and for web, flume agent for web with no prompt, and flume check
-- **THEN** the docs prime holds only its own workflow text (and the project text), the web prime holds the built-in workflow with its Guides section and then its Review section, claude's prompt is the project's first prompt with {name} and {project} filled, and check passes
+- **WHEN** an agent claims a task of docs and one of web, flume agent is run for web with no prompt, and flume check
+- **THEN** the claim in docs prints only its own workflow text, the claim in web prints the built-in workflow with its Guides section and then its Review section, claude's prompt is the project's first prompt with {name} and {project} filled, and check passes
 
 ### Requirement: A broken layer stops the command  {#r-fe99}
 When a layered file that flume prime, flume agent, flume task template or flume guide needs has an error, flume SHALL print the errors (file, line and heading) to standard error, print nothing on standard output and exit with code 1.
 
 #### Scenario: A broken file stops each command  {#s-2b4e}
 *Verification*: **executable**
-- **GIVEN** a project whose standard workflow.md, body template and a guide each have a heading that matches nothing
+- **GIVEN** a project whose project.md, body template and a guide each have a heading that matches nothing
 - **WHEN** flume prime, flume agent, flume task template body and flume guide are run
 - **THEN** each exits with code 1, names its file, line and heading on standard error and prints nothing else, and claude is not started
 
@@ -107,13 +107,13 @@ When a guide is in both the workspace layer and a project layer, flume SHALL mer
 - **THEN** the guide holds A and then B, and the list shows the project's description
 
 ### Requirement: Built-in named workflows  {#r-2ee0}
-flume SHALL have the built-in named workflows standard, light and none, available by name in every workspace with nothing copied into it, so that one is followed by naming it in flume.yaml.
+flume SHALL have the built-in named workflows standard, light and none, available by name in every workspace with nothing copied into it, so that a project's tasks follow one when flume.yaml names it.
 
-#### Scenario: Each built-in workflow is what prime shows  {#s-204c}
+#### Scenario: Each built-in workflow is what a claim prints  {#s-204c}
 *Verification*: **executable**
 - **GIVEN** a workspace set up with flume init and a running daemon
-- **WHEN** flume.yaml chooses standard, light and none in turn and flume prime is run for each
-- **THEN** each prime holds that workflow's text and none of the others', and flume check passes
+- **WHEN** flume.yaml chooses standard, light and none in turn and an agent claims a new task under each
+- **THEN** each claim prints that workflow's text and none of the others', and flume check passes
 
 ### Requirement: The light workflow has five steps  {#r-fe06}
 The built-in workflow light SHALL declare the steps proposal (writes body), design (needs proposal, writes design), plan (needs design, writes plan), code (needs plan) and land (needs code), each with instructions of its own, and SHALL have its own templates for body, design and plan; its general text SHALL say that a task with steps is ended with flume task step complete and not flume task close. No instructions of a step SHALL name another step. The built-in workflows standard and none SHALL declare no steps. The built-in workflow standard SHALL have its own template for body, the same as light's.
@@ -165,20 +165,20 @@ flume SHALL take the folder workflows/NAME of any layer, the base included, that
 #### Scenario: A workspace changes a built-in workflow and adds its own  {#s-3ab6}
 *Verification*: **executable**
 - **GIVEN** a workspace layer with workflows/light/workflow.md appending EXTRA to a section of light, workflows/review/workflow.md with its own text, and a flume.yaml choosing light for project web and review for project docs
-- **WHEN** flume prime is run for web and for docs, and flume check
-- **THEN** web's workflow element holds light's text and EXTRA, docs holds the review text, and check passes
+- **WHEN** an agent claims a task of web and one of docs, and flume check is run
+- **THEN** the claim in web prints light's text and EXTRA, the claim in docs the review text, and check passes
 
 #### Scenario: A project changes one section of a workflow  {#s-0207}
 *Verification*: **executable**
 - **GIVEN** a project web whose workflows/light/workflow.md, with no front matter, replaces one section of light, and a flume.yaml choosing light
-- **WHEN** flume prime is run for web and for another project, and flume check
-- **THEN** web's workflow element holds the changed section, the other's holds the shipped one, and check passes
+- **WHEN** an agent claims a task of web and one of another project, and flume check is run
+- **THEN** the claim in web prints the workflow with the changed section, the other with the shipped one, and check passes
 
 #### Scenario: Bad front matter  {#s-9650}
 *Verification*: **executable**
 - **GIVEN** a workspace workflows/review/workflow.md whose front matter name is other, and flume.yaml choosing review
-- **WHEN** flume check and flume prime are run
-- **THEN** both exit with code 1 naming the file and the name
+- **WHEN** flume check and flume prime are run, and an agent claims a task
+- **THEN** check exits with code 1 naming the file and the name, flume prime prints its text and exits with code 0, and the claim takes the task and names the file and the name in a warning
 
 ### Requirement: A workflow folder with no workflow.md is reported  {#r-e445}
 When a folder workflows/NAME of the workspace layer, a project layer or an enabled pack of either belongs to no workflow, no file workflows/NAME/workflow.md being in the base, in the workspace layer or its enabled packs, or in a project layer or its enabled packs (the folder's own project for a folder of a project, any project for a folder of the workspace), flume check SHALL report the folder once, naming it and saying that a workflow needs a workflow.md.
@@ -201,47 +201,93 @@ When a layer folder or pack folder of the flume root holds a file workflow.md or
 #### Scenario: A file in the old form  {#s-4115}
 *Verification*: **executable**
 - **GIVEN** a workspace workflow.md and a project pack's workflows/light.md
-- **WHEN** flume prime and flume check are run
-- **THEN** the prime holds neither file's text, and check exits with code 1 naming both and their new paths
+- **WHEN** flume check is run and an agent claims a task
+- **THEN** the claim prints neither file's text, and check exits with code 1 naming both and their new paths
 
 ### Requirement: flume.yaml chooses the workflow  {#r-13ce}
-flume SHALL read from flume.yaml the key workflows of the workspace and the key workflows of each project of projects, each holding lists of workflow names under the key default; a project's key replaces the workspace's for that key. The workflow element of flume prime (also with --layers) SHALL hold the workflow named first in the default list that applies, or standard when none is configured.
+flume SHALL read from flume.yaml the key workflows of the workspace and the key workflows of each project of projects, each holding lists of workflow names under the key default; a project's key replaces the workspace's for that key. A task that gets its workflow (workflow spec, r-fbea) SHALL get the workflow named first in the default list that applies to its project, or standard when none is configured.
 
-#### Scenario: A project primes with light  {#s-3343}
+#### Scenario: A project follows light  {#s-3343}
 *Verification*: **executable**
 - **GIVEN** a workspace with orientation and workspace text, and a flume.yaml whose project web has workflows default light
-- **WHEN** flume prime is run for web and for no project
-- **THEN** web's workflow element holds light's text and none of standard's, both primes hold the orientation and workspace text, and the other holds standard's text
+- **WHEN** flume prime is run for web and for no project, and an agent claims a task of web and one of no project
+- **THEN** the claim in web prints light's text and none of standard's, the other claim prints standard's text, and both primes hold the orientation and workspace text
 
 #### Scenario: The workspace's choice, replaced by a project  {#s-a0b4}
 *Verification*: **executable**
 - **GIVEN** a flume.yaml choosing none for the workspace and standard then light for project web
-- **WHEN** flume prime is run for no project and for web
-- **THEN** the first holds none's text and the second standard's
+- **WHEN** an agent claims a task of no project and one of web
+- **THEN** the first claim prints none's text and the second standard's
+
+#### Scenario: Another workflow by configuration alone  {#s-d868}
+*Verification*: **executable**
+- **GIVEN** a project with a default workflow, and two new tasks, one of them claimed
+- **WHEN** only flume.yaml is changed, to another shipped workflow, and the other task is claimed
+- **THEN** the other task follows the new default and the first keeps its workflow
 
 ### Requirement: A bad choice is reported  {#r-e91c}
-When a name in a workflows list of flume.yaml is not a workflow of that workspace or project, or the entry is not lists under known keys, flume check SHALL report flume.yaml with the entry; when this applies to the entry's default (an unknown first name, or an unreadable entry), flume prime SHALL print it on standard error, print nothing on standard output and exit with code 1.
+When a name in a workflows list of flume.yaml is not a workflow of that workspace or project, or the entry is not lists under known keys, flume check SHALL report flume.yaml with the entry; when this applies to the entry's default (an unknown first name, or an unreadable entry), claiming or assigning a task of it that has no workflow yet SHALL be refused with that message on standard error, nothing on standard output and exit code 1, and the task SHALL stay as it is, while flume prime and flume agent SHALL work as without the mistake.
 
 #### Scenario: Check flags an unknown name  {#s-34e2}
 *Verification*: **executable**
 - **GIVEN** a flume.yaml whose workspace default is standard then bogus, and whose project web has the default nothing
-- **WHEN** flume check is run, then flume prime for no project and for web
-- **THEN** check exits with code 1 naming bogus and nothing, the first prime succeeds, and the second exits with code 1 naming nothing and prints nothing else
+- **WHEN** flume check is run, flume prime for web, and an agent claims a task of no project and one of web
+- **THEN** check exits with code 1 naming bogus and nothing, prime exits with code 0, the first claim succeeds, and the second exits with code 1 naming nothing, prints nothing on standard output and leaves the task with no holder
 
 #### Scenario: A malformed entry  {#s-50ee}
 *Verification*: **executable**
 - **GIVEN** a flume.yaml whose workflows default is a single name, not a list
-- **WHEN** flume check and flume prime are run
-- **THEN** both exit with code 1 and name flume.yaml and workflows.default
+- **WHEN** flume check and flume prime are run, and an agent claims a task
+- **THEN** check and the claim exit with code 1 and name flume.yaml and workflows.default, and prime exits with code 0
 
 ### Requirement: Showing the workflows  {#r-4fa0}
-When flume workflow (or flume workflow show) is run in a workspace, with or without the daemon, flume SHALL print for the current project (cli spec) a list (cli spec, r-cafd) with the columns NAME, CHOICE and DESCRIPTION of every available workflow, CHOICE being default for the first name of the default list, listed for its other names and empty otherwise; with --json it SHALL print one object holding project (null for the workspace), workflows (the lists that apply) and available (name and description of each).
+When flume workflow (or flume workflow show with no NAME) is run in a workspace, with or without the daemon, flume SHALL print for the current project (cli spec) a list (cli spec, r-cafd) with the columns NAME, CHOICE and DESCRIPTION of every available workflow, CHOICE being default for the first name of the default list, listed for its other names and empty otherwise; with --json it SHALL print one object holding project (null for the workspace), workflows (the lists that apply) and available (name and description of each).
 
 #### Scenario: The choice and the available workflows  {#s-4d4c}
 *Verification*: **executable**
 - **GIVEN** a workspace with its own workflows/review/workflow.md and a flume.yaml choosing light then review for project web
 - **WHEN** flume workflow --project web, the same with --json, and flume workflow with no project are run
 - **THEN** web marks light default and review listed, the JSON names project web, that default list and standard, light, none and review as available, and the last marks standard default
+
+### Requirement: Showing one workflow's text  {#r-bc5c}
+When flume workflow show NAME is run in a workspace, with or without the daemon, flume SHALL print the text of the workflow NAME merged for the current project (cli spec), whether or not the project follows it, each section preceded by the file it came from as --layers prints a document; with --json it SHALL print the sections as flume guide NAME --layers --json does. The help of the command and flume help layers SHALL say that it is for writing and checking workflows and that an agent gets its workflow with its task.
+
+*Intent*: i-2c86, i-6c44, i-4223
+
+#### Scenario: A changed workflow that is not the default  {#s-bf22}
+*Verification*: **executable**
+- **GIVEN** a project web that replaces one section of light, a flume.yaml that chooses standard, and no daemon
+- **WHEN** flume workflow show light is run with --project web, also with --json, and with no project
+- **THEN** the first prints light's text with the changed section, each section after the file it came from, the JSON holds the same sections with the same files, and the last prints the shipped section
+
+#### Scenario: What the command is for  {#s-2bd8}
+*Verification*: **executable**
+- **GIVEN** any folder
+- **WHEN** flume workflow show --help and flume help layers are run
+- **THEN** each says that the command is for writing and checking workflows and that an agent gets its workflow with its task
+
+### Requirement: Showing one step or one template of a workflow  {#r-f5d4}
+When flume workflow show NAME is run with --step STEP, flume SHALL print only the instructions of that step, and with --template PART only the template the workflow NAME uses for that part (its own when a layer has one, else the shared one), merged and marked with their files as the workflow's text is, also with --json. If NAME is not a workflow of the project (the message names those there are), STEP is not a step of it (the message names its steps) or has no instructions, no layer has a template for PART, both options are given, or either is given without NAME, then flume SHALL print nothing on standard output, say which on standard error and exit with code 1.
+
+*Intent*: i-2c86, i-891f
+
+#### Scenario: Only one step  {#s-a11e}
+*Verification*: **executable**
+- **GIVEN** a project web that adds to the instructions of the step code of light, and a flume.yaml that chooses standard
+- **WHEN** flume workflow show light --step code is run for web, also with --json
+- **THEN** it prints the merged instructions of that step with the file of each section, and neither the workflow's text nor another step's
+
+#### Scenario: Only one template  {#s-85db}
+*Verification*: **executable**
+- **GIVEN** a flume.yaml that chooses standard, and shared workspace templates for body and notes
+- **WHEN** flume workflow show light --template body and then --template notes are run
+- **THEN** the first prints light's own template and the second the shared one, each with the file it came from
+
+#### Scenario: Refused requests to show a workflow  {#s-981d}
+*Verification*: **executable**
+- **GIVEN** a workflow review with a step draft that has instructions and a step ship that has none
+- **WHEN** flume workflow show is run for a name that is no workflow, a step review does not have, the step ship, a part with no template, with both options, and with each option but no name
+- **THEN** each exits with code 1 and prints nothing on standard output, the first naming the workflows there are and the second the steps of review
 
 ### Requirement: A workflow declares its steps  {#r-f3ed}
 flume SHALL read the steps of the workflow NAME from the files workflows/NAME/workflow.yaml of the layers, which hold the key steps: a map from step name (a plain name) to the step's needs (a list of the steps immediately before it) and writes (a list of the parts it writes), each empty when left out. The files SHALL layer key by key, so the steps of a higher layer replace the whole map of the layers below. A workflow with no steps is text only. flume check SHALL report a workflow.yaml that is not of this form, naming the file.

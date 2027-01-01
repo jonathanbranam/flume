@@ -66,3 +66,20 @@ discussion itself.
 
 Why: a message between agents is lost and is not in the task's history, so nobody can later see what was discussed
 or why the work changed.
+
+## i-ff22 A workflow applies to a task, not to a project
+
+A workflow is active only for a task that follows it, never for a whole project or workspace. It says nothing that applies
+outside a particular task. A rule that does, such as when work needs a task at all, belongs to the workspace or the
+project. The workflows flume ships keep to this too.
+
+Why: the tasks of one project can follow different workflows, so a rule in one of them cannot speak for the project. And
+whether work needs a task is decided before there is a task, or a workflow.
+
+## i-4223 An agent gets a workflow with its task
+
+An agent gets no workflow when it starts. When it takes a task, it gets the workflow of that task, and it can get it again
+at any time while the task is open, as after a restart or when someone else assigned the task to it.
+
+Why: which workflow holds is known only once there is a task. An agent given another one at its start would follow the wrong
+rules, or have to work out which of the two holds.

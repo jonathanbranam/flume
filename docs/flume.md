@@ -28,8 +28,9 @@ Flume is made of:
 - **Tasks**: a task is made of one or more artifacts stored together. Documents are stored as
   Markdown, and structured data as YAML (in files or front matter). Kinds, epics and a roadmap
   organize them.
-- **Agents**: Claude Code sessions started with flume agent, given the workflow, their identity
-  and a role when they start (flume prime). Agents work with flume through its CLI. Flume either
+- **Agents**: Claude Code sessions started with flume agent, told how to use flume,
+  their identity and a role when they start (flume prime), and given a task's workflow when they
+  take the task. Agents work with flume through its CLI. Flume either
   tracks agents (which agents exist, what each is working on and its state) or also manages them
   (starts, stops and restarts their tmux sessions), at the user's choice: management is off unless
   the workspace's configuration switches it on.

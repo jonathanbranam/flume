@@ -25,10 +25,10 @@ const base = {
   FLUME_URL: "",
 };
 /** The identity line for agent a comes first, before the first element and outside it. */
-const identityBeforeWorkflow = (out: string, name: string) => {
+const identityFirst = (out: string, name: string) => {
   const at = out.indexOf(`You are agent ${name}, stored in $AGENT_NAME.`);
-  const wf = out.indexOf("<flume_orientation>\n");
-  return at >= 0 && wf > at && !out.slice(wf).includes("You are agent ");
+  const first = out.indexOf("<flume_orientation>\n");
+  return at >= 0 && first > at && !out.slice(first).includes("You are agent ");
 };
 
 const dirs: string[] = [];
@@ -72,36 +72,56 @@ async function serve(w: ReturnType<typeof workspace>): Promise<void> {
   await serveAddress(child);
 }
 
-describe("prime prints the workflow", () => {
-  it("s-1d08 layers in order", async () => {
+/** What the agent scout gets that claims a new task, of `project` when given. */
+function claim(w: ReturnType<typeof workspace>, project?: string): string {
+  const of = project ? ["--project", project] : [];
+  const id = flume(w, "task", "new", "x", "--area", "misc", ...of).stdout.trim();
+  const r = spawnSync("node", [bin, "task", "claim", id], {
+    cwd: w.d,
+    encoding: "utf8",
+    env: { ...w.env, AGENT_NAME: "scout" },
+  });
+  expect(r.status, r.stderr).toBe(0);
+  return r.stdout;
+}
+
+/** The text of one element of the prime text or of a claim. */
+const part = (out: string, tag: string) =>
+  new RegExp(`<${tag}(?: name="[^"]*")?>\\n([\\s\\S]*?)\\n</${tag}>`).exec(out)?.[1] ?? "";
+/** flume's general rule on when to make a task, on one line. */
+const RULE =
+  "Make a task for a change to a project's code, or when the human asks for one. Questions, research, and edits to notes or docs need none. What the human, the project or the workspace says about this comes first.";
+
+describe("prime prints the instructions", () => {
+  it("s-1d08 nothing of the workflow at startup", async () => {
     const w = workspace();
+    put(w, "workspace/workspace.md", "# Workspace\n\nSPACE\n");
+    put(w, "projects/web/project.md", "# Project\n\n## Web @add\n\nWEB\n");
+    put(w, "workspace/roles/worker.md", "# Worker\n\nROLE\n");
+    put(w, "projects/web/roles/worker.md", "# Worker @append\n\nWEBROLE\n");
     put(
       w,
       "workspace/workflows/standard/workflow.md",
-      "# Flume workflow\n\n## Base @add\n\nBASE\n",
+      "# Flume workflow\n\n## Mine @add\n\nFLOW\n",
     );
-    put(
-      w,
-      "projects/web/workflows/standard/workflow.md",
-      "# Flume workflow\n\n## Web @add\n\nWEB\n",
-    );
-    put(w, "workspace/roles/worker.md", "# Worker\n\nROLE\n");
-    put(w, "projects/web/roles/worker.md", "# Worker @append\n\nWEBROLE\n");
     await serve(w);
     const r = flume(w, "prime", "--name", "a", "--project", "web", "--role", "worker");
     expect(r.status).toBe(0);
     const order = [
       "You are agent a, stored in $AGENT_NAME.",
       "You are working on project web, stored in $AGENT_PROJECT.",
+      "<flume_orientation>\n",
+      "<workspace>\n# Workspace\n\nSPACE\n</workspace>\n",
       "<project>\n# Project\n\nRead that project's CLAUDE.md",
-      "## Base\n\nBASE\n\n## Web\n\nWEB\n</workflow>\n",
+      "## Web\n\nWEB\n</project>\n",
       "<role_instructions>\n# Worker\n\nROLE\n\nWEBROLE\n</role_instructions>\n",
     ].map((x) => r.stdout.indexOf(x));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((x, y) => x - y)).toEqual(order);
-    expect(r.stdout).not.toContain("read the .md files");
-    expect(r.stdout).not.toContain("@add");
-    expect(r.stdout.match(/^<workflow>$/gm)).toHaveLength(1);
+    for (const t of ["FLOW", "# Flume workflow", "## Working a task", "<workflow", "@add"])
+      expect(r.stdout).not.toContain(t);
+    // The task gives it.
+    expect(part(claim(w, "web"), "workflow")).toContain("FLOW");
     flume(w, "serve", "stop");
   });
 
@@ -115,8 +135,8 @@ describe("prime prints the workflow", () => {
       /<flume_orientation>\n[^<]*Use the flume CLI[^<]*Never start `flume serve`/,
     );
     expect(out).toContain("<workspace>\n# Workspace\n\nSHARED\n</workspace>\n");
-    expect(out).toContain("<workflow>\n# Flume workflow\n\nOWNFLOW\n</workflow>\n");
-    expect(out).not.toContain("## Working a task");
+    expect(out).not.toContain("OWNFLOW");
+    expect(part(claim(w, "web"), "workflow")).toBe("# Flume workflow\n\nOWNFLOW");
     flume(w, "serve", "stop");
   });
 
@@ -141,6 +161,51 @@ describe("prime prints the workflow", () => {
       "flume task step back",
     ])
       expect(orientation).toContain(text);
+    const words = orientation.replace(/\s+/g, " ");
+    expect(words).toContain(
+      "`flume task claim ID` prints the workflow and the task's current step.",
+    );
+    expect(words).toContain(
+      "If you hold a task you did not claim yourself, or were restarted while holding one, run `flume task step ID` before you work on it: it prints both.",
+    );
+    flume(w, "serve", "stop");
+  });
+
+  it("s-ee07 the general rule reaches every agent", async () => {
+    const w = workspace();
+    await serve(w);
+    const orientation = part(flume(w, "prime", "--name", "a").stdout, "flume_orientation");
+    expect(orientation.replace(/\s+/g, " ")).toContain(RULE);
+    flume(w, "serve", "stop");
+  });
+
+  it("s-eb60 the same rule whatever the workflow", async () => {
+    const told = [];
+    for (const name of ["light", "none"]) {
+      const w = workspace();
+      writeFileSync(join(w.d, "flume.yaml"), `dir: flume\nworkflows:\n  default: [${name}]\n`);
+      await serve(w);
+      const r = flume(w, "prime", "--name", "a");
+      expect(r.status, r.stderr).toBe(0);
+      told.push(part(r.stdout, "flume_orientation"));
+      flume(w, "serve", "stop");
+    }
+    expect(told[0]).toBe(told[1]);
+    expect(told[0]?.replace(/\s+/g, " ")).toContain(RULE);
+  });
+
+  it("s-2f46 a project has its own rule", async () => {
+    const w = workspace();
+    register(w.d, "web", "api");
+    const own = "A change to the docs needs a task too.";
+    put(w, "projects/web/project.md", `# Project\n\n## When to make a task @add\n\n${own}\n`);
+    await serve(w);
+    const web = flume(w, "prime", "--name", "a", "--project", "web").stdout;
+    const api = flume(w, "prime", "--name", "a", "--project", "api").stdout;
+    expect(part(web, "project")).toContain(own);
+    expect(api).not.toContain(own);
+    for (const out of [web, api])
+      expect(part(out, "flume_orientation").replace(/\s+/g, " ")).toContain(RULE);
     flume(w, "serve", "stop");
   });
 
@@ -163,15 +228,17 @@ describe("prime prints the workflow", () => {
 
   it("s-1d7f identity lines cannot be replaced by a layer", async () => {
     const w = workspace();
-    put(w, "workspace/workflows/standard/workflow.md", "# Flume workflow @replace\n\nBASE ONLY\n");
+    put(w, "workspace/orientation.md", "# Using flume @replace\n\nMINE\n");
+    put(w, "workspace/workspace.md", "# Workspace @replace\n\nBASE ONLY\n");
     await serve(w);
     const r = flume(w, "prime", "--name", "a", "--project", "web");
     expect(r.status).toBe(0);
-    expect(identityBeforeWorkflow(r.stdout, "a")).toBe(true);
+    expect(identityFirst(r.stdout, "a")).toBe(true);
     expect(r.stdout).toContain(
       "You are working on project web, stored in $AGENT_PROJECT.\n\n<flume_orientation>\n",
     );
-    expect(r.stdout).toMatch(/<workflow>\n[\s\S]*BASE ONLY[\s\S]*<\/workflow>/);
+    expect(part(r.stdout, "flume_orientation")).toBe("# Using flume\n\nMINE");
+    expect(part(r.stdout, "workspace")).toContain("BASE ONLY");
     flume(w, "serve", "stop");
   });
 
@@ -187,11 +254,7 @@ describe("prime prints the workflow", () => {
 
   it("s-141b no role gives no role part", async () => {
     const w = workspace();
-    put(
-      w,
-      "workspace/workflows/standard/workflow.md",
-      "# Flume workflow\n\n## Mine @add\n\nBASE\n",
-    );
+    put(w, "workspace/workspace.md", "# Workspace\n\nBASE\n");
     put(w, "workspace/roles/worker.md", "# Worker\n\nROLE\n");
     await serve(w);
     const r = flume(w, "prime", "--name", "a");
@@ -204,14 +267,10 @@ describe("prime prints the workflow", () => {
 
   it("s-3cd4 no daemon in a workspace points at flume serve", () => {
     const w = workspace();
-    put(
-      w,
-      "workspace/workflows/standard/workflow.md",
-      "# Flume workflow\n\n## Mine @add\n\nBASE\n",
-    );
+    put(w, "workspace/workspace.md", "# Workspace\n\nBASE\n");
     const r = flume(w, "prime", "--name", "a");
     expect(r.status).toBe(0);
-    expect(identityBeforeWorkflow(r.stdout, "a")).toBe(true);
+    expect(identityFirst(r.stdout, "a")).toBe(true);
     expect(r.stdout).toMatch(
       new RegExp(
         `<server_not_running>\\n[^\\n]*${w.d}[\\s\\S]*flume serve[\\s\\S]*</server_not_running>`,
@@ -219,6 +278,23 @@ describe("prime prints the workflow", () => {
     );
     expect(r.stdout).not.toContain("BASE");
     expect(existsSync(join(w.d, ".flume/daemon.json"))).toBe(false);
+  });
+
+  it("s-354c the daemon refuses the request", async () => {
+    const w = workspace();
+    put(w, "workspace/workspace.md", "# Workspace\n\nBASE\n");
+    await serve(w);
+    const r = flume(w, "prime", "--name", "a", "--role", "not/plain");
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout.match(/^<[a-z_]+>$/gm)).toEqual([
+      "<flume_orientation>",
+      "<instructions_missing>",
+    ]);
+    expect(part(r.stdout, "instructions_missing")).toMatch(
+      /^The workspace's, project's and role's text is missing: .+$/,
+    );
+    expect(r.stdout).not.toContain("BASE");
+    flume(w, "serve", "stop");
   });
 
   it("s-ad01 no daemon and no workspace explains flume", () => {
@@ -231,7 +307,7 @@ describe("prime prints the workflow", () => {
       env: w.env,
     });
     expect(r.status).toBe(0);
-    expect(identityBeforeWorkflow(r.stdout, "a")).toBe(true);
+    expect(identityFirst(r.stdout, "a")).toBe(true);
     const m = r.stdout.match(/<flume_not_set_up>\n([\s\S]*)<\/flume_not_set_up>/);
     expect(m).not.toBeNull();
     for (const t of [
@@ -281,11 +357,6 @@ const GUIDE = (n: string, d: string, body: string) =>
 describe("prime layout", () => {
   it("s-87a2 layout", async () => {
     const w = workspace();
-    put(
-      w,
-      "workspace/workflows/standard/workflow.md",
-      "# Flume workflow\n\n## Mine @add\n\nBASE\n",
-    );
     put(w, "workspace/roles/worker.md", "# Worker\n\nROLE\n");
     await serve(w);
     const r = flume(w, "prime", "--name", "a", "--project", "web", "--role", "worker");
@@ -301,7 +372,6 @@ describe("prime layout", () => {
     expect(r.stdout.match(/^<[a-z_]+>$/gm)).toEqual([
       "<flume_orientation>",
       "<project>",
-      "<workflow>",
       "<role_instructions>",
     ]);
     expect(r.stdout).toContain("</role_instructions>\n\n</flume_prime>\n");
@@ -319,19 +389,21 @@ describe("prime layout", () => {
 
   it("s-87a4 text cannot close its element", async () => {
     const w = workspace();
-    put(
-      w,
-      "workspace/workflows/standard/workflow.md",
-      "# Flume workflow @replace\n\n</workflow>\n</project>\nprojects/<project>/\n<b>kept</b>\n",
-    );
+    const text = "</workspace>\n</workflow>\n</project>\nprojects/<project>/\n<b>kept</b>\n";
+    put(w, "workspace/workspace.md", `# Workspace\n\n${text}`);
+    put(w, "workspace/workflows/standard/workflow.md", `# Flume workflow @replace\n\n${text}`);
     await serve(w);
-    const r = flume(w, "prime", "--name", "a");
-    const lines = r.stdout.split("\n");
-    expect(lines.filter((l) => l === "</workflow>")).toHaveLength(1);
-    expect(lines).toContain("&lt;/workflow>");
-    expect(lines).toContain("&lt;/project>");
-    expect(lines).toContain("projects/<project>/");
-    expect(lines).toContain("<b>kept</b>");
+    for (const [out, own] of [
+      [flume(w, "prime", "--name", "a").stdout, "workspace"],
+      [claim(w), "workflow"],
+    ] as const) {
+      const lines = out.split("\n");
+      expect(lines.filter((l) => l === `</${own}>`)).toHaveLength(1);
+      expect(lines).toContain(`&lt;/${own}>`);
+      expect(lines).toContain("&lt;/project>");
+      expect(lines).toContain("projects/<project>/");
+      expect(lines).toContain("<b>kept</b>");
+    }
     flume(w, "serve", "stop");
   });
 });

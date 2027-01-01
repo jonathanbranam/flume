@@ -426,9 +426,10 @@ describe("flume agent specs", () => {
     expect(r.out).toContain("[-- <claude-arg>...]");
   });
 
-  it("s-a8c2 shipped workflow in the prime text", () => {
+  it("s-a8c2 built-in documents in the prime text", () => {
     const out = flume(["prime", "--name", "alpha"]).out;
-    expect(out).toContain("# Flume workflow");
+    expect(out).toContain("# Using flume");
+    expect(out).not.toContain("# Flume workflow");
   });
 
   it("s-a9c1 prime with a project", () => {

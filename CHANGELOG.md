@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added
+
+- Added: flume workflow show NAME prints a workflow's text and the file each part came from, for writing and checking workflows; --step and --template show only one step's instructions or one template (f53y)
+
+### Changed
+
+- Changed: agents get a workflow with the task they take, not at startup: flume task claim and flume task step print its text, also for a workflow with no steps (f53y)
+- Changed: flume tells every agent when to make a task: for a change to a project's code, or when the human asks; if you chose none so that agents work without tasks, say so in workspace.md (f53y)
+- Changed: move any rule in your workflow that applies before there is a task to project.md or workspace.md; {name} and {project} in a workflow.md are now printed as written (f53y)
+
 ### Internal
 
 - Internal: the tests no longer use the real home folder (fl-p4qx)

@@ -18,7 +18,8 @@ export interface Step {
 }
 
 const stepsDoc = (workflow: string) => `workflows/${workflow}/workflow.yaml`;
-const instructionsDoc = (workflow: string, step: string) =>
+/** The instructions of a step of `workflow`. */
+export const instructionsDoc = (workflow: string, step: string) =>
   `workflows/${workflow}/instructions/${step}.md`;
 
 /** A workflow.yaml that is not of the form. */
@@ -108,8 +109,8 @@ export function stepInstructions(
 }
 
 /**
- * The workflow and first step a task of `kind` in `project` gets when it is first held; undefined
- * for an epic and for a workflow that is text only. Throws BrokenLayers.
+ * The workflow and first step a task of `kind` in `project` gets when it is first held, the step ""
+ * when the workflow has none; undefined for an epic. Throws BrokenLayers.
  */
 export function startOf(
   root: string,
@@ -119,7 +120,7 @@ export function startOf(
   if (kind === "epic") return undefined;
   const workflow = chosenWorkflow(root, project);
   const steps = workflowSteps(root, project, workflow);
-  if (steps.length === 0) return undefined;
+  if (steps.length === 0) return { workflow, step: "" };
   const first = startableSteps(steps, [])[0];
   if (!first) throw new BrokenSteps(stepsDoc(workflow), "no step can start; run flume check");
   return { workflow, step: first.name };

@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { Command } from "@commander-js/extra-typings";
 import { historyColumns } from "../core/history.ts";
 import { guideBlocks } from "../core/plan-guides.ts";
-import type { StepView } from "../core/task-steps.ts";
+import { xmlBlock } from "../core/prime.ts";
+import type { StepView, TaskWorkflow } from "../core/task-steps.ts";
 import { actorName, isAgent } from "../daemon/actor.ts";
 import { daemonUrl, findWorkspace, noDaemon, request } from "../daemon/index.ts";
 import { act, Usage } from "./program.ts";
@@ -248,15 +249,18 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       });
       warnBlocked(t);
       if (json) out(JSON.stringify(t));
-      // Claiming prints the step too (fl-whhc). The task is taken whether or not it can be read.
-      else if (t.step && (sub === "claim" || pos[1] === undefined)) {
+      // Claiming prints the workflow and step too (fl-whhc). The task is taken even if they cannot be read.
+      else if (t.workflow && (sub === "claim" || pos[1] === undefined)) {
         const r = await request(url as string, "GET", `/api/tasks/${enc(t.id)}/step`);
-        if (r?.status === 200) out(stepText(r.body as StepView));
-        else err(`warning: ${r?.body?.error ?? "the step could not be read"}`);
+        if (r?.status === 200) out(workflowText(r.body as TaskWorkflow));
+        const problem = r?.status === 200 ? r.body.problem : r?.body?.error;
+        if (r?.status !== 200 || problem)
+          err(`warning: ${problem ?? "the workflow could not be read"}`);
       }
     } else if (sub === "step") {
-      const r: StepView = await call("GET", `/api/tasks/${enc(pos[0] as string)}/step`);
-      show(r, stepText(r));
+      const r: TaskWorkflow = await call("GET", `/api/tasks/${enc(pos[0] as string)}/step`);
+      show(r, workflowText(r));
+      if (r.problem) throw new Failure(`flume: ${r.problem}`);
     } else if (sub.startsWith("step ")) {
       const what = sub.slice(5);
       const r = await call("POST", `/api/tasks/${enc(pos[0] as string)}/step/${what}`, {
@@ -353,6 +357,17 @@ function stepText(s: StepView): string {
     .join("\n\n");
 }
 
+/** A task's workflow and then its step, as whoever takes the task reads them. */
+function workflowText(s: TaskWorkflow): string {
+  const text = xmlBlock("workflow", { name: s.workflow }, s.workflow_text);
+  if (s.problem) return text.trimEnd();
+  const step =
+    s.step === ""
+      ? `Task ${s.id} follows workflow ${s.workflow}, which has no steps.`
+      : stepText(s);
+  return `${text}\n${step}`;
+}
+
 /** Who has the task, and what they are asked for when it is lent: "human, for decision". */
 const waitingText = (t: Task): string =>
   t.asked_for ? `${t.assignee}, for ${t.asked_for}` : t.assignee;
@@ -399,7 +414,9 @@ Anything longer than 40 characters, or on more than one line, goes in [details].
 /** `flume task step`: the current step, and the commands that end it. */
 function stepCommand() {
   const step = new Command("step")
-    .description("the task's current step; complete it, send it back, or (the human) move it")
+    .description(
+      "the task's workflow and current step; complete it, send it back, or (the human) move it",
+    )
     .argument("<id>")
     .argument("[more...]")
     .usage("[options] ID | complete ID | back ID STEP | go ID STEP")

@@ -67,7 +67,7 @@ Flume SHALL decide who runs a command in this order: the value of AGENT_NAME whe
 - **THEN** claim exits 2 mentioning AGENT_NAME, assign without --force exits 1 naming --force, with --force exits 0, the comment is headed agent-abcdef01, and history shows by agent-abcdef01 for the comment and agent-unknown for the write made without a session id
 
 ### Requirement: Claim is assign to yourself  {#r-5dfb}
-When flume task claim ID [--force] is run, flume SHALL behave exactly as flume task assign ID [--force] with no name: the same checks, messages and exit codes; neither command SHALL print anything on success without --json, except the warning about open blockers (the next requirement) on standard error.
+When flume task claim ID [--force] is run, flume SHALL behave exactly as flume task assign ID [--force] with no name: the same checks, messages and exit codes; on success without --json neither command SHALL print anything on standard output but the workflow and step of a task taken for yourself (r-fbea).
 
 #### Scenario: Claim behaves like assign  {#s-418e}
 *Verification*: **executable**
@@ -79,7 +79,7 @@ When flume task claim ID [--force] is run, flume SHALL behave exactly as flume t
 *Verification*: **executable**
 - **GIVEN** a running daemon and a new task, and an agent scout (AGENT_NAME set)
 - **WHEN** scout runs flume task claim
-- **THEN** the exit code is 0, nothing is printed and the history gains one assign line only
+- **THEN** the exit code is 0, the workflow and what flume task step prints after it are all that is printed, and the history gains one assign line only
 
 ### Requirement: Claim and assign warn about open blockers  {#r-289a}
 When flume task claim or flume task assign succeeds on a task whose blocked_by lists one or more open tasks, flume SHALL print on standard error one line, "warning: ID is blocked by open tasks: IDS; finish them before starting on it" ("open task" and "finish it" for one), IDS being the open blockers only, separated by a comma and a space, and SHALL still make the assignment, exit with code 0, leave blocked_by unchanged and print on standard output what it prints without the warning; flume task --help, flume help tasks and flume help usage SHALL say that claim and assign warn about open blockers and do not stop the claim. Ticket: fl-rb2j.
@@ -88,19 +88,19 @@ When flume task claim or flume task assign succeeds on a task whose blocked_by l
 *Verification*: **executable**
 - **GIVEN** an open task A and an open task B with blocked_by A
 - **WHEN** flume task claim is run with B's ID, and then flume task assign with B's ID and the name rook and --force
-- **THEN** each exits with code 0, standard error holds one warning line saying B is blocked by the open task A, standard output is empty, and B is held as asked with A still in blocked_by
+- **THEN** each exits with code 0, standard error holds one warning line saying B is blocked by the open task A, standard output is what each prints without the warning, and B is held as asked with A still in blocked_by
 
 #### Scenario: Only resolved blockers say nothing  {#s-2b7e}
 *Verification*: **executable**
 - **GIVEN** a resolved task A and an open task B with blocked_by A
 - **WHEN** flume task claim is run with B's ID
-- **THEN** it exits with code 0 and prints nothing on standard output or standard error, and B still lists A
+- **THEN** it exits with code 0 and prints nothing on standard error, and B still lists A
 
 #### Scenario: No blockers say nothing  {#s-342a}
 *Verification*: **executable**
 - **GIVEN** an open task with no blocked_by
 - **WHEN** flume task claim is run with its ID
-- **THEN** it exits with code 0 and prints nothing on standard output or standard error
+- **THEN** it exits with code 0 and prints nothing on standard error
 
 #### Scenario: Only the open blockers are named  {#s-09f3}
 *Verification*: **executable**
@@ -347,14 +347,14 @@ When flume task list is run, each task's line SHALL hold the ID, kind, project (
 - **WHEN** flume task list is run with --assignee scout and with --assignee human, then with --phase design
 - **THEN** they list the first task and then the second, each line of a task with no project holds the ID, kind, state, assignee and title, the JSON list has the keys assignee and agent and no key phase, and the last exits with code 2
 
-### Requirement: The prime text teaches the workflow  {#r-745b}
-The built-in workflow document SHALL tell the agent to use only flume commands for tasks, say that the human is in control and that flume does not enforce the workflow, describe in order the phases proposal, design, specs, plan and implement, and name the commands flume task claim, flume task show, flume task template, flume task write, flume task next, flume task done, flume task skip, flume task close, flume task ask, flume task return, flume task comment and flume guide, and explain the common asked-for words input, decision, review, validation and action; and it SHALL NOT name any path in the tasks repository.
+### Requirement: The standard workflow teaches its commands and phases  {#r-745b}
+The text of the built-in workflow standard SHALL say that the human is in control and that flume does not enforce the workflow, describe in order the phases proposal, design, specs, plan and implement, and name the commands flume task claim, flume task show, flume task template, flume task write, flume task next, flume task done, flume task skip, flume task close, flume task ask, flume task return, flume task comment and flume guide, and explain the common asked-for words input, decision, review, validation and action; and it SHALL NOT name any path in the tasks repository.
 
-#### Scenario: Prime names the workflow commands and phases  {#s-0865}
+#### Scenario: A claim names the workflow's commands and phases  {#s-0865}
 *Verification*: **executable**
-- **GIVEN** any project with no daemon running
-- **WHEN** flume prime is run for the agent scout
-- **THEN** the prime text holds the line You are agent scout, stored in $AGENT_NAME., the workflow element holds each of the commands above and the five common words, and a heading for each of the five phases, and it holds none of flume task instructions, flume task phase, flume task guide and the file names body.md, design.md, spec.md, plan.md, task.yaml
+- **GIVEN** a project that follows standard and a new task
+- **WHEN** the agent scout claims the task
+- **THEN** the workflow element printed holds each of the commands above and the five common words, and a heading for each of the five phases, and it holds none of flume task instructions, flume task phase, flume task guide and the file names body.md, design.md, spec.md, plan.md, task.yaml
 
 ### Requirement: Every change to a task is appended to its history  {#r-1a7e}
 When a command changes a task (create, update of a field, assign or claim, ask or return, comment, plan done or skip, close, reopen, write or remove of a part, rename), flume SHALL append one line to the file history.jsonl in the task's folder and never rewrite an earlier line; each line is a JSON object with time (UTC, ISO 8601 ending in Z), by (the actor of the command per the actor requirement: the name in AGENT_NAME, else agent-<first 8 characters of CLAUDE_CODE_SESSION_ID> (agent-unknown without it) when CLAUDECODE is set, else human) and action, plus field, from and to for a field change (update, and assign, ask and return with field assignee, ask also with asked_for, which a create that holds the task also appends after its create line with from empty), part (the name only, not the text) for write and remove, items (and reason for a skip) for plan_done and plan_skip, title and kind for create, resolution (done or dropped) for close, and from and to (the old and new folder name) for rename, which each renamed folder gets, also those of an epic's tasks, after any update line; a command that changes nothing or is refused SHALL append nothing; and the file SHALL move with the folder on close and reopen.
@@ -426,15 +426,15 @@ When an agent (AGENT_NAME set, with an agent entry) runs flume task claim, or fl
 - **THEN** it exits with code 0 and the task is assigned to scout
 
 ### Requirement: A task records its workflow and step when it is first held  {#r-fbea}
-When a task that is not an epic and records no workflow is claimed or assigned (also by the name that holds it already, also with flume task new --assignee), and the workflow chosen for its project has steps, flume SHALL record in task.yaml that workflow and, as its step, the first step in the file that needs none, and flume task claim (and assign with no name) SHALL print the step as flume task step does; otherwise flume SHALL record neither, a recorded workflow SHALL NOT change when the chosen workflow does, and flume task show and flume task list SHALL show the step.
+When a task that is not an epic and records no workflow is claimed or assigned (also by the name that holds it already, also with flume task new --assignee), flume SHALL record in task.yaml the workflow chosen for its project and, when that workflow has steps, as its step the first step in the file that needs none, with a step_start entry in the history; with no steps it SHALL record no step and add no step_start. Flume SHALL record neither for an epic, a recorded workflow SHALL NOT change when the chosen workflow does, flume task claim (and assign with no name) SHALL print what flume task step prints for a task that records a workflow, and flume task show and flume task list SHALL show the step.
 
-*Intent*: i-891f, i-2c86
+*Intent*: i-891f, i-2c86, i-ff22, i-4223
 
 #### Scenario: Claim records the step and prints it  {#s-4c9f}
 *Verification*: **executable**
 - **GIVEN** a workspace whose default workflow has steps draft, writing body, and then ship, and a new task
 - **WHEN** an agent claims it, then flume task show and flume task list are run
-- **THEN** the claim prints the step draft, its instructions and the body template, task.yaml holds the workflow and the step draft, and show and list name draft
+- **THEN** the claim prints the text of the workflow and then the step draft, its instructions and the body template, task.yaml holds the workflow and the step draft, and show and list name draft
 
 #### Scenario: A later default does not move the task  {#s-cd68}
 *Verification*: **executable**
@@ -444,14 +444,14 @@ When a task that is not an epic and records no workflow is claimed or assigned (
 
 #### Scenario: Tasks with no steps  {#s-0008}
 *Verification*: **executable**
-- **GIVEN** a task claimed while the chosen workflow is text only, and an epic
+- **GIVEN** a task claimed while the chosen workflow has no steps, and an epic
 - **WHEN** the default changes to a workflow with steps and both are claimed again
-- **THEN** the task gets the first step and the epic has no step
+- **THEN** the task keeps its workflow, with no step in task.yaml and no step_start in its history, and the epic has neither a workflow nor a step
 
-### Requirement: Task step prints what the current step asks for  {#r-38bc}
-When flume task step ID is run, flume SHALL print the current step, its merged instructions for the task's project, each document it writes with the workflow's template for it, and how to end the step, with --json the same as one JSON document; and if the task records no workflow, is an epic or resolved, has no current step, or is at a step its workflow no longer has, then flume SHALL exit with code 1 saying which, naming the steps or commands to choose from, and change nothing.
+### Requirement: Task step prints the workflow and what the current step asks for  {#r-38bc}
+When flume task step ID is run, flume SHALL print the text of the task's workflow, merged for the task's project and without front matter, in an element workflow whose attribute name is the workflow's name, and after it the current step, its merged instructions for the task's project, each document it writes with the workflow's template for it, and how to end the step, or, when the workflow has no steps, one line saying so; with --json it SHALL print the same as one JSON document. If the task has no current step, or is at a step its workflow no longer has, then flume SHALL print the workflow's text, say which on standard error, naming the steps or commands to choose from, and exit with code 1 (a claim, which prints the same, gives that message as a warning and exits with code 0). If the task records no workflow (the message says to claim it), is an epic or resolved, or records a workflow its project does not have (the message names it), then flume SHALL exit with code 1 saying which and print nothing on standard output. It SHALL change nothing.
 
-*Intent*: i-891f, i-2c86, i-1b83
+*Intent*: i-891f, i-2c86, i-1b83, i-4223
 
 #### Scenario: The current step  {#s-bf8f}
 *Verification*: **executable**
@@ -475,12 +475,42 @@ When flume task step ID is run, flume SHALL print the current step, its merged i
 *Verification*: **executable**
 - **GIVEN** a task at a step that is then removed from the workflow
 - **WHEN** flume task step and flume task step complete are run, and then the human runs flume task step go
-- **THEN** the first two exit with code 1 naming the steps and leave the task as it was, and the third moves it
+- **THEN** the first two exit with code 1 naming the steps and leave the task as it was, the first having printed the workflow's text and the second nothing, and the third moves it
+
+#### Scenario: Asked for again  {#s-62fc}
+*Verification*: **executable**
+- **GIVEN** a task that someone else assigned to an agent
+- **WHEN** the agent runs flume task step for it twice
+- **THEN** each time it prints the workflow's text and then the current step
+
+#### Scenario: A workflow without steps  {#s-6e38}
+*Verification*: **executable**
+- **GIVEN** a project whose default workflow has no steps
+- **WHEN** an agent claims a task of it, and then runs flume task step, also with --json
+- **THEN** the claim and the step each print the workflow's text and then one line saying that the workflow has no steps, and the JSON holds the text and an empty step
+
+#### Scenario: A reopened task still gives its workflow  {#s-6130}
+*Verification*: **executable**
+- **GIVEN** a task reopened after its last step
+- **WHEN** flume task step is run for it, also with --json, and then it is claimed
+- **THEN** each prints the workflow's text on standard output and that the task has no current step on standard error, flume task step exiting with code 1 and the claim, which gives it as a warning, with code 0
+
+#### Scenario: A workflow the project no longer has  {#s-19ba}
+*Verification*: **executable**
+- **GIVEN** a task claimed under a workflow whose folder is then removed
+- **WHEN** flume task step is run for it
+- **THEN** it exits with code 1 naming the workflow and prints nothing on standard output
+
+#### Scenario: A task with no workflow yet  {#s-2a42}
+*Verification*: **executable**
+- **GIVEN** a task nobody has held
+- **WHEN** flume task step is run for it
+- **THEN** it exits with code 1 and says to claim it with flume task claim
 
 ### Requirement: Completing a step moves the task on  {#r-7df5}
-When flume task step complete ID is run, flume SHALL end the current step as complete and put the task at the step --next names, or else at the first step in the file that is not complete and whose needs all are, print that step as flume task step does, and add to the history a step_complete entry; and if --next names a step the workflow does not have, one that is complete, or one that needs a step that is not complete, then flume SHALL exit with code 1, name the steps it waits for and those that can start, and change nothing.
+When flume task step complete ID is run, flume SHALL end the current step as complete and put the task at the step --next names, or else at the first step in the file that is not complete and whose needs all are, print that step as flume task step does but without the workflow's text, and add to the history a step_complete entry; and if --next names a step the workflow does not have, one that is complete, or one that needs a step that is not complete, then flume SHALL exit with code 1, name the steps it waits for and those that can start, and change nothing. When the task's workflow has no steps, flume task step complete, back and go SHALL exit with code 1, name flume task close ID and change nothing.
 
-*Intent*: i-91b1, i-2d0b, i-891f
+*Intent*: i-91b1, i-2d0b, i-891f, i-4223
 
 #### Scenario: Complete moves on  {#s-f03a}
 *Verification*: **executable**
@@ -506,6 +536,18 @@ When flume task step complete ID is run, flume SHALL end the current step as com
 - **WHEN** it is completed with --next tasks, and then with --next none-such, and after specs is chosen, with --next tasks again
 - **THEN** each is refused, the first and third saying what tasks waits for and the steps that can start, the second listing the steps, and the task has not moved
 
+#### Scenario: The workflow's text is not repeated  {#s-f1f1}
+*Verification*: **executable**
+- **GIVEN** a task at a step of a workflow
+- **WHEN** an agent completes the step and sends the task back, and the human puts it at a step
+- **THEN** each prints the step the task is then at, without the workflow's text
+
+#### Scenario: No steps to end  {#s-fd33}
+*Verification*: **executable**
+- **GIVEN** a task whose workflow has no steps
+- **WHEN** an agent runs flume task step complete and back on it, and the human flume task step go
+- **THEN** each exits with code 1 naming flume task close and the task, and the task is unchanged
+
 ### Requirement: Ending a step takes a comment, and flume heads it  {#r-2dd3}
 When a step is completed or sent back, flume SHALL add one comment to the task by the actor, whose first line is Step NAME: complete or sent back (Task reopened in place of Step NAME when it had none), followed by Next: NAME, or The task is done, and then the text of --comment; and if an agent gives no --comment or an empty one, then flume SHALL exit with code 1 and change nothing, while the human MAY leave it out.
 
@@ -530,7 +572,7 @@ When a step is completed or sent back, flume SHALL add one comment to the task b
 - **THEN** it says to say in the comment that the document is written and not to repeat it
 
 ### Requirement: A step can be sent back to any complete step  {#r-895f}
-When flume task step back ID STEP is run and STEP is complete, flume SHALL put the task at STEP, count STEP and every step that needs it, directly or not, as not complete, leave the other complete steps as they are, print the step as flume task step does, and add to the history a step_back entry, also for a reopened task with no current step; and if STEP is not complete or is not a step of the workflow, then flume SHALL exit with code 1, list the steps that can be chosen and change nothing; and flume task step with further words SHALL exit with code 2 naming complete and back as the two ways a step ends.
+When flume task step back ID STEP is run and STEP is complete, flume SHALL put the task at STEP, count STEP and every step that needs it, directly or not, as not complete, leave the other complete steps as they are, print the step as flume task step complete does, and add to the history a step_back entry, also for a reopened task with no current step; and if STEP is not complete or is not a step of the workflow, then flume SHALL exit with code 1, list the steps that can be chosen and change nothing; and flume task step with further words SHALL exit with code 2 naming complete and back as the two ways a step ends.
 
 *Intent*: i-bab1, i-2d0b
 
@@ -604,4 +646,4 @@ When the last step that was left to do is completed, flume SHALL close the task 
 *Verification*: **executable**
 - **GIVEN** a task closed by completing its last step
 - **WHEN** it is reopened, flume task step is run and it is sent back to a step by an agent
-- **THEN** flume task step exits with code 1 naming flume task step back and flume task step go, and the task is then at the step named
+- **THEN** flume task step exits with code 1, naming on standard error flume task step back and flume task step go, and the task is then at the step named

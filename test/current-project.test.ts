@@ -72,6 +72,7 @@ beforeAll(async () => {
     "projects/other/guides/other-guide.md": guide("other-guide"),
     "projects/proj/workflows/standard/workflow.md":
       "# Flume workflow\n\n## Proj @add\n\nPROJ-WORKFLOW\n",
+    "projects/proj/project.md": "# Project\n\n## Proj @add\n\nPROJ-TEXT\n",
     "projects/proj/first-prompt.md": "# First prompt\n\nPROJ-PROMPT\n",
     "projects/proj/templates/design.md": "# Design @replace\n\nPROJ-DESIGN\n",
     "projects/proj/packs/packs.yaml": "packs:\n  - name: pp\n",
@@ -105,8 +106,9 @@ describe("the current project", () => {
       expect(ok(at, "guide")).toContain("proj-guide");
       const prime = ok(at, "prime", "--name", "a");
       expect(prime).toContain("You are working on project proj");
-      expect(prime).toContain("PROJ-WORKFLOW");
-      expect(ok(at, "prime", "--layers")).toContain("PROJ-WORKFLOW");
+      expect(prime).toContain("PROJ-TEXT");
+      expect(ok(at, "prime", "--layers")).toContain("PROJ-TEXT");
+      expect(ok(at, "workflow", "show", "standard")).toContain("PROJ-WORKFLOW");
       expect(ok(at, "prime", "--name", "a", "--first-prompt")).toBe("PROJ-PROMPT\n");
       expect(ok(at, "task", "template", "design")).toContain("PROJ-DESIGN");
       expect(ok(at, "task", "template", "design", "--layers")).toContain("PROJ-DESIGN");
@@ -121,6 +123,7 @@ describe("the current project", () => {
         ["prime", "--name", "a"],
         ["prime", "--layers"],
         ["prime", "--name", "a", "--first-prompt"],
+        ["workflow", "show", "standard"],
         ["task", "template", "design"],
       ])
         expect(ok(at, ...args)).not.toContain("PROJ-");
@@ -187,7 +190,7 @@ describe("the current project", () => {
     expect(inPane("guide").stdout).not.toContain("proj-guide");
     const prime = inPane("prime");
     expect(prime.stdout).toContain("You are agent a");
-    expect(prime.stdout).not.toContain("PROJ-WORKFLOW");
+    expect(prime.stdout).not.toContain("PROJ-TEXT");
   });
 
   it("s-fb3a a launch takes the folder's project", () => {

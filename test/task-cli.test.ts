@@ -151,14 +151,17 @@ describe("flume task commands", () => {
     // s-1cf2: claim and assign both warn, and both still take the task.
     const took = (r: Run, who: string) => {
       expect(r.status).toBe(0);
-      expect(r.stdout).toBe("");
       expect(r.stderr).toBe(warning(b, `task: ${a}; finish it`));
       const t = JSON.parse(flume(repo, ["task", "show", b, "--json"]).stdout);
       expect(t.assignee).toBe(who);
       expect(t.blocked_by).toEqual([a]);
     };
-    took(claim(b), "blockwarn");
-    took(flume(repo, ["task", "assign", b, "rook", "--force"]), "rook");
+    const claimed = claim(b);
+    took(claimed, "blockwarn");
+    expect(claimed.stdout).toBe(flume(repo, ["task", "step", b]).stdout);
+    const assigned = flume(repo, ["task", "assign", b, "rook", "--force"]);
+    took(assigned, "rook");
+    expect(assigned.stdout).toBe("");
 
     // s-cb7d: standard output is the task's JSON and nothing else.
     const json = claim(mk(repo, "Json", "--blocked-by", a).id, "--json");
@@ -169,7 +172,7 @@ describe("flume task commands", () => {
 
     // s-342a
     const free = claim(mk(repo, "Free").id);
-    expect([free.status, free.stdout, free.stderr]).toEqual([0, "", ""]);
+    expect([free.status, free.stderr]).toEqual([0, ""]);
 
     // s-09f3: of A (resolved), C and E only the open ones are named.
     const c = mk(repo, "C").id;
@@ -181,7 +184,7 @@ describe("flume task commands", () => {
 
     // s-2b7e
     const quiet = claim(only);
-    expect([quiet.status, quiet.stdout, quiet.stderr]).toEqual([0, "", ""]);
+    expect([quiet.status, quiet.stderr]).toEqual([0, ""]);
     expect(JSON.parse(flume(repo, ["task", "show", only, "--json"]).stdout).blocked_by).toEqual([
       a,
     ]);

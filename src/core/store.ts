@@ -197,7 +197,7 @@ export function createTask(root: string, t: NewTask): TaskEntry {
     const start = startOf(root, t.project ?? "", t.kind);
     if (start) {
       setField(file, "workflow", start.workflow);
-      setField(file, "step", start.step);
+      if (start.step !== "") setField(file, "step", start.step);
     }
   }
   if (t.parent !== undefined) setField(file, "parent", bare(entries, t.parent));

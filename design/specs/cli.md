@@ -162,38 +162,38 @@ When a command reads the flume root's files itself (flume prime --layers, flume 
 #### Scenario: The tasks repo  {#s-6132}
 *Verification*: **executable**
 - **GIVEN** a workspace folder whose config.yaml names a tasks repo inside it, a sibling project repo proj, and workspace and proj overlays in the tasks repo, one of each with a bad tag, and a roadmap linking to no task
-- **WHEN** in the tasks repo, for project proj, the prime, guide and template commands (with a daemon, and with --layers with none running), flume check and flume roadmap check are run
-- **THEN** each prime, guide and template output holds the workspace and proj overlay text, flume check reports both bad files and flume roadmap check reports the link
+- **WHEN** in the tasks repo, for project proj, the prime, guide and template commands (with a daemon, and with --layers with none running), flume workflow show standard, flume check and flume roadmap check are run
+- **THEN** each prime, guide, template and workflow output holds the workspace and proj overlay text, flume check reports both bad files and flume roadmap check reports the link
 
 #### Scenario: A subfolder of the tasks repo  {#s-51b0}
 *Verification*: **executable**
 - **GIVEN** a workspace folder whose config.yaml names a tasks repo inside it, a sibling project repo proj, and workspace and proj overlays in the tasks repo, one of each with a bad tag, and a roadmap linking to no task
-- **WHEN** in a subfolder of the tasks repo, for project proj, the prime, guide and template commands (with a daemon, and with --layers with none running), flume check and flume roadmap check are run
-- **THEN** each prime, guide and template output holds the workspace and proj overlay text, flume check reports both bad files and flume roadmap check reports the link
+- **WHEN** in a subfolder of the tasks repo, for project proj, the prime, guide and template commands (with a daemon, and with --layers with none running), flume workflow show standard, flume check and flume roadmap check are run
+- **THEN** each prime, guide, template and workflow output holds the workspace and proj overlay text, flume check reports both bad files and flume roadmap check reports the link
 
 #### Scenario: A sibling project repo  {#s-a315}
 *Verification*: **executable**
 - **GIVEN** a workspace folder whose config.yaml names a tasks repo inside it, a sibling project repo proj, and workspace and proj overlays in the tasks repo, one of each with a bad tag, and a roadmap linking to no task
-- **WHEN** in the sibling project repo, for project proj, the prime, guide and template commands (with a daemon, and with --layers with none running), flume check and flume roadmap check are run
-- **THEN** each prime, guide and template output holds the workspace and proj overlay text, flume check reports both bad files and flume roadmap check reports the link
+- **WHEN** in the sibling project repo, for project proj, the prime, guide and template commands (with a daemon, and with --layers with none running), flume workflow show standard, flume check and flume roadmap check are run
+- **THEN** each prime, guide, template and workflow output holds the workspace and proj overlay text, flume check reports both bad files and flume roadmap check reports the link
 
 #### Scenario: A subfolder of a project repo  {#s-05fe}
 *Verification*: **executable**
 - **GIVEN** a workspace folder whose config.yaml names a tasks repo inside it, a sibling project repo proj, and workspace and proj overlays in the tasks repo, one of each with a bad tag, and a roadmap linking to no task
-- **WHEN** in a subfolder of the sibling project repo, for project proj, the prime, guide and template commands (with a daemon, and with --layers with none running), flume check and flume roadmap check are run
-- **THEN** each prime, guide and template output holds the workspace and proj overlay text, flume check reports both bad files and flume roadmap check reports the link
+- **WHEN** in a subfolder of the sibling project repo, for project proj, the prime, guide and template commands (with a daemon, and with --layers with none running), flume workflow show standard, flume check and flume roadmap check are run
+- **THEN** each prime, guide, template and workflow output holds the workspace and proj overlay text, flume check reports both bad files and flume roadmap check reports the link
 
 #### Scenario: The workspace root  {#s-1a6e}
 *Verification*: **executable**
 - **GIVEN** a workspace folder whose config.yaml names a tasks repo inside it, a sibling project repo proj, and workspace and proj overlays in the tasks repo, one of each with a bad tag, and a roadmap linking to no task
-- **WHEN** in the workspace folder, for project proj, the prime, guide and template commands (with a daemon, and with --layers with none running), flume check and flume roadmap check are run
-- **THEN** each prime, guide and template output holds the workspace and proj overlay text, flume check reports both bad files and flume roadmap check reports the link
+- **WHEN** in the workspace folder, for project proj, the prime, guide and template commands (with a daemon, and with --layers with none running), flume workflow show standard, flume check and flume roadmap check are run
+- **THEN** each prime, guide, template and workflow output holds the workspace and proj overlay text, flume check reports both bad files and flume roadmap check reports the link
 
 #### Scenario: A subfolder of the workspace  {#s-576e}
 *Verification*: **executable**
 - **GIVEN** a workspace folder whose config.yaml names a tasks repo inside it, a sibling project repo proj, and workspace and proj overlays in the tasks repo, one of each with a bad tag, and a roadmap linking to no task
-- **WHEN** in a subfolder of the workspace folder that is in no repository, for project proj, the prime, guide and template commands (with a daemon, and with --layers with none running), flume check and flume roadmap check are run
-- **THEN** each prime, guide and template output holds the workspace and proj overlay text, flume check reports both bad files and flume roadmap check reports the link
+- **WHEN** in a subfolder of the workspace folder that is in no repository, for project proj, the prime, guide and template commands (with a daemon, and with --layers with none running), flume workflow show standard, flume check and flume roadmap check are run
+- **THEN** each prime, guide, template and workflow output holds the workspace and proj overlay text, flume check reports both bad files and flume roadmap check reports the link
 
 #### Scenario: A root that is not there  {#s-6062}
 *Verification*: **executable**
@@ -802,8 +802,8 @@ The current project of a command is, in this order: the one that --project names
 
 #### Scenario: The project's files from its folder  {#s-c494}
 *Verification*: **executable**
-- **GIVEN** a workspace folder whose config.yaml names a tasks repo raft-flume inside it, whose flume.yaml names the projects proj and other, each a repository in the workspace folder, and project proj has its own guide, workflow section, first prompt and design template
-- **WHEN** flume guide, flume prime --name a, flume prime --layers, flume prime --first-prompt and flume task template design are run in the repository of proj, in a folder inside it and in a git worktree of it
+- **GIVEN** a workspace folder whose config.yaml names a tasks repo raft-flume inside it, whose flume.yaml names the projects proj and other, each a repository in the workspace folder, and project proj has its own guide, project text, workflow section, first prompt and design template
+- **WHEN** flume guide, flume prime --name a, flume prime --layers, flume prime --first-prompt, flume workflow show standard and flume task template design are run in the repository of proj, in a folder inside it and in a git worktree of it
 - **THEN** each uses the files of project proj, and the prime text says that the agent works on project proj
 
 #### Scenario: Outside a project's folder  {#s-5444}
@@ -1084,45 +1084,45 @@ When flume check is run with --json, flume SHALL print one JSON array on standar
 - **THEN** standard output is a JSON array of one object whose path names that task folder and whose message is not empty, and the exit code is 1
 
 ### Requirement: Layers print merged documents  {#r-7ebf}
-When flume prime is run with --layers (and --project P, --role R and --name N when given; else the current project, and the role of the named agent), flume SHALL print to standard output the merged orientation text, then the workspace's text when it has any, then the project's text when a project is known, then the workflow text, then the role's text when a role is given, each as text holding the same text that flume prime holds for it with placeholders left as written, and exit with code 0, reading the files without a daemon. When flume prime is run with --first-prompt, flume SHALL print the first prompt (the text under its H1 of the merged first-prompt document) instead of the prime text, and with --layers the document marked as below. When flume guide NAME or flume task template PART is run with --layers (for the current project), flume SHALL print that merged document the same way. flume prime SHALL refuse --json without --layers.
+When flume prime is run with --layers (and --project P, --role R and --name N when given; else the current project, and the role of the named agent), flume SHALL print to standard output the merged orientation text, then the workspace's text when it has any, then the project's text when a project is known, then the role's text when a role is given (no workflow: flume workflow show NAME prints one, layers spec, r-bc5c), each as text holding the same text that flume prime holds for it with placeholders left as written, and exit with code 0, reading the files without a daemon. When flume prime is run with --first-prompt, flume SHALL print the first prompt (the text under its H1 of the merged first-prompt document) instead of the prime text, and with --layers the document marked as below. When flume guide NAME or flume task template PART is run with --layers (for the current project), flume SHALL print that merged document the same way. flume prime SHALL refuse --json without --layers.
 
 #### Scenario: A project's override in the layers  {#s-0117}
 *Verification*: **executable**
 - **GIVEN** no daemon running, a workspace whose workspace-layer workflow file has a section Extra and a project folder acme whose workflow file replaces Extra
-- **WHEN** flume prime --layers --project acme is run
-- **THEN** standard output holds the whole workflow with the section Extra showing the project's text, and the exit code is 0
+- **WHEN** flume workflow show standard --project acme and flume prime --layers --project acme are run
+- **THEN** the first holds the whole workflow with the section Extra showing the project's text, the second holds the orientation and none of the workflow, and each exit code is 0
 
 #### Scenario: Guide, template and first prompt print their documents  {#s-d4a8}
 *Verification*: **executable**
 - **GIVEN** no daemon running, and a workspace role file, a workspace-layer workspace.md, a workspace guide, a workspace template for body and a workspace first prompt
 - **WHEN** flume prime --layers --role NAME, flume guide NAME --layers, flume task template body --layers and flume prime --first-prompt --layers are run
-- **THEN** each prints its merged text to standard output and exits with code 0, and the prime one holds the orientation, workspace, workflow and role texts in that order
+- **THEN** each prints its merged text to standard output and exits with code 0, and the prime one holds the orientation, workspace and role texts in that order
 
 ### Requirement: Layers mark the source of each section  {#r-7c9b}
-When flume prime, flume guide or flume task template is run with --layers, flume SHALL print before each section's heading a line of the form "<!-- from: FILES -->", where FILES names, separated by commas, the files the section's text came from, each named as the layer errors name it (for example flume/workspace/workflows/standard/workflow.md or flume/projects/acme/workflows/standard/workflow.md).
+When flume prime, flume guide or flume task template is run with --layers, or flume workflow show with a name, flume SHALL print before each section's heading a line of the form "<!-- from: FILES -->", where FILES names, separated by commas, the files the section's text came from, each named as the layer errors name it (for example flume/workspace/workflows/standard/workflow.md or flume/projects/acme/workflows/standard/workflow.md).
 
 #### Scenario: Sources of an overridden document  {#s-9c6a}
 *Verification*: **executable**
 - **GIVEN** no daemon running, and the workspace and project of the previous scenario with a project section added
-- **WHEN** flume prime --layers --project acme is run
+- **WHEN** flume workflow show standard --project acme is run
 - **THEN** the line before the heading Extra names the project's workflow file, and the line before a section only the workspace file has names the workspace file, and the exit code is 0
 
 ### Requirement: Layers take --json  {#r-a44b}
-When flume guide NAME, flume task template PART or flume prime --first-prompt is run with --layers and --json, flume SHALL print one JSON object on standard output holding the document's root section, with the fields level, name, text, sources (the list of files its text came from) and children (the same shape, one per sub-section, in order), and exit with code 0. When flume prime is run with --layers and --json, flume SHALL print one JSON object with the fields orientation, workspace, project, workflow and role, each such a root section (workspace, project and role only when there is one).
+When flume guide NAME, flume task template PART or flume prime --first-prompt is run with --layers and --json, flume SHALL print one JSON object on standard output holding the document's root section, with the fields level, name, text, sources (the list of files its text came from) and children (the same shape, one per sub-section, in order), and exit with code 0. When flume prime is run with --layers and --json, flume SHALL print one JSON object with the fields orientation, workspace, project and role, each such a root section (workspace, project and role only when there is one).
 
 #### Scenario: Layers as JSON  {#s-abcd}
 *Verification*: **executable**
 - **GIVEN** no daemon running and a workspace whose workspace-layer workflow file has a section Extra
-- **WHEN** flume prime --layers --json is run
-- **THEN** standard output is one JSON object whose workflow field has children including an object named Extra with a sources list naming the workspace-layer workflow file, and the exit code is 0
+- **WHEN** flume workflow show standard --json and flume prime --layers --json are run
+- **THEN** the first prints one JSON object with children including an object named Extra with a sources list naming the workspace-layer workflow file, the second one JSON object with the field orientation and no field workflow, and each exit code is 0
 
 ### Requirement: A layer error stops --layers  {#r-1413}
-When flume prime, flume guide or flume task template is run with --layers and a layer of the document has an error, flume SHALL print each error to standard error with the file, the line and the heading, print nothing to standard output and exit with code 1.
+When flume prime, flume guide or flume task template is run with --layers, or flume workflow show with a name, and a layer of the document has an error, flume SHALL print each error to standard error with the file, the line and the heading, print nothing to standard output and exit with code 1.
 
 #### Scenario: A broken project layer  {#s-830d}
 *Verification*: **executable**
 - **GIVEN** no daemon running and a project workflow file with a heading that matches nothing below it
-- **WHEN** flume prime --layers --project acme is run
+- **WHEN** flume workflow show standard --project acme is run
 - **THEN** standard error names the project's workflow file, the line and the heading, standard output is empty, and the exit code is 1
 
 #### Scenario: A document no layer has  {#s-f7b7}

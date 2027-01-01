@@ -44,6 +44,12 @@ Where each intent item in [workspaces](../intent/workspaces.md) came from. For r
 - Same message: "Similarly, the same workspace may have a Java project, a Python project, a TypeScript project, a Go project, and a Scala project. Even within TypeScript, we could have Angular or React. We could have different backends, different APIs. That's the reason why we organize things in a workspace. Some types of workflows or guides may be shared among the workspace, but individual projects can fully customize their setup."
 - How the sharing and overriding work is the layers intent (fl-e9dc); packs per workspace or project are i-10cf in docs/intent/packs.md.
 
+## i-6c44 Choosing a workflow is apart from writing one
+
+- The human, 2026-12-08: quoted in the item itself.
+- The change of words follows from i-ff22 A workflow applies to a task, not to a project; the wording is the advisor's, approved by
+  the human the same day.
+
 ## i-d9d9 Agents' tools and permissions fit their project and role
 
 - 2026-12-07 (fl-fhay, to the advisor, dictated): "And then the projects may have different agents, and the agents may have different constraints on them. For example, we might restrict browser usage for most agents because they don't need it and we want to keep a secure system. But for a frontend project, we want to have an agent that knows how to work a browser, uses Playwright or whatever to use the browser, verify, and take screenshots. We want specific agents to be responsible for that."

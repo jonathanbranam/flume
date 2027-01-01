@@ -16,13 +16,13 @@ flume SHALL merge the layered documents (see the layers spec) in this order, eac
 #### Scenario: Packs merge in order  {#s-7d12}
 *Verification*: **executable**
 - **GIVEN** a workspace with packs one then two in packs.yaml, each with a standard workflow.md replacing the same section, a workspace standard workflow.md replacing another section, and a project web with a pack of its own
-- **WHEN** flume prime --layers is run, and flume prime --layers --project web
+- **WHEN** flume workflow show standard is run, and flume workflow show standard --project web
 - **THEN** the section shows the text of pack two (the later pack), the other section shows the workspace file's text, and the project's output shows the project pack's text over both
 
 #### Scenario: A disabled or unlisted pack is not read  {#s-1b6c}
 *Verification*: **executable**
 - **GIVEN** a pack with enabled false, a pack folder not listed in packs.yaml, and an entry with no folder, each holding a standard workflow.md that replaces a section
-- **WHEN** flume prime --layers is run
+- **WHEN** flume workflow show standard is run
 - **THEN** the output holds none of their text and the exit code is 0
 
 #### Scenario: A pack's guide  {#s-a94e}

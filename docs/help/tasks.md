@@ -75,7 +75,7 @@ from anywhere, and `--project <p>` one project's.
 - A task is either open or resolved. `flume task close <id>` resolves it as done;
   `flume task close <id> --dropped "why"` as dropped; `flume task reopen <id>` reverses either.
   Closing moves the folder to the `archive/tasks/` beside its `tasks/`.
-- Flume stores no workflow phase. The phase is read from the task's parts and comments.
+- The first claim or assign records a workflow and step; `flume task step <id>` prints both.
 - `flume task claim <id>` takes a task for yourself. `flume task assign <id> [name]` holds it for
   NAME, or for yourself when NAME is left out. Yourself is `$AGENT_NAME`; an agent with no name is
   `agent-` and the first 8 characters of its session ID; the human is `human`.

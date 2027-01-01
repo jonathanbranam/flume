@@ -79,14 +79,15 @@ describe("the flume root from any folder of the workspace", () => {
       const p = ["--project", "proj"];
 
       // Through the daemon.
-      for (const what of ["workflow", "project"]) seesBoth(on, what, "prime", "--name", "a", ...p);
+      seesBoth(on, "project", "prime", "--name", "a", ...p);
       seesBoth(on, "first", "prime", "--name", "a", "--first-prompt", ...p);
       seesBoth(on, "guide", "guide", "g", ...p);
       seesBoth(on, "template", "task", "template", "body", ...p);
       expect(flume(on, "roadmap", "show").stdout).toContain("[[no-such-task]]");
 
       // Reading the files, with no daemon.
-      for (const what of ["workflow", "project"]) seesBoth(off, what, "prime", "--layers", ...p);
+      seesBoth(off, "project", "prime", "--layers", ...p);
+      seesBoth(off, "workflow", "workflow", "show", "standard", ...p);
       seesBoth(off, "first", "prime", "--first-prompt", "--layers", ...p);
       seesBoth(off, "guide", "guide", "g", "--layers", ...p);
       seesBoth(off, "template", "task", "template", "body", "--layers", ...p);

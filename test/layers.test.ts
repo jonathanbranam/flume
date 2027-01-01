@@ -224,16 +224,25 @@ async function workspace(files: Record<string, string>) {
   const child = spawn("node", [bin, "serve"], { cwd: d, env: e });
   if (child.pid) pids.push(child.pid);
   await serveAddress(child);
-  return { d, flume };
+  /** The workflow element the agent scout gets that claims a new task of `project`. */
+  const claimed = (project: string) => {
+    const id = flume("task", "new", "x", "--area", "misc", "--project", project).stdout.trim();
+    const r = spawnSync("node", [bin, "task", "claim", id], {
+      cwd: d,
+      encoding: "utf8",
+      env: { ...e, AGENT_NAME: "scout" },
+    });
+    expect(r.status, r.stderr).toBe(0);
+    return /<workflow name="[^"]*">\n([\s\S]*?)<\/workflow>\n/.exec(r.stdout)?.[1] ?? "";
+  };
+  return { d, flume, claimed };
 }
 
-/** A shipped file as prime gives it: a workflow's front matter is not part of it. */
+/** A shipped file as an agent gets it: a workflow's front matter is not part of it. */
 const shipped = (name: string) =>
   readFileSync(join(SHIPPED_DIR, name), "utf8").replace(/^---\n[\s\S]*?\n---\n\n/, "");
 
 const DOCS = `# Flume workflow @replace
-
-You are agent {name}, stored in $AGENT_NAME.
 
 This repo is documents. When the human asks for an edit, make it directly on
 main. No task, no worktree, unless the human asks for one.
@@ -253,11 +262,11 @@ describe("layers through the commands", () => {
   it("s-0df4 shipped documents alone come out word for word", async () => {
     const w = await workspace({});
     const out = w.flume("prime", "--name", "a", "--project", "web").stdout;
-    const base = shipped("workflows/standard/workflow.md").replaceAll("{name}", "a");
     const project = shipped("project.md").replaceAll("{project}", "web");
     expect(out).toContain(
-      `<flume_orientation>\n${shipped("orientation.md")}</flume_orientation>\n\n<project>\n${project}</project>\n\n<workflow>\n${base}</workflow>\n`,
+      `<flume_orientation>\n${shipped("orientation.md")}</flume_orientation>\n\n<project>\n${project}</project>\n`,
     );
+    expect(w.claimed("web")).toBe(shipped("workflows/standard/workflow.md"));
     // standard has its own body template.
     expect(w.flume("task", "template", "body").stdout).toBe(
       shipped("workflows/standard/templates/body.md"),
@@ -276,12 +285,8 @@ describe("layers through the commands", () => {
       "projects/web/workflows/standard/workflow.md": WEB,
       "projects/web/first-prompt.md": "# First prompt\n\nHello {name} of {project}.\n",
     });
-    const out = w.flume("prime", "--name", "a", "--project", "docs").stdout;
-    expect(out).toContain(
-      `<workflow>\n# Flume workflow\n\n${DOCS.replace("{name}", "a").split("\n").slice(2).join("\n")}</workflow>\n`,
-    );
-    expect(out).not.toContain("Working a task");
-    const web = w.flume("prime", "--name", "a", "--project", "web").stdout;
+    expect(w.claimed("docs")).toBe(DOCS.replace(" @replace", ""));
+    const web = w.claimed("web");
     expect(web).toContain("## Guides\n\nRead the guide testing first.\n\n## Review\n");
     expect(web).toContain("## Working a task");
     expect(web).not.toContain("Guides are how-to notes");
@@ -296,18 +301,12 @@ describe("layers through the commands", () => {
     const w = await workspace({
       "workspace/guides/g.md": GUIDE,
       "projects/web/guides/g.md": "---\nname: g\ndescription: d\n---\n# G\n\n## Nope\n\ny\n",
-      "projects/web/workflows/standard/workflow.md": "# Flume workflow\n\n## Nope\n\ny\n",
+      "projects/web/project.md": "# Project\n\n## Nope\n\ny\n",
       "projects/web/workflows/standard/templates/body.md": "# Proposal\n\n## Nope\n\ny\n",
     });
     const cases: [string[], string][] = [
-      [
-        ["prime", "--name", "a", "--project", "web"],
-        "projects/web/workflows/standard/workflow.md: line 3",
-      ],
-      [
-        ["agent", "--name", "a", "--project", "web"],
-        "projects/web/workflows/standard/workflow.md: line 3",
-      ],
+      [["prime", "--name", "a", "--project", "web"], "projects/web/project.md: line 3"],
+      [["agent", "--name", "a", "--project", "web"], "projects/web/project.md: line 3"],
       [
         ["task", "template", "body", "--project", "web"],
         "projects/web/workflows/standard/templates/body.md: line 3",

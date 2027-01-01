@@ -1,6 +1,7 @@
 // A task's step (fl-whhc): showing it, completing it, sending it back, and the human's move.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { documentText } from "./documents.ts";
 import { templateFor } from "./parts.ts";
 import { type Step, startableSteps, stepInstructions, workflowSteps } from "./steps.ts";
 import {
@@ -13,8 +14,12 @@ import {
 } from "./store.ts";
 import { deleteField, fields, serializeTaskYaml, setField, type TaskFile } from "./taskfile.ts";
 import { addComment } from "./update.ts";
+import { workflowDoc, workflowNames } from "./workflows.ts";
 
-/** What a task's step asks for. All but id and state are empty once the task is done. */
+/**
+ * What a task's step asks for. All but id and state are empty once the task is done; step,
+ * instructions and documents are empty for a workflow with no steps.
+ */
 export interface StepView {
   id: string;
   state: TaskEntry["state"];
@@ -23,6 +28,14 @@ export interface StepView {
   complete: string[];
   instructions: string;
   documents: { part: string; template: string }[];
+}
+
+/** The step with the workflow it is in, as whoever takes the task gets it. */
+export interface TaskWorkflow extends StepView {
+  /** The workflow's merged workflow.md for the task's project. */
+  workflow_text: string;
+  /** Why a task whose workflow has steps is at none of them; the step is then empty. */
+  problem?: string;
 }
 
 export interface StepMove {
@@ -58,7 +71,7 @@ const stored = (e: TaskEntry) => {
   };
 };
 
-/** An open task that has a workflow with steps; throws saying why it has no step. */
+/** An open task that has a workflow; throws saying why it has none. */
 function load(root: string, ref: string): Loaded {
   const e = resolveRef(listTaskFiles(root), ref);
   if (!e) throw new Error(`no task '${ref}'`);
@@ -69,11 +82,25 @@ function load(root: string, ref: string): Loaded {
     throw new Error(`task ${id} is resolved: flume task reopen ${id} first`);
   if (workflow === "")
     throw new Error(
-      `task ${id} has no step. A task gets one when it is claimed or assigned, when its project's workflow has steps: flume task claim ${id}`,
+      `task ${id} has no workflow yet. A task gets one when it is claimed or assigned: flume task claim ${id}`,
+    );
+  const names = workflowNames(root, project);
+  if (!names.includes(workflow))
+    throw new Error(
+      `task ${id} follows workflow ${workflow}, which its project does not have now; the workflows are ${names.join(", ")}`,
     );
   const steps = workflowSteps(root, project, workflow);
-  if (steps.length === 0) throw new Error(`workflow ${workflow} of task ${id} has no steps now`);
   return { e, file: parseOrThrow(e), id, project, workflow, steps, step, complete };
+}
+
+/** As load, for a command that ends or moves a step: the workflow must have steps. */
+function loadStepped(root: string, ref: string): Loaded {
+  const t = load(root, ref);
+  if (t.steps.length === 0)
+    throw new Error(
+      `task ${t.id} follows workflow ${t.workflow}, which has no steps; when the work is done, close it: flume task close ${t.id}`,
+    );
+  return t;
 }
 
 /** The step the task is at; throws when it has none, or one its workflow no longer has. */
@@ -116,10 +143,34 @@ function view(root: string, t: Loaded, step: Step, complete: string[]): StepView
   };
 }
 
-/** The current step of a task. */
-export function taskStep(root: string, ref: string): StepView {
-  const t = load(root, ref);
+/** The current step of a task whose workflow has steps. */
+export function stepNow(root: string, ref: string): StepView {
+  const t = loadStepped(root, ref);
   return view(root, t, current(t), t.complete);
+}
+
+/** A task's workflow and its current step; a task at no step still gives the workflow's text. */
+export function taskStep(root: string, ref: string): TaskWorkflow {
+  const t = load(root, ref);
+  const workflow_text = documentText(root, t.project, workflowDoc(t.workflow));
+  const none: TaskWorkflow = {
+    id: t.id,
+    state: "open",
+    workflow: t.workflow,
+    step: "",
+    complete: t.complete,
+    instructions: "",
+    documents: [],
+    workflow_text,
+  };
+  if (t.steps.length === 0) return none;
+  let step: Step;
+  try {
+    step = current(t);
+  } catch (e) {
+    return { ...none, problem: (e as Error).message };
+  }
+  return { ...view(root, t, step, t.complete), workflow_text };
 }
 
 /** The steps left to do before an agent may close the task as done; [] for one with no steps. */
@@ -165,7 +216,7 @@ export function completeStep(
   ref: string,
   o: { comment?: unknown; next?: string; actor?: string; author: string },
 ): StepMove {
-  const t = load(root, ref);
+  const t = loadStepped(root, ref);
   const text = said(o.comment, o.actor, t.id);
   const from = current(t).name;
   const complete = [...t.complete.filter((n) => n !== from), from];
@@ -224,7 +275,7 @@ export function sendBack(
   step: string,
   o: { comment?: unknown; actor?: string; author: string },
 ): StepMove {
-  const t = load(root, ref);
+  const t = loadStepped(root, ref);
   const text = said(o.comment, o.actor, t.id);
   const to = named(t, step);
   const done = t.complete.filter((n) => t.steps.some((s) => s.name === n));
@@ -253,7 +304,7 @@ export function goStep(
     throw new Error(
       "only the human can put a task at any step (flume task step go); end your step with flume task step complete or flume task step back",
     );
-  const t = load(root, ref);
+  const t = loadStepped(root, ref);
   const to = named(t, step);
   const again = dependents(t.steps, to.name);
   const complete = t.complete.filter((n) => !again.has(n));

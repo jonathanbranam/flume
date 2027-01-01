@@ -40,8 +40,9 @@ cd todo-work                       # the workspace folder: holds the project rep
 flume init --root todo-flume       # the tasks repo is the folder named todo-flume
 ```
 
-Add `--workflow none` or `--workflow light` to start with a smaller workflow than the standard
-one (`flume help layers`); it writes the choice in `flume.yaml`.
+Tasks follow the `standard` workflow unless you add `--workflow light` (five steps, from proposal to
+land) or `--workflow none` (no steps: do what the task asks, then close it), which `flume.yaml` then
+holds. When work needs a task is not in a workflow: to change it, see `flume help layers`.
 
 ## An existing project
 

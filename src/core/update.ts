@@ -249,7 +249,7 @@ export function assignTask(
     if (p.changed) holdTask(file, assignee);
     if (p.start) {
       setField(file, "workflow", p.start.workflow);
-      setField(file, "step", p.start.step);
+      if (p.start.step !== "") setField(file, "step", p.start.step);
     }
   });
   return { ...p, entry };

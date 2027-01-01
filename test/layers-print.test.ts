@@ -41,11 +41,16 @@ const OVERRIDE = {
 describe("--layers prints a merged document", () => {
   it("s-0117 a project's override in the layers", () => {
     const d = repo(OVERRIDE);
-    const r = flume(d, "prime", "--layers", "--project", "acme");
+    const r = flume(d, "workflow", "show", "standard", "--project", "acme");
     expect(r.status).toBe(0);
+    expect(r.stdout).toContain("## Working a task");
     expect(r.stdout).toContain("## Extra\n\nProject text.");
     expect(r.stdout).not.toContain("Base text.");
-    expect(r.stdout).not.toContain("You are agent");
+    const prime = flume(d, "prime", "--layers", "--project", "acme");
+    expect(prime.status).toBe(0);
+    expect(prime.stdout).toContain("# Using flume");
+    for (const t of ["# Flume workflow", "Project text.", "You are agent"])
+      expect(prime.stdout).not.toContain(t);
   });
 
   it("s-d4a8 each other target prints its document", () => {
@@ -60,9 +65,7 @@ describe("--layers prints a merged document", () => {
     const guide = flume(d, "guide", "g", "--layers");
     const template = flume(d, "task", "template", "body", "--layers");
     expect(role.status).toBe(0);
-    const order = ["# Using flume", "Space text.", "# Flume workflow", "Role text."].map((x) =>
-      role.stdout.indexOf(x),
-    );
+    const order = ["# Using flume", "Space text.", "Role text."].map((x) => role.stdout.indexOf(x));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((x, y) => x - y)).toEqual(order);
     expect(guide.status).toBe(0);
@@ -76,7 +79,7 @@ describe("--layers prints a merged document", () => {
 
   it("s-9c6a sources mark each section's file", () => {
     const d = repo(OVERRIDE);
-    const r = flume(d, "prime", "--layers", "--project", "acme");
+    const r = flume(d, "workflow", "show", "standard", "--project", "acme");
     expect(r.status).toBe(0);
     expect(r.stdout).toContain(
       "<!-- from: flume/projects/acme/workflows/standard/workflow.md -->\n## Extra",
@@ -86,16 +89,18 @@ describe("--layers prints a merged document", () => {
 
   it("s-abcd layers as JSON with each section's sources", () => {
     const d = repo(OVERRIDE);
-    const r = flume(d, "prime", "--layers", "--json");
+    const r = flume(d, "workflow", "show", "standard", "--json");
     expect(r.status).toBe(0);
-    const root = (
-      JSON.parse(r.stdout) as {
-        workflow: { name: string; children: { name: string; sources: string[] }[] };
-      }
-    ).workflow;
+    const root = JSON.parse(r.stdout) as {
+      name: string;
+      children: { name: string; sources: string[] }[];
+    };
     expect(root.name).toBe("Flume workflow");
     const extra = root.children.find((c) => c.name === "Extra");
     expect(extra?.sources).toEqual(["flume/workspace/workflows/standard/workflow.md"]);
+    const prime = flume(d, "prime", "--layers", "--json");
+    expect(prime.status).toBe(0);
+    expect(Object.keys(JSON.parse(prime.stdout))).toEqual(["orientation"]);
   });
 
   it("s-830d a broken project layer prints file, line and heading and exits 1", () => {
@@ -104,7 +109,7 @@ describe("--layers prints a merged document", () => {
       "projects/acme/workflows/standard/workflow.md":
         "# Flume workflow\n\n## Missing\n\nNo such heading below.\n",
     });
-    const r = flume(d, "prime", "--layers", "--project", "acme");
+    const r = flume(d, "workflow", "show", "standard", "--project", "acme");
     expect(r.status).toBe(1);
     expect(r.stdout).toBe("");
     expect(r.stderr).toContain("flume/projects/acme/workflows/standard/workflow.md: line 3");

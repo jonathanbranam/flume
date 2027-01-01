@@ -196,7 +196,9 @@ describe("claim", () => {
     const repo = await project();
     const id = mk(repo);
     const r = flume(repo, ["task", "claim", id], undefined, as("scout"));
-    expect([r.status, r.stdout]).toEqual([0, ""]);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe(flume(repo, ["task", "step", id], undefined, as("scout")).stdout);
+    expect(r.stdout).toMatch(/^<workflow name="standard">\n/);
     const h = JSON.parse(flume(repo, ["task", "history", id, "--json"]).stdout);
     expect(h.map((x: { action: string }) => x.action)).toEqual(["create", "assign"]);
     flume(repo, ["serve", "stop"]);
@@ -462,15 +464,12 @@ describe("list", () => {
   });
 });
 
-describe("prime text", () => {
-  it("s-0865 prime names the workflow commands and phases", () => {
-    const d = realpathSync(mkdtempSync(join(tmpdir(), "flume-wfprime-")));
-    dirs.push(d);
-    const r = flume(d, ["prime", "--name", "scout"]);
-    expect(r.status).toBe(0);
-    const base = /<workflow>([\s\S]*?)<\/workflow>/.exec(r.stdout)?.[1] ?? "";
-    expect(r.stdout).toContain("You are agent scout, stored in $AGENT_NAME.");
-    expect(base).not.toContain("You are agent scout");
+describe("the standard workflow", () => {
+  it("s-0865 a claim names the workflow's commands and phases", async () => {
+    const d = await project();
+    const r = flume(d, ["task", "claim", mk(d)], undefined, as("scout"));
+    expect(r.status, r.stderr).toBe(0);
+    const base = /<workflow name="standard">([\s\S]*?)<\/workflow>/.exec(r.stdout)?.[1] ?? "";
     for (const c of [
       "flume task claim",
       "flume task show",
