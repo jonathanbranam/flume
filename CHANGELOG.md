@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Fixed
+## 0.42.0 - 2027-01-01
 
 - Fixed: A workspace's flume serve watches, notifies, restarts and types to its own workspace's agents only, and flume agent start, stop, restart, done, stage and remove refuse an agent of another workspace, naming it; restart each workspace's flume serve after updating (jvx5)
 
