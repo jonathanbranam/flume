@@ -22,7 +22,8 @@ works without it.
 `flume ui link <path>` prints the address of a file or folder of the workspace, so that an agent can
 hand it to you; with no path, the home page. It uses `ui_url` (below), else the running daemon's
 address on this computer. The UI does not show what git ignores, `.git`, or binary files other than
-images. `--json` prints `{"url": "..."}`.
+images. Files and folders whose name starts with a dot are not listed, and open by their address.
+`--json` prints `{"url": "..."}`.
 
 ## From your phone, over Tailscale
 

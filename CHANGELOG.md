@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Changed: the web UI leaves files and folders whose name starts with a dot out of folder pages, search and Recently changed; their address and links to them still open them (gc3z)
+
 ## 0.46.1 - 2027-01-01
 
 - Changed: flume's commands start faster, through a cache in ~/.cache/flume that can be deleted at any time (2j3f)

@@ -200,10 +200,11 @@ function api(ws: Workspace, what: string, query: URLSearchParams): DocumentReply
   const repo: Repo | undefined = repos.find((r) => r.name === asked);
   if (what === "files") {
     if (asked !== null && !repo) return gone();
+    const withHidden = query.get("with_hidden") === "1";
     return json(
       200,
       (repo ? [repo] : repos).flatMap((r) =>
-        shownFiles(r.dir).map(({ path, kind, changed }) => ({
+        shownFiles(r.dir, withHidden).map(({ path, kind, changed }) => ({
           repo: r.name,
           path,
           kind,

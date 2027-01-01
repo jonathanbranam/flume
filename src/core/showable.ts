@@ -121,16 +121,21 @@ export function shownFile(dir: string, paths: Set<string>, path: string): Shown 
   }
 }
 
+/** Whether a name in the path starts with a dot: left out of the lists, and still opened by its address. */
+export const isHidden = (path: string) => path.split("/").some((name) => name.startsWith("."));
+
 const byName = (a: string, b: string) => a.localeCompare(b);
 
-/** Every file of the repo that can be shown, by path. */
-export function shownFiles(dir: string, paths = repoPaths(dir)): Shown[] {
-  return [...paths].sort(byName).flatMap((p) => shownFile(dir, paths, p) ?? []);
+/** Every file of the repo that can be shown, by path; hidden ones only when `withHidden` is true. */
+export function shownFiles(dir: string, withHidden = false, paths = repoPaths(dir)): Shown[] {
+  const listed = [...paths].filter((p) => withHidden || !isHidden(p));
+  return listed.sort(byName).flatMap((p) => shownFile(dir, paths, p) ?? []);
 }
 
 /**
  * What the folder `folder` ("" is the top) holds: sub-folders with something to show under them and
- * files that can be shown, by name. Undefined when it is not a folder with anything to show.
+ * files that can be shown, by name, without what is hidden below the folder itself. Undefined when it
+ * is not a folder with anything to show, hidden or not.
  */
 export function shownFolder(
   dir: string,
@@ -140,6 +145,7 @@ export function shownFolder(
   const prefix = folder === "" ? "" : `${folder}/`;
   const files: (Shown & { name: string })[] = [];
   const folders = new Set<string>();
+  let exists = folder === "";
   for (const p of paths) {
     if (!p.startsWith(prefix)) continue;
     const rest = p.slice(prefix.length);
@@ -148,12 +154,16 @@ export function shownFolder(
     const name = slash < 0 ? rest : rest.slice(0, slash);
     // A nested repository is listed as "folder/", with no name after it: nothing to show.
     if (name === "" || (slash >= 0 && folders.has(name))) continue;
+    const hidden = isHidden(rest);
+    if (hidden && exists) continue;
     const shown = shownFile(dir, paths, p);
     if (!shown) continue;
+    exists = true;
+    if (hidden) continue;
     if (slash < 0) files.push({ ...shown, name });
     else folders.add(name);
   }
-  if (folder !== "" && files.length === 0 && folders.size === 0) return undefined;
+  if (!exists) return undefined;
   return {
     folders: [...folders].sort(byName),
     files: files.sort((a, b) => byName(a.name, b.name)),

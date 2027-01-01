@@ -302,8 +302,6 @@ describe("the host of ui_url only reads (r-64d1)", () => {
 describe("which files can be shown (r-52ec)", () => {
   it("s-dccc: lists Markdown, text and images that git does not ignore", async () => {
     expect(await listed()).toEqual([
-      "text .gitignore",
-      "text .keep",
       "markdown docs/one.md",
       "markdown docs/two words.md",
       "text Makefile",
@@ -426,8 +424,6 @@ describe("the documents API (r-4808)", () => {
     const topFolder = (await ask("/api/documents/folder?repo=proj&path=")).json;
     expect(topFolder.folders).toEqual([{ name: "docs" }, { name: "src" }]);
     expect(topFolder.files.map((f: any) => f.name)).toEqual([
-      ".gitignore",
-      ".keep",
       "Makefile",
       "new.yaml",
       "page.html",
@@ -442,6 +438,52 @@ describe("the documents API (r-4808)", () => {
         { name: "a.ts", path: "src/a.ts", kind: "text", changed: at.toISOString(), size: 20 },
       ],
     });
+  });
+
+  it("s-3b92: leaves a hidden folder out of its parent's list, and opens it by address", async () => {
+    write(proj, {
+      ".notes/a.md": "a\n",
+      ".notes/.b.md": "b\n",
+      ".notes/sub/c.md": "c\n",
+    });
+    const topFolder = (await ask("/api/documents/folder?repo=proj&path=")).json;
+    expect(topFolder.folders).toEqual([{ name: "docs" }, { name: "src" }]);
+    for (const address of ["/docs/proj/.notes/", "/docs/proj/.notes"])
+      expect(await statusOf(ask(address)), address).toBe(200);
+    const notes = await ask("/api/documents/folder?repo=proj&path=.notes");
+    expect(notes.status).toBe(200);
+    expect(notes.json.folders).toEqual([{ name: "sub" }]);
+    expect(notes.json.files.map((f: any) => f.path)).toEqual([".notes/a.md"]);
+    for (const [path, text] of [
+      [".notes/a.md", "a\n"],
+      [".notes/.b.md", "b\n"],
+      [".notes/sub/c.md", "c\n"],
+    ] as const) {
+      expect(await statusOf(ask(`/docs/proj/${path}`)), path).toBe(200);
+      const file = await ask(fileUrl(path));
+      expect([file.status, file.json.text], path).toEqual([200, text]);
+    }
+  });
+
+  it("s-b709: shows a folder with only hidden files as empty, and does not list it", async () => {
+    // In "mixed" git lists the hidden file first.
+    write(proj, { "bare/.keep": "", "mixed/.keep": "", "mixed/z.md": "z\n" });
+    const topFolder = (await ask("/api/documents/folder?repo=proj&path=")).json;
+    expect(topFolder.folders).toEqual([{ name: "docs" }, { name: "mixed" }, { name: "src" }]);
+    const bare = await ask("/api/documents/folder?repo=proj&path=bare");
+    expect(bare.status).toBe(200);
+    expect(bare.json).toEqual({ repo: "proj", path: "bare", folders: [], files: [] });
+    expect(await statusOf(ask("/docs/proj/bare/"))).toBe(200);
+  });
+
+  it("s-1c51: lists hidden files too when asked with with_hidden=1", async () => {
+    write(proj, { ".notes/a.md": "a\n" });
+    const hidden = ["text .gitignore", "text .keep", "markdown .notes/a.md"];
+    const without = await listed();
+    expect(without).toContain("markdown docs/one.md");
+    for (const file of hidden) expect(without).not.toContain(file);
+    const all = await listed("?repo=proj&with_hidden=1");
+    expect([...all].sort()).toEqual([...without, ...hidden].sort());
   });
 
   it("s-7f93: sends a file's text unchanged, and none for an image", async () => {

@@ -1414,6 +1414,14 @@ When flume ui link PATH is run, flume SHALL read PATH from the current folder, o
 - **WHEN** flume ui link is run with no path, and on the project's top folder, the folder, the PNG and the file of the flume root
 - **THEN** each prints its address under /docs, the two folders ending in /
 
+#### Scenario: Hidden files and folders  {#s-a0a6}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace with a ui_url and a project holding a file whose name starts with a dot and a folder whose name does, with a file in it
+- **WHEN** flume ui link is run on the file, the folder and the file in it
+- **THEN** each prints its address under /docs, the folder's ending in /
+
 #### Scenario: Names are encoded one by one  {#s-9d5f}
 
 *Verification*: **executable**

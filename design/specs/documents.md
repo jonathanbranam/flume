@@ -340,7 +340,7 @@ To GET or HEAD of / the daemon SHALL answer 302 with the Location /docs, for a l
 
 ### Requirement: Which files can be shown  {#r-52ec}
 
-In each repo flume SHALL show the files git does not ignore (tracked, or new and not yet committed), as they are on disk, and nothing under .git: Markdown (.md), images (.png .jpg .jpeg .gif .webp .svg), and text (common text and code extensions, and files with no extension), where a Markdown or text file holding a NUL byte in its first 8 KB is not shown. A symbolic link SHALL be shown only when it leads to a file of the same repo that can itself be shown. A file SHALL be served only under its exact path: every other path, including one with "." or "..", an encoded slash, a backslash or a NUL, answers 404.
+In each repo flume SHALL show the files git does not ignore (tracked, or new and not yet committed), as they are on disk, and nothing under .git: Markdown (.md), images (.png .jpg .jpeg .gif .webp .svg), and text (common text and code extensions, and files with no extension), where a Markdown or text file holding a NUL byte in its first 8 KB is not shown. A symbolic link SHALL be shown only when it leads to a file of the same repo that can itself be shown. A file or folder is hidden when its name, or the name of a folder it is in, starts with a dot; a hidden file that can be shown SHALL still be shown by its address, and so SHALL a hidden folder. A file SHALL be served only under its exact path: every other path, including one with "." or "..", an encoded slash, a backslash or a NUL, answers 404.
 
 *Intent*: i-5cc2
 
@@ -348,7 +348,7 @@ In each repo flume SHALL show the files git does not ignore (tracked, or new and
 
 *Verification*: **executable**
 
-- **GIVEN** a repo holding a committed Markdown file, a new YAML file, a TypeScript file, a text file with no extension, a PNG, another binary file, a binary file with no extension and an ignored file
+- **GIVEN** a repo holding a committed Markdown file, a file whose name starts with a dot, a new YAML file, a TypeScript file, a text file with no extension, a PNG, another binary file, a binary file with no extension and an ignored file
 - **WHEN** /api/documents/files is requested
 - **THEN** it lists the Markdown, YAML, TypeScript and extensionless text files and the PNG with their kinds, and not the others
 
@@ -370,7 +370,7 @@ In each repo flume SHALL show the files git does not ignore (tracked, or new and
 
 ### Requirement: The documents API  {#r-4808}
 
-The daemon SHALL answer, with JSON and to GET and HEAD only: /api/documents/repos with a list of {name, kind: root or project}, the root first, only those on disk; /api/documents/folder?repo=R&path=P with {repo, path, folders: [{name}], files: [{name, path, kind, changed, size}]}, each by name, an empty path being the top, leaving out a folder with nothing to show under it; /api/documents/file?repo=R&path=P with {repo, path, kind, changed, size, truncated, text}, with no text for an image; and /api/documents/files, optionally ?repo=R, with a list of {repo, path, kind, changed} of every file that can be shown. kind is markdown, text or image; path is relative to the repo with / separators; changed is ISO 8601 UTC. What cannot be shown answers 404 with {error}. A local request with another method answers 405.
+The daemon SHALL answer, with JSON and to GET and HEAD only: /api/documents/repos with a list of {name, kind: root or project}, the root first, only those on disk; /api/documents/folder?repo=R&path=P with {repo, path, folders: [{name}], files: [{name, path, kind, changed, size}]}, each by name, an empty path being the top, leaving out a folder with nothing to show under it, each file and folder in P whose own name starts with a dot, and a folder with only hidden files under it, while a P that itself has only hidden files under it answers with two empty lists; /api/documents/file?repo=R&path=P with {repo, path, kind, changed, size, truncated, text}, with no text for an image; and /api/documents/files, optionally ?repo=R, with a list of {repo, path, kind, changed} of every file that can be shown and is not hidden, and of the hidden ones too when the query has with_hidden=1. kind is markdown, text or image; path is relative to the repo with / separators; changed is ISO 8601 UTC. What cannot be shown answers 404 with {error}. A local request with another method answers 405.
 
 *Intent*: i-5cc2
 
@@ -388,7 +388,31 @@ The daemon SHALL answer, with JSON and to GET and HEAD only: /api/documents/repo
 
 - **GIVEN** a repo with files at the top and in a folder, and a folder holding only ignored files
 - **WHEN** the top folder and the folder are requested
-- **THEN** each lists its sub-folders and its files by name with kind, changed and size, and the folder with only ignored files is not listed and answers 404
+- **THEN** each lists its sub-folders and its files by name with kind, changed and size, without the files whose name starts with a dot, and the folder with only ignored files is not listed and answers 404
+
+#### Scenario: A hidden folder and a hidden file by address  {#s-3b92}
+
+*Verification*: **executable**
+
+- **GIVEN** a repo with a hidden folder that holds a file, a file whose name starts with a dot, and a sub-folder with a file
+- **WHEN** the top folder, the hidden folder, and the files in it are requested, under /docs and /api/documents
+- **THEN** the top folder does not list the hidden folder, the hidden folder answers 200 and lists what is in it except the name that starts with a dot, and each file answers 200 with its text
+
+#### Scenario: A folder with only hidden files  {#s-b709}
+
+*Verification*: **executable**
+
+- **GIVEN** a repo with a folder that holds only a file whose name starts with a dot, and a folder that holds such a file and one that is not hidden
+- **WHEN** the top folder and the first folder are requested
+- **THEN** the top folder lists only the second of them, and the first answers 200 with no folders and no files
+
+#### Scenario: The list of files with hidden ones  {#s-1c51}
+
+*Verification*: **executable**
+
+- **GIVEN** a repo with a file whose name starts with a dot and a file in a hidden folder
+- **WHEN** /api/documents/files is requested without and with with_hidden=1
+- **THEN** the first list has neither of them, and the second has both beside the files of the first
 
 #### Scenario: A file's text  {#s-7f93}
 
@@ -494,7 +518,7 @@ The pages SHALL offer a picker of the flume root, each project and All projects,
 
 ### Requirement: Folders  {#r-69e0}
 
-A folder's page SHALL show a path line linking back to each level, its sub-folders and then its files by name, each file with when it last changed on disk. The top folder of a project and the list of projects SHALL also show the files changed most recently, newest first. An address with nothing to show SHALL say that nothing is there.
+A folder's page SHALL show a path line linking back to each level, its sub-folders and then its files by name, each file with when it last changed on disk. The top folder of a project and the list of projects SHALL also show the files changed most recently, newest first. Neither a folder's page nor the files changed most recently SHALL hold what is hidden; a hidden folder's own page SHALL show what is in it, except names that start with a dot. An address with nothing to show SHALL say that nothing is there.
 
 *Intent*: i-68ce
 
@@ -505,6 +529,14 @@ A folder's page SHALL show a path line linking back to each level, its sub-folde
 - **GIVEN** a project with files changed at different times
 - **WHEN** its top folder is opened
 - **THEN** each file shows when it changed, and the recently changed files are listed newest first
+
+#### Scenario: Hidden files are not listed  {#s-1ce7}
+
+*Verification*: **executable**
+
+- **GIVEN** a project whose newest file is in a hidden folder
+- **WHEN** its top folder is opened, and then the list of all projects
+- **THEN** the folder is not listed, and the file is not among the recently changed files of either
 
 #### Scenario: Nothing at an address  {#s-cbb4}
 
@@ -552,7 +584,7 @@ A leading block between --- lines of a Markdown or text file, other than a YAML 
 
 ### Requirement: Links and images  {#r-c06a}
 
-A relative link, a path from the repo's top and a wiki link that lead to a file or folder of the same repo SHALL open its page; a wiki link of a bare name SHALL do so when exactly one Markdown file has that name. A URL SHALL open as a link. A link to what cannot be shown SHALL be shown as text. An image of the same repo SHALL be shown in place, and an image of another site as a link to it.
+A relative link, a path from the repo's top and a wiki link that lead to a file or folder of the same repo SHALL open its page; a wiki link of a bare name SHALL do so when exactly one Markdown file has that name. A link to a hidden file SHALL open its page too. A URL SHALL open as a link. A link to what cannot be shown SHALL be shown as text. An image of the same repo SHALL be shown in place, and an image of another site as a link to it.
 
 *Intent*: i-68ce
 
@@ -563,6 +595,14 @@ A relative link, a path from the repo's top and a wiki link that lead to a file 
 - **GIVEN** a document with a relative link, wiki links with and without a label, a URL, links to missing files, an image of the repo and an image of another site
 - **WHEN** it is opened and a wiki link is followed
 - **THEN** the links to files of the repo lead to their pages, the missing ones are text, the repo's image is shown, the other image is a link, and the link's page opens
+
+#### Scenario: Links to a hidden file  {#s-694f}
+
+*Verification*: **executable**
+
+- **GIVEN** a document with a relative link and a wiki link to a file in a hidden folder
+- **WHEN** it is opened and the relative link is followed
+- **THEN** both are links to the file's address, and the file is shown
 
 ### Requirement: Other files  {#r-5768}
 
@@ -610,7 +650,7 @@ A document with headings SHALL have a Contents button that opens a sheet of them
 
 ### Requirement: Finding a document  {#r-02c3}
 
-The pages SHALL have at the top a field that finds a file of the picked project, or of all, by letters of its name or path in order with gaps allowed, showing at most 7 results that open on a tap, or the chosen one on Enter; a ticket ID and Enter SHALL open that ticket's file, in whatever project it is. When nothing matches in one project the pages SHALL offer to search all projects. The documents last opened on the device SHALL be listed under Recent.
+The pages SHALL have at the top a field that finds a file of the picked project, or of all, by letters of its name or path in order with gaps allowed, showing at most 7 results that open on a tap, or the chosen one on Enter; a ticket ID and Enter SHALL open that ticket's file, in whatever project it is. Hidden files SHALL not be found. When nothing matches in one project the pages SHALL offer to search all projects. The documents last opened on the device SHALL be listed under Recent.
 
 *Intent*: i-68ce
 
@@ -629,6 +669,14 @@ The pages SHALL have at the top a field that finds a file of the picked project,
 - **GIVEN** a ticket file in the flume root and another project picked
 - **WHEN** a name that only the root has is typed and all projects are searched, and then the ticket's ID is typed and Enter pressed
 - **THEN** the file is found in the root, and the ticket's file is opened
+
+#### Scenario: Hidden files are not found  {#s-b52b}
+
+*Verification*: **executable**
+
+- **GIVEN** a project with a file in a hidden folder
+- **WHEN** the file's name is typed with the project picked, and all projects are then searched
+- **THEN** no file matches in either
 
 ### Requirement: The pages behave as web pages  {#r-cfab}
 

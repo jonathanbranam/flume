@@ -49,8 +49,11 @@ Inline <b>html</b> too.
 const YAML = "---\na:   1\n---\nb: <x>\n";
 const SOURCE = "export const  a = 1;\n";
 
+const POINTER = "[to hidden](../.notes/hidden.md) and [[.notes/hidden|by wiki]]\n";
+
 /** Each file of the project and the day it was changed. */
 const WEB: [string, number, string][] = [
+  ["docs/pointer.md", 11, POINTER],
   ["docs/page.md", 12, DOCUMENT],
   ["docs/other.md", 13, "# Other\n"],
   ["docs/guide.md", 14, "# Guide\n"],
@@ -58,6 +61,7 @@ const WEB: [string, number, string][] = [
   ["config.yaml", 16, YAML],
   ["src/main.ts", 17, SOURCE],
   ["big.txt", 18, "x".repeat(3_000_000)],
+  [".notes/hidden.md", 19, "# Hidden\n"],
 ];
 
 /** The checkout: in the simulated browser import.meta.url may be an address of the web, not of a file. */
@@ -266,6 +270,20 @@ describe("projects and folders", () => {
     expect(recent.slice(0, 3)).toEqual(["big.txt", "main.ts", "config.yaml"]);
   });
 
+  // s-1ce7
+  it("leaves hidden folders and files out of a folder and of what changed last", async () => {
+    await open("/docs/web/");
+    expect(texts(".list strong")).toContain("docs/");
+    expect(texts(".list strong")).not.toContain(".notes/");
+    const recent = () => texts('section[aria-label="Recently changed"] strong');
+    expect(recent()).toContain("big.txt");
+    expect(recent()).not.toContain("hidden.md");
+    await choose("Project", "*");
+    await open("/docs");
+    expect(recent()).toContain("big.txt");
+    expect(recent()).not.toContain("hidden.md");
+  });
+
   // s-cbb4
   it("says when there is nothing at an address", async () => {
     await open("/docs/web/nowhere.md");
@@ -370,6 +388,19 @@ describe("a document", () => {
     expect($(".markdown h1")?.textContent).toBe("Guide");
   });
 
+  // s-694f
+  it("links to a hidden file, which opens", async () => {
+    await open("/docs/web/docs/pointer.md");
+    const address = "/docs/web/.notes/hidden.md";
+    expect($$(".markdown a").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["to hidden", address],
+      ["by wiki", address],
+    ]);
+    await click(link("to hidden"));
+    expect(location.pathname).toBe(address);
+    expect($(".markdown h1")?.textContent).toBe("Hidden");
+  });
+
   // s-eadb
   it("opens a sheet of its headings, with no new history entry", async () => {
     await open("/docs/web/docs/page.md");
@@ -460,6 +491,16 @@ describe("finding a document", () => {
     expect(location.pathname).toBe("/docs/web/docs/other.md");
     await choose("Recent", "1");
     expect(location.pathname).toBe("/docs/web/docs/guide.md");
+  });
+
+  // s-b52b
+  it("finds no hidden file, in the project or in all", async () => {
+    await open("/docs/web/");
+    await type("hidden.md");
+    expect($(".results")?.textContent).toContain("No file matches.");
+    await click($(".results button"));
+    expect($(".results")?.textContent).toContain("No file matches.");
+    expect($(".results button")).toBeNull();
   });
 
   // s-bb7b

@@ -71,6 +71,15 @@ describe("flume ui link", () => {
     expect(url(ws, "raft-flume/flume/guide.md")).toBe(`${at}/raft-flume/flume/guide.md`);
   });
 
+  it("s-a0a6: gives hidden files and folders an address", () => {
+    const ws = workspace();
+    write(join(ws, "proj"), { ".notes/a.md": "a\n" });
+    const at = `${HOST}:4517/docs/proj`;
+    expect(url(ws, "proj/.gitignore")).toBe(`${at}/.gitignore`);
+    expect(url(ws, "proj/.notes")).toBe(`${at}/.notes/`);
+    expect(url(ws, "proj/.notes/a.md")).toBe(`${at}/.notes/a.md`);
+  });
+
   it("s-9d5f: encodes each name, and the daemon answers that address", async () => {
     const ws = workspace("");
     write(join(ws, "proj"), { "a b #1/50% #done?.md": "done\n" });

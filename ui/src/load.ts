@@ -29,7 +29,8 @@ async function read({ repo, path, folder }: Place): Promise<Page> {
   if (repo === undefined) return { type: "repos", files: await getFiles() };
   if (folder) return folderPage(repo, path);
   try {
-    const [doc, files] = await Promise.all([getDoc(repo, path), getFiles(repo)]);
+    // With hidden files, as a link in the document may lead to one.
+    const [doc, files] = await Promise.all([getDoc(repo, path), getFiles(repo, true)]);
     return { type: "doc", doc, files };
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 404) throw error;

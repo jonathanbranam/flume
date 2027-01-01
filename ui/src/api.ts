@@ -56,8 +56,12 @@ export const getRepos = () => get<Repo[]>("documents/repos");
 export const getFolder = (repo: string, path: string) =>
   get<Folder>("documents/folder", { repo, path });
 export const getDoc = (repo: string, path: string) => get<Doc>("documents/file", { repo, path });
-/** Every file that can be shown, of one repo, or of all when `repo` is undefined. */
-export const getFiles = (repo?: string) => get<FileEntry[]>("documents/files", { repo });
+/**
+ * Every file that can be shown, of one repo, or of all when `repo` is undefined; those with a name
+ * that starts with a dot, or in such a folder, only when `withHidden` is true.
+ */
+export const getFiles = (repo?: string, withHidden = false) =>
+  get<FileEntry[]>("documents/files", { repo, with_hidden: withHidden ? "1" : undefined });
 
 export const getLoggedIn = () => get<{ logged_in: boolean }>("login").then((l) => l.logged_in);
 /** However it ends, the page that loads next shows how it stands. */
