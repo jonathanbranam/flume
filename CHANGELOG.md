@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Internal
+## 0.44.4 - 2027-01-01
 
 - Internal: the tests of agent sessions no longer fail now and then on a busy computer, when one test's agent was held up by the test before (g7ry)
 
