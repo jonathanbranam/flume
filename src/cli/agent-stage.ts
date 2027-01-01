@@ -89,7 +89,8 @@ staged prompt (apart from handover notes). Run again, it replaces the staged pro
 removes it. --model is saved on the agent and used on every launch. The next "flume agent --name <name>" with no prompt uses the staged prompt, before any
 handover note and the default prompt, and then clears it: it is used once. A prompt given on that
 command line wins and leaves the staged one in place. flume agent show says whether one waits.
-Refused (exit 1) when the agent is live or may be live (its process could not be checked).`,
+Refused (exit 1) when the agent is live or may be live (its process could not be checked), and when it
+belongs to another workspace (the one it was last launched in, else staged in).`,
     )
     .action(function (prompt, o) {
       return act(this, () => stage(prompt, o));

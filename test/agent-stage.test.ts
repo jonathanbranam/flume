@@ -141,9 +141,13 @@ describe("flume agent stage", () => {
     expect([s.status, s.stderr]).toEqual([0, ""]);
     const e = show(repo, "alpha");
     expect([e.project, e.role, e.staged_prompt]).toEqual(["web", "worker", "build X"]);
+    // Staged and not yet launched, it has no folder to tell its workspace by (jvx5).
+    expect([e.workspace, e.folder]).toEqual([repo, undefined]);
     const l1 = flume(repo, ["agent", "--name", "alpha"]);
     expect([l1.status, l1.stderr]).toEqual([0, ""]);
     expect(launched()).toEqual({ project: "web", prompt: "build X" });
+    const after = show(repo, "alpha");
+    expect([after.workspace, after.folder]).toEqual([undefined, repo]);
     expect(show(repo, "alpha").staged_prompt).toBeNull();
     expect(flume(repo, ["agent", "handover", "show", "--name", "alpha"]).stdout).toContain(
       "note body",

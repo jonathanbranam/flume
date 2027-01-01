@@ -1,12 +1,14 @@
 // `flume agent start | stop | restart` (fl-kwv4): the daemon types into the agent's tmux pane.
 // Off unless the workspace's .flume/config.yaml says `agents: managed`.
 import { Command } from "@commander-js/extra-typings";
+import { readEntry } from "../core/agents.ts";
 import { AGENT_NAME_RE } from "../core/handover.ts";
 import { paneName } from "../core/tmux.ts";
 import {
   agentsManaged,
   daemonUrl,
   findWorkspace,
+  foreignRefusal,
   NO_WORKSPACE,
   noDaemon,
   request,
@@ -46,6 +48,12 @@ async function run(
   const ws = findWorkspace(process.cwd());
   if (!ws) {
     process.stderr.write(`flume: ${NO_WORKSPACE}\n`);
+    return 1;
+  }
+  // Before the management check, whose advice would launch the agent in the wrong workspace (jvx5).
+  const foreign = foreignRefusal(ws, readEntry(name));
+  if (foreign) {
+    process.stderr.write(`flume: ${foreign}\n`);
     return 1;
   }
   if (!agentsManaged(ws)) {

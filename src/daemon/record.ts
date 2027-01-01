@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { isMap, parseDocument } from "yaml";
-import { flumeHome } from "../core/agents.ts";
+import { type Entry, flumeHome } from "../core/agents.ts";
 
 export interface DaemonRecord {
   url: string;
@@ -14,7 +14,8 @@ const DIR = ".flume";
 /** The message of every command that needs a workspace and is run outside one (fl-m5j7). */
 export const NO_WORKSPACE = "no flume workspace here: run flume init first";
 
-const real = (p: string) => {
+/** `p` with symbolic links resolved; as it is when it does not exist. */
+export const real = (p: string) => {
   try {
     return realpathSync(p);
   } catch {
@@ -40,6 +41,31 @@ export function findWorkspace(cwd: string): string | undefined {
     if (up === dir) return undefined;
     dir = up;
   }
+}
+
+/**
+ * The workspace an agent belongs to (jvx5), as a real path: that of the folder it was last launched
+ * in, else the one it was staged in, if that still is a workspace; undefined when not known.
+ */
+export function workspaceOf(entry: Entry): string | undefined {
+  const launched = entry.folder ? findWorkspace(entry.folder) : undefined;
+  if (launched) return real(launched);
+  return entry.workspace && isWorkspace(entry.workspace) ? real(entry.workspace) : undefined;
+}
+
+/** Whether the agent is known to belong to `ws`: what a daemon does by itself is only for these. */
+export function isOwn(ws: string | undefined, entry: Entry): boolean {
+  return ws !== undefined && workspaceOf(entry) === real(ws);
+}
+
+/**
+ * Why a command run in `ws` must leave the agent alone (jvx5): it is known to belong to another
+ * workspace. Undefined when it is this one's, is not known, or has no entry.
+ */
+export function foreignRefusal(ws: string, entry: Entry | undefined): string | undefined {
+  const its = entry && workspaceOf(entry);
+  if (!its || its === real(ws)) return undefined;
+  return `agent '${entry.name}' belongs to the workspace ${its}, not to this one (${real(ws)}). Nothing was done; run the command there.`;
 }
 
 export function readRecord(cwd: string): DaemonRecord | undefined {

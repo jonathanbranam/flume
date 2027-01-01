@@ -129,7 +129,7 @@ When the user gives --model <m> or --model=<m> to flume agent, before "--" or af
 
 ### Requirement: Registry entry  {#r-a3c0}
 
-flume SHALL store one YAML file per agent name at .flume/agents/<name>.yaml in the home folder, a flat mapping of string values holding name, project (empty when none), role (empty when none), model (only when one was given; the requirement "Model is saved and reused"), pane, folder (the folder flume agent was last launched in, as a full path), created and last_launch (and last_seen once the daemon has set it), and when neither "--project" nor "--workspace" is given SHALL use the project of the current folder, else the project saved on the entry (cli spec, the current project), and likewise when "--role" is not given SHALL use the role saved on the entry. flume SHALL accept only a name of lowercase letters, digits and dashes that starts with a letter or digit, and SHALL refuse any other name with exit code 2, naming the name and the allowed pattern on standard error, before it reads or writes the registry or runs claude.
+flume SHALL store one YAML file per agent name at .flume/agents/<name>.yaml in the home folder, a flat mapping of string values holding name, project (empty when none), role (empty when none), model (only when one was given; the requirement "Model is saved and reused"), pane, folder (the folder flume agent was last launched in, as a full path), workspace (the full path of the workspace the agent was staged in, only until its first launch, which removes it), created and last_launch (and last_seen once the daemon has set it), and when neither "--project" nor "--workspace" is given SHALL use the project of the current folder, else the project saved on the entry (cli spec, the current project), and likewise when "--role" is not given SHALL use the role saved on the entry. flume SHALL accept only a name of lowercase letters, digits and dashes that starts with a letter or digit, and SHALL refuse any other name with exit code 2, naming the name and the allowed pattern on standard error, before it reads or writes the registry or runs claude.
 
 #### Scenario: Project is saved and reused  {#s-a3c1}
 
@@ -519,7 +519,7 @@ When the user runs "flume agent list", flume SHALL list the entries of the curre
 
 ### Requirement: stage  {#r-dba1}
 
-When the user runs "flume agent stage --name <name>" with a prompt (as the argument, or read with --file <path>, where - is standard input), flume SHALL create the agent's entry as a launch would, without starting claude, holding the project (--project, or --workspace for none, else the current project as the cli spec says, else the project already in the entry), the role (--role, else the role already in the entry), the model (--model, else the model already in the entry, none if none; flume does not check it) and the prompt as its staged prompt, and exit with code 0. Run again it SHALL replace the staged prompt, and the project, role and model when given; with --clear it SHALL remove the staged prompt and change no other field; a run without --model SHALL keep the saved model. It SHALL refuse with exit code 1, changing nothing, when the agent is live or its liveness is unknown (the requirement "Running means the launcher is alive"), exit with code 2 for a name that is not an allowed agent name, for no prompt and no --clear, and for a prompt together with --clear, and exit with code 1 with a message when no daemon answers. The staged prompt SHALL be kept apart from the agent's handover note. When the user runs "flume agent --name <name>" with no prompt and the entry holds a staged prompt, flume SHALL give claude the staged prompt as the first prompt, use the entry's project (as for any launch), and remove the staged prompt from the entry, so it is used once; this comes before the handover note, which stays unread, and before the default prompt. With a prompt from the user flume SHALL use that prompt and leave the staged prompt in place. "flume agent show" and "flume agent list --json" SHALL hold staged_prompt, the text or null, and show prints it as YAML. Ticket: fl-dbja.
+When the user runs "flume agent stage --name <name>" with a prompt (as the argument, or read with --file <path>, where - is standard input), flume SHALL create the agent's entry as a launch would, without starting claude, holding the project (--project, or --workspace for none, else the current project as the cli spec says, else the project already in the entry), the role (--role, else the role already in the entry), the model (--model, else the model already in the entry, none if none; flume does not check it) and the prompt as its staged prompt, and exit with code 0. Run again it SHALL replace the staged prompt, and the project, role and model when given; with --clear it SHALL remove the staged prompt and change no other field; a run without --model SHALL keep the saved model. It SHALL refuse with exit code 1, changing nothing, when the agent is known to belong to another workspace (the requirement "A workspace's daemon acts only on its own agents"), or when the agent is live or its liveness is unknown (the requirement "Running means the launcher is alive"), exit with code 2 for a name that is not an allowed agent name, for no prompt and no --clear, and for a prompt together with --clear, and exit with code 1 with a message when no daemon answers. The staged prompt SHALL be kept apart from the agent's handover note. When the user runs "flume agent --name <name>" with no prompt and the entry holds a staged prompt, flume SHALL give claude the staged prompt as the first prompt, use the entry's project (as for any launch), and remove the staged prompt from the entry, so it is used once; this comes before the handover note, which stays unread, and before the default prompt. With a prompt from the user flume SHALL use that prompt and leave the staged prompt in place. "flume agent show" and "flume agent list --json" SHALL hold staged_prompt, the text or null, and show prints it as YAML. Ticket: fl-dbja.
 
 #### Scenario: Stage and launch  {#s-dba2}
 
@@ -868,11 +868,11 @@ When flume agent launches with no prompt from the user and the agent's note is u
 
 ## Session management
 
-Ticket fl-kwv4. Agent session management is opt-in: it is on only when the workspace's .flume/config.yaml holds the line "agents: managed". Every agent is an interactive claude session in a tmux pane tagged with the agent's name. Anyone may run start, stop and restart on any agent: the agent on itself, the human, or another agent. The agent is named by --name, else by the tmux pane tag, else by AGENT_NAME. The daemon types into the pane; it needs the agent to have been launched once by hand, so that its entry exists. Assumptions (recorded on fl-kwv4): typing is guarded as the next requirement says, a restart of an agent that is not running just starts it, and the wait before the launch command is until the pane is back at its shell (up to one minute), not a fixed time.
+Ticket fl-kwv4. Agent session management is opt-in: it is on only when the workspace's .flume/config.yaml holds the line "agents: managed". Every agent is an interactive claude session in a tmux pane tagged with the agent's name. Anyone may run start, stop and restart on any agent of the workspace they are in (the requirement "A workspace's daemon acts only on its own agents"): the agent on itself, the human, or another agent. The agent is named by --name, else by the tmux pane tag, else by AGENT_NAME. The daemon types into the pane; it needs the agent to have been launched once by hand, so that its entry exists. Assumptions (recorded on fl-kwv4): typing is guarded as the next requirement says, a restart of an agent that is not running just starts it, and the wait before the launch command is until the pane is back at its shell (up to one minute), not a fixed time.
 
 ### Requirement: Session management is off by default  {#r-5e01}
 
-When the user runs flume agent start, stop or restart in a workspace whose .flume/config.yaml does not say "agents: managed", flume SHALL type nothing into any pane, print on standard error that agent session management is not enabled in this workspace and what the human can do by hand, and exit with code 1.
+When the user runs flume agent start, stop or restart in a workspace whose .flume/config.yaml does not say "agents: managed", and the agent is not known to belong to another workspace (which is refused first: the requirement "A workspace's daemon acts only on its own agents"), flume SHALL type nothing into any pane, print on standard error that agent session management is not enabled in this workspace and what the human can do by hand, and exit with code 1.
 
 #### Scenario: Restart with management off  {#s-5e02}
 
@@ -899,10 +899,144 @@ When flume is about to type into a pane and the workspace's .flume/config.yaml n
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon, management on, agent alpha running in the middle of a turn, and a context notice waiting for the turn to end
+- **GIVEN** a running daemon, management on, agent alpha of its workspace running in the middle of a turn, and a context notice waiting for the turn to end
 - **WHEN** "agents: managed" is removed from the config and then the turn ends
 - **THEN** nothing is typed into any pane
 - **AND** the daemon's standard error holds one line saying agent management is off and what was dropped
+
+### Requirement: A workspace's daemon acts only on its own agents  {#r-fedf}
+
+The daemon SHALL watch the context of, notify, restart, end, start, stage and remove only agents of its own workspace; when a command in one workspace (flume agent start, stop, restart, done, stage or remove) names an agent known to belong to another, flume SHALL do nothing (no typing, no change to the agent's entry or handover note, no task assigned), name both workspaces on standard error and exit with code 1, whether or not management is on and whether or not --force is given; and for an agent whose workspace is not known the daemon SHALL do nothing by itself, while a command on it works as for an agent of the workspace it is run in. An agent's workspace is the one that holds the folder it was last launched in, or, for an agent staged and never launched, the one it was staged in; a workspace reached through a symbolic link is the same workspace; and it is not known when neither names a folder that is in a workspace. Launching an agent by hand in another workspace moves it there. The workspace is checked again when the automatic restart is due and right before anything is typed or a waiting notice is given with the agent's next flume command: for an agent that has moved to another workspace by then, flume SHALL type nothing, SHALL drop every waiting notice and never give it, and SHALL write one line on the daemon's standard error for queued typing it dropped. An agent whose workspace is no longer known by then is treated the same way for all that the daemon does by itself (a notice, and each step of an automatic restart), while what a command asked for is still typed.
+
+*Intent*: i-6163
+
+#### Scenario: One notice  {#s-c930}
+
+*Verification*: **executable**
+
+- **GIVEN** the running daemons of two workspaces, one and two, with management on in both, and agent alpha running, last launched in one
+- **WHEN** alpha's context passes the notice threshold and goes on growing
+- **THEN** the notice is typed into alpha's pane once
+- **AND** nothing is written on either daemon's standard error
+
+#### Scenario: One restart  {#s-daf8}
+
+*Verification*: **executable**
+
+- **GIVEN** the running daemons of workspaces one and two, management on in both, and agent alpha of one running, with an unread handover note in one
+- **WHEN** alpha's context passes the final threshold and the minutes before the restart pass
+- **THEN** the final notice, "/exit" and, once alpha has exited, the launch command are each typed into its pane once, and nothing else is
+- **AND** nothing is written on either daemon's standard error
+
+#### Scenario: Its own workspace's settings  {#s-31e8}
+
+*Verification*: **executable**
+
+- **GIVEN** the running daemons of workspaces one and two, management off in one and on in two, and agent alpha of one running
+- **WHEN** alpha's context passes the notice threshold and then the final threshold, and the minutes before a restart pass
+- **THEN** nothing is typed into any pane
+
+#### Scenario: Unknown workspace  {#s-7933}
+
+*Verification*: **executable**
+
+- **GIVEN** the running daemons of workspaces one and two, management on in both, and a running agent alpha whose entry does not show its workspace
+- **WHEN** alpha's context passes the notice threshold and then the final threshold, and the minutes before a restart pass
+- **THEN** nothing is typed into any pane, and no context is recorded in alpha's entry
+
+#### Scenario: A workspace reached through a symbolic link  {#s-cdda}
+
+*Verification*: **executable**
+
+- **GIVEN** the daemon of workspace one started through a symbolic link to its folder, management on, and agent alpha running, last launched in the folder itself
+- **WHEN** alpha's context passes the notice threshold
+- **THEN** the notice is typed into alpha's pane once
+
+#### Scenario: Launched in the other workspace while its restart waits  {#s-a8c5}
+
+*Verification*: **executable**
+
+- **GIVEN** the running daemons of workspaces one and two, management on in both, and agent alpha of one, told that it will be restarted
+- **WHEN** alpha is launched in two before the minutes have passed, and then they pass
+- **THEN** nothing more is typed into any pane
+
+#### Scenario: A command from the wrong workspace  {#s-f35c}
+
+*Verification*: **executable**
+
+- **GIVEN** the running daemons of workspaces one and two, agent alpha last launched in one, and an open task in two that nobody holds
+- **WHEN** flume agent start, stop, restart and done, each with --name alpha, and flume agent start --name alpha --task naming the task are run in two, with management on in two and then with it off
+- **THEN** each exits with code 1 and standard error is one line saying that alpha belongs to workspace one, not to two, that nothing was done, and to run the command there
+- **AND** nothing is typed, alpha's entry is unchanged and nobody holds the task
+
+#### Scenario: Queued typing when the agent has moved  {#s-a10d}
+
+*Verification*: **executable**
+
+- **GIVEN** the running daemon of workspace one, management on, agent alpha of one in the middle of a turn, and a context notice waiting for the turn to end
+- **WHEN** alpha is launched in workspace two, and then the turn in its pane ends
+- **THEN** nothing is typed into any pane, and the standard error of one's daemon holds one line naming workspace two and what was dropped
+- **AND** the notice is not given to alpha later
+
+#### Scenario: A notice waiting for the next command when the agent has moved  {#s-4f4d}
+
+*Verification*: **executable**
+
+- **GIVEN** the running daemon of workspace one, agent alpha of one, and a context notice waiting for alpha's next flume command, because management is off or because alpha's input line had text in it
+- **WHEN** alpha is launched in workspace two and then runs a flume command that one's daemon answers
+- **THEN** the command works as always and does not give the notice
+- **AND** the notice is not given later either, when alpha is launched in one again
+
+#### Scenario: A queued notice when the agent's workspace is no longer known  {#s-23bb}
+
+*Verification*: **executable**
+
+- **GIVEN** the running daemon of workspace one, management on, agent alpha of one in the middle of a turn, and a context notice waiting for the turn to end
+- **WHEN** alpha is launched in a folder outside any workspace, and then the turn in its pane ends
+- **THEN** nothing is typed into any pane, and the standard error of one's daemon holds one line naming alpha, workspace one and what was dropped
+- **AND** the notice is not given to alpha later
+
+#### Scenario: An automatic restart when the agent's workspace is no longer known  {#s-480f}
+
+*Verification*: **executable**
+
+- **GIVEN** the running daemon of workspace one, management on, and agent alpha of one, whose automatic restart is under way and about to type its next step: the request for a handover note, "/exit" or the launch command
+- **WHEN** alpha's entry comes to name a folder outside any workspace, and then the step's turn to be typed comes
+- **THEN** neither that step nor a later one is typed, and the standard error of one's daemon holds one line naming alpha, workspace one and what was dropped
+
+#### Scenario: A command's queued typing when the agent's workspace is no longer known  {#s-18dd}
+
+*Verification*: **executable**
+
+- **GIVEN** the running daemon of workspace one, management on, agent alpha of one in the middle of a turn, and flume agent restart --no-handover run for it in one
+- **WHEN** alpha's entry comes to name a folder outside any workspace, and then the turn ends and alpha exits
+- **THEN** "/exit" and then the launch command are typed into alpha's pane, and nothing is written on the daemon's standard error
+
+#### Scenario: A staged agent belongs to the workspace it was staged in  {#s-b011}
+
+*Verification*: **executable**
+
+- **GIVEN** the running daemons of workspaces one and two, management on in both, and agent alpha staged in one and never launched
+- **WHEN** flume agent start --name alpha is run in two, and then in one
+- **THEN** the first exits with code 1, names workspace one and types nothing
+- **AND** the second exits with code 0 and types the launch command
+
+#### Scenario: Stage and remove from the wrong workspace  {#s-9460}
+
+*Verification*: **executable**
+
+- **GIVEN** the running daemons of workspaces one and two, and agent alpha of one, not running, with a handover note in one
+- **WHEN** flume agent stage --name alpha, flume agent remove alpha and flume agent remove alpha --force are run in two
+- **THEN** each exits with code 1 and names workspace one, and alpha's entry and its handover note are unchanged
+
+#### Scenario: Stage and remove an agent of unknown workspace  {#s-544a}
+
+*Verification*: **executable**
+
+- **GIVEN** the running daemons of workspaces one and two, and agents that are not running and whose entries do not show their workspace
+- **WHEN** flume agent stage is run for one of them in each workspace, and flume agent remove for another in each
+- **THEN** every command exits with code 0
+- **AND** each staged agent then belongs to the workspace it was staged in
 
 ### Requirement: Start, stop and restart  {#r-5e10}
 
@@ -1200,17 +1334,17 @@ flume SHALL NOT type into a pane while the last few lines of claude's screen sho
 
 ### Requirement: Context reporting  {#r-c0c1}
 
-When the user runs "flume statusline" with a Claude Code status line JSON on standard input, flume SHALL print one line made of the status line parts that have data (Status line content requirement), and exit with code 0; and when the agent's name is known (AGENT_NAME, else the tmux pane's @flume_agent), a daemon is running and the context in use is known, flume SHALL send it to the daemon, which records it in the agent's entry. The context in use is the sum of input_tokens, cache_creation_input_tokens and cache_read_input_tokens of context_window.current_usage in the JSON; when the JSON has none, it is that sum for the last assistant message with usage in the session transcript the JSON names in transcript_path. With no daemon, no name, unreadable input or no context found, flume SHALL still print a line and exit with code 0, and SHALL not start a daemon.
+When the user runs "flume statusline" with a Claude Code status line JSON on standard input, flume SHALL print one line made of the status line parts that have data (Status line content requirement), and exit with code 0; and when the agent's name is known (AGENT_NAME, else the tmux pane's @flume_agent), a daemon is running and the context in use is known, flume SHALL send it to the daemon, which records it in the agent's entry when the agent belongs to the daemon's own workspace (the requirement "A workspace's daemon acts only on its own agents") and otherwise records nothing. The context in use is the sum of input_tokens, cache_creation_input_tokens and cache_read_input_tokens of context_window.current_usage in the JSON; when the JSON has none, it is that sum for the last assistant message with usage in the session transcript the JSON names in transcript_path. With no daemon, no name, unreadable input or no context found, flume SHALL still print a line and exit with code 0, and SHALL not start a daemon.
 
 #### Scenario: Statusline reports the context  {#s-c0c2}
 *Verification*: **executable**
-- **GIVEN** a running daemon and an entry for alpha
+- **GIVEN** a running daemon and an entry for alpha, launched in its workspace
 - **WHEN** flume statusline is run as agent alpha with a JSON on standard input whose context_window.current_usage has input_tokens 1000, cache_creation_input_tokens 2000 and cache_read_input_tokens 3000 and whose context_window.context_window_size is 1000000
 - **THEN** standard output is one line holding alpha and "1% 6k", the exit code is 0, and flume agent show alpha --json holds context_tokens 6000
 
 #### Scenario: Statusline falls back to the transcript  {#s-c0c3}
 *Verification*: **executable**
-- **GIVEN** a running daemon, an entry for alpha, and a transcript file whose last assistant message has usage input_tokens 10, cache_creation_input_tokens 20 and cache_read_input_tokens 30
+- **GIVEN** a running daemon, an entry for alpha, launched in its workspace, and a transcript file whose last assistant message has usage input_tokens 10, cache_creation_input_tokens 20 and cache_read_input_tokens 30
 - **WHEN** flume statusline is run as agent alpha with a JSON on standard input that has transcript_path naming the file and no context_window
 - **THEN** flume agent show alpha --json holds context_tokens 60
 
@@ -1222,7 +1356,7 @@ When the user runs "flume statusline" with a Claude Code status line JSON on sta
 
 #### Scenario: Context in list  {#s-c0c5}
 *Verification*: **executable**
-- **GIVEN** entries for alpha with a reported context of 123456 tokens and for beta with none
+- **GIVEN** entries for alpha and beta, both launched in the daemon's workspace, alpha with a reported context of 123456 tokens and beta with none
 - **WHEN** the user runs flume agent list and flume agent list --json
 - **THEN** the CONTEXT column shows 123k for alpha and - for beta, and the JSON holds context_tokens 123456 for alpha and null for beta
 
@@ -1296,39 +1430,39 @@ In the expected lines below, | stands for the middle dot U+00B7. When the user r
 
 ### Requirement: Context notices  {#r-c0c6}
 
-When an agent's reported context first reaches the notice threshold (200000 tokens unless the workspace's .flume/config.yaml sets context_notice_tokens), the daemon SHALL tell the agent, in the next response to a request that carries its name, that it may be time to write a handover note (naming the command flume agent handover write) and restart; and when it first reaches the final threshold (250000 unless context_final_tokens), the daemon SHALL tell it to write a handover note now. With "agents: managed" in the workspace's config, the final notice SHALL say the agent will be restarted in the configured number of minutes (5 unless context_restart_minutes), and that many minutes after it the daemon SHALL restart the agent as flume agent restart does (asking for a note first when it has none unread); without it, the final notice SHALL ask the agent to write the note and ask the human to restart it, and nothing is restarted. Each notice is given once per Claude session; a report with a different session, or below the notice threshold, starts the counting again and cancels a restart not yet done. The flume client SHALL print a notice to standard error, prefixed "flume: ", after the command's own output, and SHALL never change a command's standard output or exit code for it.
+When the reported context of an agent of the daemon's own workspace (the requirement "A workspace's daemon acts only on its own agents") first reaches the notice threshold (200000 tokens unless the workspace's .flume/config.yaml sets context_notice_tokens), the daemon SHALL tell the agent, in the next response to a request that carries its name, that it may be time to write a handover note (naming the command flume agent handover write) and restart; and when it first reaches the final threshold (250000 unless context_final_tokens), the daemon SHALL tell it to write a handover note now. With "agents: managed" in the workspace's config, the final notice SHALL say the agent will be restarted in the configured number of minutes (5 unless context_restart_minutes), and that many minutes after it the daemon SHALL restart the agent as flume agent restart does (asking for a note first when it has none unread); without it, the final notice SHALL ask the agent to write the note and ask the human to restart it, and nothing is restarted. Each notice is given once per Claude session; a report with a different session, or below the notice threshold, starts the counting again and cancels a restart not yet done. The flume client SHALL print a notice to standard error, prefixed "flume: ", after the command's own output, and SHALL never change a command's standard output or exit code for it.
 
 #### Scenario: Notice at the first threshold  {#s-c0c7}
 *Verification*: **executable**
-- **GIVEN** a running daemon, an entry for alpha and a config with context_notice_tokens 1000 and context_final_tokens 2000
+- **GIVEN** a running daemon, an entry for alpha, launched in its workspace, and a config with context_notice_tokens 1000 and context_final_tokens 2000
 - **WHEN** alpha's context is reported as 1500 tokens and then flume task list is run as alpha twice
 - **THEN** the first run prints a line on standard error holding "may be time to write a handover note (flume agent handover write)", the second prints no notice, and both exit with code 0
 
 #### Scenario: Final notice with management off  {#s-c0c8}
 *Verification*: **executable**
-- **GIVEN** a running daemon with management off, an entry for alpha and a config with context_notice_tokens 1000 and context_final_tokens 2000
+- **GIVEN** a running daemon with management off, an entry for alpha, launched in its workspace, and a config with context_notice_tokens 1000 and context_final_tokens 2000
 - **WHEN** alpha's context is reported as 2500 tokens and then flume task list is run as alpha
 - **THEN** standard error holds "Write a handover note now" and "ask the human to restart you", and no restart is attempted
 
 #### Scenario: Final notice with management on  {#s-c0c9}
 *Verification*: **executable**
-- **GIVEN** a running daemon with "agents: managed", an entry for alpha and a config with context_final_tokens 2000 and context_restart_minutes 5
+- **GIVEN** a running daemon with "agents: managed", an entry for alpha, launched in its workspace, and a config with context_final_tokens 2000 and context_restart_minutes 5
 - **WHEN** alpha's context is reported as 2500 tokens and then flume task list is run as alpha
 - **THEN** standard error holds "Write a handover note now" and "restarted in 5 minutes"
 
 #### Scenario: Default thresholds  {#s-c0d0}
 *Verification*: **executable**
-- **GIVEN** a running daemon, an entry for alpha and no thresholds in the config
+- **GIVEN** a running daemon, an entry for alpha, launched in its workspace, and no thresholds in the config
 - **WHEN** alpha's context is reported as 199000 tokens, then as 200000, then flume task list is run as alpha
 - **THEN** the notice about a handover note appears only on that run
 
 ### Requirement: Context from the session transcript  {#r-da60}
 
-When an agent runs a flume command with CLAUDE_CODE_SESSION_ID in its environment, flume SHALL send that value to the daemon in the header X-Flume-Session, and the daemon SHALL save it in the agent's entry, only when the entry exists and the value holds nothing but letters, digits, hyphens and underscores. While the daemon runs, at least every 30 seconds, for each agent that is running and has a saved session, the daemon SHALL look for the file named SESSION.jsonl in a folder of projects under $CLAUDE_CONFIG_DIR (else under .claude in the home folder), and SHALL take as the agent's context in use the sum of input_tokens, cache_creation_input_tokens and cache_read_input_tokens of the usage in the last assistant message in it that has usage and is not a subagent message (isSidechain true), reading only the end of the file. The figure then acts as one reported by flume statusline (the Context notices requirement), with the file's last modification time as the time it was reported. A figure for the same session is ignored when the entry's context time is not older than that time, so the newer of a statusline report and the transcript wins, and a figure read again unchanged repeats no notice and does not restart a restart timer. With no saved session, no such file, an unreadable file or no usage found, the context SHALL stay as it was (unknown when none was reported) and nothing SHALL fail.
+When an agent runs a flume command with CLAUDE_CODE_SESSION_ID in its environment, flume SHALL send that value to the daemon in the header X-Flume-Session, and the daemon SHALL save it in the agent's entry, only when the entry exists and the value holds nothing but letters, digits, hyphens and underscores. While the daemon runs, at least every 30 seconds, for each agent of its own workspace (the requirement "A workspace's daemon acts only on its own agents") that is running and has a saved session, the daemon SHALL look for the file named SESSION.jsonl in a folder of projects under $CLAUDE_CONFIG_DIR (else under .claude in the home folder), and SHALL take as the agent's context in use the sum of input_tokens, cache_creation_input_tokens and cache_read_input_tokens of the usage in the last assistant message in it that has usage and is not a subagent message (isSidechain true), reading only the end of the file. The figure then acts as one reported by flume statusline (the Context notices requirement), with the file's last modification time as the time it was reported. A figure for the same session is ignored when the entry's context time is not older than that time, so the newer of a statusline report and the transcript wins, and a figure read again unchanged repeats no notice and does not restart a restart timer. With no saved session, no such file, an unreadable file or no usage found, the context SHALL stay as it was (unknown when none was reported) and nothing SHALL fail.
 
 #### Scenario: Context read from the transcript  {#s-5675}
 *Verification*: **executable**
-- **GIVEN** a running daemon, a config with context_notice_tokens 1000 and context_final_tokens 2000, a running agent alpha, and a transcript SESSION.jsonl in a projects folder of the Claude config folder whose last assistant message has usage input_tokens 100, cache_creation_input_tokens 200 and cache_read_input_tokens 1300
+- **GIVEN** a running daemon, a config with context_notice_tokens 1000 and context_final_tokens 2000, a running agent alpha launched in the workspace, and a transcript SESSION.jsonl in a projects folder of the Claude config folder whose last assistant message has usage input_tokens 100, cache_creation_input_tokens 200 and cache_read_input_tokens 1300
 - **WHEN** alpha runs flume task list with CLAUDE_CODE_SESSION_ID set to that session, and the daemon then reads the transcripts
 - **THEN** flume agent show alpha --json holds context_tokens 1600, and the next flume task list run as alpha prints a line on standard error holding "may be time to write a handover note"
 
@@ -1340,7 +1474,7 @@ When an agent runs a flume command with CLAUDE_CODE_SESSION_ID in its environmen
 
 #### Scenario: Unsafe, missing or unreadable  {#s-891e}
 *Verification*: **executable**
-- **GIVEN** a running daemon and a running agent alpha
+- **GIVEN** a running daemon and a running agent alpha launched in its workspace
 - **WHEN** a request with X-Flume-Agent alpha and X-Flume-Session ../x is made, then one for an agent with no entry, and the daemon reads the transcripts with a saved session that has no file, and with a file that is not a transcript
 - **THEN** alpha's entry holds no session, no entry is created, alpha's context stays unknown, and nothing fails
 
@@ -1394,7 +1528,7 @@ When the user launches an agent with flume agent (by hand, or by start or restar
 
 ### Requirement: Remove an agent  {#r-d83c}
 
-When the user runs "flume agent remove <name>", flume SHALL do it through the daemon (so it works from a process that cannot write the agent entries itself), delete the agent's entry and its handover note and print the name removed, and SHALL refuse with exit code 1, naming --force and changing nothing, when the agent is live, may be live (its liveness is unknown) or holds an open task (a task assigned to it, or owned by it and lent to someone else, that is not closed); with --force flume SHALL remove it anyway and SHALL NOT stop a live session; for a name with no entry flume SHALL exit with 1 naming it. Tasks the agent worked keep its name as text. A filesystem error SHALL be one line on standard error naming the path, with exit code 1, never a stack trace. Ticket: fl-fcut, fl-6wzr.
+When the user runs "flume agent remove <name>", flume SHALL do it through the daemon (so it works from a process that cannot write the agent entries itself), delete the agent's entry and its handover note and print the name removed, and SHALL refuse with exit code 1, naming --force and changing nothing, when the agent is live, may be live (its liveness is unknown) or holds an open task (a task assigned to it, or owned by it and lent to someone else, that is not closed); with --force flume SHALL remove it anyway and SHALL NOT stop a live session; an agent known to belong to another workspace (the requirement "A workspace's daemon acts only on its own agents") SHALL be refused with exit code 1, naming that workspace and changing nothing, with --force too; for a name with no entry flume SHALL exit with 1 naming it. Tasks the agent worked keep its name as text. A filesystem error SHALL be one line on standard error naming the path, with exit code 1, never a stack trace. Ticket: fl-fcut, fl-6wzr.
 
 #### Scenario: Remove an idle agent  {#s-0ace}
 

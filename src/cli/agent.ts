@@ -644,6 +644,8 @@ export async function agent(args: string[]): Promise<number> {
   delete entry.launcher_pid;
   delete entry.launcher_start;
   delete entry.done;
+  // `folder` tells the workspace from now on (jvx5).
+  delete entry.workspace;
   writeEntry(entry);
   if (old?.pane && old.pane !== pane)
     process.stderr.write(`flume: agent '${name}' was tied to pane ${old.pane}; taking it over\n`);

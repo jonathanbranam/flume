@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed: A workspace's flume serve watches, notifies, restarts and types to its own workspace's agents only, and flume agent start, stop, restart, done, stage and remove refuse an agent of another workspace, naming it; restart each workspace's flume serve after updating (jvx5)
+
 ## 0.41.2 - 2027-01-01
 
 - Internal: flume's changes are landed and released from its own workspace, and bridle no longer writes to main (v29j)

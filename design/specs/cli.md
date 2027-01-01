@@ -1284,7 +1284,7 @@ When the user runs "flume doctor", flume SHALL try each capability it relies on,
 
 #### Scenario: The statusline check reads the agent's entry  {#s-de56}
 *Verification*: **executable**
-- **GIVEN** a workspace with a running daemon, a saved entry for agent alpha whose context was recorded for session sess-1 from a transcript read only, and AGENT_NAME alpha and session ID sess-1 in the environment
+- **GIVEN** a workspace with a running daemon, a saved entry for agent alpha, launched in the workspace, whose context was recorded for session sess-1 from a transcript read only, and AGENT_NAME alpha and session ID sess-1 in the environment
 - **WHEN** the agent runs flume doctor --json, then flume statusline reports for session sess-1 through the daemon, then the agent runs flume doctor --json again
 - **THEN** the statusline check is failed the first time and ok the second
 

@@ -105,14 +105,15 @@ types into an agent's tmux pane (the one tagged `@flume_agent=<name>`). `flume a
 `/exit` once the agent's turn ends. `flume agent start` opens a shell window and types the launch
 command. `flume agent restart` replies at once, types `/exit` after the turn ends, then the launch
 command, and the relaunch picks up an unread handover note. With no unread note, `restart` first
-asks the agent to write one. With management off these commands exit 1 and say what the human does
-by hand. Anyone may run them on any agent (`--name N`, else the pane's, else `AGENT_NAME`).
+asks for one. With management off these commands exit 1 and say what the human does
+by hand. Anyone may run them on any of the workspace's agents (`--name N`, else the pane's, else
+`AGENT_NAME`).
 
 ## Context reporting
 
-Flume warns an agent when its context is filling (at 200k tokens, then at 250k), so it can write a
-handover note and restart. `flume agent list` shows the CONTEXT column. The status line and the
-thresholds are in `flume help setup`.
+Flume warns an agent when its context fills (200k tokens, then 250k), so it can write a handover
+note and restart. Only the workspace it was launched in does so. `flume agent list` shows
+CONTEXT. Status line and thresholds: `flume help setup`.
 
 ## Changing the workflow, packs, checks and the roadmap
 

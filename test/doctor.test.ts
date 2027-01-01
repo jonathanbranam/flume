@@ -164,6 +164,7 @@ describe("flume doctor (fl-hjfb)", () => {
   it("s-de56 the statusline check reads the agent's entry", async () => {
     const entry = {
       name: "alpha",
+      folder: served,
       created: "2026-01-01T00:00:00Z",
       last_launch: "2026-01-01T00:00:00Z",
       context_tokens: "5",

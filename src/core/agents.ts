@@ -12,6 +12,11 @@ export interface Entry {
   pane: string;
   /** The folder `flume agent` was last launched in (fl-dsny); absent on older entries. */
   folder?: string;
+  /**
+   * The workspace a never-launched agent was staged in, a real path (jvx5). Only there while the
+   * entry has no `folder`: a launch writes that and removes this.
+   */
+  workspace?: string;
   created: string;
   last_launch: string;
   last_seen?: string;

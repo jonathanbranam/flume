@@ -255,7 +255,8 @@ describe("the host of ui_url only reads (r-64d1)", () => {
   /** Register agent a and leave it a notice to collect. */
   async function owedNotice() {
     const at = "2026-01-01T00:00:00.000Z";
-    writeEntry({ name: "a", pane: "", project: "", role: "", created: at, last_launch: at });
+    const where = { pane: "", folder: ws };
+    writeEntry({ name: "a", ...where, project: "", role: "", created: at, last_launch: at });
     const res = await fetch(`${d.url}/api/agents/a/context`, {
       method: "POST",
       body: JSON.stringify({ tokens: 210_000, session: "s" }),

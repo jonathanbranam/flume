@@ -102,9 +102,9 @@ const agentEntry = (name: string, pane: string, launcher?: number, folder?: stri
   );
 };
 /** A running agent: a live fake launcher recorded in its entry, in `pane`. Returns the launcher pid. */
-const running = async (name: string, pane: string) => {
+const running = async (name: string, pane: string, folder?: string) => {
   const pid = await fakeProcess();
-  agentEntry(name, pane, pid);
+  agentEntry(name, pane, pid, folder);
   return pid;
 };
 const opened = () => keys().filter((k) => k === "new-window");
@@ -419,7 +419,7 @@ describe("agent session management specs", () => {
   it("s-0056 a queued context notice is dropped", async () => {
     managed(true);
     await start();
-    await running("alpha", "%1");
+    await running("alpha", "%1", ws);
     panes("%1 1 alpha");
     screen("working\n  esc to interrupt\n> \n");
     const err = vi.spyOn(process.stderr, "write").mockImplementation(() => true);

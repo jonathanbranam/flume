@@ -77,7 +77,7 @@ import { createContext } from "./context.ts";
 import { answerRead, readRoute, UI_DIR } from "./documents.ts";
 import { type Caller, callerOf } from "./host.ts";
 import { pushFacts, startPusher } from "./push.ts";
-import { agentsManaged, agentsMax, uiHost } from "./record.ts";
+import { agentsManaged, agentsMax, foreignRefusal, real, uiHost } from "./record.ts";
 import { doneAgent, restartAgent, SessionError, startAgent, stopAgent } from "./sessions.ts";
 
 /**
@@ -169,12 +169,23 @@ export function startDaemon(opts: {
       throw new HttpError(400, "tokens must be a non-negative integer");
     if (session !== undefined && typeof session !== "string")
       throw new HttpError(400, "session must be a string");
-    if (!context.report(name, session ?? "", tokens))
-      throw new HttpError(404, `no agent '${name}'`);
+    const reported = context.report(name, session ?? "", tokens);
+    if (reported === "unknown") throw new HttpError(404, `no agent '${name}'`);
+    if (reported === "foreign")
+      throw new HttpError(
+        409,
+        `agent '${name}' is not known to belong to this workspace (${opts.workspace ?? "none"}); its context was not recorded`,
+      );
     // Only flume statusline calls this endpoint: record that it has run for this session (fl-hjfb).
     const e = readEntry(name);
     if (e && session) writeEntry({ ...e, statusline_session: session });
     return [200, { name, tokens }];
+  };
+
+  /** Refuse a command on an agent that is known to belong to another workspace (jvx5). */
+  const refuseForeign = (e: Entry | undefined) => {
+    const why = opts.workspace && foreignRefusal(opts.workspace, e);
+    if (why) throw new HttpError(409, why);
   };
 
   /** start, stop and restart (fl-kwv4); only when the workspace says agents are managed. */
@@ -187,6 +198,7 @@ export function startDaemon(opts: {
     const newWindow = body.new_window === true;
     const noHandover = body.no_handover === true;
     if (!AGENT_NAME_RE.test(name)) throw new HttpError(400, `agent name '${name}' is not allowed`);
+    refuseForeign(readEntry(name));
     const ws = opts.workspace;
     if (!ws || !agentsManaged(ws))
       throw new HttpError(409, "agent session management is not enabled in this workspace");
@@ -283,6 +295,8 @@ export function startDaemon(opts: {
     if (method !== "DELETE") throw new HttpError(405, `${method} not allowed here`);
     const e = readEntry(name);
     if (!e) throw new HttpError(404, `no agent '${name}'`);
+    // Not in dropAgent, which prune uses too; force does not skip it.
+    refuseForeign(e);
     if (!force) {
       const live = liveness(e);
       const why =
@@ -324,6 +338,7 @@ export function startDaemon(opts: {
     if (prompt !== undefined && clear === true)
       throw new HttpError(400, "give a prompt or clear, not both");
     const old = readEntry(name);
+    refuseForeign(old);
     const live = liveness(old);
     if (live !== "no")
       throw new HttpError(
@@ -344,6 +359,8 @@ export function startDaemon(opts: {
     const m = (model as string | undefined) ?? old?.model;
     if (m) entry.model = m;
     if (clear !== true) entry.staged_prompt = prompt as string;
+    // Never launched, so it has no folder that tells its workspace (jvx5).
+    if (!entry.folder && opts.workspace) entry.workspace = real(opts.workspace);
     try {
       writeEntry(entry);
     } catch (e) {

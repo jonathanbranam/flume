@@ -89,7 +89,8 @@ export function removeCommands(): CommandUnknownOpts[] {
       `
 Refused (exit 1) when the agent is live, may be live (its process could not be checked) or holds an open task (assigned to it, not closed);
 --force removes it anyway. It never stops a live session (flume agent stop does). Tasks the
-agent worked keep its name as text. The name picks the entry, whatever its project.`,
+agent worked keep its name as text. The name picks the entry, whatever its project.
+An agent of another workspace is refused too, with --force as well: run the command there.`,
     )
     .action(function (name, o) {
       return act(this, () => remove(name, o));

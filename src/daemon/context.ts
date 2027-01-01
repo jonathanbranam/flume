@@ -1,9 +1,10 @@
 // Context tracking (fl-22rj): what each agent reports through `flume statusline`, the notices it
-// is owed at the thresholds, and the restart after the final notice.
+// is owed at the thresholds, and the restart after the final notice. Only for the agents of this
+// daemon's workspace (jvx5): the registry holds those of every workspace on the computer.
 import { statSync } from "node:fs";
 import { type Entry, isRunning, listEntries, readEntry, writeEntry } from "../core/agents.ts";
 import { findTranscript, transcriptTokens } from "../core/transcript.ts";
-import { agentsManaged, contextSettings } from "./record.ts";
+import { agentsManaged, contextSettings, isOwn } from "./record.ts";
 import { restartAgent, typeWhenIdle } from "./sessions.ts";
 
 interface State {
@@ -12,6 +13,8 @@ interface State {
   pending: string[];
   timer?: NodeJS.Timeout;
 }
+
+type Reported = "recorded" | "unknown" | "foreign";
 
 const k = (n: number) => `${Math.round(n / 1000)}k`;
 
@@ -26,12 +29,14 @@ export function createContext(workspace: string | undefined, root: string, pollM
   };
 
   /**
-   * Record a report; false when the agent has no entry. May queue a notice or arm the restart.
+   * Record a report. May queue a notice or arm the restart. With no entry ("unknown"), or an agent
+   * that is not this workspace's ("foreign"), nothing is done.
    * `at` is when the figure was true (now, unless it came from a transcript, fl-2b5x).
    */
-  const report = (name: string, session: string, tokens: number, at = new Date()): boolean => {
+  const report = (name: string, session: string, tokens: number, at = new Date()): Reported => {
     const e: Entry | undefined = readEntry(name);
-    if (!e) return false;
+    if (!e) return "unknown";
+    if (!isOwn(workspace, e)) return "foreign";
     writeEntry({
       ...e,
       context_tokens: String(tokens),
@@ -65,6 +70,9 @@ export function createContext(workspace: string | undefined, root: string, pollM
         const ws = workspace;
         s.timer = setTimeout(() => {
           try {
+            // It may have been launched in another workspace since.
+            const now = readEntry(name);
+            if (now && !isOwn(ws, now)) return;
             restartAgent(name, ws, root, { auto: true });
           } catch (err) {
             process.stderr.write(`flume: restart of ${name} failed: ${(err as Error).message}\n`);
@@ -78,17 +86,18 @@ export function createContext(workspace: string | undefined, root: string, pollM
         `Your context is at ${k(tokens)}. It may be time to write a handover note (flume agent handover write) and restart.`,
       );
     }
-    return true;
+    return "recorded";
   };
 
   /**
-   * Read the transcript of each running agent that has a session on record (fl-2b5x) and report
+   * Read the transcript of each of this workspace's running agents that has a session on record (fl-2b5x) and report
    * its figure. A figure no newer than the entry's own for the same session (a statusline report,
    * or this figure read before) is left alone, so it repeats no notice and resets no timer.
    */
   const poll = () => {
     for (const e of listEntries()) {
       try {
+        if (!isOwn(workspace, e)) continue;
         const session = e.claude_session;
         if (!session || !isRunning(e)) continue;
         const path = findTranscript(session);
@@ -112,13 +121,17 @@ export function createContext(workspace: string | undefined, root: string, pollM
   return {
     report,
     poll,
-    /** The notices waiting for `name`, as one line; they are handed over once. */
+    /**
+     * The notices waiting for `name`, as one line; they are handed over once. Dropped when the
+     * agent is no longer this workspace's: they are about a session that is over.
+     */
     takeNotice(name: string): string | undefined {
       const s = states.get(name);
       if (!s || s.pending.length === 0) return undefined;
       const text = s.pending.join(" ");
       s.pending = [];
-      return text;
+      const e = readEntry(name);
+      return e && isOwn(workspace, e) ? text : undefined;
     },
     close() {
       clearInterval(poller);

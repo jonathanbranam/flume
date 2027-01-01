@@ -1,0 +1,537 @@
+// A workspace's daemon acts only on its own agents (jvx5, i-6163): two workspaces, one and two, each
+// with its own daemon, share one home folder, one made-up tmux and so one agent registry.
+import { spawn } from "node:child_process";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { parse, stringify } from "yaml";
+import { processStart } from "../src/core/agents.ts";
+import { type Daemon, startDaemon } from "../src/daemon/index.ts";
+import { fakeProcess, killAllFakes, killFake } from "./fake-process.ts";
+import { currentForm } from "./layout-fixture.ts";
+
+const bin = new URL("../bin/flume.js", import.meta.url).pathname;
+const KEYS = ["PATH", "HOME", "CLAUDE_CONFIG_DIR", "FLUME_SESSION_POLL_MS"] as const;
+const saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
+let dir: string;
+let one: string;
+let two: string;
+/** The running daemons, by workspace folder. */
+const daemons = new Map<string, Daemon>();
+let growing: NodeJS.Timeout | undefined;
+let stderr: string[];
+
+const tmuxScript = (st: string) => `#!/bin/sh
+case "$1" in
+  list-panes) cat "${st}/panes" ;;
+  capture-pane) cat "${st}/screen" ;;
+  send-keys) echo "$*" >> "${st}/keys" ;;
+  new-window) echo new-window >> "${st}/keys"; echo %9 ;;
+esac
+exit 0
+`;
+
+beforeEach(() => {
+  dir = realpathSync(mkdtempSync(join(tmpdir(), "flume-own-")));
+  for (const d of ["bin", "st", "home/.flume/agents", "claude/projects/p"])
+    mkdirSync(join(dir, d), { recursive: true });
+  [one, two] = ["one", "two"].map((n) => {
+    const ws = join(dir, n);
+    mkdirSync(join(ws, ".flume"), { recursive: true });
+    currentForm(ws);
+    return ws;
+  }) as [string, string];
+  writeFileSync(join(dir, "bin", "tmux"), tmuxScript(join(dir, "st")));
+  chmodSync(join(dir, "bin", "tmux"), 0o755);
+  writeFileSync(join(dir, "st", "panes"), "");
+  // An empty input line, for claude and for a shell.
+  screen("> \n");
+  process.env.PATH = `${join(dir, "bin")}:${saved.PATH}`;
+  process.env.HOME = join(dir, "home");
+  process.env.CLAUDE_CONFIG_DIR = join(dir, "claude");
+  process.env.FLUME_SESSION_POLL_MS = "20";
+  stderr = [];
+  vi.spyOn(process.stderr, "write").mockImplementation((x) => {
+    stderr.push(String(x));
+    return true;
+  });
+});
+afterEach(async () => {
+  clearInterval(growing);
+  growing = undefined;
+  for (const d of daemons.values()) await d.close();
+  daemons.clear();
+  killAllFakes();
+  vi.restoreAllMocks();
+  for (const k of KEYS) {
+    if (saved[k] === undefined) delete process.env[k];
+    else process.env[k] = saved[k];
+  }
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const screen = (text: string) => writeFileSync(join(dir, "st", "screen"), text);
+/** The lines typed (without the Enter after each), and the windows opened. */
+const typed = (): string[] => {
+  try {
+    return readFileSync(join(dir, "st", "keys"), "utf8")
+      .split("\n")
+      .filter((k) => k.includes(" -l ") || k === "new-window");
+  } catch {
+    return [];
+  }
+};
+const nap = (ms: number) => new Promise((x) => setTimeout(x, ms));
+const until = async (f: () => boolean, ms = 10_000) => {
+  for (const end = Date.now() + ms; Date.now() < end && !f(); ) await nap(10);
+};
+/** A workspace's config: thresholds of 1000 and 2000 tokens, and `minutes` before the restart. */
+const config = (ws: string, managed: boolean, minutes = 0.005) =>
+  writeFileSync(
+    join(ws, ".flume", "config.yaml"),
+    stringify({
+      root: ".",
+      ...(managed ? { agents: "managed" } : {}),
+      context_notice_tokens: "1000",
+      context_final_tokens: "2000",
+      context_restart_minutes: String(minutes),
+    }),
+  );
+/** Start a workspace's daemon. The two read transcripts at different paces, so neither is always first. */
+const serve = async (ws: string, contextPollMs: number, workspace = ws) => {
+  daemons.set(ws, await startDaemon({ root: ws, workspace, contextPollMs }));
+};
+const serveBoth = async () => {
+  await serve(one, 70);
+  await serve(two, 30);
+};
+
+const entryPath = (name: string) => join(dir, "home", ".flume", "agents", `${name}.yaml`);
+const entryText = (name: string) => readFileSync(entryPath(name), "utf8");
+const entry = (name: string): Record<string, string> => parse(entryText(name));
+const agentEntry = (name: string, more: Record<string, string> = {}) =>
+  writeFileSync(
+    entryPath(name),
+    stringify({
+      name,
+      project: "",
+      role: "",
+      pane: "",
+      created: "x",
+      last_launch: "x",
+      ...more,
+    }),
+  );
+/** Alpha running in pane %1, last launched in `folder` (absent: its workspace is not known). */
+const runningAlpha = async (folder?: string) => {
+  const pid = await fakeProcess();
+  const shell = await fakeProcess();
+  writeFileSync(join(dir, "st", "panes"), `%1 ${shell} alpha\n`);
+  agentEntry("alpha", {
+    pane: "%1",
+    ...(folder ? { folder } : {}),
+    claude_session: "sess-1",
+    launcher_pid: String(pid),
+    launcher_start: processStart(pid) as string,
+  });
+  return pid;
+};
+const transcript = (tokens: number) =>
+  writeFileSync(
+    join(dir, "claude", "projects", "p", "sess-1.jsonl"),
+    `${JSON.stringify({ type: "assistant", message: { usage: { input_tokens: tokens } } })}\n`,
+  );
+/** Alpha's context grows from `tokens` by one token every 15 ms, as a working agent's does. */
+const grow = (tokens: number) => {
+  clearInterval(growing);
+  let n = tokens;
+  transcript(n);
+  growing = setInterval(() => transcript(++n), 15);
+};
+
+/** Run flume in a workspace, async, so that its in-process daemon can answer. */
+function flume(
+  ws: string,
+  args: string[],
+  o: { as?: string; input?: string } = {},
+): Promise<{ out: string; err: string; code: number | null }> {
+  return new Promise((res) => {
+    const env = {
+      PATH: process.env.PATH,
+      HOME: process.env.HOME,
+      FLUME_URL: daemons.get(ws)?.url ?? "",
+      ...(o.as ? { AGENT_NAME: o.as } : {}),
+    };
+    const c = spawn("node", [bin, ...args], { cwd: ws, env });
+    let out = "";
+    let err = "";
+    c.stdout.on("data", (x) => {
+      out += x;
+    });
+    c.stderr.on("data", (x) => {
+      err += x;
+    });
+    c.on("close", (code) => res({ out, err, code }));
+    c.stdin.end(o.input ?? "");
+  });
+}
+const call = async (ws: string, method: string, path: string, body?: unknown) => {
+  const r = await fetch(`${daemons.get(ws)?.url}${path}`, {
+    method,
+    headers: { "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: r.status, body: (await r.json()) as any };
+};
+const writeNote = (ws: string) =>
+  call(ws, "PUT", "/api/agents/alpha/handover", { body: "Go on with the work.\n" });
+
+const NOTICE = "It may be time to write a handover note";
+const FINAL = "Write a handover note now";
+
+describe("a daemon's own work reaches only its workspace's agents", () => {
+  it("s-c930 one notice", async () => {
+    config(one, true);
+    config(two, true);
+    await serveBoth();
+    await runningAlpha(one);
+    grow(1200);
+    await until(() => typed().length > 0);
+    await nap(500);
+    expect(typed()).toHaveLength(1);
+    expect(typed()[0]).toContain("send-keys -t %1 -l");
+    expect(typed()[0]).toContain(NOTICE);
+    expect(stderr).toEqual([]);
+  });
+
+  it("s-daf8 one restart", async () => {
+    config(one, true);
+    config(two, true);
+    await serveBoth();
+    await writeNote(one);
+    const launcher = await runningAlpha(one);
+    grow(2200);
+    await until(() => typed().some((k) => k.endsWith("/exit")));
+    killFake(launcher);
+    await until(() => typed().some((k) => k.includes("flume agent --name alpha")));
+    await nap(700);
+    const keys = typed();
+    expect(keys).toHaveLength(3);
+    expect(keys[0]).toContain(FINAL);
+    expect(keys.slice(1)).toEqual([
+      "send-keys -t %1 -l /exit",
+      "send-keys -t %1 -l flume agent --name alpha --workspace",
+    ]);
+    expect(stderr).toEqual([]);
+  });
+
+  it("s-31e8 its own workspace's settings", async () => {
+    config(one, false);
+    config(two, true);
+    await serveBoth();
+    await runningAlpha(one);
+    grow(1200);
+    await nap(400);
+    grow(2200);
+    await nap(900);
+    expect(typed()).toEqual([]);
+    // One's own daemon did see it.
+    expect(Number(entry("alpha").context_tokens)).toBeGreaterThanOrEqual(2200);
+  });
+
+  it("s-7933 unknown workspace", async () => {
+    config(one, true);
+    config(two, true);
+    await serveBoth();
+    await runningAlpha();
+    const before = entryText("alpha");
+    grow(1200);
+    await nap(400);
+    grow(2200);
+    await nap(900);
+    expect(typed()).toEqual([]);
+    expect(entryText("alpha")).toBe(before);
+  });
+
+  it("s-cdda a workspace reached through a symbolic link", async () => {
+    config(one, true);
+    const link = join(dir, "link");
+    symlinkSync(one, link);
+    await serve(one, 50, link);
+    await runningAlpha(one);
+    grow(1200);
+    await until(() => typed().length > 0);
+    await nap(200);
+    expect(typed()).toHaveLength(1);
+    expect(typed()[0]).toContain(NOTICE);
+  });
+
+  it("s-a8c5 launched in the other workspace while its restart waits", async () => {
+    config(one, true, 0.02);
+    config(two, true, 0.02);
+    await serveBoth();
+    await runningAlpha(one);
+    // Only one's daemon is told, and no transcript grows, so two's has nothing to do either way.
+    await call(one, "POST", "/api/agents/alpha/context", { tokens: 2200, session: "sess-1" });
+    await until(() => typed().length > 0);
+    expect(typed()[0]).toContain(FINAL);
+    writeFileSync(entryPath("alpha"), stringify({ ...entry("alpha"), folder: two }));
+    await nap(1600);
+    expect(typed()).toHaveLength(1);
+    expect(stderr).toEqual([]);
+  });
+
+  it("s-6c18 context of an agent of another workspace", async () => {
+    config(one, true);
+    config(two, true);
+    await serve(two, 30);
+    agentEntry("alpha", { folder: one });
+    agentEntry("beta");
+    for (const name of ["alpha", "beta"]) {
+      const before = entryText(name);
+      const r = await call(two, "POST", `/api/agents/${name}/context`, {
+        tokens: 5,
+        session: "s1",
+      });
+      expect(r.status).toBe(409);
+      expect(entryText(name)).toBe(before);
+    }
+    const r = await flume(two, ["statusline"], {
+      as: "alpha",
+      input: JSON.stringify({
+        session_id: "s1",
+        context_window: { current_usage: { input_tokens: 5000 } },
+      }),
+    });
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("alpha \u00b7 5k");
+    const e = entry("alpha");
+    expect([e.context_tokens, e.statusline_session]).toEqual([undefined, undefined]);
+  });
+});
+
+/** The one line that refuses to act in workspace two on an agent of workspace one. */
+const refusal = (name = "alpha") =>
+  `agent '${name}' belongs to the workspace ${one}, not to this one (${two}). Nothing was done; run the command there.`;
+
+describe("commands refuse an agent of another workspace", () => {
+  it("s-f35c a command from the wrong workspace", async () => {
+    config(one, true);
+    config(two, true);
+    await serveBoth();
+    agentEntry("alpha", { pane: "%1", folder: one });
+    const before = entryText("alpha");
+    const task = (await flume(two, ["task", "new", "--area", "misc", "T"])).out.trim();
+    const holder = async () =>
+      JSON.parse((await flume(two, ["task", "show", task, "--json"])).out).assignee;
+    const unheld = await holder();
+    for (const managed of [true, false]) {
+      config(two, managed);
+      for (const args of [["start"], ["stop"], ["restart"], ["done"], ["start", "--task", task]]) {
+        const r = await flume(two, ["agent", ...args, "--name", "alpha"]);
+        expect([r.code, r.out, r.err]).toEqual([1, "", `flume: ${refusal()}\n`]);
+      }
+    }
+    expect(typed()).toEqual([]);
+    expect(entryText("alpha")).toBe(before);
+    expect(unheld).not.toBe("alpha");
+    expect(await holder()).toBe(unheld);
+  });
+
+  it("s-f66f agent endpoints for an agent of another workspace", async () => {
+    await serve(two, 30);
+    agentEntry("alpha", { pane: "%1", folder: one });
+    const before = entryText("alpha");
+    for (const managed of [true, false]) {
+      config(two, managed);
+      for (const what of ["start", "stop", "restart", "done"]) {
+        const r = await call(two, "POST", `/api/agents/alpha/${what}`);
+        expect([r.status, r.body.error]).toEqual([409, refusal()]);
+      }
+    }
+    for (const [method, path, body] of [
+      ["POST", "/api/agents/alpha/stage", { prompt: "p" }],
+      ["DELETE", "/api/agents/alpha", undefined],
+      ["DELETE", "/api/agents/alpha?force=1", undefined],
+    ] as const) {
+      const r = await call(two, method, path, body);
+      expect([r.status, r.body.error]).toEqual([409, refusal()]);
+    }
+    expect(entryText("alpha")).toBe(before);
+  });
+
+  it("s-a10d queued typing when the agent has moved", async () => {
+    config(one, true);
+    await serve(one, 60_000);
+    await runningAlpha(one);
+    screen("working\n  esc to interrupt\n> \n");
+    await call(one, "POST", "/api/agents/alpha/context", { tokens: 1200, session: "sess-1" });
+    await nap(150);
+    writeFileSync(entryPath("alpha"), stringify({ ...entry("alpha"), folder: two }));
+    screen("done\n> \n");
+    await until(() => stderr.length > 0);
+    await nap(150);
+    expect(typed()).toEqual([]);
+    expect(stderr).toHaveLength(1);
+    expect(stderr[0]).toContain(`belongs to the workspace ${two}`);
+    expect(stderr[0]).toContain(NOTICE);
+    expect(stderr[0]?.indexOf("\n")).toBe((stderr[0]?.length ?? 0) - 1);
+    expect((await flume(one, ["task", "list"], { as: "alpha" })).err).not.toContain("handover");
+  });
+
+  /** Alpha's entry comes to name a folder outside any workspace. */
+  const leave = () =>
+    writeFileSync(entryPath("alpha"), stringify({ ...entry("alpha"), folder: join(dir, "out") }));
+  const BUSY = "working\n  esc to interrupt\n> \n";
+  /** One line on standard error: alpha, workspace one and the text that was dropped. */
+  const expectDropped = (text: string) => {
+    expect(stderr).toHaveLength(1);
+    for (const part of ["'alpha'", one, text]) expect(stderr[0]).toContain(part);
+    expect(stderr[0]?.indexOf("\n")).toBe((stderr[0]?.length ?? 0) - 1);
+  };
+
+  it("s-23bb a queued notice when the agent's workspace is no longer known", async () => {
+    config(one, true);
+    await serve(one, 60_000);
+    await runningAlpha(one);
+    screen(BUSY);
+    await call(one, "POST", "/api/agents/alpha/context", { tokens: 1200, session: "sess-1" });
+    await nap(150);
+    leave();
+    screen("done\n> \n");
+    await until(() => stderr.length > 0);
+    await nap(150);
+    expect(typed()).toEqual([]);
+    expectDropped(NOTICE);
+    expect((await flume(one, ["task", "list"], { as: "alpha" })).err).not.toContain("handover");
+  });
+
+  for (const [step, text] of [
+    ["the request for a note", "Write your handover note now"],
+    ["/exit", "/exit"],
+    ["the launch", "flume agent --name alpha"],
+  ] as const)
+    it(`s-480f an automatic restart when the agent's workspace is no longer known, before ${step}`, async () => {
+      config(one, true);
+      await serve(one, 60_000);
+      if (step !== "the request for a note") await writeNote(one);
+      const launcher = await runningAlpha(one);
+      await call(one, "POST", "/api/agents/alpha/context", { tokens: 2200, session: "sess-1" });
+      await until(() => typed().length > 0);
+      if (step === "the launch") {
+        await until(() => typed().length > 1);
+        leave();
+        killFake(launcher);
+      } else {
+        screen(BUSY);
+        // The restart comes due during the turn.
+        await nap(900);
+        leave();
+        screen("done\n> \n");
+      }
+      await until(() => stderr.length > 0);
+      await nap(300);
+      const keys = typed();
+      expect(keys).toHaveLength(step === "the launch" ? 2 : 1);
+      expect(keys[0]).toContain(FINAL);
+      if (step === "the launch") expect(keys[1]).toBe("send-keys -t %1 -l /exit");
+      expectDropped(text);
+    });
+
+  it("s-18dd a command's queued typing when the agent's workspace is no longer known", async () => {
+    config(one, true);
+    await serve(one, 60_000);
+    const launcher = await runningAlpha(one);
+    screen(BUSY);
+    const r = await flume(one, ["agent", "restart", "--name", "alpha", "--no-handover"]);
+    expect([r.code, r.err]).toEqual([0, ""]);
+    leave();
+    screen("done\n> \n");
+    await until(() => typed().length > 0);
+    killFake(launcher);
+    await until(() => typed().length > 1);
+    expect(typed()).toEqual([
+      "send-keys -t %1 -l /exit",
+      "send-keys -t %1 -l flume agent --name alpha --workspace",
+    ]);
+    expect(stderr).toEqual([]);
+  });
+
+  for (const managed of [false, true])
+    it(`s-4f4d a notice waiting for the next command when the agent has moved, management ${managed ? "on" : "off"}`, async () => {
+      config(one, managed);
+      await serve(one, 60_000);
+      await runningAlpha(one);
+      if (managed) screen("> half a sentence\n");
+      await call(one, "POST", "/api/agents/alpha/context", { tokens: 1200, session: "sess-1" });
+      // With management on, it waits for the next command once typing it was refused.
+      if (managed) await until(() => stderr.length > 0);
+      for (const folder of [two, one]) {
+        writeFileSync(entryPath("alpha"), stringify({ ...entry("alpha"), folder }));
+        const r = await flume(one, ["task", "list"], { as: "alpha" });
+        expect(r.code).toBe(0);
+        expect(r.out + r.err).not.toContain("handover");
+      }
+      expect(typed()).toEqual([]);
+    });
+
+  it("s-b011 a staged agent belongs to the workspace it was staged in", async () => {
+    config(one, true);
+    config(two, true);
+    await serveBoth();
+    expect(
+      (await flume(one, ["agent", "stage", "--name", "alpha", "--workspace", "go"])).code,
+    ).toBe(0);
+    expect(entry("alpha").workspace).toBe(one);
+    const r = await flume(two, ["agent", "start", "--name", "alpha"]);
+    expect([r.code, r.err]).toEqual([1, `flume: ${refusal()}\n`]);
+    expect(typed()).toEqual([]);
+    expect((await flume(one, ["agent", "start", "--name", "alpha"])).code).toBe(0);
+    expect(typed()).toEqual([
+      "new-window",
+      "send-keys -t %9 -l flume agent --name alpha --workspace",
+    ]);
+  });
+
+  it("s-9460 stage and remove from the wrong workspace", async () => {
+    await serveBoth();
+    agentEntry("alpha", { folder: one });
+    expect((await writeNote(one)).status).toBe(200);
+    const note = async () => (await call(one, "GET", "/api/agents/alpha/handover")).body.note;
+    const before = [entryText("alpha"), await note()];
+    for (const args of [
+      ["stage", "--name", "alpha", "--workspace", "go"],
+      ["remove", "alpha"],
+      ["remove", "alpha", "--force"],
+    ]) {
+      const r = await flume(two, ["agent", ...args]);
+      expect([r.code, r.err]).toEqual([1, `flume: ${refusal()}\n`]);
+    }
+    expect([entryText("alpha"), await note()]).toEqual(before);
+  });
+
+  it("s-544a stage and remove an agent of unknown workspace", async () => {
+    await serveBoth();
+    for (const ws of [one, two]) {
+      agentEntry("alpha");
+      agentEntry("beta");
+      const s = await flume(ws, ["agent", "stage", "--name", "alpha", "--workspace", "go"]);
+      expect([s.code, s.err]).toEqual([0, ""]);
+      expect(entry("alpha").workspace).toBe(ws);
+      const r = await flume(ws, ["agent", "remove", "beta"]);
+      expect([r.code, r.err]).toEqual([0, ""]);
+    }
+    // Now that it is known to be two's, one is refused.
+    expect((await flume(one, ["agent", "remove", "alpha"])).code).toBe(1);
+  });
+});

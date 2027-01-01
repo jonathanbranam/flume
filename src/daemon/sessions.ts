@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { type Entry, isRunning, listEntries, readEntry, writeEntry } from "../core/agents.ts";
 import { readHandover } from "../core/handover.ts";
 import { hasChildren, shq, tmux, tmuxPanes } from "../core/tmux.ts";
-import { agentsManaged } from "./record.ts";
+import { agentsManaged, foreignRefusal, isOwn, real } from "./record.ts";
 
 export class SessionError extends Error {
   readonly status: number;
@@ -46,15 +46,26 @@ export function typingRefusal(pane: string, into: "shell" | "claude"): string | 
   return text ? "its input line has text in it" : undefined;
 }
 
-class ManagementOff extends SessionError {}
+/** What was to be typed is dropped for good, not kept for later. */
+class Dropped extends SessionError {}
 
 /**
- * Type one line into the pane and press Enter. The only place keys are typed, so management is
- * read again here (fl-rnbb): typing may have been queued before it was switched off.
+ * Type one line into agent `name`'s pane and press Enter. The only place keys are typed, so
+ * management is read again here (fl-rnbb), and so is the agent's workspace (jvx5): typing may have
+ * been queued before management was switched off or the agent was launched in another workspace.
+ * `auto`: the daemon types it by itself, not for a command, so an agent whose workspace is not
+ * known is left alone too.
  */
-function typeLine(ws: string, pane: string, text: string): void {
+function typeLine(ws: string, name: string, pane: string, text: string, auto: boolean): void {
+  const entry = readEntry(name);
+  const foreign =
+    foreignRefusal(ws, entry) ??
+    (auto && !(entry && isOwn(ws, entry))
+      ? `agent '${name}' is no longer known to belong to this workspace (${real(ws)}).`
+      : undefined);
+  if (foreign) throw new Dropped(409, `${foreign} Dropped, not typed in pane ${pane}: ${text}`);
   if (!agentsManaged(ws))
-    throw new ManagementOff(
+    throw new Dropped(
       409,
       `agent management is off (no "agents: managed" in .flume/config.yaml); dropped, not typed in pane ${pane}: ${text}`,
     );
@@ -171,6 +182,8 @@ interface Where {
   epic?: string;
   /** The pane of whoever asked (their TMUX_PANE). */
   askPane?: string;
+  /** The daemon launches it by itself, not for a command. */
+  auto?: boolean;
 }
 
 /**
@@ -182,10 +195,10 @@ interface Where {
  */
 function launch(name: string, workspace: string, where: Where): string {
   const { pane: saved, folder } = known(name);
-  const { newWindow = false } = where;
+  const { newWindow = false, auto = false } = where;
   if (!saved && !folder) {
     const pane = place(name, workspace, where.epic ?? "", where.askPane);
-    typeLine(workspace, pane, launchCommand(name));
+    typeLine(workspace, name, pane, launchCommand(name), auto);
     return pane;
   }
   const p = saved ? panesNow().get(saved) : undefined;
@@ -215,7 +228,7 @@ function launch(name: string, workspace: string, where: Where): string {
     );
   }
   tmux(["set-option", "-p", "-t", pane, "@flume_agent", name]);
-  typeLine(workspace, pane, launchCommand(name));
+  typeLine(workspace, name, pane, launchCommand(name), auto);
   return pane;
 }
 
@@ -238,15 +251,15 @@ const busy = (pane: string) => lastLines(pane, 6).some((l) => /esc to interrupt/
 
 /**
  * In the background: wait until the agent's turn is over (up to FLUME_SESSION_IDLE_TIMEOUT_MS,
- * ten minutes by default), then run the guard and type /exit. A refusal, a timeout or management
- * switched off goes to the daemon's standard error and nothing is typed.
+ * ten minutes by default), then run the guard and type /exit. A refusal, a timeout, management
+ * switched off or an agent that `typeLine` leaves alone goes to the daemon's standard error and nothing is typed.
  */
 async function exitWhenIdle(
   ws: string,
   name: string,
   pane: string,
-  text = "/exit",
-): Promise<"typed" | "off" | "refused"> {
+  { text = "/exit", auto = false }: { text?: string; auto?: boolean } = {},
+): Promise<"typed" | "dropped" | "refused"> {
   const limit = Date.now() + idleLimitMs();
   while (busy(pane)) {
     if (Date.now() > limit) {
@@ -258,22 +271,22 @@ async function exitWhenIdle(
   try {
     const why = typingRefusal(pane, "claude");
     if (why) throw new SessionError(409, `not typing for ${name} in pane ${pane}: ${why}`);
-    typeLine(ws, pane, text);
+    typeLine(ws, name, pane, text, auto);
     return "typed";
   } catch (e) {
     process.stderr.write(`flume: ${(e as Error).message}\n`);
-    return e instanceof ManagementOff ? "off" : "refused";
+    return e instanceof Dropped ? "dropped" : "refused";
   }
 }
 
 /**
  * Type `text` into the agent's pane once its turn ends (fl-22rj notices). True when the notice is
- * finished with: typed, or dropped because management was switched off. False when it could not be typed.
+ * finished with: typed, or dropped (management switched off, or the agent no longer this workspace's). False when it could not be typed.
  */
 export async function typeWhenIdle(ws: string, name: string, text: string): Promise<boolean> {
   try {
     const pane = runningPane(name);
-    return pane ? (await exitWhenIdle(ws, name, pane, text)) !== "refused" : false;
+    return pane ? (await exitWhenIdle(ws, name, pane, { text, auto: true })) !== "refused" : false;
   } catch (e) {
     process.stderr.write(`flume: ${(e as Error).message}\n`);
     return false;
@@ -387,17 +400,23 @@ export function restartAgent(
   root: string,
   opts: { newWindow?: boolean; noHandover?: boolean; auto?: boolean } = {},
 ): { name: string; pane: string; started: boolean; scheduled: boolean; asked: boolean } {
-  const newWindow = opts.newWindow ?? false;
+  const { newWindow = false, auto = false } = opts;
   const pane = runningPane(name);
   // A done agent is not expected to restart: the automatic restart leaves it alone (fl-g8xa).
-  if (!pane && opts.auto && readEntry(name)?.done === "true")
+  if (!pane && auto && readEntry(name)?.done === "true")
     return { name, pane: "", started: false, scheduled: false, asked: false };
   if (!pane)
-    return { ...begin(name, cwd, { newWindow }), started: true, scheduled: false, asked: false };
+    return {
+      ...begin(name, cwd, { newWindow, auto }),
+      started: true,
+      scheduled: false,
+      asked: false,
+    };
   const ask = !opts.noHandover && !hasUnreadNote(root, name);
   void (async () => {
     if (ask) {
-      if ((await exitWhenIdle(cwd, name, pane, HANDOVER_REQUEST)) !== "typed") return;
+      if ((await exitWhenIdle(cwd, name, pane, { text: HANDOVER_REQUEST, auto })) !== "typed")
+        return;
       const limit = Date.now() + idleLimitMs();
       while (!hasUnreadNote(root, name)) {
         if (Date.now() > limit) {
@@ -409,7 +428,7 @@ export function restartAgent(
         await sleep(pollMs());
       }
     }
-    if ((await exitWhenIdle(cwd, name, pane)) !== "typed") return;
+    if ((await exitWhenIdle(cwd, name, pane, { auto })) !== "typed") return;
     for (let i = 0; i < 120; i++) {
       await sleep(pollMs());
       if (!isRunning(readEntry(name))) break;
@@ -422,7 +441,7 @@ export function restartAgent(
       const shell = tmuxPanes()?.get(pane)?.pid;
       for (let i = 0; i < 40 && shell !== undefined && hasChildren(shell); i++)
         await sleep(pollMs());
-      launch(name, cwd, { newWindow });
+      launch(name, cwd, { newWindow, auto });
     } catch (e) {
       process.stderr.write(`flume: restart of ${name} failed: ${(e as Error).message}\n`);
     }

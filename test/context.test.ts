@@ -48,7 +48,15 @@ const entry = (name: string) => {
   mkdirSync(join(dir, "home", ".flume", "agents"), { recursive: true });
   writeFileSync(
     join(dir, "home", ".flume", "agents", `${name}.yaml`),
-    stringify({ name, project: "", role: "", pane: "", created: "x", last_launch: "x" }),
+    stringify({
+      name,
+      project: "",
+      role: "",
+      pane: "",
+      folder: ws,
+      created: "x",
+      last_launch: "x",
+    }),
   );
 };
 const start = async (contextPollMs?: number) => {
@@ -320,6 +328,7 @@ describe("context from the transcript", () => {
         project: "",
         role: "",
         pane: "",
+        folder: ws,
         created: "x",
         last_launch: "x",
         launcher_pid: String(process.pid),
