@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Internal
+## 0.44.1 - 2027-01-01
 
 - Internal: the architecture page now describes the web UI as showing documents, not tasks (r236)
 
