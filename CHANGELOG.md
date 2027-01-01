@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Changed
+## 0.46.1 - 2027-01-01
 
 - Changed: flume's commands start faster, through a cache in ~/.cache/flume that can be deleted at any time (2j3f)
 
