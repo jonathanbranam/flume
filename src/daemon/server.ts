@@ -76,8 +76,9 @@ import {
 import { gitCommit, packageVersion, version } from "../core/version.ts";
 import { requireCurrentForm } from "../migrations/format.ts";
 import { createContext } from "./context.ts";
-import { answerRead, readRoute, UI_DIR } from "./documents.ts";
+import { answerRead, type DocumentReply, readRoute, UI_DIR } from "./documents.ts";
 import { type Caller, callerOf } from "./host.ts";
+import { createLogin } from "./login.ts";
 import { pushFacts, startPusher } from "./push.ts";
 import { agentsManaged, agentsMax, foreignRefusal, isOwn, real, uiHost } from "./record.ts";
 import { doneAgent, restartAgent, SessionError, startAgent, stopAgent } from "./sessions.ts";
@@ -108,6 +109,9 @@ export interface Daemon {
 
 type Json = Record<string, unknown>;
 
+/** The most that a request from the host of ui_url may send: a login is far smaller. */
+const ELSEWHERE_BODY_BYTES = 8 * 1024;
+
 /**
  * Start the daemon for the task root `root` on 127.0.0.1. Every handler that writes is
  * synchronous from reading the files to making the commit, and the event loop runs one handler
@@ -122,6 +126,8 @@ export function startDaemon(opts: {
   contextPollMs?: number;
   /** The UI's folder, with its build in dist/ (default: ui/ in the flume repo). */
   uiDir?: string;
+  /** How long a wrong password holds up the next one, in ms (default 1000; for tests). */
+  wrongPasswordWaitMs?: number;
   onStop?: () => void;
 }): Promise<Daemon> {
   const { root } = opts;
@@ -1026,10 +1032,15 @@ export function startDaemon(opts: {
     throw new HttpError(404, `no such path ${url.pathname}`);
   };
 
-  const send = (res: ServerResponse, status: number, payload: unknown, notice?: string) => {
+  const send = (
+    res: ServerResponse,
+    status: number,
+    payload: unknown,
+    more: Record<string, string> = {},
+  ) => {
     const text = JSON.stringify(payload);
     res.writeHead(status, {
-      ...(notice ? { "x-flume-notice": notice } : {}),
+      ...more,
       "x-flume-version": startVersion,
       "content-type": "application/json; charset=utf-8",
       "content-length": Buffer.byteLength(text),
@@ -1042,7 +1053,8 @@ export function startDaemon(opts: {
     const { port } = server.address() as AddressInfo;
     const caller = callerOf(req, port, () => uiHost(opts.workspace));
     if (!caller) throw new HttpError(403, "foreign Host header");
-    const origin = req.headers.origin;
+    // For the host of ui_url, answer() looks at the Origin of the few requests it takes.
+    const origin = caller === "local" ? req.headers.origin : undefined;
     if (origin !== undefined && req.method !== "GET" && req.method !== "HEAD") {
       const own = [`http://127.0.0.1:${port}`, `http://localhost:${port}`];
       if (!own.includes(origin)) throw new HttpError(403, "foreign Origin header");
@@ -1050,81 +1062,156 @@ export function startDaemon(opts: {
     return caller;
   };
 
+  const say = (line: string) => process.stderr.write(`flume: ${line}\n`);
   const documents = { root, workspace: opts.workspace, uiDir: opts.uiDir ?? UI_DIR };
+  const login = createLogin(opts.workspace, say, opts.wrongPasswordWaitMs);
+
+  const sendReply = (res: ServerResponse, r: DocumentReply, more: Record<string, string> = {}) => {
+    res.writeHead(r.status, {
+      ...r.headers,
+      ...more,
+      "content-length": Buffer.byteLength(r.body),
+    });
+    res.end(r.body);
+  };
+
+  /**
+   * Answer a request that has arrived whole. Everything is done before it returns, so writes stay
+   * serialized, but for a login: checking a password takes a while, and gives a promise.
+   */
+  const answer = (
+    req: IncomingMessage,
+    res: ServerResponse,
+    caller: Caller,
+    raw: string,
+  ): Promise<void> | undefined => {
+    const method = req.method ?? "GET";
+    // The path as sent, never cleaned up: the reading addresses are matched against it.
+    const target = req.url ?? "/";
+    const cut = target.indexOf("?");
+    const path = cut < 0 ? target : target.slice(0, cut);
+    const route = readRoute(path);
+    const reading = method === "GET" || method === "HEAD";
+    let more: Record<string, string> = {};
+    // The host of ui_url gets the reading addresses, after the login if there is one, and nothing
+    // else; it never reaches handle.
+    if (caller !== "local") {
+      const page = route?.at === "home" || route?.at === "docs";
+      const asked = `${method} ${path}`;
+      const own =
+        asked === "GET /api/login"
+          ? login.status(req)
+          : asked === "POST /api/logout"
+            ? login.logOut(req)
+            : undefined;
+      if (own) {
+        sendReply(res, own);
+        return;
+      }
+      const posted = page && method === "POST" ? login.post(req, target, raw) : undefined;
+      if (posted) return posted.then((r) => sendReply(res, r));
+      if (!(route && reading))
+        throw new HttpError(403, "only reading the documents is allowed from this address");
+      const gate = login.read(req, page);
+      if ("reply" in gate) {
+        sendReply(res, gate.reply);
+        return;
+      }
+      more = gate.headers;
+    }
+    const who = caller === "local" ? req.headers["x-flume-agent"] : undefined;
+    if (typeof who === "string" && who) {
+      try {
+        const sess = req.headers["x-flume-session"];
+        touchSeen(who, typeof sess === "string" ? sess : undefined);
+      } catch {}
+    }
+    // This computer has no login (documents spec). Answered whatever the tasks repo's form is.
+    const only = path === "/api/login" ? "GET" : path === "/api/logout" ? "POST" : undefined;
+    if (only) {
+      if (method !== only) throw new HttpError(405, `${method} not allowed here`);
+      send(res, 200, { logged_in: false });
+      return;
+    }
+    if (route) {
+      if (!reading) throw new HttpError(405, `${method} not allowed here`);
+      const query = new URLSearchParams(cut < 0 ? "" : target.slice(cut + 1));
+      const r = answerRead(documents, route, query);
+      sendReply(res, r, { ...more, "x-flume-version": startVersion });
+      return;
+    }
+    const url = new URL(target, "http://127.0.0.1");
+    let body: Json = {};
+    if (raw.trim() !== "") {
+      try {
+        const j = JSON.parse(raw);
+        if (j === null || typeof j !== "object" || Array.isArray(j)) throw new Error();
+        body = j as Json;
+      } catch {
+        throw new HttpError(400, "the request body is not a JSON object");
+      }
+    }
+    const [status, payload] = handle(method, url, body, actorOf(req));
+    if (url.pathname === "/api/stop") {
+      res.on("finish", () => opts.onStop?.());
+    }
+    // A notice owed to the agent (fl-22rj) rides on its next flume command, never on the
+    // statusline's own reports.
+    const notice =
+      typeof who === "string" && who && !url.pathname.endsWith("/context")
+        ? context.takeNotice(who)
+        : undefined;
+    send(res, status, payload, notice ? { "x-flume-notice": notice } : {});
+  };
 
   const server = createServer((req: IncomingMessage, res: ServerResponse) => {
+    let caller: Caller | undefined;
+    const fail = (e: unknown) => {
+      if (e instanceof HttpError) send(res, e.status, { error: e.message });
+      // What went wrong inside (it can name folders) is for this computer only.
+      else if (caller === "local") send(res, 500, { error: (e as Error).message });
+      else send(res, 500, { error: "the daemon could not read that" });
+    };
+    try {
+      // First: who asks. Nothing of the request is read or acted on before this.
+      caller = guard(req);
+    } catch (e) {
+      fail(e);
+      return;
+    }
+    const from = caller;
+    const most = from === "local" ? Number.POSITIVE_INFINITY : ELSEWHERE_BODY_BYTES;
+    const tooLarge = () =>
+      send(res, 413, { error: "the request is too large" }, { connection: "close" });
+    if (Number(req.headers["content-length"] ?? 0) > most) {
+      tooLarge();
+      return;
+    }
     const chunks: Buffer[] = [];
-    req.on("data", (d: Buffer) => chunks.push(d));
+    let size = 0;
+    req.on("data", (d: Buffer) => {
+      if (size > most) return;
+      size += d.length;
+      if (size > most) tooLarge();
+      else chunks.push(d);
+    });
     req.on("end", () => {
-      let caller: Caller | undefined;
+      if (size > most) return;
       try {
-        // First: who asks. Nothing of the request is acted on before this.
-        caller = guard(req);
-        const method = req.method ?? "GET";
-        // The path as sent, never cleaned up: the reading addresses are matched against it.
-        const target = req.url ?? "/";
-        const cut = target.indexOf("?");
-        const route = readRoute(cut < 0 ? target : target.slice(0, cut));
-        const reading = method === "GET" || method === "HEAD";
-        // The host of ui_url gets the reading addresses and nothing else; it never reaches handle.
-        if (caller !== "local" && !(route && reading))
-          throw new HttpError(403, "only reading the documents is allowed from this address");
-        const who = caller === "local" ? req.headers["x-flume-agent"] : undefined;
-        if (typeof who === "string" && who) {
-          try {
-            const sess = req.headers["x-flume-session"];
-            touchSeen(who, typeof sess === "string" ? sess : undefined);
-          } catch {}
-        }
-        if (route) {
-          if (!reading) throw new HttpError(405, `${method} not allowed here`);
-          const query = new URLSearchParams(cut < 0 ? "" : target.slice(cut + 1));
-          const r = answerRead(documents, route, query);
-          res.writeHead(r.status, {
-            ...r.headers,
-            "x-flume-version": startVersion,
-            "content-length": Buffer.byteLength(r.body),
-          });
-          res.end(r.body);
-          return;
-        }
-        const url = new URL(target, "http://127.0.0.1");
-        const raw = Buffer.concat(chunks).toString("utf8");
-        let body: Json = {};
-        if (raw.trim() !== "") {
-          try {
-            const j = JSON.parse(raw);
-            if (j === null || typeof j !== "object" || Array.isArray(j)) throw new Error();
-            body = j as Json;
-          } catch {
-            throw new HttpError(400, "the request body is not a JSON object");
-          }
-        }
-        const [status, payload] = handle(method, url, body, actorOf(req));
-        if (url.pathname === "/api/stop") {
-          res.on("finish", () => opts.onStop?.());
-        }
-        // A notice owed to the agent (fl-22rj) rides on its next flume command, never on the
-        // statusline's own reports.
-        const notice =
-          typeof who === "string" && who && !url.pathname.endsWith("/context")
-            ? context.takeNotice(who)
-            : undefined;
-        send(res, status, payload, notice);
+        answer(req, res, from, Buffer.concat(chunks).toString("utf8"))?.catch(fail);
       } catch (e) {
-        if (e instanceof HttpError) send(res, e.status, { error: e.message });
-        // What went wrong inside (it can name folders) is for this computer only.
-        else if (caller === "local") send(res, 500, { error: (e as Error).message });
-        else send(res, 500, { error: "the daemon could not read that" });
+        fail(e);
       }
     });
   });
+  // No limit on the number of headers, only Node's on their size: Node 22 drops those over the
+  // limit without a word, and a proxy's header among them would make its request a local one.
+  server.maxHeadersCount = 0;
 
   return new Promise((resolveStart, reject) => {
     server.once("error", reject);
     server.listen(opts.port ?? 0, "127.0.0.1", () => {
       const { port } = server.address() as AddressInfo;
-      const say = (line: string) => process.stderr.write(`flume: ${line}\n`);
       const pusher = commits && opts.workspace ? startPusher(opts.workspace, root, say) : undefined;
       resolveStart({
         server,

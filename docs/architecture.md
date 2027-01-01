@@ -31,7 +31,7 @@ The files are the record. Everything else reads and writes them, and can be repl
 |---|---|---|
 | **The files** | hold the tasks, their history and the agents' instructions, as Markdown and YAML in git | need flume to be read |
 | **The CLI** | the only way agents use flume, and the human's main way; sets up the workspace, launches agents, prints their instructions | change a task itself, or start the daemon |
-| **The daemon** | makes every change to a task, commits it, pushes the tasks repo, and serves the API to the CLI and the web UI; optionally manages agents' sessions | keep a record of its own, push anything but the tasks repo, pull, merge or force, listen beyond this computer, or answer another host name than localhost, except the UI's address in the workspace's settings, and then only for the read-only pages |
+| **The daemon** | makes every change to a task, commits it, pushes the tasks repo, and serves the API to the CLI and the web UI; optionally manages agents' sessions | keep a record of its own, push anything but the tasks repo, pull, merge or force, listen beyond this computer, or answer another host name than localhost, except the UI's address in the workspace's settings, and then only for the read-only pages, after a login when one is set |
 | **The web UI** | shows the workspace's documents, a task's files among them, read-only | read or write the files except through the daemon |
 | **Documents** | what agents are told: the base ones flume ships, packs, the workspace's, the project's | run code |
 | **Migrations** | bring older files to the current form, once, when the daemon starts | leave code for the old form elsewhere |
@@ -47,7 +47,8 @@ Each kind of data has one owner, the only part that changes it.
 | The project list, installed packs, installed workflows | the tasks repo | the CLI, when the human runs a setup command |
 | Instructions: workflow, roles, guides, templates; the roadmap | the tasks repo | the human, or an agent the human asks, by editing the file |
 | The form of the files | the tasks repo | migrations |
-| Workspace settings | `.flume/config.yaml` in the workspace folder, not in git | the human; the CLI at set-up |
+| Workspace settings | `.flume/config.yaml`, and `.flume/.env` for the web UI's login, in the workspace folder, not in git | the human; the CLI at set-up (`config.yaml` only) |
+| Which devices are logged in to the web UI | `.flume/ui-sessions.json`, not in git | the daemon |
 | How pushing the tasks repo stands | `.flume/push.json`, not in git | the daemon |
 | The running daemon's address | `.flume/daemon.json`, not in git | the daemon |
 | The agent registry: who exists, where each runs | `~/.flume/agents/`, per computer, not in git | the CLI at launch **and** the daemon |
@@ -64,7 +65,7 @@ Exceptions, as built:
 
 - **CLI to daemon**: HTTP with JSON on 127.0.0.1. One request is one complete change and, when it
   changes the tasks repo, one commit.
-- **Browser to daemon**: the web UI's built files and the API, on the same address. From a host name the workspace allows (the human's Tailscale), only what the read-only pages need.
+- **Browser to daemon**: the web UI's built files and the API, on the same address. From a host name the workspace allows (the human's Tailscale), only what the read-only pages need; and when the workspace has a login, nothing but the login page until the human has logged in on that device. A login that is partly set or unreadable lets no one in from there. On this computer there is no login.
 - **Agent to flume**: only by running the CLI. Flume's text reaches an agent in its prompt at launch
   and in command output, never through Claude Code hooks.
 - **Daemon to agent**: by typing into the agent's tmux pane, only when the workspace switches

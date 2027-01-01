@@ -4,9 +4,12 @@ import { type ChildProcess, execFile, execFileSync, spawn } from "node:child_pro
 import { cpSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync } from "node:fs";
 import { type AddressInfo, createServer } from "node:net";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
-import { startDaemon, writeRecord } from "../src/daemon/index.ts";
+import { PassThrough } from "node:stream";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import { hashPasswordLines } from "../src/cli/ui.ts";
+import { checkPassword, startDaemon, writeRecord } from "../src/daemon/index.ts";
 import { startText } from "../src/migrations/format.ts";
+import { phoneAt } from "./documents-fixture.ts";
 import { bin, documentedWorkspace, repo, run, sandbox, write } from "./layout-fixture.ts";
 import { serveAddress } from "./serve-ready.ts";
 
@@ -155,8 +158,114 @@ describe("flume ui link", () => {
   });
 });
 
-/** Run flume serve in `ws` until it is up, stop it, and give what it wrote on standard error. */
-async function serveStderr(ws: string): Promise<string> {
+describe("flume ui hash-password", () => {
+  const PASSWORD = "made-up pass word";
+  const LINES =
+    /^FLUME_UI_USERNAME=jo\nFLUME_UI_PASSWORD_HASH=(scrypt:32768:8:3:[\w-]{22}:[\w-]{43})\n$/;
+  const hashPassword = (cwd: string, username: string, input: string) =>
+    run(env, cwd, ["ui", "hash-password", username], input);
+
+  it("s-00d1: prints the two lines, and the password nowhere", async () => {
+    const empty = join(top, "no-workspace");
+    write(empty, { kept: "" });
+    for (const end of ["", "\n", "\r\n"]) {
+      const r = hashPassword(empty, "jo", PASSWORD + end);
+      expect(r.status).toBe(0);
+      expect(r.stdout).toMatch(LINES);
+      expect(r.stdout + r.stderr).not.toContain(PASSWORD);
+      const hash = LINES.exec(r.stdout)?.[1] as string;
+      expect(await checkPassword(PASSWORD, hash)).toBe(true);
+    }
+    expect(readdirSync(empty)).toEqual(["kept"]);
+    const files = readdirSync(top, { recursive: true, withFileTypes: true });
+    for (const f of files.filter((e) => e.isFile()))
+      expect(readFileSync(join(f.parentPath, f.name), "utf8")).not.toContain(PASSWORD);
+  });
+
+  it("s-bd2c: gives each hash its own salt", () => {
+    const [a, b] = [1, 2].map(() => LINES.exec(hashPassword(top, "jo", PASSWORD).stdout)?.[1]);
+    expect(a).toBeDefined();
+    expect(b).toBeDefined();
+    expect(a).not.toBe(b);
+  });
+
+  it("s-6770: refuses what cannot be a login", () => {
+    for (const [username, password, why] of [
+      ["jo", "", "password is empty"],
+      ["jo", "\n", "password is empty"],
+      ["jo", "one\ntwo\n", "more than one line"],
+      ["", PASSWORD, "username"],
+      ["j\u00f6", PASSWORD, "username"],
+      ['"jo"', PASSWORD, "username"],
+      ["jo # me", PASSWORD, "username"],
+      [" jo", PASSWORD, "username"],
+      ["jo\nX=1", PASSWORD, "username"],
+    ] as const) {
+      const r = hashPassword(top, username, password);
+      expect([r.status, r.stdout], username + password).toEqual([1, ""]);
+      expect(r.stderr).toContain(why);
+    }
+    expect(hashPassword(top, "jo.b+c@example.com", PASSWORD).status).toBe(0);
+  });
+
+  it("s-6f8b: takes a password typed twice, and shows nothing of it", async () => {
+    /** The command at a pretended terminal: the keys pressed there, and what it wrote. */
+    const at = async (...keys: string[]) => {
+      const modes: boolean[] = [];
+      const input = Object.assign(new PassThrough(), {
+        isTTY: true,
+        setRawMode: (on: boolean) => modes.push(on),
+      });
+      let out = "";
+      let err = "";
+      const spies = [
+        vi.spyOn(process.stdout, "write").mockImplementation((s) => {
+          out += s;
+          return true;
+        }),
+        vi.spyOn(process.stderr, "write").mockImplementation((s) => {
+          err += s;
+          return true;
+        }),
+      ];
+      try {
+        const done = hashPasswordLines("jo", input);
+        for (const k of keys) {
+          input.write(k);
+          await new Promise((r) => setImmediate(r));
+        }
+        return { code: await done, out, err, modes };
+      } finally {
+        for (const s of spies) s.mockRestore();
+      }
+    };
+    const typed = await at(...PASSWORD, "x", "\x7f", "\x1b[A", "\r", `${PASSWORD}\r`);
+    expect([typed.code, typed.modes]).toEqual([0, [true, false]]);
+    const hash = LINES.exec(typed.out)?.[1] as string;
+    expect(await checkPassword(PASSWORD, hash)).toBe(true);
+    expect(typed.err).toMatch(/^Password: \nThe same again: \nflume: these two lines go in .*\n$/);
+
+    const pasted = await at(`${PASSWORD}\n${PASSWORD}\n`);
+    expect(pasted.out).toMatch(LINES);
+
+    const differ = await at("first1\r", "other2\r");
+    expect([differ.code, differ.out, differ.modes]).toEqual([1, "", [true, false]]);
+    expect(differ.err).toContain("not the same");
+    expect(differ.err).not.toMatch(/first1|other2/);
+
+    const stopped = await at("secret", "\x03");
+    expect([stopped.code, stopped.out, stopped.modes]).toEqual([1, "", [true, false]]);
+    expect(stopped.err).not.toContain("secret");
+  });
+});
+
+const NO_LOGIN = { state: "none", message: expect.stringContaining("no login is set") };
+
+/** Run flume serve in `ws` until it is up, and `use` it; stop it, and give its standard error. */
+async function serveStderr(
+  ws: string,
+  use = async (_url: string, _said: () => string) => {},
+): Promise<string> {
   const child: ChildProcess = spawn("node", [bin, "serve"], {
     cwd: ws,
     env,
@@ -168,7 +277,7 @@ async function serveStderr(ws: string): Promise<string> {
   });
   const closed = new Promise((r) => child.once("close", r));
   try {
-    await serveAddress(child);
+    await use(await serveAddress(child), () => text);
   } finally {
     child.kill("SIGTERM");
     await closed;
@@ -195,13 +304,80 @@ describe("flume serve and doctor on the web UI's address", () => {
     const text = run(env, ws, ["doctor"]);
     expect(text.stdout).toContain(`web UI: open on the phone: ${HOST}:4517/docs`);
     const json = JSON.parse(run(env, ws, ["doctor", "--json"]).stdout);
-    expect(json.ui).toEqual({ address: `${HOST}:4517/docs`, problems: [] });
+    expect(json.ui).toEqual({ address: `${HOST}:4517/docs`, problems: [], login: NO_LOGIN });
     const dir = join(ws, "raft-flume", "environment");
     const saved = readdirSync(dir).map((f) => readFileSync(join(dir, f), "utf8"));
     expect(saved).toHaveLength(2);
     for (const s of saved) expect(s).not.toMatch(/box\.tail1|4517/);
     config(ws, `ui_url: ${HOST}\n`);
     expect(run(env, ws, ["doctor"]).stdout).toContain("set daemon_port");
+  });
+
+  const USER = "a-made-up-name";
+  const HASH = `scrypt:16:8:1:${"s".repeat(22)}:${"k".repeat(43)}`;
+  const NAME_LINE = `FLUME_UI_USERNAME=${USER}\n`;
+  const HASH_LINE = `FLUME_UI_PASSWORD_HASH=${HASH}\n`;
+  const noValue = (text: string) => {
+    for (const value of [USER, "sssss", "kkkkk"]) expect(text).not.toContain(value);
+  };
+
+  it("s-2350: serve and doctor say how the login stands", async () => {
+    const both = `ui_url: ${HOST}\ndaemon_port: ${await freePort()}\n`;
+    const cases: [string, string, string | null, RegExp | null][] = [
+      [both, "", "none", /no login is set/],
+      [both, NAME_LINE + HASH_LINE, "set", null],
+      [both, NAME_LINE, "wrong", /FLUME_UI_PASSWORD_HASH is missing or empty in .*\.env/],
+      [both, `${HASH_LINE}FLUME_UI_USER=${USER}\n`, "wrong", /line 2 of .*\.env/],
+      ["", NAME_LINE, null, null],
+    ];
+    for (const [settings, dotEnv, state, message] of cases) {
+      const ws = workspace(settings);
+      if (dotEnv) write(ws, { ".flume/.env": dotEnv });
+      const serve = await serveStderr(ws);
+      const text = run(env, ws, ["doctor"]).stdout;
+      const json = run(env, ws, ["doctor", "--json"]).stdout;
+      const { login } = JSON.parse(json).ui;
+      for (const said of [serve, text]) {
+        if (message) expect(said).toMatch(message);
+        else expect(said).not.toMatch(/login|FLUME_UI_|\.env/);
+      }
+      if (state === null) expect(login).toBeNull();
+      else {
+        expect(login.state).toBe(state);
+        if (message) expect(login.message).toMatch(message);
+        else expect(login.message).toBeNull();
+      }
+      const dir = join(ws, "raft-flume", "environment");
+      const saved = readdirSync(dir).map((f) => readFileSync(join(dir, f), "utf8"));
+      for (const s of saved) expect(s).not.toMatch(/FLUME_UI_|no login is set/);
+      for (const s of [serve, text, json, ...saved]) noValue(s);
+    }
+  }, 30_000);
+
+  it("s-11c5: a running daemon says a problem once, until it changes", async () => {
+    const ws = workspace(`ui_url: ${HOST}\ndaemon_port: ${await freePort()}\n`);
+    const dotEnv = (text: string) => write(ws, { ".flume/.env": text });
+    dotEnv(NAME_LINE);
+    const said = await serveStderr(ws, async (url, text) => {
+      const asks = async (status: number) =>
+        expect((await phoneAt(url, "/docs")).status).toBe(status);
+      const count = (name: string) => text().split(`${name} is missing`).length - 1;
+      await vi.waitFor(() => expect(count("FLUME_UI_PASSWORD_HASH")).toBe(1));
+      await asks(503);
+      await asks(503);
+      dotEnv(HASH_LINE);
+      await asks(503);
+      await asks(503);
+      await vi.waitFor(() => expect(count("FLUME_UI_USERNAME")).toBe(1));
+      dotEnv(NAME_LINE + HASH_LINE);
+      await asks(401);
+      dotEnv(HASH_LINE);
+      await asks(503);
+      await vi.waitFor(() => expect(count("FLUME_UI_USERNAME")).toBe(2));
+    });
+    expect(said.match(/FLUME_UI_PASSWORD_HASH is missing/g)).toHaveLength(1);
+    expect(said.match(/FLUME_UI_USERNAME is missing/g)).toHaveLength(2);
+    noValue(said);
   });
 
   it("s-bfea: doctor names the command when the built UI is missing or old", () => {
@@ -252,7 +428,11 @@ describe("what agents and humans are told", () => {
       "tailscale serve",
       "never runs Tailscale",
       "read-only",
-      "no login",
+      "flume ui hash-password",
+      ".flume/.env",
+      "Log out",
+      "tailscale serve --tcp",
+      "run the first command again, and only then remove the two older lines",
     ])
       expect(r.stdout.replace(/\s+/g, " ")).toContain(part);
   });

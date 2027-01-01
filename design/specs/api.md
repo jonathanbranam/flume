@@ -2,7 +2,7 @@
 
 The daemon is the only writer of task files. It serves JSON over HTTP on the local machine. Ticket: fl-47b8.
 
-Assumptions (recorded on fl-47b8): paths start with /api; requests with a body and all responses are JSON (UTF-8); an error response has the status code and a body {"error": "<message>"}; there is no login because the daemon listens on 127.0.0.1 only (what else may reach it, through the human's own proxy, only reads: documents spec) (a work-sandbox rule: localhost works); one daemon serves one task root, the tasks repository whose flume.yaml names the flume root (a git repository in the workspace or a separate task repository); the daemon commits each change there (advisor note on fl-47b8); it also pushes that repository, and only that one, by itself (push spec); installing a pack pushes nothing. A task object has the fields id, title, kind, state (open or resolved), project (null when none), created, resolved (null when open), resolution (done or dropped; null when open), parent (null when none), blocked_by, related, blocked_by_resolved (the blocked_by entries that name a resolved task), assignee (empty when none), owner (empty when none), asked_for (empty when the task is not lent), agent (empty when none), parts (the names of the parts the task has), name (the task folder's name, which a wiki link uses), path (the task folder, relative to the project root), body (body.md as stored), comments (comments.md as stored, empty when none) and fields (task.yaml as stored). A list omits body, comments and fields.
+Assumptions (recorded on fl-47b8): paths start with /api; requests with a body and all responses are JSON (UTF-8); an error response has the status code and a body {"error": "<message>"}; there is no login for a local request because the daemon listens on 127.0.0.1 only (what else may reach it, through the human's own proxy, only reads, after a login when one is set: documents spec) (a work-sandbox rule: localhost works); one daemon serves one task root, the tasks repository whose flume.yaml names the flume root (a git repository in the workspace or a separate task repository); the daemon commits each change there (advisor note on fl-47b8); it also pushes that repository, and only that one, by itself (push spec); installing a pack pushes nothing. A task object has the fields id, title, kind, state (open or resolved), project (null when none), created, resolved (null when open), resolution (done or dropped; null when open), parent (null when none), blocked_by, related, blocked_by_resolved (the blocked_by entries that name a resolved task), assignee (empty when none), owner (empty when none), asked_for (empty when the task is not lent), agent (empty when none), parts (the names of the parts the task has), name (the task folder's name, which a wiki link uses), path (the task folder, relative to the project root), body (body.md as stored), comments (comments.md as stored, empty when none) and fields (task.yaml as stored). A list omits body, comments and fields.
 
 ## Requirements
 
@@ -25,7 +25,7 @@ The daemon SHALL accept connections only on the loopback address 127.0.0.1.
 - **THEN** the connection is refused
 
 ### Requirement: Browser requests from other sites are refused  {#r-5e1b}
-When a request's Host header is not 127.0.0.1 or localhost with the daemon's port (the host of the workspace's ui_url may read the documents, and nothing else: documents spec), or a POST, PATCH or DELETE request carries an Origin header other than http://127.0.0.1 or http://localhost with the daemon's port, the daemon SHALL answer 403 with an error body and change nothing. A request with no Origin header (the command line client) SHALL be served as usual.
+When a request's Host header is not 127.0.0.1 or localhost with the daemon's port (the host of the workspace's ui_url may read the documents and log in and out, and nothing else: documents spec), or a POST, PATCH or DELETE request carries an Origin header other than http://127.0.0.1 or http://localhost with the daemon's port, the daemon SHALL answer 403 with an error body and change nothing. A request with no Origin header (the command line client) SHALL be served as usual.
 
 #### Scenario: Foreign Host refused  {#s-7c20}
 *Verification*: **executable**
@@ -44,6 +44,20 @@ When a request's Host header is not 127.0.0.1 or localhost with the daemon's por
 - **GIVEN** a running daemon
 - **WHEN** POST /api/tasks is requested with no Origin header and a valid title
 - **THEN** the status is 201
+
+### Requirement: The login's addresses on this computer  {#r-95aa}
+
+To a local request the daemon SHALL answer GET /api/login and POST /api/logout with 200 and {"logged_in": false}, and change nothing, whatever the login is: this computer has none. Other methods SHALL answer 405. Both addresses SHALL answer also when the files of the tasks repo are not in the form this flume reads. What they answer to the host of ui_url is in the documents spec.
+
+*Intent*: i-af3e
+
+#### Scenario: Asked on this computer  {#s-7852}
+
+*Verification*: **executable**
+
+- **GIVEN** a login, a device that is logged in, and a tasks repo in an older form
+- **WHEN** GET /api/login, POST /api/logout and the other method of each are requested on this computer
+- **THEN** the first two answer 200 with logged_in false, the others 405, and the device is still logged in
 
 ### Requirement: Status reports project and version  {#r-95db}
 When GET /api/status is requested, the daemon SHALL answer 200 with the fields version (the Flume release number), commit (the git commit, recorded when the daemon started) and root (the absolute path of the project root). When the daemon serves a workspace, the reply also has push, how pushing the tasks repo stands (push spec).

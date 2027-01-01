@@ -11,20 +11,18 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
-import { type IncomingHttpHeaders, request } from "node:http";
 import { type AddressInfo, createConnection, createServer } from "node:net";
 import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { entryFile, writeEntry } from "../src/core/agents.ts";
-import { type Daemon, startDaemon, uiAddress, uiBuild } from "../src/daemon/index.ts";
+import { type Daemon, hashPassword, startDaemon, uiAddress, uiBuild } from "../src/daemon/index.ts";
 import { startText } from "../src/migrations/format.ts";
+import { type Answer, asker, builtUi, PAGE, UI_HOST } from "./documents-fixture.ts";
 import { bin, git, register, repo, run, sandbox, write } from "./layout-fixture.ts";
 import { serveAddress } from "./serve-ready.ts";
 
-const UI_HOST = "box.tail1.ts.net";
-const PAGE = "<!doctype html><title>the built UI</title>\n";
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>\n';
 const DOC = "---\ntitle: One\n---\n\n| a | b |\n|---|---|\n\n<script>alert(1)</script>\n";
@@ -54,18 +52,6 @@ let d: Daemon;
 const config = (more = "") =>
   write(ws, { ".flume/config.yaml": `root: raft-flume\npush_tasks_repo: false\n${more}` });
 const withUiUrl = () => config(`ui_url: https://${UI_HOST}\n`);
-
-/** A built UI as the daemon sees one: source and, in dist/, what the build made of it. */
-function builtUi(dir: string): string {
-  write(dir, {
-    "src/main.tsx": "// source\n",
-    "dist/index.html": PAGE,
-    "dist/assets/app.js": "console.log(1);\n",
-  });
-  const old = new Date(Date.now() - 60_000);
-  utimesSync(join(dir, "src/main.tsx"), old, old);
-  return dir;
-}
 
 beforeEach(async () => {
   ws = join(top, `ws${++n}`);
@@ -99,46 +85,7 @@ afterEach(async () => {
   await d.close();
 });
 
-interface Answer {
-  status: number;
-  headers: IncomingHttpHeaders;
-  text: string;
-  json: any;
-}
-
-/** One request, its path and headers sent exactly as given. */
-function ask(path: string, o: { method?: string; headers?: Record<string, string> } = {}) {
-  const u = new URL(d.url);
-  // A write carries a body; its length is given, as Node frames none for a DELETE by itself.
-  const writes = !["GET", "HEAD"].includes(o.method ?? "GET");
-  const body = writes ? '{"title":"x"}' : "";
-  const headers = { ...o.headers, ...(writes ? { "content-length": String(body.length) } : {}) };
-  return new Promise<Answer>((resolve, reject) => {
-    const req = request(
-      { host: u.hostname, port: u.port, path, method: o.method ?? "GET", headers },
-      (res) => {
-        let text = "";
-        res.setEncoding("utf8");
-        res.on("data", (c) => {
-          text += c;
-        });
-        res.on("end", () => {
-          const type = res.headers["content-type"] ?? "";
-          const json = type.startsWith("application/json") && text ? JSON.parse(text) : undefined;
-          resolve({ status: res.statusCode ?? 0, headers: res.headers, text, json });
-        });
-      },
-    );
-    req.on("error", reject);
-    req.end(body);
-  });
-}
-/** As the phone asks through the human's proxy. */
-const phone = (path: string, o: { method?: string; headers?: Record<string, string> } = {}) =>
-  ask(path, {
-    ...o,
-    headers: { host: UI_HOST, "x-forwarded-for": "100.64.0.1", ...o.headers },
-  });
+const { ask, phone } = asker(() => d.url);
 const statusOf = async (a: Promise<Answer>) => (await a).status;
 
 /** The status of a request written by hand (for headers a client library will not send). */
@@ -208,6 +155,21 @@ describe("who the daemon answers (r-c991)", () => {
           expect(await statusOf(ask(path, { headers }))).toBe(403);
         expect(await statusOf(ask("/api/tasks", { method: "POST", headers }))).toBe(403);
       }
+    expect((await ask("/api/tasks")).json).toEqual([]);
+  });
+
+  it("s-daee: many headers do not hide a proxy's", async () => {
+    withUiUrl();
+    const hash = await hashPassword("made up", { N: 16, r: 8, p: 1 });
+    const login = `FLUME_UI_USERNAME=someone\nFLUME_UI_PASSWORD_HASH=${hash}\n`;
+    write(ws, { ".flume/.env": login });
+    const many = "A: \r\n".repeat(1100);
+    const host = new URL(d.url).host;
+    const body = JSON.stringify({ title: "From elsewhere" });
+    const rest = `Host: ${host}\r\n${many}X-Forwarded-For: 100.64.0.1\r\n`;
+    const json = `Content-Type: application/json\r\nContent-Length: ${body.length}\r\n`;
+    expect(await byHand(`GET /docs/proj/docs/one.md HTTP/1.1\r\n${rest}\r\n`)).toBe(403);
+    expect(await byHand(`POST /api/tasks HTTP/1.1\r\n${json}${rest}\r\n${body}`)).toBe(403);
     expect((await ask("/api/tasks")).json).toEqual([]);
   });
 
@@ -611,8 +573,9 @@ describe("the settings daemon_port and ui_url (r-6b69, r-a90a)", () => {
     }
   });
 
-  it("s-5334: flume clone brings no daemon_port and no ui_url", () => {
+  it("s-5334: flume clone brings no daemon_port, no ui_url and no login", () => {
     config(`daemon_port: 4300\nui_url: https://${UI_HOST}\n`);
+    write(ws, { ".flume/.env": "FLUME_UI_USERNAME=someone\n" });
     const into = join(top, `clone${n}`);
     const src = join(top, `tasks${n}`);
     repo(src, { "flume.yaml": "dir: flume\n", "flume/migrations.yaml": startText() });
@@ -622,6 +585,7 @@ describe("the settings daemon_port and ui_url (r-6b69, r-a90a)", () => {
     expect(cfg).toHaveProperty("root");
     expect(cfg).not.toHaveProperty("daemon_port");
     expect(cfg).not.toHaveProperty("ui_url");
+    expect(existsSync(join(into, ".flume/.env"))).toBe(false);
   });
 
   it("gives the UI's address, adding daemon_port where the address names no port", () => {

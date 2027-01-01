@@ -1,8 +1,10 @@
 # Reading the workspace's documents
 
-The daemon lets the human read the documents of the workspace's repositories, and lets the host of ui_url do that and nothing else; the pages show them in a browser. Tickets: fl-vfyf and fl-hpcm (parts of fl-yatv).
+The daemon lets the human read the documents of the workspace's repositories, and lets the host of ui_url do that and nothing else, after a login when the workspace has one; the pages show them in a browser. Tickets: fl-vfyf and fl-hpcm (parts of fl-yatv), and htdj (the login).
 
-Words used here. The repos are the flume root and each project that the root's flume.yaml names and that is a git repository in the workspace folder; a repo's name is the root's folder name or the project's name. A local request is one whose Host header is 127.0.0.1 or localhost with the daemon's port and that carries no proxy header (Forwarded, or a name starting X-Forwarded- or Tailscale-). A UI-host request is one that is not local and whose Host header names the host of ui_url, with any port or none, where that host does not name this computer. The reading addresses are /, /docs and below, /ui and below, and /api/documents/repos, folder, file and files.
+Words used here. The repos are the flume root and each project that the root's flume.yaml names and that is a git repository in the workspace folder; a repo's name is the root's folder name or the project's name. A local request is one whose Host header is 127.0.0.1 or localhost with the daemon's port and that carries no proxy header (Forwarded, or a name starting X-Forwarded- or Tailscale-). A UI-host request is one that is not local and whose Host header names the host of ui_url, with any port or none, where that host does not name this computer. The reading addresses are /, /docs and below, /ui and below, and /api/documents/repos, folder, file and files; the page addresses among them are / and /docs and below.
+
+The login is what the file .flume/.env of the workspace folder says of the web UI: FLUME_UI_USERNAME, a username, and FLUME_UI_PASSWORD_HASH, a hash that flume ui hash-password made. No login is set when there is no such file, or no name in it starts with FLUME_UI_. When a name is there more than once, its last line counts. It is set when both are there and can be read. Else it is wrong: one is missing or empty, another name starts with FLUME_UI_, the hash is not one, or the file cannot be read. A UI-host request is logged in when a login is set and the request carries the cookie of a session that counts (below). A request is from its own page when its Origin header names the same host and port as its Host header.
 
 ## Requirements
 
@@ -36,6 +38,14 @@ The daemon SHALL answer 403 with an error body, and change nothing, to a request
 - **WHEN** a request with a local Host header and the header X-Forwarded-For, Forwarded or Tailscale-User-Login asks for /api/status, /, /docs, or to create a task
 - **THEN** each status is 403 and no task exists
 
+#### Scenario: Many headers do not hide a proxy's  {#s-daee}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon in a workspace with a ui_url and a login
+- **WHEN** a request with a local Host header, 1100 other short headers and then the header X-Forwarded-For asks for a document, or to create a task
+- **THEN** each status is 403 and no task exists
+
 #### Scenario: A ui_url that names this computer opens nothing  {#s-4765}
 
 *Verification*: **executable**
@@ -54,7 +64,7 @@ The daemon SHALL answer 403 with an error body, and change nothing, to a request
 
 ### Requirement: The host of ui_url can only read  {#r-64d1}
 
-To a UI-host request the daemon SHALL answer GET and HEAD of the reading addresses, and SHALL answer 403 to every other path and every other method. A UI-host request SHALL change nothing: its X-Flume-Agent and X-Flume-Session headers are ignored, and no notice owed to an agent is given to it.
+With no login set, and to a request that is logged in, the daemon SHALL answer a UI-host request's GET and HEAD of the reading addresses; and, logged in or not, it SHALL answer 403 to every other path and every other method but those of logging in and out (below). A UI-host request SHALL change nothing in the tasks repo and nothing of an agent: its X-Flume-Agent and X-Flume-Session headers are ignored, and no notice owed to an agent is given to it.
 
 *Intent*: i-5cc2
 
@@ -62,7 +72,7 @@ To a UI-host request the daemon SHALL answer GET and HEAD of the reading address
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon with a built UI and a ui_url
+- **GIVEN** a running daemon with a built UI and a ui_url, with no login set, and then with one and a device that is logged in
 - **WHEN** GET and HEAD of /docs, a file of the built UI and /api/documents/repos are requested with that host
 - **THEN** each status is 200
 
@@ -70,7 +80,7 @@ To a UI-host request the daemon SHALL answer GET and HEAD of the reading address
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon with a ui_url, a task, and a registered agent owed a notice
+- **GIVEN** a running daemon with a ui_url, a task, and a registered agent owed a notice; with no login set, with one and a device that has not logged in, and with that device logged in
 - **WHEN** that host requests other API paths, POST, PATCH, PUT, DELETE and OPTIONS of the tasks, the documents and /, and /api/stop, with the agent's headers
 - **THEN** each status is 403, the tasks repo and the agent's entry are unchanged, the daemon still runs, and the agent's next command gets the notice
 
@@ -78,13 +88,247 @@ To a UI-host request the daemon SHALL answer GET and HEAD of the reading address
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon with a ui_url and a registered agent owed a notice
+- **GIVEN** a running daemon with a ui_url and a registered agent owed a notice, with no login set, and with one and a device that is logged in
 - **WHEN** that host requests /api/documents/repos with the agent's headers
 - **THEN** the reply carries no notice and the agent's entry is unchanged
 
+### Requirement: Nothing is shown before logging in  {#r-4903}
+
+While a login is set, the daemon SHALL answer a UI-host request for a reading address that is not logged in with 401 and the same reply whether or not anything is there: the login page at the page addresses, and a JSON error at the others. A change of .flume/.env SHALL take effect without a restart, and the same names in the daemon's own environment SHALL count for nothing. A local request SHALL need no login, whatever the file says.
+
+*Intent*: i-5cc2, i-af3e
+
+#### Scenario: Nothing is shown  {#s-bbf8}
+
+*Verification*: **executable**
+
+- **GIVEN** a login, and a device that has not logged in
+- **WHEN** it asks with GET and HEAD for a document, a folder, an image and a missing file under /docs, and for a built file, the list of files, a file's text and a missing file
+- **THEN** each status is 401, each reply is the login page under /docs and a JSON error elsewhere, and the reply is the same for what is there and what is not
+
+#### Scenario: With no login set, reading is as before  {#s-761a}
+
+*Verification*: **executable**
+
+- **GIVEN** a ui_url and no .flume/.env; then one with only other names, and one whose login lines are commented out, while the login's names are set in the daemon's environment
+- **WHEN** the host of ui_url asks for /docs and posts to it
+- **THEN** the page is shown with status 200, and the post answers 403
+
+#### Scenario: A change takes effect at once  {#s-9b95}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon with no login set
+- **WHEN** a login is written into .flume/.env, and later the file is removed
+- **THEN** the host of ui_url gets 401 after the first and the page after the second
+
+#### Scenario: This computer needs no login  {#s-7ced}
+
+*Verification*: **executable**
+
+- **GIVEN** a login that is set, and then one that is wrong
+- **WHEN** /docs, the API and a command of flume are used on this computer
+- **THEN** each works as with no login
+
+### Requirement: A login that is wrong lets no one in  {#r-c7a2}
+
+While the login is wrong, the daemon SHALL answer a UI-host request for a reading address, or one that logs in, with 503: a page saying only that the login is not set up correctly at the page addresses, a JSON error at the others. The reply SHALL hold no name and no value of the file.
+
+*Intent*: i-af3e
+
+#### Scenario: Each way to be wrong  {#s-c738}
+
+*Verification*: **executable**
+
+- **GIVEN** a .flume/.env with only the username; only the hash; an empty value; another name that starts with FLUME_UI_; a name with no = after it; a hash that is not one; text that is not in an encoding flume reads; and a folder in its place
+- **WHEN** the host of ui_url asks for the reading addresses, tries to log in, and asks for /api/tasks
+- **THEN** the first two answer 503 with nothing of the file in the reply, the last 403
+
+### Requirement: Logging in  {#r-4534}
+
+The login page SHALL be one page with no script and nothing of the built UI, whose form posts username and password to the address it is shown at. When such a post from its own page comes from the host of ui_url to a page address with the login's username and password, the daemon SHALL answer 303 to that same address, its query included, with a cookie that logs the device in; with any other username or password it SHALL answer 401 with the login page and one message, the same for both. A post that is not from its own page SHALL answer 403 and give no cookie. The cookie SHALL last 30 days, be for the whole site, be kept from scripts (HttpOnly), be sent when a link is followed but not with another site's post (SameSite=Lax), and be Secure exactly when ui_url is https.
+
+*Intent*: i-af3e, i-0c6d
+
+#### Scenario: Logging in leads to the page asked for  {#s-41d4}
+
+*Verification*: **executable**
+
+- **GIVEN** a login, and a device that has not logged in
+- **WHEN** it opens a file's address with a query and posts the right username and password there
+- **THEN** the answer is 303 to that address with a cookie, and with the cookie the address shows the file's page
+
+#### Scenario: A wrong username or password  {#s-ff70}
+
+*Verification*: **executable**
+
+- **GIVEN** a login
+- **WHEN** a wrong username, a wrong password, both, and neither field are posted
+- **THEN** each answer is 401 with the same page, which holds a message and nothing that was posted, and no cookie
+
+#### Scenario: The lines of hash-password work  {#s-62f1}
+
+*Verification*: **executable**
+
+- **GIVEN** the lines that flume ui hash-password printed, in .flume/.env
+- **WHEN** the password is posted with that username
+- **THEN** the device is logged in
+
+#### Scenario: The page and its cookie  {#s-43d0}
+
+*Verification*: **executable**
+
+- **GIVEN** a login and a ui_url that is https, then http
+- **WHEN** the login page is opened and the login posted
+- **THEN** the page has no script, names no other address, and is sent with a policy that allows no script; the cookie has its name, lifetime, path, HttpOnly and SameSite=Lax, and Secure only for https
+
+#### Scenario: A post from elsewhere  {#s-1831}
+
+*Verification*: **executable**
+
+- **GIVEN** a login
+- **WHEN** the right login is posted with the Origin of another site, of another port, null, and with none
+- **THEN** each answer is 403 with no cookie
+
+### Requirement: A device stays logged in while it is used  {#r-8abd}
+
+A session SHALL count until 30 days after its last use, over restarts of the daemon too, and only while the username and the hash in .flume/.env are those it was made under. When a session is used a day or more after its last written use, the daemon SHALL write the use down and send the cookie again with its full lifetime. The sessions SHALL be kept in .flume/ui-sessions.json, which only its owner can read and which holds no cookie's value, no username and no password; when it cannot be read, no session counts and logging in makes it anew. The cookie's name SHALL differ from one workspace folder to another, as browsers share cookies between the ports of a host.
+
+*Intent*: i-af3e
+
+#### Scenario: A restart  {#s-cf5e}
+
+*Verification*: **executable**
+
+- **GIVEN** a device that is logged in
+- **WHEN** the daemon is stopped and started again, and the device opens a document
+- **THEN** it is shown
+
+#### Scenario: A changed login  {#s-96bd}
+
+*Verification*: **executable**
+
+- **GIVEN** two devices that are logged in
+- **WHEN** the password's hash in the file changes, and another time only the username
+- **THEN** both get the login page, the old login no longer works and the new one does
+
+#### Scenario: New lines after the old ones  {#s-9de9}
+
+*Verification*: **executable**
+
+- **GIVEN** a login, and a device that is logged in
+- **WHEN** the two lines of a new login are added after the old ones, and then the old ones are removed
+- **THEN** after each of the two changes that device and one that never logged in get the login page, and the old login no longer works; the new login works after the first, and a device logged in with it stays so after the second
+
+#### Scenario: Two workspaces on one computer  {#s-4032}
+
+*Verification*: **executable**
+
+- **GIVEN** two workspaces with a login each, on one host name
+- **WHEN** a device logs in to the one and then to the other
+- **THEN** it is logged in to both
+
+#### Scenario: Unused for 30 days  {#s-8e1b}
+
+*Verification*: **executable**
+
+- **GIVEN** sessions last used 31 days, 2 days and an hour ago
+- **WHEN** each opens a document
+- **THEN** the first gets the login page; the second is shown it, its cookie is sent again with 30 days and its use is written down; the third is shown it, with no cookie sent and nothing written
+
+#### Scenario: What the sessions file holds  {#s-2b8b}
+
+*Verification*: **executable**
+
+- **GIVEN** a device that logged in
+- **WHEN** the sessions file is read
+- **THEN** it holds neither the cookie's value nor the username nor the password nor the hash, and only its owner may read or write it
+
+#### Scenario: A sessions file that cannot be read  {#s-46ca}
+
+*Verification*: **executable**
+
+- **GIVEN** a device that is logged in, and a sessions file that is then damaged
+- **WHEN** the device opens a document, and logs in again
+- **THEN** it gets the login page, and then is logged in
+
+### Requirement: Logging out  {#r-eaac}
+
+To a UI-host request the daemon SHALL answer GET /api/login with {"logged_in": true} when it is logged in and {"logged_in": false} when no login is set; otherwise as the reading addresses that are not pages: 401 before logging in and 503 while the login is wrong. To POST /api/logout from its own page by a UI-host request that is logged in, the daemon SHALL end that session, answer 200 with {"logged_in": false} and clear the cookie; the session's cookie SHALL log no one in from then on, and the other sessions SHALL go on. Any other UI-host request to /api/logout SHALL answer 403 and end nothing.
+
+*Intent*: i-af3e
+
+#### Scenario: Logging out on one device  {#s-ff52}
+
+*Verification*: **executable**
+
+- **GIVEN** two devices that are logged in
+- **WHEN** one posts to /api/logout from its own page
+- **THEN** its cookie is cleared, it gets the login page, also when it sends the old cookie again, and the other device still reads
+
+#### Scenario: Whether a device is logged in  {#s-e9bd}
+
+*Verification*: **executable**
+
+- **GIVEN** a device that is logged in, one that is not, a workspace with no login set, and a login that is wrong
+- **WHEN** each asks for /api/login
+- **THEN** the answers are 200 with logged_in true, 401, 200 with logged_in false, and 503
+
+#### Scenario: A log out from elsewhere  {#s-a4c8}
+
+*Verification*: **executable**
+
+- **GIVEN** a device that is logged in
+- **WHEN** its cookie comes to /api/logout with the Origin of another site, null and none, or with GET, and a device that is not logged in posts there from its own page
+- **THEN** each answer is 403 and the device is still logged in
+
+### Requirement: Guessing is slowed  {#r-8b2f}
+
+The daemon SHALL check one posted password at a time, and after a wrong one SHALL wait 1 second before it checks the next. At most 5 SHALL wait; one more SHALL be answered at once with 429 and the login page with a message to try again. Nothing else waits: a device that is logged in reads as always. A wrong username SHALL take the same work as a wrong password.
+
+*Intent*: i-af3e
+
+#### Scenario: Two guesses  {#s-6b10}
+
+*Verification*: **executable**
+
+- **GIVEN** a login
+- **WHEN** two wrong passwords are posted at the same time
+- **THEN** the second answer comes at least the wait after the first
+
+#### Scenario: Too many at once  {#s-7124}
+
+*Verification*: **executable**
+
+- **GIVEN** a login and a device that is logged in
+- **WHEN** 7 wrong passwords are posted at the same time, and the device opens a document
+- **THEN** one answer is 429 with the login page and a message to try again, the document is shown before the others are answered, and after them the right password logs in
+
+### Requirement: A request from elsewhere is small  {#r-90ed}
+
+The daemon SHALL answer 413 to a UI-host request whose body is over 8 KB, as soon as its length or what has arrived shows it, without waiting for the rest. A local request's body has no such limit.
+
+*Intent*: i-5cc2
+
+#### Scenario: A body over 8 KB  {#s-888a}
+
+*Verification*: **executable**
+
+- **GIVEN** a ui_url and a login
+- **WHEN** the host of ui_url posts a body over 8 KB and does not finish it, once with its length given and once without
+- **THEN** each answer is 413
+
+#### Scenario: A long comment on this computer  {#s-ae1c}
+
+*Verification*: **executable**
+
+- **GIVEN** a task
+- **WHEN** a comment of 100 KB is posted to it locally
+- **THEN** it is stored whole
+
 ### Requirement: The bare address leads to the documents  {#r-892d}
 
-To GET or HEAD of / the daemon SHALL answer 302 with the Location /docs, for a local or a UI-host request.
+To GET or HEAD of / the daemon SHALL answer 302 with the Location /docs, for a local request and for a UI-host request that may read.
 
 #### Scenario: Redirect to /docs  {#s-8f9b}
 
@@ -415,6 +659,36 @@ Each move to a folder or file SHALL be a new history entry, and back and forward
 - **GIVEN** a running daemon and a document in a project, with All projects picked on the device
 - **WHEN** flume ui link is run on the document and the address it prints is opened afresh
 - **THEN** the document is shown rendered and the picker names its project
+
+### Requirement: The pages on a device that logs in  {#r-3d22}
+
+The pages SHALL show a "Log out" button in their header when /api/login says that the browser is logged in, and only then; when that request fails, the pages SHALL work as without it. Pressing it SHALL log out and load the page again. When the daemon answers any of the pages' requests with 401, the pages SHALL load again, which shows the login at the same address, and SHALL show no error before that.
+
+*Intent*: i-af3e
+
+#### Scenario: The button is there when logged in  {#s-4803}
+
+*Verification*: **executable**
+
+- **GIVEN** the pages on a device that is logged in, on this computer, and where the request for /api/login fails
+- **WHEN** a document is opened
+- **THEN** each shows the document, and only the first has the "Log out" button
+
+#### Scenario: Pressing the button  {#s-4213}
+
+*Verification*: **executable**
+
+- **GIVEN** the pages on a device that is logged in
+- **WHEN** "Log out" is pressed
+- **THEN** the browser posts to /api/logout and then loads the page again
+
+#### Scenario: The login ended meanwhile  {#s-f6e6}
+
+*Verification*: **executable**
+
+- **GIVEN** an open page on a device whose login has ended
+- **WHEN** a link to another document is followed
+- **THEN** the page is loaded again at the new address, and no error is shown
 
 ### Requirement: The build  {#r-7403}
 

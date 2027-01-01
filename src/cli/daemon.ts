@@ -101,6 +101,7 @@ export async function serve(cwd: string, asked: number | undefined): Promise<num
   const notes = uiNotes(ws);
   for (const problem of notes.problems) err(`flume: ${problem}`);
   if (notes.address) err(`flume: the web UI's address to open on the phone: ${notes.address}`);
+  if (notes.login?.message) err(`flume: ${notes.login.message}`);
   await done;
   removeRecord(ws, process.pid);
   await daemon.close();

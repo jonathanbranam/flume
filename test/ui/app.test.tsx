@@ -7,6 +7,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../ui/src/App.tsx";
+import { browser } from "../../ui/src/api.ts";
 import { register, repo, sandbox, write } from "../layout-fixture.ts";
 import { serveAddress } from "../serve-ready.ts";
 
@@ -69,6 +70,11 @@ let daemon: ChildProcess;
 let url: string;
 /** Requests the page is still waiting for. */
 let waiting = 0;
+/** What the daemon would answer a device elsewhere, by "METHOD address". */
+const elsewhere = new Map<string, () => Response | Promise<Response>>();
+/** Each request the page made, as "METHOD address". */
+let requests: string[] = [];
+const reload = vi.fn();
 
 beforeAll(async () => {
   const root = join(top, "root");
@@ -112,10 +118,18 @@ beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   localStorage.clear();
   sessionStorage.clear();
-  vi.stubGlobal("fetch", async (address: string) => {
+  elsewhere.clear();
+  requests = [];
+  reload.mockReset();
+  browser.reload = reload;
+  vi.stubGlobal("fetch", async (address: string, init?: RequestInit) => {
     waiting++;
     try {
-      const response = await realFetch(url + address);
+      const asked = `${init?.method ?? "GET"} ${address}`;
+      requests.push(asked);
+      const other = elsewhere.get(asked) ?? elsewhere.get("*");
+      if (other) return await other();
+      const response = await realFetch(url + address, init);
       return new Response(await response.text(), { status: response.status });
     } finally {
       waiting--;
@@ -256,6 +270,49 @@ describe("projects and folders", () => {
   it("says when there is nothing at an address", async () => {
     await open("/docs/web/nowhere.md");
     expect($('[role="alert"]')?.textContent).toContain("Not found");
+  });
+});
+
+describe("the login of another device (r-3d22)", () => {
+  const answers = (status: number, body: unknown) => () =>
+    new Response(JSON.stringify(body), { status });
+  const button = () => $$("header button").find((b) => b.textContent === "Log out");
+  const OTHER = "/docs/web/docs/other.md";
+
+  it("s-4803: has a button to log out only when logged in", async () => {
+    await open(OTHER);
+    expect(requests).toContain("GET /api/login");
+    expect(button()).toBeUndefined();
+    const failures = [answers(500, { error: "x" }), () => Promise.reject(new TypeError("gone"))];
+    for (const failing of failures) {
+      elsewhere.set("GET /api/login", failing);
+      await open(OTHER);
+      expect($(".markdown h1")?.textContent).toBe("Other");
+      expect(button()).toBeUndefined();
+    }
+    elsewhere.set("GET /api/login", answers(200, { logged_in: true }));
+    await open(OTHER);
+    expect($(".markdown h1")?.textContent).toBe("Other");
+    expect(button()).toBeDefined();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("s-4213: logs out and loads the page again", async () => {
+    elsewhere.set("GET /api/login", answers(200, { logged_in: true }));
+    await open(OTHER);
+    reload.mockImplementation(() => requests.push("reload"));
+    requests = [];
+    await click(button());
+    expect(requests).toEqual(["POST /api/logout", "reload"]);
+  });
+
+  it("s-f6e6: loads the page again when the login has ended", async () => {
+    await open("/docs/web/docs/");
+    elsewhere.set("*", answers(401, { error: "log in first" }));
+    await click(link("other.md"));
+    expect(reload).toHaveBeenCalled();
+    expect(location.pathname).toBe(OTHER);
+    expect($('[role="alert"]')).toBeNull();
   });
 });
 

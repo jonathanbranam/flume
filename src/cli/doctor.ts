@@ -102,6 +102,7 @@ export async function doctor(cwd: string, o: { json: boolean; last: boolean }): 
     out(formatResult(result));
     if (ui.address) out(`web UI: open on the phone: ${ui.address}\n`);
     for (const problem of ui.problems) out(`web UI: ${problem}\n`);
+    if (ui.login?.message) out(`web UI: ${ui.login.message}\n`);
     out(s.file ? `saved (${s.saved}): ${s.file}\n` : `not saved: ${s.why}\n`);
   }
   return 0;

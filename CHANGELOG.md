@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- Added: a login for the web UI on your other devices: set one username and password with `flume ui hash-password <username> >> .flume/.env`; each device then logs in once before it is shown anything, and this computer needs no login (htdj)
+- Added: flume serve and flume doctor say when no login is set, or what is wrong with it; until you set one, reading from your other devices works as before (htdj)
+
 ## 0.44.4 - 2027-01-01
 
 - Internal: the tests of agent sessions no longer fail now and then on a busy computer, when one test's agent was held up by the test before (g7ry)

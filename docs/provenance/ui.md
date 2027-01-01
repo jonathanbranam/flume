@@ -51,3 +51,20 @@ sometime soon just to keep things relatively secure."
 
 Rejected: the daemon listening on the network address itself (Tailscale serve in front keeps it on localhost);
 reaching flume from a host name with no setting.
+
+Task htdj, which changed it:
+
+- The human, 2026-12-21 (to the aide): "Read-only for now is completely fine, but, yes, we'll need to add login sometime soon just to keep things relatively secure."
+- The human, 2027-01-01 (to ui-advisor): "It does seem like we should go ahead with the login work as a priority in this epic".
+- The human, 2027-01-01 (to ui-advisor), asked to approve the proposal, "including that your other devices must log in even to read": "Yes, I approve this proposal as written."
+- Rejected: refusing other devices when no login is set (considered by ui-advisor). It would take away the reading that works today; the proposal says that it stays.
+
+## i-af3e One login, set by the human on this computer, opens flume to their other devices
+
+Task htdj.
+
+- The human, 2027-01-01 (to ui-advisor): "what I want is one username and password just set in a .env file. I will most likely use the same one across multiple workspaces, but that's my choice. The solution would be, I believe, the same as what Bridle does, probably the same as what the meta-notes-ui does. There would be two environment variables that would be expected to be set: the username; the hash of the password. If we need a secret to hash that, the secret would also go in the same .env file."
+- The human, 2027-01-01 (to ui-advisor): "Yeah, I definitely want to be kept logged in between restarts. Yes, I approve this proposal as written."
+- From the approved proposal, written by ui-advisor: changing the password logs out every device; a login partly set or unreadable lets no other device in; no login on this computer itself.
+- Ui-advisor's wording, to approve with the item: "while it is used", so that a device left unused may be logged out after some time. Bridle and meta-notes-ui do so after 30 days (aide-flume, on this task).
+- Rejected: a password without a username (ui-advisor's first suggestion; the human wants both). Trusting the Tailscale account (offered by ui-advisor; the human chose a username and password).

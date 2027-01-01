@@ -25,8 +25,20 @@ in a page that works like any other, saves finding it by hand on a small screen.
 ## i-5cc2 Flume is reached from elsewhere only by the human's choice
 
 Flume answers only on this computer unless the workspace's settings name the other ways it may be reached, such as
-the human's private Tailscale network. What is reached that way is read-only until there is a login. Flume never
+the human's private Tailscale network. Once a login is set, a device that reaches flume that way is shown nothing and can
+change nothing until the human has logged in on it. Without a login, what is reached that way is read-only. Flume never
 opens itself to a network by itself.
 
-Why: the daemon has no login and trusts whatever reaches it on this computer. Opening it further is the human's
-decision, made per workspace and per machine, and must not let a device change the work.
+Why: the daemon trusts whatever reaches it on this computer. Opening it further is the human's decision, made per
+workspace and per machine, and must not let a device that the human has not logged in on change the work.
+
+## i-af3e One login, set by the human on this computer, opens flume to their other devices
+
+A workspace has one username and one password. The human sets them in a `.env` file among the workspace's settings on this
+computer; flume keeps only a hash of the password. Workspaces may use the same ones, by the human's choice. A device the
+human has logged in on stays logged in while it is used, also when flume restarts, until they log out there or change
+the login, which logs out every device. A login that is only partly set, or that flume cannot read, lets no other device
+in. On this computer itself the CLI, the agents and the browser need no login.
+
+Why: flume has one user, who reads and answers from the phone; typing a password often there is a burden. A lost device
+must be easy to shut out, and a mistake in the settings must not open flume to others.

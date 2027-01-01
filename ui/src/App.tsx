@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
-import { getRepos, type Repo } from "./api.ts";
+import { getLoggedIn, getRepos, logOut, type Repo } from "./api.ts";
 import { failure, load, type Page } from "./load.ts";
 import { DocPage, FolderPage, ReposPage } from "./pages.tsx";
 import { folderAddress, homeAddress, type Place, parsePlace } from "./paths.ts";
@@ -86,10 +86,12 @@ export function App() {
   const { at, go } = useRouter();
   const [repos, setRepos] = useState<Repo[]>();
   const [failed, setFailed] = useState<Page>();
+  const [loggedIn, setLoggedIn] = useState(false);
   const [choice, setChoice] = useChoice(repos, at);
 
   useEffect(() => {
     getRepos().then(setRepos, (error) => setFailed(failure(error)));
+    getLoggedIn().then(setLoggedIn, () => {}); // Without an answer there is only no button.
   }, []);
 
   const place = parsePlace(at.pathname);
@@ -136,6 +138,11 @@ export function App() {
             ))}
             <option value={ALL}>All projects</option>
           </select>
+        )}
+        {loggedIn && (
+          <button type="button" onClick={logOut}>
+            Log out
+          </button>
         )}
       </header>
       <main>

@@ -1350,17 +1350,17 @@ When the user runs "flume doctor --last", flume SHALL print the latest saved res
 
 ### Requirement: The settings of .flume/config.yaml  {#r-a90a}
 
-The file .flume/config.yaml of the workspace folder SHALL hold what belongs to this computer and this copy of the workspace, and is never in git: root (the tasks repo), push_tasks_repo, agents, agents_max, remote_control, context_notice_tokens, context_final_tokens, context_restart_minutes, daemon_port (the port flume serve listens on) and ui_url (the address the human opens the web UI at, as http or https with a host and perhaps a port, and no path; its host is answered as the documents spec says). flume clone SHALL give a new workspace no daemon_port and no ui_url. A ui_url that is not such an address opens nothing.
+The file .flume/config.yaml of the workspace folder SHALL hold what belongs to this computer and this copy of the workspace, and is never in git: root (the tasks repo), push_tasks_repo, agents, agents_max, remote_control, context_notice_tokens, context_final_tokens, context_restart_minutes, daemon_port (the port flume serve listens on) and ui_url (the address the human opens the web UI at, as http or https with a host and perhaps a port, and no path; its host is answered as the documents spec says). The file .flume/.env beside it SHALL hold the login of the web UI (documents spec); only the human writes it, and it is never in git. flume clone SHALL give a new workspace no daemon_port, no ui_url and no .flume/.env. A ui_url that is not such an address opens nothing.
 
-*Intent*: i-48be, i-6093
+*Intent*: i-48be, i-6093, i-af3e
 
 #### Scenario: A clone carries no setting of the other computer  {#s-5334}
 
 *Verification*: **executable**
 
-- **GIVEN** a workspace whose config.yaml holds daemon_port and ui_url, with a tasks repo
+- **GIVEN** a workspace whose config.yaml holds daemon_port and ui_url and that has a login in .flume/.env, with a tasks repo
 - **WHEN** flume clone of the tasks repo is run in a new folder
-- **THEN** the new config.yaml holds neither daemon_port nor ui_url
+- **THEN** the new config.yaml holds neither daemon_port nor ui_url, and there is no .flume/.env
 
 #### Scenario: A ui_url that is not an address  {#s-3227}
 
@@ -1466,11 +1466,51 @@ When the file or folder does not exist, is outside the workspace, or is one the 
 - **WHEN** flume ui link is run
 - **THEN** it exits 1 and standard error names ui_url
 
+### Requirement: ui hash-password makes the lines of the login  {#r-9d51}
+
+When flume ui hash-password USERNAME is run, flume SHALL take a password, typed twice at a terminal without being shown, or else read from standard input with one line end at its end dropped, and SHALL print on standard output exactly two lines for the file .flume/.env: FLUME_UI_USERNAME= with the username, and FLUME_UI_PASSWORD_HASH= with a salted hash of the password that holds only letters, digits, colons, hyphens and underscores. Everything else it says goes to standard error. It SHALL write no file, need no daemon and no workspace, and never print the password. An empty password, one of more than one line, two typed passwords that differ, and a username that is empty, is not plain ASCII or would not be read back unchanged from such a file SHALL be refused, with nothing on standard output and exit code 1. Ctrl-C at the prompt SHALL end it in the same way, and the terminal SHALL be left as it was.
+
+*Intent*: i-af3e, i-733d
+
+#### Scenario: The lines for the file  {#s-00d1}
+
+*Verification*: **executable**
+
+- **GIVEN** a folder that is no workspace, and no daemon
+- **WHEN** flume ui hash-password jo is run with a password and a line end on standard input
+- **THEN** standard output is the two lines and nothing else, the password is in neither output, no file was written, and the hash is one of that password without the line end
+
+#### Scenario: Each hash has its own salt  {#s-bd2c}
+
+*Verification*: **executable**
+
+- **GIVEN** one username and one password
+- **WHEN** flume ui hash-password is run twice with them
+- **THEN** the two hashes differ
+
+#### Scenario: What cannot be a login  {#s-6770}
+
+*Verification*: **executable**
+
+- **GIVEN** an empty password, one of two lines, and usernames that are empty, not ASCII, or hold quotes, a comment sign or spaces that the file would not give back
+- **WHEN** flume ui hash-password is run with each
+- **THEN** each exits 1 with the reason on standard error and nothing on standard output
+
+#### Scenario: Typing the password  {#s-6f8b}
+
+*Verification*: **executable**
+
+- **GIVEN** a terminal
+- **WHEN** a password is typed twice, with a corrected mistake; then two that differ; then Ctrl-C is pressed
+- **THEN** nothing typed is shown, the first gives the two lines, the others give none and exit 1, and each time the terminal is as it was
+
 ### Requirement: serve and doctor say how the web UI is reached  {#r-2ba4}
 
-When ui_url is set, flume serve SHALL, on standard error after it has started, and flume doctor SHALL, after its checks, name the address to open on the phone (ui_url with its port, followed by /docs). When ui_url is set and daemon_port is not, both SHALL say to set daemon_port; when ui_url cannot be read, both SHALL say why, and flume serve SHALL still start. flume doctor SHALL print these and, with --json, give them in the field ui (address and problems), and SHALL NOT put them in the saved result. Neither runs Tailscale.
+When ui_url is set, flume serve SHALL, on standard error after it has started, and flume doctor SHALL, after its checks, name the address to open on the phone (ui_url with its port, followed by /docs). When ui_url is set and daemon_port is not, both SHALL say to set daemon_port; when ui_url cannot be read, both SHALL say why, and flume serve SHALL still start. When ui_url is set, both SHALL also say that no login is set, or what is wrong with it (the file, and the setting or the line), and nothing of a login that is right. flume doctor SHALL print these and, with --json, give them in the field ui (address, problems and login, which is null when ui_url is not set and else has state, one of none, set and wrong, and message, null when set), and SHALL NOT put them in the saved result. Neither runs Tailscale.
 
-*Intent*: i-5cc2, i-48be
+A running flume serve SHALL say what is wrong with the login on standard error once, when a request from the host of ui_url first meets it, and again only when that changes; what it said at its start it does not repeat. No message SHALL hold a value from .flume/.env.
+
+*Intent*: i-5cc2, i-48be, i-af3e
 
 #### Scenario: Serve names the address  {#s-a21f}
 
@@ -1495,6 +1535,22 @@ When ui_url is set, flume serve SHALL, on standard error after it has started, a
 - **GIVEN** a workspace with ui_url and daemon_port
 - **WHEN** flume doctor and flume doctor --json are run
 - **THEN** both give the address with /docs, and the saved files hold neither the host name nor the port
+
+#### Scenario: Both say how the login stands  {#s-2350}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace with ui_url and no login; with a login that is right; with only the username; with a misspelled name; and one with a login that is wrong and no ui_url
+- **WHEN** flume serve, flume doctor and flume doctor --json are run
+- **THEN** they say that no login is set, nothing, that the hash is missing, which line is wrong, and nothing; no output and no saved file holds a value of .flume/.env
+
+#### Scenario: A running daemon says a problem once  {#s-11c5}
+
+*Verification*: **executable**
+
+- **GIVEN** a running flume serve that said at its start that the hash is missing
+- **WHEN** the host of ui_url asks for /docs twice, then the file has the hash and no username and it asks twice, then the login is right, then the username is missing again and it asks again
+- **THEN** standard error names the missing hash once and the missing username twice
 
 ### Requirement: doctor checks the build of the web UI  {#r-8993}
 
@@ -1522,9 +1578,9 @@ flume's built-in orientation SHALL tell an agent that, when it names a file or f
 
 ### Requirement: help web  {#r-425f}
 
-When flume help web is run, flume SHALL print a guide that says how to build the web UI, what flume ui link does, the settings daemon_port and ui_url, the tailscale serve command the human types once, that flume never runs Tailscale, and that what is reached that way is read-only and has no login yet.
+When flume help web is run, flume SHALL print a guide that says how to build the web UI, what flume ui link does, the settings daemon_port and ui_url, the tailscale serve command the human types once, that flume never runs Tailscale, that what is reached that way is read-only, how to set the login and how to log out, and that a raw forward is served with no login.
 
-*Intent*: i-5cc2
+*Intent*: i-5cc2, i-af3e
 
 #### Scenario: The guide names them  {#s-5473}
 
@@ -1532,4 +1588,4 @@ When flume help web is run, flume SHALL print a guide that says how to build the
 
 - **GIVEN** any folder
 - **WHEN** flume help web is run
-- **THEN** standard output holds npm run build, flume ui link, daemon_port, ui_url, tailscale serve, never runs Tailscale, read-only and no login, and the exit code is 0
+- **THEN** standard output holds npm run build, flume ui link, daemon_port, ui_url, tailscale serve, never runs Tailscale, read-only, flume ui hash-password, .flume/.env, Log out and tailscale serve --tcp, it says to remove the old lines of a login only after the new ones are there, and the exit code is 0

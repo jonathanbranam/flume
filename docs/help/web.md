@@ -49,6 +49,42 @@ This is off until you set it up, on each computer. The daemon still listens on 1
 Flume never runs Tailscale. To stop, turn it off with `tailscale serve --https=4517 off` and remove
 `ui_url`.
 
-**What is reached this way is read-only and has no login yet.** Anyone who can reach this computer on
-your tailnet can read every document the UI shows. From that address the daemon answers only the
-pages and the documents; nothing sent from it changes anything.
+**What is reached this way is read-only, with or without a login.** From that address the daemon
+answers only the pages and the documents; nothing sent from it changes anything. With no login set,
+anyone who can reach this computer on your tailnet can read every document the UI shows.
+
+## Set a login for your other devices
+
+One username and password, asked for once on each device. This computer itself needs none. In the
+workspace folder:
+
+```sh
+flume ui hash-password <username> >> .flume/.env
+```
+
+Then let no other user of this computer read the file:
+
+```sh
+chmod 600 .flume/.env
+```
+
+The first command asks for the password twice and adds two lines, `FLUME_UI_USERNAME` and
+`FLUME_UI_PASSWORD_HASH`.
+The file holds the password's hash, not the password, and is never in git. The login takes effect at
+once. Each workspace has its own; you can use the same one in several.
+
+To change it, run the first command again, and only then remove the two older lines. The later lines
+count, so the new login holds at once. Do not remove the old lines first: with no login set, every
+device that can reach this computer could read the documents until the new lines are there.
+
+When something is wrong with the file, no other device is let in; `flume doctor` and `flume serve`
+say what it is. To go back to no login, remove the lines.
+
+A device stays logged in until 30 days pass without use. To log out:
+
+- **One device**: press "Log out" at the top of its pages.
+- **All devices**, for example when you lost one: change the password, as above. Making a new hash of
+  the same password does it too.
+
+**A raw forward is served with no login.** `tailscale serve --tcp` or an SSH tunnel to the daemon's
+port looks to flume like this computer itself, and then it takes writes too. Use `--https`, as above.

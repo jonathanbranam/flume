@@ -73,6 +73,9 @@ main {
   min-width: 0;
   max-width: 70%;
 }
+.top button {
+  flex: none;
+}
 .brand {
   font-weight: 700;
   text-decoration: none;
