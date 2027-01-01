@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Changed
+## 0.47.0 - 2027-01-01
 
 - Changed: the web UI leaves files and folders whose name starts with a dot out of folder pages, search and Recently changed; their address and links to them still open them (gc3z)
 
