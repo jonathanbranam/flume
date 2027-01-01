@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Fixed
+## 0.48.2 - 2027-01-01
 
 - Fixed: a task that has started can no longer be made an epic, which took it out of its workflow's steps; make a new epic instead, and close the task as dropped if it is no longer needed (b9tp)
 
