@@ -25,15 +25,12 @@ import {
   checkProject,
   completeStep,
   createTask,
-  documentFiles,
   formatGroup,
   goStep,
   groupGuides,
   type Handover,
   type HistoryData,
   handoverPath,
-  joinedText,
-  listGuides,
   listTaskFiles,
   markPlan,
   nextGroup,
@@ -42,7 +39,6 @@ import {
   ownerName,
   PATCH_FIELDS,
   planAssign,
-  primeDocuments,
   readGuide,
   readHandover,
   readHistory,
@@ -79,6 +75,7 @@ import { createContext } from "./context.ts";
 import { answerRead, type DocumentReply, readRoute, UI_DIR } from "./documents.ts";
 import { type Caller, callerOf } from "./host.ts";
 import { createLogin } from "./login.ts";
+import { NoRole, primeAnswer } from "./prime.ts";
 import { pushFacts, startPusher } from "./push.ts";
 import { agentsManaged, agentsMax, foreignRefusal, isOwn, real, uiHost } from "./record.ts";
 import { doneAgent, restartAgent, SessionError, startAgent, stopAgent } from "./sessions.ts";
@@ -246,7 +243,7 @@ export function startDaemon(opts: {
             epic = par ? taskObject(par).id : "";
           }
         }
-        const started = startAgent(name, ws, {
+        const started = startAgent(name, ws, root, {
           newWindow,
           epic,
           askPane: askPane as string | undefined,
@@ -426,6 +423,7 @@ export function startDaemon(opts: {
       return f();
     } catch (e) {
       if (e instanceof HttpError) throw e;
+      if (e instanceof NoRole) throw new HttpError(404, e.message);
       // 422: a layered file has an error; clients print it and exit 1.
       if (e instanceof BrokenLayers) throw new HttpError(422, e.message);
       throw new HttpError(400, (e as Error).message);
@@ -584,22 +582,7 @@ export function startDaemon(opts: {
       allow("GET");
       const project = url.searchParams.get("project") ?? "";
       const role = url.searchParams.get("role") ?? "";
-      if (
-        role &&
-        SEGMENT_RE.test(role) &&
-        bad(() => documentFiles(root, project, `roles/${role}.md`)).length === 0
-      )
-        throw new HttpError(404, `no role ${role} (flume agent roles lists the roles)`);
-      const { first_prompt, ...parts } = bad(() => primeDocuments(root, project, role));
-      return [
-        200,
-        {
-          text: joinedText({ ...parts, first_prompt }),
-          parts,
-          first_prompt,
-          guides: bad(() => listGuides(root, project)),
-        },
-      ];
+      return [200, bad(() => primeAnswer(root, project, role))];
     }
     if (a === "guides" && parts.length === 3) {
       allow("GET");

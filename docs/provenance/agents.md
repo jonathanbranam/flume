@@ -42,3 +42,37 @@ Task jyje.
 - The human, 2027-01-01 (to general-advisor), verbatim, asked to approve the jvx5 and jyje proposals: "can we build and land this on flume? That would be my preference"
 - That flume waits for the turn to end and never types over a prompt or a half-written line is existing behaviour (design/specs/agent.md, Typing is guarded), here written as intent for the first time.
 - Rejected: asking the human to switch Claude Code's hints off. The human did, and "Press up to edit queued messages" still shows; flume must work with Claude Code as it is set up.
+
+## i-543e When a restart is requested, flume does not stop an agent it cannot restart
+
+Task jbzp.
+
+- The human, 2026-12-31 (to general-advisor), verbatim, approving the proposal: "Approve 8ess, jbzp, e2ej; I am not sure about dxsa exactly."
+- What happened, 2026-12-31: `flume agent restart` ended f53y-code's session, then would not use its pane because of a wrong label. The command had already answered "restart scheduled".
+- The rule is general-advisor's, from the approved proposal. Its title and its limit to a restart are the human's.
+- The human, 2027-01-01 (to general-advisor), verbatim, approving the intent:
+
+  > Intent Approved  with one minor change on 543e can you update the title of the intent to indicate that this applies to a restart request only? Something like: "When a restart is requested, Flume does not stop an agent. It can't restart." I think that seems fair.
+  >
+  > If I'm calling `agent done` or in any other way, just shutting down an agent, I shouldn't be blocked from shutting down an agent because it can't be restarted. This only applies when we've specifically asked for a restart.
+
+- Rejected: the first title, "Flume does not end a session it cannot start again", as it reads as if a shutdown could be refused too.
+
+## i-c851 An agent comes back where it was, and new windows are the last resort
+
+Task jbzp.
+
+- The human, 2026-12-31 (to general-advisor), verbatim, approving the proposal: "Approve 8ess, jbzp, e2ej; I am not sure about dxsa exactly."
+- The human, 2026-12-31 (to general-advisor), verbatim: "for this restart / start issue, I see I got a new window in tmux. This is really annoying. I don't want lots of new windows. The dispatcher should have been able to fix it and the fix should not have forced a new window. A new pane is maybe acceptable but still not what we really wanted here either."
+- The human, 2026-12-11 (fl-g8xa), verbatim, in part: "I really don't want my agents in different tmux windows."
+- Changes an earlier rule: fl-jhcr (2026-12) had start and restart never open a window on their own; with the pane gone or busy they stopped with an explanation. Now flume finds another pane itself, and opens a window only when the agents' windows are full, as fl-g8xa already does for an agent that was never launched.
+- Rejected: stopping and offering `--new-window`, which is how the unwanted window came about.
+
+## i-2d82 An agent that failed to come back is visible
+
+Task jbzp.
+
+- The human, 2026-12-31 (to general-advisor), verbatim, approving the proposal: "Approve 8ess, jbzp, e2ej; I am not sure about dxsa exactly."
+- What happened, 2026-12-31: the reason f53y-code did not come back went only to the output of `flume serve`.
+- The rule is general-advisor's, from the approved proposal, not the human's words.
+- Rejected for now: a message to whoever asked. Flume has no notifications yet; 25q3 can add it.

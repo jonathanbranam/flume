@@ -5,7 +5,7 @@ import { statSync } from "node:fs";
 import { type Entry, isRunning, listEntries, readEntry, writeEntry } from "../core/agents.ts";
 import { findTranscript, transcriptTokens } from "../core/transcript.ts";
 import { agentsManaged, contextSettings, isOwn } from "./record.ts";
-import { restartAgent, typeWhenIdle } from "./sessions.ts";
+import { restartAgent, restartFailed, typeWhenIdle } from "./sessions.ts";
 
 interface State {
   session: string;
@@ -75,7 +75,7 @@ export function createContext(workspace: string | undefined, root: string, pollM
             if (now && !isOwn(ws, now)) return;
             restartAgent(name, ws, root, { auto: true });
           } catch (err) {
-            process.stderr.write(`flume: restart of ${name} failed: ${(err as Error).message}\n`);
+            restartFailed(ws, name, err as Error, { auto: true });
           }
         }, cfg.restartMinutes * 60_000);
         s.timer.unref();

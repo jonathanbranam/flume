@@ -101,12 +101,12 @@ unread. A note nobody has read is not replaced: read it, then `mark read`.
 ## Agent session management (opt-in)
 
 Off unless the workspace's `.flume/config.yaml` has the line `agents: managed`. When on, the daemon
-types into an agent's tmux pane (tagged `@flume_agent=<name>`): `stop` types `/exit`, `start` the
-launch command in a shell window, and `restart` both, asking first for a handover note when none is
-unread. It types only between the agent's turns, waiting up to ten minutes, and never while the
-agent waits for an answer, your text is in its input line, or flume cannot tell; `flume serve` then
-prints why. With management off they exit 1 and say what the human does by hand. Anyone may run them
-on any of the workspace's agents (`--name N`, else `AGENT_NAME`, else the pane's).
+types into an agent's tmux pane: `stop` types `/exit`, `start` the launch command, and `restart` both,
+asking first for a handover note when none is unread. An agent comes back in its own pane, else
+near the other agents. `flume agent list` shows why a restart failed. Flume types only
+between turns, waiting up to ten minutes, and never while the agent waits for an answer, your text is
+in its input line, or flume cannot tell; `flume serve` then prints why. With management off they exit 1
+and say what to do by hand. They act on `--name N`, else `AGENT_NAME`, else the pane's.
 
 ## Context reporting
 

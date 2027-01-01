@@ -185,7 +185,7 @@ function flume(
   });
 }
 
-describe("start places a staged agent", () => {
+describe("start places an agent that has no pane", () => {
   it("s-f8a2 an idle shell pane in the epic's window is reused", async () => {
     await startD();
     const { epic, task } = await epicAndTask();
@@ -268,6 +268,7 @@ describe("start places a staged agent", () => {
     for (let i = 0; i < 4; i++) {
       const p = tm("split-window", "-d", "-P", "-F", "#{pane_id}", "-t", coord);
       tm("set-option", "-p", "-t", p, "@flume_agent", `x${i}`);
+      entry(`x${i}`, { pane: p });
     }
     expect(panesOf(w.window).length).toBe(6);
     const wins = windows();
@@ -341,7 +342,306 @@ describe("start places a staged agent", () => {
   });
 });
 
-describe("a launch labels only the pane it runs in (8ess)", () => {
+/** A pane ID of no pane. */
+const GONE = "%9999";
+/** How many panes and windows there are. */
+const count = () => [allPanes().length, windows().length];
+/** Start an agent, which must succeed; the pane it was given. */
+const started = async (name: string, ...args: string[]) => {
+  const r = await flume(["agent", "start", "--name", name, ...args]);
+  expect([r.code, r.err]).toEqual([0, ""]);
+  return readE(name).pane as string;
+};
+/** The made-up flume was launched for `name` in `pane`, which has its label. */
+const launchedIn = async (name: string, pane: string) => {
+  expect(tag(pane)).toBe(name);
+  await until(() => typedIn(pane, `fake flume agent --name ${name}`));
+  expect(typedIn(pane, `fake flume agent --name ${name}`), text(pane)).toBe(true);
+};
+/** An entry saying that the agent runs in `pane`, launched in `folder`. */
+const live = async (name: string, pane: string, folder = ws) => {
+  const fake = await fakeLauncher();
+  entry(name, {
+    pane,
+    folder,
+    launcher_pid: String(fake.launcher),
+    launcher_start: processStart(fake.launcher) as string,
+  });
+  return fake;
+};
+/** A program runs in the pane. */
+const occupy = async (pane: string) => {
+  await ready(pane);
+  tm("send-keys", "-t", pane, "sleep 600", "Enter");
+  await nap(300);
+};
+
+describe("an agent whose own pane cannot be used gets another (jbzp)", () => {
+  it("s-e821 a busy or missing pane sends the agent to another pane", async () => {
+    await startD();
+    const w = await epicWindow("", 1, 0);
+    const old = w.busy[0] as string;
+    entry("beta", { pane: old, folder: ws });
+    entry("gamma", { pane: GONE, folder: ws });
+    const before = text(old);
+    const wins = windows().length;
+    const beta = await started("beta");
+    const gamma = await started("gamma");
+    expect(new Set([old, beta, gamma]).size).toBe(3);
+    expect(panesOf(w.window).sort()).toEqual([old, beta, gamma].sort());
+    await launchedIn("beta", beta);
+    await launchedIn("gamma", gamma);
+    expect(text(old)).toBe(before);
+    expect(windows().length).toBe(wins);
+    tm("kill-pane", "-t", gamma);
+    const again = await started("gamma", "--new-window");
+    expect(windows().length).toBe(wins + 1);
+    expect(panesOf(winOf(again))).toEqual([again]);
+    await launchedIn("gamma", again);
+  });
+
+  it("s-7920 an editor in the agent's pane is left alone", async () => {
+    await startD();
+    const old = allPanes()[0] as string;
+    await occupy(old);
+    tm("set-option", "-p", "-t", old, "@flume_agent", "alpha");
+    const fake = await live("alpha", old);
+    killFake(fake.launcher);
+    await gone(fake.launcher);
+    const before = text(old);
+    const [panes, wins] = count() as [number, number];
+    const r = await flume(["agent", "restart", "--name", "alpha"]);
+    expect(r.code, r.err).toBe(0);
+    const pane = readE("alpha").pane;
+    expect(pane).not.toBe(old);
+    expect(winOf(pane)).toBe(winOf(old));
+    await launchedIn("alpha", pane);
+    expect(text(old)).toBe(before);
+    expect(tag(old)).toBe("");
+    expect(count()).toEqual([panes + 1, wins]);
+  });
+
+  it("s-79b8 the pane an agent leaves loses its label", async () => {
+    await startD();
+    const old = allPanes()[0] as string;
+    await occupy(old);
+    tm("set-option", "-p", "-t", old, "@flume_agent", "alpha");
+    entry("alpha", { pane: old, folder: ws });
+    const r = await api("/api/agents/alpha/start", "POST", {});
+    expect(r.status).toBe(200);
+    expect(r.body.pane).not.toBe(old);
+    expect([tag(old), tag(r.body.pane), readE("alpha").pane]).toEqual(["", "alpha", r.body.pane]);
+  });
+
+  it("s-9bd3 text at the prompt of the agent's own pane", async () => {
+    await startD();
+    const old = await ready(allPanes()[0] as string);
+    tm("send-keys", "-t", old, "-l", "echo half a command");
+    await until(() => typedIn(old, "half a command"));
+    entry("alpha", { pane: old, folder: ws });
+    const before = text(old);
+    const pane = await started("alpha");
+    expect(pane).not.toBe(old);
+    expect(winOf(pane)).toBe(winOf(old));
+    await launchedIn("alpha", pane);
+    expect(text(old)).toBe(before);
+  });
+
+  it("s-9caa a restarting agent keeps its pane", async () => {
+    await startD();
+    const pane = await ready(allPanes()[0] as string);
+    const fake = await live("alpha", pane);
+    claudeState(join(dir, "claude"), fake.claude, "idle");
+    await showClaude(pane);
+    entry("beta", { pane, folder: ws });
+    // Alpha's end is looked at only now and then, so that there is time for beta's start.
+    process.env.FLUME_SESSION_POLL_MS = "3000";
+    expect(restartAgent("alpha", ws, ws, { noHandover: true }).scheduled).toBe(true);
+    await until(() => typedIn(pane, "/exit"));
+    killFake(fake.launcher);
+    await gone(fake.launcher);
+    await ready(pane);
+    const r = await api("/api/agents/beta/start", "POST", {});
+    expect(r.status).toBe(200);
+    process.env.FLUME_SESSION_POLL_MS = "20";
+    expect(r.body.pane).not.toBe(pane);
+    expect(typedIn(pane, "fake flume")).toBe(false);
+    await until(() => typedIn(pane, "fake flume agent --name alpha"), 8000);
+    await launchedIn("alpha", pane);
+    await launchedIn("beta", r.body.pane);
+    expect(readE("alpha").pane).toBe(pane);
+    // The restart ends once alpha runs.
+    await live("alpha", pane);
+    await nap(200);
+  });
+
+  it("s-858d no free pane", async () => {
+    await startD();
+    const w = await epicWindow("", 1, 0);
+    entry("alpha", { pane: GONE, folder: ws });
+    const [panes, wins] = count() as [number, number];
+    const pane = await started("alpha");
+    expect(winOf(pane)).toBe(w.window);
+    await launchedIn("alpha", pane);
+    expect(count()).toEqual([panes + 1, wins]);
+  });
+
+  it("s-b46f an agent with no saved pane", async () => {
+    await startD();
+    const w = await epicWindow("", 1, 1);
+    entry("alpha", { folder: ws });
+    const before = count();
+    expect(await started("alpha")).toBe(w.idle[0]);
+    await launchedIn("alpha", w.idle[0] as string);
+    expect(count()).toEqual(before);
+  });
+
+  for (const args of [[], ["--new-window"]])
+    it(`s-37c7 a second start while the shell of a new pane is starting ${args}`, async () => {
+      await startD();
+      const w = await epicWindow("", 1, 0);
+      await live("beta", w.busy[0] as string);
+      entry("alpha", { folder: ws });
+      // Nothing runs in the pane while this shell starts, and it shows no prompt.
+      tm("set-option", "-g", "default-command", `exec perl -e 'sleep 2; exec "/bin/sh"'`);
+      const pane = await started("alpha", ...args);
+      const before = count();
+      const r = await flume(["agent", "start", "--name", "alpha"]);
+      expect(r.code).toBe(1);
+      expect(r.err).toContain(`agent 'alpha' is just being started in pane ${pane}`);
+      await launchedIn("alpha", pane);
+      expect(count()).toEqual(before);
+      expect(readE("alpha").pane).toBe(pane);
+      const runs = allPanes().flatMap((p) => text(p).match(/fake flume agent/g) ?? []);
+      expect(runs).toHaveLength(1);
+    });
+
+  it("s-32cb every window is full", async () => {
+    await startD();
+    await epicWindow("", 6, 0);
+    await epicWindow("e1", 6, 0);
+    entry("alpha", { pane: GONE, folder: ws });
+    const [panes, wins] = count() as [number, number];
+    const pane = await started("alpha");
+    expect(count()).toEqual([panes + 1, wins + 1]);
+    expect(panesOf(winOf(pane))).toEqual([pane]);
+    expect(tm("display", "-p", "-t", pane, "#{window_name}")).toBe("agents");
+    expect([winOpt(pane, "@flume_agents"), winOpt(pane, "@flume_epic")]).toEqual(["1", ""]);
+    await launchedIn("alpha", pane);
+  });
+
+  it("s-a7dd room only in a window flume did not open", async () => {
+    await startD();
+    await epicWindow("", 6, 0);
+    const its = await ready(allPanes()[0] as string);
+    await live("beta", its);
+    entry("alpha", { pane: GONE, folder: ws });
+    const [panes, wins] = count() as [number, number];
+    const pane = await started("alpha");
+    expect(pane).not.toBe(its);
+    expect(winOf(pane)).toBe(winOf(its));
+    await launchedIn("alpha", pane);
+    expect(count()).toEqual([panes + 1, wins]);
+  });
+
+  it("s-1a2d room only in an epic's window", async () => {
+    await startD();
+    await epicWindow("", 6, 0);
+    const w = await epicWindow("e1", 1, 0);
+    entry("alpha", { pane: GONE, folder: ws });
+    const [panes, wins] = count() as [number, number];
+    const pane = await started("alpha");
+    expect(winOf(pane)).toBe(w.window);
+    await launchedIn("alpha", pane);
+    expect(count()).toEqual([panes + 1, wins]);
+  });
+
+  it("s-adb5 a window of another workspace's agents is not used", async () => {
+    await startD();
+    const other = join(dir, "other");
+    mkdirSync(join(other, ".flume"), { recursive: true });
+    currentForm(other);
+    writeFileSync(join(other, ".flume", "config.yaml"), "agents: managed\n");
+    const w = await epicWindow("", 1, 0);
+    await live("stranger", w.busy[0] as string, other);
+    entry("alpha", { pane: GONE, folder: ws });
+    const wins = windows().length;
+    const pane = await started("alpha");
+    expect(panesOf(w.window)).toEqual(w.busy);
+    expect(windows().length).toBe(wins + 1);
+    await launchedIn("alpha", pane);
+  });
+
+  it("s-548a a window asked for by hand is the epic's", async () => {
+    await startD();
+    const { epic } = await epicAndTask();
+    entry("alpha");
+    entry("beta");
+    const wins = windows().length;
+    const alpha = await started("alpha", "--new-window", "--epic", epic);
+    expect(windows().length).toBe(wins + 1);
+    expect(tm("display", "-p", "-t", alpha, "#{window_name}")).toBe(epic);
+    expect([winOpt(alpha, "@flume_agents"), winOpt(alpha, "@flume_epic")]).toEqual(["1", epic]);
+    await launchedIn("alpha", alpha);
+    const beta = await started("beta", "--epic", epic);
+    expect(winOf(beta)).toBe(winOf(alpha));
+    expect(panesOf(winOf(alpha)).length).toBe(2);
+    await launchedIn("beta", beta);
+    expect(windows().length).toBe(wins + 1);
+  });
+
+  it("s-2e04 tmux cannot split a window", async () => {
+    await startD();
+    const small = await epicWindow("", 1, 0);
+    tm("resize-window", "-t", small.window, "-x", "2", "-y", "1");
+    const w = await epicWindow("", 1, 0);
+    entry("alpha", { pane: GONE, folder: ws });
+    const wins = windows().length;
+    const pane = await started("alpha");
+    expect(winOf(pane)).toBe(w.window);
+    await launchedIn("alpha", pane);
+    expect(panesOf(small.window)).toEqual(small.busy);
+    expect(windows().length).toBe(wins);
+  });
+
+  it("s-8bef a free pane in another folder", async () => {
+    writeFileSync(join(dir, "bin", "flume"), '#!/bin/sh\necho "fake flume $* in $(pwd)"\n');
+    await startD();
+    const folder = join(ws, "my repo");
+    mkdirSync(folder);
+    const [first, second] = (await epicWindow("", 0, 2)).idle as [string, string];
+    tm("send-keys", "-t", second, `cd '${folder}'; clear`, "Enter");
+    const at = () => tm("display", "-p", "-t", second, "#{pane_current_path}");
+    await until(() => at() === folder);
+    await ready(second);
+    entry("alpha", { pane: GONE, folder });
+    entry("beta", { pane: GONE, folder });
+    expect([await started("alpha"), await started("beta")]).toEqual([first, second]);
+    await launchedIn("alpha", first);
+    await launchedIn("beta", second);
+    for (const p of [first, second]) expect(text(p)).toContain(`--workspace in ${folder}`);
+    expect(text(first)).toContain("cd '");
+    expect(text(second)).not.toContain("cd ");
+  });
+
+  it("s-8fc0 a start that cannot work is refused", async () => {
+    await startD();
+    const { task } = await epicAndTask();
+    entry("alpha", { role: "tester" });
+    const before = [count(), allPanes().map(text)];
+    const r = await flume(["agent", "start", "--name", "alpha", "--task", task]);
+    expect(r.code).toBe(1);
+    expect(r.err).toBe(
+      "flume: agent 'alpha' was not started: no role tester (flume agent roles lists the roles). Restore the role, or launch it once by hand with another --role.\n",
+    );
+    expect([count(), allPanes().map(text)]).toEqual(before);
+    const t = (await api(`/api/tasks/${task}`, "GET")).body;
+    expect(JSON.stringify(t)).not.toContain("alpha");
+  });
+});
+
+/** The tests of this name run the real flume in the panes, with a made-up claude. */
+describe("a launch labels only the pane it runs in (8ess), and an agent comes back there (jbzp)", () => {
   /**
    * In the panes: the real flume, and a claude that records itself as between turns, shows its empty
    * input line and runs each line it reads, away from the terminal, until /exit.
@@ -362,6 +662,8 @@ done`,
       writeFileSync(join(dir, "bin", n), `#!/bin/sh\n${s}\n`);
       chmodSync(join(dir, "bin", n), 0o755);
     }
+    // A restart gives the launch 120 polls: time enough on a busy computer.
+    process.env.FLUME_SESSION_POLL_MS = "100";
   });
   const LEFT = "left the label of pane";
   const type = (pane: string, line: string) => {
@@ -379,13 +681,15 @@ done`,
     type(pane, `cd ${ws}; export FLUME_URL=${d?.url ?? ""}`);
     return pane;
   };
-  const betaRuns = async () => {
-    const pane = await shell();
-    type(pane, "flume agent --name beta --workspace");
-    await sure(() => running("beta") && typedIn(pane, "claude runs as beta"));
-    expect(tag(pane)).toBe("beta");
+  const runsIn = async (name: string, pane: string) => {
+    type(pane, `clear; flume agent --name ${name} --workspace`);
+    await sure(() => running(name) && typedIn(pane, `claude runs as ${name}`));
+    expect(tag(pane)).toBe(name);
     return pane;
   };
+  const betaRuns = async () => runsIn("beta", await shell());
+  const label = (pane: string, name: string) =>
+    tm("set-option", "-p", "-t", pane, "@flume_agent", name);
 
   it("s-d6b0 a launch in a pane labels it", async () => {
     const pane = await shell();
@@ -449,6 +753,85 @@ done`,
     expect(tag(its)).toBe("alpha");
     expect(tag(pane)).toBe("beta");
     expect(text(its)).not.toContain(LEFT);
+  }, 60_000);
+
+  it("s-41bb a wrong label does not stop a restart", async () => {
+    await startD();
+    const pane = await runsIn("alpha", await shell());
+    label(pane, "beta");
+    const before = count();
+    const first = readE("alpha").launcher_pid;
+    const r = await flume(["agent", "restart", "--name", "alpha", "--no-handover"]);
+    expect(r.code, r.err).toBe(0);
+    await sure(() => running("alpha") && readE("alpha").launcher_pid !== first);
+    expect([readE("alpha").pane, tag(pane)]).toEqual([pane, "alpha"]);
+    expect(count()).toEqual(before);
+  }, 60_000);
+
+  it("s-6372 a wrong label does not stop a start", async () => {
+    await startD();
+    const pane = await runsIn("alpha", await shell());
+    type(pane, "/exit");
+    await sure(() => !running("alpha") && text(pane).trimEnd().endsWith("$"));
+    label(pane, "beta");
+    const before = count();
+    await started("alpha");
+    await sure(() => running("alpha"));
+    expect([readE("alpha").pane, tag(pane)]).toEqual([pane, "alpha"]);
+    expect(count()).toEqual(before);
+  }, 60_000);
+
+  it("s-7c5c a pane in use by another agent is left to it", async () => {
+    await startD();
+    const pane = await betaRuns();
+    const free = tm("split-window", "-d", "-P", "-F", "#{pane_id}", "-t", pane);
+    await ready(free);
+    entry("alpha", { pane, folder: ws });
+    const before = count();
+    const shown = text(pane);
+    expect(await started("alpha")).toBe(free);
+    await sure(() => running("alpha") && typedIn(free, "claude runs as alpha"));
+    expect([readE("alpha").pane, tag(free)]).toEqual([free, "alpha"]);
+    expect([readE("beta").pane, tag(pane), text(pane)]).toEqual([pane, "beta", shown]);
+    expect(count()).toEqual(before);
+  }, 60_000);
+
+  it("s-8b25 a done agent comes back while another has its pane", async () => {
+    await startD();
+    const pane = await runsIn("coder", await shell());
+    expect((await flume(["agent", "done", "--name", "coder"])).code).toBe(0);
+    await sure(() => readE("coder").done === "true" && text(pane).trimEnd().endsWith("$"));
+    await runsIn("reviewer", pane);
+    const its = await started("coder");
+    expect(its).not.toBe(pane);
+    expect(winOf(its)).toBe(winOf(pane));
+    await sure(() => running("coder"));
+    expect([readE("coder").done, tag(its)]).toEqual([undefined, "coder"]);
+    expect([readE("reviewer").pane, tag(pane)]).toEqual([pane, "reviewer"]);
+    // The split made the reviewer's pane smaller, so its screen is not the same.
+    expect(text(pane)).not.toContain("--name coder");
+  }, 60_000);
+
+  it("s-432d a failed restart goes away when the agent runs", async () => {
+    await startD();
+    const note = async (name: string) => {
+      const list = await flume(["agent", "list", "--all-projects"]);
+      const json = JSON.parse((await flume(["agent", "list", "--all-projects", "--json"])).out);
+      const line = list.out.split("\n").find((l) => l.startsWith(name)) ?? "";
+      return [
+        / (restart failed: .*|-)$/.exec(line)?.[1],
+        json.find((e: { name: string }) => e.name === name).restart_failed,
+      ];
+    };
+    const pane = await shell();
+    for (const name of ["alpha", "beta"])
+      entry(name, { pane: name === "alpha" ? pane : "", folder: ws, restart_failed: "no luck" });
+    for (const name of ["alpha", "beta"])
+      expect(await note(name)).toEqual(["restart failed: no luck", "no luck"]);
+    await runsIn("alpha", pane);
+    await started("beta");
+    await sure(() => running("beta"));
+    for (const name of ["alpha", "beta"]) expect(await note(name)).toEqual(["-", null]);
   }, 60_000);
 });
 

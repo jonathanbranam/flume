@@ -255,6 +255,9 @@ describe("a daemon's own work reaches only its workspace's agents", () => {
       "send-keys -t %1 -l flume agent --name alpha --workspace",
     ]);
     expect(stderr).toEqual([]);
+    // The restart ends once alpha runs.
+    await runningAlpha(one);
+    await nap(200);
   });
 
   it("s-31e8 its own workspace's settings", async () => {
@@ -311,6 +314,37 @@ describe("a daemon's own work reaches only its workspace's agents", () => {
     await nap(1600);
     expect(typed()).toHaveLength(1);
     expect(stderr).toEqual([]);
+  });
+
+  it("s-080a nothing is written for an agent that has moved", async () => {
+    config(one, true);
+    config(two, true);
+    await serveBoth();
+    await runningAlpha(one);
+    process.env.FLUME_SESSION_IDLE_TIMEOUT_MS = "400";
+    try {
+      expect((await flume(one, ["agent", "restart", "--name", "alpha"])).code).toBe(0);
+      await until(() => typed().length > 0);
+      writeFileSync(entryPath("alpha"), stringify({ ...entry("alpha"), folder: two }));
+      await until(() => stderr.some((l) => l.includes("no handover note in time")));
+      expect(stderr.join("")).toContain("restart of alpha failed: it wrote no handover note");
+      expect(entry("alpha").restart_failed).toBeUndefined();
+    } finally {
+      delete process.env.FLUME_SESSION_IDLE_TIMEOUT_MS;
+    }
+  });
+
+  it("s-5104 the automatic restart keeps to the same rule", async () => {
+    config(one, true);
+    await serve(one, 70);
+    await runningAlpha(one);
+    writeFileSync(entryPath("alpha"), stringify({ ...entry("alpha"), role: "tester" }));
+    await call(one, "POST", "/api/agents/alpha/context", { tokens: 2200, session: "sess-1" });
+    await until(() => entry("alpha").restart_failed !== undefined);
+    await nap(200);
+    expect(typed().filter((k) => !k.includes(FINAL))).toEqual([]);
+    const line = (await flume(one, ["agent", "list"])).out.split("\n")[1];
+    expect(line).toMatch(/^alpha .* yes .* restart failed: no role tester /);
   });
 
   it("s-6c18 context of an agent of another workspace", async () => {
@@ -633,7 +667,7 @@ describe("prune removes only the workspace's agents", () => {
 });
 
 describe("the list keeps to the workspace, and shows the whole computer when asked", () => {
-  const HEADER = ["NAME", "PANE", "PROJECT", "LIVE", "LAST-LAUNCH", "LAST-SEEN", "CONTEXT"];
+  const HEADER = ["NAME", "PANE", "PROJECT", "LIVE", "LAST-LAUNCH", "LAST-SEEN", "CONTEXT", "NOTE"];
   const WIDE = ["NAME", "PANE", "WORKSPACE", ...HEADER.slice(2)];
   /** The table's lines as cells; no cell here holds a space. */
   const table = async (cwd: string, args: string[] = [], as?: string) => {

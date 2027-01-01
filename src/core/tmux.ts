@@ -27,6 +27,8 @@ export interface Pane {
   session: string;
   epic: string;
   agentWindow: boolean;
+  /** The folder the pane's shell is in, "" when unknown. */
+  folder: string;
 }
 
 /** pane id -> its process and agent tag, from one tmux call; undefined when tmux fails. */
@@ -35,13 +37,13 @@ export function tmuxPanes(): Map<string, Pane> | undefined {
     "list-panes",
     "-a",
     "-F",
-    "#{pane_id} #{pane_pid} #{@flume_agent} #{window_id} #{session_id} #{@flume_agents} #{@flume_epic}",
+    "#{pane_id} #{pane_pid} #{@flume_agent} #{window_id} #{session_id} #{@flume_agents} #{@flume_epic} #{pane_current_path}",
   ]);
   if (out === undefined) return undefined;
   const panes = new Map<string, Pane>();
   for (const line of out.split("\n")) {
-    // Each field holds no spaces (an empty one leaves two spaces).
-    const [id, pid, tag, window, session, agents, epic] = line.split(" ");
+    // Each field holds no spaces (an empty one leaves two spaces), but the last, a folder, can.
+    const [id, pid, tag, window, session, agents, epic, ...folder] = line.split(" ");
     if (id)
       panes.set(id, {
         pid: Number(pid),
@@ -50,6 +52,7 @@ export function tmuxPanes(): Map<string, Pane> | undefined {
         session: session ?? "",
         epic: epic ?? "",
         agentWindow: agents === "1",
+        folder: folder.join(" "),
       });
   }
   return panes;
@@ -61,11 +64,16 @@ export function tmuxPanes(): Map<string, Pane> | undefined {
  * called; with children it is running something (an agent, vim, a dev server).
  */
 export function hasChildren(pid: number): boolean {
+  return childrenOf(pid) ?? true; // cannot tell: assume busy, so nothing is typed
+}
+
+/** As hasChildren, but undefined when ps gives no answer. */
+export function childrenOf(pid: number): boolean | undefined {
   const r = spawnSync("ps", ["-A", "-o", "pid=", "-o", "ppid="], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],
   });
-  if (r.status !== 0) return true; // cannot tell: assume busy, so nothing is typed
+  if (r.status !== 0) return undefined;
   return r.stdout.split("\n").some((l) => Number(l.trim().split(/\s+/)[1]) === pid);
 }
 

@@ -8,8 +8,8 @@ import {
   type Entry,
   isRunning,
   type Liveness,
-  listEntries,
   liveness,
+  otherAgentIn,
   readEntry,
   setLauncher,
   tokensText,
@@ -394,6 +394,7 @@ function list(o: {
       "LAST-LAUNCH",
       "LAST-SEEN",
       "CONTEXT",
+      "NOTE",
     ],
     entries.map((e) => [
       e.name,
@@ -404,6 +405,7 @@ function list(o: {
       e.last_launch,
       e.last_seen || "-",
       tokensText(e.context_tokens),
+      e.restart_failed ? `restart failed: ${e.restart_failed}` : "-",
     ]),
     o.header,
   );
@@ -623,9 +625,7 @@ function notItsPane(name: string, pane: string): string | undefined {
   const at = atPaneTerminal(pane);
   if (at === "unknown") return "tmux did not say which terminal it has";
   if (at === "no") return "this launch does not run at that pane's terminal";
-  const other = listEntries().find(
-    (e) => e.name !== name && e.pane === pane && liveness(e) !== "no",
-  );
+  const other = otherAgentIn(name, pane);
   return other && `agent ${other.name} is running in it`;
 }
 

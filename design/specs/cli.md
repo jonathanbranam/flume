@@ -103,7 +103,7 @@ flume agent --help and flume agent stage --help SHALL each list --model and say 
 - **THEN** each holds "--model" and "saved", and the exit code is 0
 
 ### Requirement: Agent start and done help  {#r-f8e1}
-flume agent start --help SHALL list --task and --epic and say that flume picks a pane for a staged agent that was never launched, and name the cap (agents_max, 12) and the ways out (flume agent done, flume agent prune); flume agent done --help SHALL say that the agent is finished, its pane stays open, and it stops counting toward the cap; flume agent --help SHALL list done among the commands. Ticket: fl-g8xa.
+flume agent start --help SHALL list --task and --epic and say that flume picks a pane for an agent that has none or whose own cannot be used, and name the cap (agents_max, 12) and the ways out (flume agent done, flume agent prune); flume agent done --help SHALL say that the agent is finished, its pane stays open, and it stops counting toward the cap; flume agent --help SHALL list done among the commands. Ticket: fl-g8xa.
 
 #### Scenario: The help names start placement and done  {#s-f8e2}
 *Verification*: **executable**

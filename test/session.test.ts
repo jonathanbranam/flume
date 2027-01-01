@@ -12,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { stringify } from "yaml";
+import { parse, stringify } from "yaml";
 import { processStart } from "../src/core/agents.ts";
 import { type Daemon, startDaemon } from "../src/daemon/index.ts";
 import {
@@ -24,7 +24,7 @@ import {
   killAllFakes,
   killFake,
 } from "./fake-process.ts";
-import { currentForm } from "./layout-fixture.ts";
+import { currentForm, register } from "./layout-fixture.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
 const saved = {
@@ -49,7 +49,10 @@ case "$1" in
       *" -e "*) cat "${st}/screen" 2>/dev/null ;;
       *) sed "s/$esc\\[[0-9;]*m//g" "${st}/screen" 2>/dev/null ;;
     esac ;;
-  send-keys) echo "$*" >> "${st}/keys" ;;
+  send-keys)
+    # With a file "refuse", no launch can be typed.
+    case "$*" in *"flume agent --name"*) [ -e "${st}/refuse" ] && exit 1 ;; esac
+    echo "$*" >> "${st}/keys" ;;
   new-window) echo new-window >> "${st}/keys"; echo "$*" >> "${st}/windows"; echo %9 ;;
   set-option) echo "$*" >> "${st}/opts" ;;
   show-options)
@@ -255,6 +258,7 @@ describe("agent session management specs", () => {
       "send-keys -t %1 -l flume agent --name alpha --workspace",
     ]);
     expect(opened()).toEqual([]);
+    await runsAgain();
   });
 
   it("s-fea7 a new window opens in the launch folder", async () => {
@@ -291,44 +295,6 @@ describe("agent session management specs", () => {
     expect(typed()).toEqual([]);
   });
 
-  it("s-e821 a busy or missing pane gets no new window", async () => {
-    managed(true);
-    await start();
-    const editor = await fakeProcess("parent");
-    agentEntry("beta", "%2");
-    agentEntry("gamma", "%3");
-    panes(`%2 ${editor} beta`);
-    screen("> \n");
-    for (const n of ["beta", "gamma"]) {
-      const r = await flume(["agent", "start", "--name", n]);
-      expect(r.code).toBe(1);
-      expect(r.err).toContain("--new-window");
-    }
-    expect(keys()).toEqual([]);
-    const r = await flume(["agent", "start", "--name", "gamma", "--new-window"]);
-    expect(r.code).toBe(0);
-    expect(keys().filter((k) => k === "new-window")).toHaveLength(1);
-    expect(typed().slice(1)).toEqual(["send-keys -t %9 -l flume agent --name gamma --workspace"]);
-  });
-
-  it("s-7920 a pane running an editor after the agent exited", async () => {
-    managed(true);
-    await start();
-    const editor = await fakeProcess("parent");
-    const dead = await fakeProcess();
-    agentEntry("alpha", "%1", dead);
-    killFake(dead);
-    await gone(dead);
-    panes(`%1 ${editor} alpha`);
-    screen("~\n~\n");
-    const r = await flume(["agent", "restart", "--name", "alpha"]);
-    expect(r.code).toBe(1);
-    expect(r.err).toContain("busy");
-    expect(keys()).toEqual([]);
-    expect((await flume(["agent", "stop", "--name", "alpha"])).code).toBe(1);
-    expect(keys()).toEqual([]);
-  });
-
   it("s-0c06 running agent without a pane", async () => {
     managed(true);
     await start();
@@ -348,6 +314,315 @@ describe("agent session management specs", () => {
     expect(r.code).toBe(1);
     expect(r.err).toContain("no agent 'nobody'");
   });
+
+  const entryPath = (name: string) => join(dir, "home", ".flume", "agents", `${name}.yaml`);
+  const readE = (name: string) => parse(readFileSync(entryPath(name), "utf8"));
+  const patch = (name: string, more: Record<string, string>) =>
+    writeFileSync(entryPath(name), stringify({ ...readE(name), ...more }));
+  const roleFile = () => join(ws, "flume", "workspace", "roles", "tester.md");
+  /** The role tester is there. */
+  const role = () => {
+    mkdirSync(join(ws, "flume", "workspace", "roles"), { recursive: true });
+    writeFileSync(roleFile(), "# Tester\n");
+  };
+  const LAUNCH = "send-keys -t %1 -l flume agent --name alpha --workspace";
+  const launches = () => typed().filter((k) => k.includes("flume agent --name"));
+  /** A daemon with management on, and alpha running in pane %1, between turns; `more` is in its entry. */
+  const alphaRuns = async (more: Record<string, string> = {}) => {
+    managed(true);
+    await start();
+    const alpha = await running("alpha", "%1", ws);
+    patch("alpha", more);
+    panes(`%1 ${await fakeProcess()} alpha`);
+    screen(EMPTY);
+    return alpha;
+  };
+  const exits = async () => {
+    await until(() => typed().includes("send-keys -t %1 -l /exit"));
+    expect(typed()).toContain("send-keys -t %1 -l /exit");
+  };
+  /** End what still waits for alpha in the daemon: it has become done, and it is gone. */
+  const settle = async (launcher: number) => {
+    patch("alpha", { done: "true" });
+    killFake(launcher);
+    await gone(launcher);
+    await nap(200);
+  };
+  /** Alpha's launch has worked: a launcher is recorded, which ends the restart. */
+  const runsAgain = async () => {
+    await running("alpha", "%1", ws);
+    await nap(200);
+  };
+  const restartNow = async (...args: string[]) => {
+    const r = await flume(["agent", "restart", "--name", "alpha", "--no-handover", ...args]);
+    expect([r.code, r.err]).toEqual([0, ""]);
+  };
+  /** NOTE of alpha in the list, and restart_failed in the JSON of list and show. */
+  const note = async () => {
+    const line = (await flume(["agent", "list"])).out
+      .split("\n")
+      .find((l) => l.startsWith("alpha"));
+    const list = JSON.parse((await flume(["agent", "list", "--json"])).out);
+    const show = JSON.parse((await flume(["agent", "show", "alpha", "--json"])).out);
+    expect(list[0].restart_failed).toBe(show.restart_failed);
+    const text = show.restart_failed === null ? "-" : `restart failed: ${show.restart_failed}`;
+    expect(line?.endsWith(` ${text}`), line).toBe(true);
+    return show.restart_failed;
+  };
+  /** From now on ps gives no answer. */
+  const noPs = () => {
+    writeFileSync(join(dir, "bin", "ps"), "#!/bin/sh\necho broken >&2\nexit 2\n");
+    chmodSync(join(dir, "bin", "ps"), 0o755);
+  };
+  const failed = async () => {
+    await until(() => readE("alpha").restart_failed !== undefined, 20_000);
+    return readE("alpha").restart_failed;
+  };
+  const NO_ROLE =
+    "no role tester (flume agent roles lists the roles). Restore the role, or launch it once by hand with another --role";
+
+  it("s-d29b a prompt that comes late", async () => {
+    const { launcher } = await alphaRuns();
+    await restartNow();
+    await exits();
+    screen("logout\n");
+    killFake(launcher);
+    await gone(launcher);
+    await nap(200);
+    expect(launches()).toEqual([]);
+    screen(SHELL);
+    await until(() => launches().length > 0);
+    await runsAgain();
+    expect(launches()).toEqual([LAUNCH]);
+    expect(opened()).toEqual([]);
+  });
+
+  it("s-718b the process check gives no answer", async () => {
+    managed(true);
+    await start();
+    agentEntry("alpha", "%1", undefined, ws);
+    panes(`%1 ${await fakeProcess()} alpha`);
+    screen(SHELL);
+    noPs();
+    const r = await flume(["agent", "start", "--name", "alpha"]);
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("flume cannot tell whether agent 'alpha' is running");
+    expect(keys()).toEqual([]);
+  });
+
+  it("s-02d5 a second start right after the first", async () => {
+    managed(true);
+    await start();
+    agentEntry("alpha", "%1", undefined, ws);
+    panes(`%1 ${await fakeProcess()} alpha`);
+    screen(SHELL);
+    expect((await flume(["agent", "start", "--name", "alpha"])).code).toBe(0);
+    panes(`%1 ${await fakeProcess("parent")} alpha`);
+    const r = await flume(["agent", "start", "--name", "alpha"]);
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("agent 'alpha' is just being started in pane %1");
+    expect(typed()).toEqual([LAUNCH]);
+  });
+
+  it("s-f0c6 a start after a launch that failed at once", async () => {
+    managed(true);
+    await start();
+    agentEntry("alpha", "%1", undefined, ws);
+    panes(`%1 ${await fakeProcess()} alpha`);
+    screen(SHELL);
+    for (let i = 0; i < 2; i++)
+      expect((await flume(["agent", "start", "--name", "alpha"])).code).toBe(0);
+    expect(typed()).toEqual([LAUNCH, LAUNCH]);
+  });
+
+  it("s-1dd0 a restart that cannot work is refused", async () => {
+    await alphaRuns({ role: "tester" });
+    const r = await flume(["agent", "restart", "--name", "alpha"]);
+    expect(r.code).toBe(1);
+    expect(r.err).toBe(
+      `flume: agent 'alpha' was not restarted and is still running: ${NO_ROLE}.\n`,
+    );
+    await nap(150);
+    expect(keys()).toEqual([]);
+    expect((await flume(["agent", "list"])).out).toMatch(/alpha .* yes /);
+  });
+
+  it("s-e41d shutting an agent down is not refused", async () => {
+    const first = await alphaRuns({ role: "tester" });
+    expect((await flume(["agent", "stop", "--name", "alpha"])).code).toBe(0);
+    await exits();
+    killFake(first.launcher);
+    const { launcher } = await running("alpha", "%1", ws);
+    patch("alpha", { role: "tester" });
+    expect((await flume(["agent", "done", "--name", "alpha"])).code).toBe(0);
+    await until(() => typed().length > 1, 5000);
+    expect(typed()).toEqual(Array(2).fill("send-keys -t %1 -l /exit"));
+    killFake(launcher);
+    await until(() => readE("alpha").done === "true");
+    expect(readE("alpha").done).toBe("true");
+  });
+
+  it("s-f770 a project that is no longer in flume.yaml", async () => {
+    register(ws, "other");
+    await alphaRuns({ project: "web" });
+    const r = await flume(["agent", "restart", "--name", "alpha"]);
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("is still running: its project web is not in flume.yaml");
+    await nap(150);
+    expect(keys()).toEqual([]);
+  });
+
+  it("s-dd15 a role that goes missing while flume waits for the note", async () => {
+    role();
+    const alpha = await alphaRuns({ role: "tester" });
+    expect((await flume(["agent", "restart", "--name", "alpha"])).code).toBe(0);
+    await until(() => typed().length > 0);
+    await turn(alpha.claude);
+    rmSync(roleFile());
+    await writeNote();
+    expect(await failed()).toBe(NO_ROLE);
+    expect(typed()).toHaveLength(1);
+    expect(typed()[0]).toContain(REQ);
+    expect(await note()).toBe(NO_ROLE);
+    expect((await flume(["agent", "list"])).out).toMatch(/alpha .* yes /);
+  });
+
+  it("s-d407 start during a restart", async () => {
+    const { launcher } = await alphaRuns();
+    await restartNow();
+    await exits();
+    const refused = async () => {
+      const r = await flume(["agent", "start", "--name", "alpha"]);
+      expect(r.code).toBe(1);
+      expect(r.err).toContain("agent 'alpha' is being restarted");
+    };
+    await refused();
+    // Gone, but its pane is not at a prompt yet.
+    process.env.FLUME_SESSION_POLL_MS = "100";
+    screen("logout\n");
+    killFake(launcher);
+    await gone(launcher);
+    await refused();
+    screen(SHELL);
+    await until(() => launches().length > 0);
+    await runsAgain();
+    expect(launches()).toEqual([LAUNCH]);
+  });
+
+  it("s-3578 a launch command that never starts the agent", async () => {
+    process.env.FLUME_SESSION_POLL_MS = "5";
+    const { launcher } = await alphaRuns();
+    await restartNow();
+    await exits();
+    screen(SHELL);
+    killFake(launcher);
+    expect(await failed()).toBe(
+      "the launch command was typed in pane %1, but the agent did not start",
+    );
+    expect(launches()).toEqual([LAUNCH]);
+    expect(await note()).toContain("typed in pane %1");
+  });
+
+  it("s-fb2a flume cannot tell whether the agent has ended", async () => {
+    process.env.FLUME_SESSION_POLL_MS = "5";
+    await alphaRuns();
+    await restartNow();
+    await exits();
+    noPs();
+    screen(SHELL);
+    expect(await failed()).toBe("flume cannot tell whether the agent has exited");
+    expect(launches()).toEqual([]);
+    expect(await note()).toContain("cannot tell");
+  });
+
+  it("s-b8bb a failed restart shows in the list", async () => {
+    const { launcher } = await alphaRuns();
+    writeFileSync(join(dir, "st", "refuse"), "");
+    await restartNow();
+    await exits();
+    screen(SHELL);
+    killFake(launcher);
+    await failed();
+    expect(await note()).toBe("tmux could not type into pane %1");
+  });
+
+  it("s-d301 no note in time shows in the list", async () => {
+    process.env.FLUME_SESSION_IDLE_TIMEOUT_MS = "200";
+    try {
+      await alphaRuns();
+      expect((await flume(["agent", "restart", "--name", "alpha"])).code).toBe(0);
+      expect(await failed()).toContain("it wrote no handover note in time");
+      expect(await note()).toContain("is still running");
+    } finally {
+      delete process.env.FLUME_SESSION_IDLE_TIMEOUT_MS;
+    }
+  });
+
+  /** Alpha is asked for its note, which has to come within 1.5 s, and its turn is over. */
+  const askedForNote = async () => {
+    process.env.FLUME_SESSION_IDLE_TIMEOUT_MS = "1500";
+    const alpha = await alphaRuns();
+    expect((await post("/api/agents/alpha/restart")).status).toBe(200);
+    await until(() => typed().length > 0);
+    expect(typed()[0]).toContain(REQ);
+    await turn(alpha.claude);
+    return alpha;
+  };
+
+  it("s-e6a4 a session that ended by itself is not said to run", async () => {
+    try {
+      const { launcher } = await askedForNote();
+      killFake(launcher);
+      expect(await failed()).toContain("in time and its session has ended");
+      expect(await note()).not.toContain("running");
+    } finally {
+      delete process.env.FLUME_SESSION_IDLE_TIMEOUT_MS;
+    }
+  });
+
+  for (const what of ["done", "stop"])
+    it(`s-974b done or stop while flume waits for the note: ${what}`, async () => {
+      try {
+        const { launcher } = await askedForNote();
+        const err = stderr();
+        expect((await post(`/api/agents/alpha/${what}`)).status).toBe(200);
+        await exits();
+        killFake(launcher);
+        // Longer than the time for the note.
+        await nap(2000);
+        expect(readE("alpha").done).toBe(what === "done" ? "true" : undefined);
+        expect(await note()).toBe(null);
+        expect(err).toEqual([]);
+      } finally {
+        delete process.env.FLUME_SESSION_IDLE_TIMEOUT_MS;
+      }
+    });
+
+  it("s-a095 done after the launch command was typed", async () => {
+    const { launcher } = await alphaRuns();
+    await restartNow();
+    await exits();
+    screen(SHELL);
+    killFake(launcher);
+    await until(() => launches().length > 0);
+    expect((await post("/api/agents/alpha/done")).status).toBe(200);
+    expect(readE("alpha").done).toBe("true");
+    // Flume looks 120 times whether alpha runs.
+    await until(() => readE("alpha").restart_failed !== undefined, 7000);
+    expect(await note()).toBe(null);
+    expect(launches()).toEqual([LAUNCH]);
+  }, 20_000);
+
+  for (const what of ["restart", "stop", "done"])
+    it(`s-03bf a new restart, a stop and done take the note away: ${what}`, async () => {
+      const { launcher } = await alphaRuns({ restart_failed: "no luck" });
+      expect(await note()).toBe("no luck");
+      expect((await flume(["agent", what, "--name", "alpha"])).code).toBe(0);
+      expect(readE("alpha").restart_failed).toBeUndefined();
+      await writeNote();
+      await exits();
+      await settle(launcher);
+    });
 
   const entryText = (name: string) =>
     readFileSync(join(dir, "home", ".flume", "agents", `${name}.yaml`), "utf8");
@@ -464,12 +739,13 @@ describe("agent session management specs", () => {
     screen(SHELL);
     await until(() => typed().length > 2);
     expect(typed()[2]).toBe("send-keys -t %1 -l flume agent --name alpha --workspace");
+    await runsAgain();
   });
 
   it("s-5e22 restart with an unread note asks for nothing", async () => {
     managed(true);
     await start();
-    await running("alpha", "%1");
+    const { launcher } = await running("alpha", "%1");
     panes("%1 1 alpha");
     screen(EMPTY);
     await writeNote();
@@ -478,12 +754,13 @@ describe("agent session management specs", () => {
     expect(JSON.parse(r.out)).toMatchObject({ asked: false });
     await until(() => typed().length > 0);
     expect(typed()).toEqual(["send-keys -t %1 -l /exit"]);
+    await settle(launcher);
   });
 
   it("s-5e23 restart with no handover", async () => {
     managed(true);
     await start();
-    await running("alpha", "%1");
+    const { launcher } = await running("alpha", "%1");
     panes("%1 1 alpha");
     screen(EMPTY);
     const r = await flume(["agent", "restart", "--no-handover", "--name", "alpha"]);
@@ -491,6 +768,7 @@ describe("agent session management specs", () => {
     expect(r.err).toBe("");
     await until(() => typed().length > 0);
     expect(typed()).toEqual(["send-keys -t %1 -l /exit"]);
+    await settle(launcher);
   });
 
   it("s-5e24 no note in time means no restart", async () => {
@@ -512,7 +790,7 @@ describe("agent session management specs", () => {
     expect(typed()).toHaveLength(1);
     expect(typed()[0]).toContain(REQ);
     expect(err).toHaveLength(1);
-    expect(err[0]).toContain("alpha wrote no handover note in time");
+    expect(err[0]).toContain("it wrote no handover note in time");
   });
 
   /** A daemon and alpha running in pane %1, between turns, showing `shows`; standard error is caught. */
@@ -659,6 +937,7 @@ describe("agent session management specs", () => {
     screen(SHELL);
     await until(() => typed().length > 1);
     expect(typed()[1]).toBe("send-keys -t %1 -l flume agent --name alpha --workspace");
+    await runsAgain();
   });
 
   it("s-5e15 a turn that never ends", async () => {

@@ -129,7 +129,7 @@ When the user gives --model <m> or --model=<m> to flume agent, before "--" or af
 
 ### Requirement: Registry entry  {#r-a3c0}
 
-flume SHALL store one YAML file per agent name at .flume/agents/<name>.yaml in the home folder, a flat mapping of string values holding name, project (empty when none), role (empty when none), model (only when one was given; the requirement "Model is saved and reused"), pane, folder (the folder flume agent was last launched in, as a full path), workspace (the full path of the workspace the agent was staged in, only until its first launch, which removes it), created and last_launch (and last_seen once the daemon has set it), and when neither "--project" nor "--workspace" is given SHALL use the project of the current folder, else the project saved on the entry (cli spec, the current project), and likewise when "--role" is not given SHALL use the role saved on the entry. flume SHALL accept only a name of lowercase letters, digits and dashes that starts with a letter or digit, and SHALL refuse any other name with exit code 2, naming the name and the allowed pattern on standard error, before it reads or writes the registry or runs claude.
+flume SHALL store one YAML file per agent name at .flume/agents/<name>.yaml in the home folder, a flat mapping of string values holding name, project (empty when none), role (empty when none), model (only when one was given; the requirement "Model is saved and reused"), pane, folder (the folder flume agent was last launched in, as a full path), workspace (the full path of the workspace the agent was staged in, only until its first launch, which removes it), created and last_launch (and last_seen once the daemon has set it, and restart_failed while the requirement "A restart that failed is shown" says so), and when neither "--project" nor "--workspace" is given SHALL use the project of the current folder, else the project saved on the entry (cli spec, the current project), and likewise when "--role" is not given SHALL use the role saved on the entry. flume SHALL accept only a name of lowercase letters, digits and dashes that starts with a letter or digit, and SHALL refuse any other name with exit code 2, naming the name and the allowed pattern on standard error, before it reads or writes the registry or runs claude.
 
 #### Scenario: Project is saved and reused  {#s-a3c1}
 
@@ -558,7 +558,7 @@ When flume prime or flume agent builds the prime text and the daemon returns gui
 
 ### Requirement: list  {#r-b1c0}
 
-When the user runs "flume agent list", flume SHALL print a list (cli spec, r-cafd) of agent entries, one line per entry, in one of two forms. Run in a workspace, it SHALL list only that workspace's agents (the requirement "A workspace's daemon acts only on its own agents"): those of the current project (cli spec), or of every project when there is none or with --all-projects. With --all-workspaces, or run outside any workspace, it SHALL list every agent on the computer, whatever its workspace, an agent of no known workspace too; --project P then keeps the agents whose project has that name, in any workspace, whether or not a flume.yaml names it, and neither the current folder nor the project saved for the calling agent plays a part. The columns are NAME, PANE, PROJECT, LIVE, LAST-LAUNCH, LAST-SEEN and CONTEXT, and in the second form also WORKSPACE, before PROJECT: the full path of the workspace folder, or - when it is not known, where LIVE is yes when the agent is running (the requirement "Running means the launcher is alive": its recorded launcher is alive) and no otherwise, in or outside tmux. LAST-SEEN is the entry's last_seen, or - when it has none. CONTEXT is the context in use that the agent last reported (see the Context reporting requirement) in thousands of tokens, such as 123k, or - when it has reported none. With --json, flume SHALL print one JSON array with one object per entry instead, holding the entry's fields, context_tokens (a number, or null when none was reported), workspace (in both forms: the full path of the agent's workspace folder, or null when it is not known) and live ("yes" or "no"). In every case flume SHALL exit with code 0, but for --project with --all-projects, which SHALL exit with code 2, also with --all-workspaces.
+When the user runs "flume agent list", flume SHALL print a list (cli spec, r-cafd) of agent entries, one line per entry, in one of two forms. Run in a workspace, it SHALL list only that workspace's agents (the requirement "A workspace's daemon acts only on its own agents"): those of the current project (cli spec), or of every project when there is none or with --all-projects. With --all-workspaces, or run outside any workspace, it SHALL list every agent on the computer, whatever its workspace, an agent of no known workspace too; --project P then keeps the agents whose project has that name, in any workspace, whether or not a flume.yaml names it, and neither the current folder nor the project saved for the calling agent plays a part. The columns are NAME, PANE, PROJECT, LIVE, LAST-LAUNCH, LAST-SEEN, CONTEXT and NOTE, and in the second form also WORKSPACE, before PROJECT: the full path of the workspace folder, or - when it is not known, where LIVE is yes when the agent is running (the requirement "Running means the launcher is alive": its recorded launcher is alive) and no otherwise, in or outside tmux. LAST-SEEN is the entry's last_seen, or - when it has none. CONTEXT is the context in use that the agent last reported (see the Context reporting requirement) in thousands of tokens, such as 123k, or - when it has reported none. NOTE is "restart failed: " and the reason when the agent's last restart did not bring it back (the requirement "A restart that failed is shown"), or -. With --json, flume SHALL print one JSON array with one object per entry instead, holding the entry's fields, context_tokens (a number, or null when none was reported), restart_failed (the reason, or null), workspace (in both forms: the full path of the agent's workspace folder, or null when it is not known) and live ("yes" or "no"). In every case flume SHALL exit with code 0, but for --project with --all-projects, which SHALL exit with code 2, also with --all-workspaces.
 
 *Intent*: i-bac7
 
@@ -665,7 +665,7 @@ When the user runs "flume agent stage --name <name>" with a prompt (as the argum
 
 ### Requirement: show  {#r-b2c0}
 
-When the user runs "flume agent show <name>", flume SHALL print the entry, with its model (the saved value, or null) and its context_tokens (a number, or null when none was reported) and context_updated (the time of the report, or null), as YAML and exit with code 0, with live (yes or no, as the list shows it) and workspace (the full path of the agent's workspace folder, or null when it is not known) added, for an agent of any workspace; with --json it SHALL print that as one JSON object instead; and for an unknown name SHALL print an error to standard error and exit with code 1.
+When the user runs "flume agent show <name>", flume SHALL print the entry, with its model (the saved value, or null) and its context_tokens (a number, or null when none was reported) and context_updated (the time of the report, or null) and restart_failed (why its last restart did not bring it back, or null), as YAML and exit with code 0, with live (yes or no, as the list shows it) and workspace (the full path of the agent's workspace folder, or null when it is not known) added, for an agent of any workspace; with --json it SHALL print that as one JSON object instead; and for an unknown name SHALL print an error to standard error and exit with code 1.
 
 #### Scenario: Show  {#s-b2c1}
 
@@ -984,7 +984,7 @@ When flume agent launches with no prompt from the user and the agent's note is u
 
 ## Session management
 
-Ticket fl-kwv4. Agent session management is opt-in: it is on only when the workspace's .flume/config.yaml holds the line "agents: managed". Every agent is an interactive claude session in a tmux pane tagged with the agent's name. Anyone may run start, stop and restart on any agent of the workspace they are in (the requirement "A workspace's daemon acts only on its own agents"): the agent on itself, the human, or another agent. Which agent a command without --name acts on: the requirement "A command without a name acts on the calling agent". The daemon types into the pane; it needs the agent to have been launched once by hand, so that its entry exists. Assumptions (recorded on fl-kwv4): typing is guarded as the next requirement says, a restart of an agent that is not running just starts it, and the wait before the launch command is until the pane is back at its shell (up to one minute), not a fixed time.
+Ticket fl-kwv4. Agent session management is opt-in: it is on only when the workspace's .flume/config.yaml holds the line "agents: managed". Every agent is an interactive claude session in a tmux pane tagged with the agent's name. Anyone may run start, stop and restart on any agent of the workspace they are in (the requirement "A workspace's daemon acts only on its own agents"): the agent on itself, the human, or another agent. Which agent a command without --name acts on: the requirement "A command without a name acts on the calling agent". The daemon types into the pane; it needs the agent to have an entry, so the agent was staged (flume agent stage) or launched once by hand. Typing is guarded as the requirement "Typing is guarded" says, and a restart of an agent that is not running just starts it.
 
 ### Requirement: A command without a name acts on the calling agent  {#r-11e0}
 
@@ -1196,7 +1196,9 @@ The daemon SHALL watch the context of, notify, restart, end, start, stage and re
 
 ### Requirement: Start, stop and restart  {#r-5e10}
 
-When management is on, flume agent start --name N SHALL launch the agent by typing "flume agent --name N" (with its saved --project, or --workspace when it has none, and its saved --role) into the agent's registered pane when that pane is at its shell (its own process has no child processes, so nothing is typed into an editor or a server), and exit 1 when the agent is already running (saying where); flume agent stop --name N SHALL reply at once and exit 1 when the agent is not running, and then, once the agent's current turn has ended, type "/exit" into the agent's pane; flume agent restart --name N SHALL likewise reply at once, type "/exit" after the turn ends and, once the pane is back at its shell, type the launch command in that same pane. flume SHALL NOT open a tmux window unless --new-window is given to start or restart: when the registered pane is gone, busy (something runs in it) or has another agent's tag, or the agent has no pane, start (and the launch of a restart) SHALL type nothing, say what it found and what the human can do, and exit 1. A window opened by --new-window SHALL open in the folder saved on the agent's entry, and in the workspace folder when the entry has none or that folder no longer exists. Stop and restart of a running agent whose pane is gone or unknown (launched outside tmux) SHALL exit 1 and say so. When the turn has not ended within ten minutes, flume SHALL type nothing. Each prints one line naming the pane and, for stop and restart, saying the action happens after the agent's current turn ends so that an agent acting on itself ends its turn now; with --json one JSON object with the fields name and pane (stop and restart also scheduled, true unless the agent was not running and restart only started it; restart also started and asked, true when it asked the agent for a handover note).
+When management is on, flume agent start --name N SHALL launch the agent by typing "flume agent --name N" (with its saved --project, or --workspace when it has none, and its saved --role) into a pane, and exit 1 when the agent is already running (saying where); flume agent stop --name N SHALL reply at once and exit 1 when the agent is not running, and then, once the agent's current turn has ended, type "/exit" into the agent's pane; flume agent restart --name N SHALL likewise reply at once, type "/exit" after the turn ends and, once the agent has ended, launch it again. The pane SHALL be the one saved on the agent's entry, whatever its label says, when that pane exists and is not in use; else, with --new-window, a pane in a new window; else the one that the requirement "An agent whose own pane cannot be used gets another" gives. A pane is in use when another agent is there (an entry of another name, of any workspace, has this pane saved and its launcher is alive or cannot be checked, or flume is just then restarting that agent in it), when something runs in it (its own process has child processes), or when its last line is not an empty prompt. Before flume types, it SHALL label the pane with the agent's name, save it on the agent's entry, and take the agent's label off the pane it had before, if that one still has it. When the process check gives no answer, so that flume cannot tell whether the agent is running, flume SHALL type nothing, open nothing and exit 1, saying so. A start made while flume has just typed the launch command for the agent, and it is not running yet, SHALL be refused with exit 1, for a minute at most, as long as something runs in the pane or its last line is not an empty prompt (the shell of a new pane may still be starting); once the pane is back at an empty prompt, the agent can be started again. Stop and restart of a running agent whose pane is gone or unknown (launched outside tmux) SHALL exit 1 and say so. When the turn has not ended within ten minutes, flume SHALL type nothing. Each prints one line naming the pane and, for stop and restart, saying the action happens after the agent's current turn ends so that an agent acting on itself ends its turn now; with --json one JSON object with the fields name and pane (stop and restart also scheduled, true unless the agent was not running and restart only started it; restart also started and asked, true when it asked the agent for a handover note).
+
+*Intent*: i-c851
 
 #### Scenario: Start, stop and restart  {#s-5e11}
 
@@ -1233,14 +1235,14 @@ When management is on, flume agent start --name N SHALL launch the agent by typi
 - **WHEN** the user runs flume agent start --name alpha, and flume agent stop --name beta
 - **THEN** both exit with code 1 and nothing is typed
 
-#### Scenario: A busy or missing pane gets no new window  {#s-e821}
+#### Scenario: A busy or missing pane sends the agent to another pane  {#s-e821}
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon, management on, and agent beta not running whose saved pane runs an editor (its process has a child process), and agent gamma not running whose saved pane is gone
+- **GIVEN** a running daemon, management on, a window of the agents with room, agent beta not running whose saved pane runs another program (its process has a child process), and agent gamma not running whose saved pane is gone
 - **WHEN** the user runs flume agent start --name beta, and flume agent start --name gamma
-- **THEN** both exit with code 1, standard error says what was found, and nothing is typed and no window is opened
-- **AND** flume agent start --name gamma --new-window exits 0, opens one window and types the launch command into it
+- **THEN** both exit with code 0, each launch command is typed into a new pane of that window, which has the agent's label, nothing is typed into beta's old pane, and no window is opened
+- **AND** once gamma's pane is gone again, flume agent start --name gamma --new-window opens one window and types the launch command into it
 
 #### Scenario: A new window opens in the launch folder  {#s-fea7}
 
@@ -1251,13 +1253,13 @@ When management is on, flume agent start --name N SHALL launch the agent by typi
 - **THEN** the window of alpha opens in repo
 - **AND** the windows of beta and gamma open in the workspace folder
 
-#### Scenario: A pane running an editor after the agent exited  {#s-7920}
+#### Scenario: An editor in the agent's pane is left alone  {#s-7920}
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon, management on, an agent alpha whose launcher has exited, and its pane now running an editor
+- **GIVEN** a running daemon, management on, an agent alpha whose launcher has exited, its pane now running an editor, and room in that pane's window
 - **WHEN** the user runs flume agent restart --name alpha
-- **THEN** alpha is reported not running, nothing is typed into the pane and no window is opened
+- **THEN** it exits 0, alpha's launch command is typed into a new pane of the same window, nothing is typed into the editor's pane, which no longer has alpha's label, and no window is opened
 
 #### Scenario: Running agent without a pane  {#s-0c06}
 
@@ -1275,9 +1277,185 @@ When management is on, flume agent start --name N SHALL launch the agent by typi
 - **WHEN** the user runs flume agent start --name nobody
 - **THEN** the exit code is 1 and standard error says there is no agent nobody
 
-### Requirement: Start places a staged agent in a pane  {#r-f8a1}
+#### Scenario: A wrong label does not stop a restart  {#s-41bb}
 
-When management is on and the user runs flume agent start --name N for an agent that was staged (flume agent stage) and never launched, so that its entry holds no pane, flume SHALL choose the pane itself, in this order: (1) an idle shell pane (it has no agent tag and its shell has no child processes, and its last line is an empty prompt) in a tmux window of the agent's epic, in any tmux session, the asking pane's session first; (2) otherwise a window of that epic with fewer than 6 panes, which flume splits and lays out tiled; (3) otherwise a new window for that epic, opened in the tmux session of the pane that asked (else the current session) and named with the epic's ID. flume SHALL mark each window it opens for agents as one (the window option @flume_agents set to 1) and with its epic (the window option @flume_epic, set to the epic's ID); flume SHALL tag the chosen pane with the agent's name (@flume_agent) and type the launch command into it. The agent's epic is the epic named by --epic, or the parent epic of the task named by --task; flume SHALL refuse --task and --epic together as a usage error. With no epic (neither option given, or a task with no parent epic) the windows to look in, in order, are the window of the pane that asked (the caller's TMUX_PANE, which the command sends) and then the windows flume opened for agents with no epic (in any session, the asking pane's first), and the new window in step (3) is named agents and has no epic; when the caller is not in a tmux pane only the windows of the second kind are looked in. flume SHALL NOT open a window when an idle shell pane or a window with room exists. A pane chosen for one start SHALL NOT be chosen by another start made at the same time. An agent that already has a registered pane SHALL keep today's behaviour (the requirement "Start, stop and restart"), including --new-window and its refusals, and --task and --epic SHALL then be checked but not used. flume SHALL refuse a task that does not exist, and an --epic that is not an epic, with exit code 1 and an error saying so, before opening a window, splitting a pane or typing, so that a refused start leaves nothing behind.
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, alpha running in its pane, and that pane labelled beta, while no agent beta runs there
+- **WHEN** the user runs flume agent restart --name alpha --no-handover
+- **THEN** alpha runs again in the same pane, which is labelled alpha
+- **AND** no pane and no window was added
+
+#### Scenario: A wrong label does not stop a start  {#s-6372}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, alpha not running, its pane at the shell and labelled beta, while no agent beta runs there
+- **WHEN** the user runs flume agent start --name alpha
+- **THEN** alpha runs in that pane, which is labelled alpha, and no pane and no window was added
+
+#### Scenario: A pane in use by another agent is left to it  {#s-7c5c}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, beta running in a pane that alpha had, which is also saved as alpha's, and a free pane in the same window
+- **WHEN** the user runs flume agent start --name alpha
+- **THEN** alpha runs in the free pane, which is labelled alpha and saved as alpha's
+- **AND** beta's pane keeps its label, nothing is typed there, and no pane and no window was added
+
+#### Scenario: A done agent comes back while another has its pane  {#s-8b25}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, agent coder running in a pane, and then ended with flume agent done, and agent reviewer then launched in that pane
+- **WHEN** the user runs flume agent start --name coder
+- **THEN** coder is not done and runs in another pane of that window
+- **AND** the reviewer's pane keeps the reviewer's label, and nothing is typed there
+
+#### Scenario: The pane an agent leaves loses its label  {#s-79b8}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, alpha not running, its saved pane labelled alpha and running another program, and room in its window
+- **WHEN** the user runs flume agent start --name alpha
+- **THEN** when the command has answered, the old pane has no label, and alpha's entry holds the new pane
+
+#### Scenario: A prompt that comes late  {#s-d29b}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on and alpha running in its pane, whose shell shows its prompt only some time after alpha has ended
+- **WHEN** the user runs flume agent restart --name alpha --no-handover
+- **THEN** the launch command is typed into the same pane once the prompt is there, and no pane is opened
+
+#### Scenario: The process check gives no answer  {#s-718b}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, agent alpha with a saved pane and no launcher recorded, and the process check not working
+- **WHEN** the user runs flume agent start --name alpha
+- **THEN** it exits 1 and says that flume cannot tell whether alpha is running
+- **AND** nothing is typed, and no pane and no window is opened
+
+#### Scenario: A second start right after the first  {#s-02d5}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on and agent alpha not running, its saved pane at its shell
+- **WHEN** the user runs flume agent start --name alpha, and again while the launch command runs in the pane but alpha is not yet recorded as running
+- **THEN** the second exits 1 saying that alpha is just being started, nothing more is typed, and no pane is opened
+
+#### Scenario: A second start while the shell of a new pane is starting  {#s-37c7}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, agent alpha not running and with no saved pane, no free pane, and a shell that takes a second to start
+- **WHEN** the user runs flume agent start --name alpha, and again at once, and in another case the first with --new-window
+- **THEN** the second exits 1 saying that alpha is just being started, no second pane or window is opened, and the launch command runs once
+
+#### Scenario: A start after a launch that failed at once  {#s-f0c6}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agent alpha started a moment ago, its launch command ended and its pane back at an empty prompt
+- **WHEN** the user runs flume agent start --name alpha
+- **THEN** it exits 0 and the launch command is typed in the same pane
+
+### Requirement: A restart or start that is known not to work is refused  {#r-e4e5}
+
+When flume agent restart is asked for a running agent, and when flume restarts one by itself, flume SHALL first check what can be known beforehand: that the agent's pane is known and still there, that the project saved on its entry is in flume.yaml, and that its instructions can be built for its role (the role exists and no layered file they are made of is broken). When one of these fails, flume SHALL type nothing, leave the agent running and exit 1, saying on standard error in one line that the agent was not restarted and is still running, why, and what to do. It SHALL check the project and the instructions again right before it types "/exit", and then type nothing when that fails. flume agent start, and a restart of an agent that is not running, SHALL make the checks of the project and the instructions before they choose a pane, and exit 1 with the reason, leaving everything as it was. flume agent stop and flume agent done SHALL NOT make these checks.
+
+*Intent*: i-543e
+
+#### Scenario: A restart that cannot work is refused  {#s-1dd0}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agent alpha running with the role tester, which was removed since
+- **WHEN** the user runs flume agent restart --name alpha
+- **THEN** it exits 1, and standard error is "flume: agent 'alpha' was not restarted and is still running: no role tester (flume agent roles lists the roles). Restore the role, or launch it once by hand with another --role."
+- **AND** nothing is typed, and alpha is still running
+
+#### Scenario: Shutting an agent down is not refused  {#s-e41d}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agent alpha running with a role that was removed since
+- **WHEN** the user runs flume agent stop --name alpha, and in another case flume agent done --name alpha
+- **THEN** each exits 0 and "/exit" is typed; with done, alpha is marked done once it has ended
+
+#### Scenario: A project that is no longer in flume.yaml  {#s-f770}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agent alpha running with a saved project that flume.yaml no longer names
+- **WHEN** the user runs flume agent restart --name alpha
+- **THEN** it exits 1, says that alpha is still running and that its project is not in flume.yaml, and nothing is typed
+
+#### Scenario: A start that cannot work is refused  {#s-8fc0}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, a task nobody holds, and agent alpha not running with a role that was removed
+- **WHEN** the user runs flume agent start --name alpha --task <the task>
+- **THEN** it exits 1 naming the role
+- **AND** nothing is typed, no pane and no window is opened, and nobody holds the task
+
+#### Scenario: A role that goes missing while flume waits for the note  {#s-dd15}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agent alpha running with the role tester and asked for a handover note by flume agent restart
+- **WHEN** the role is removed and alpha then writes its note
+- **THEN** "/exit" is not typed, alpha is still running, and flume agent list shows why it was not restarted
+
+### Requirement: From the end of a session to its new start  {#r-3bc5}
+
+Once "/exit" is typed for a restart, flume SHALL launch the agent only when its launcher is surely gone; when that does not happen within a minute, or the process check gives no answer, the restart has failed. It SHALL then wait, for at most 20 seconds, until the pane is back at an empty prompt, before it judges whether the pane is in use. From "/exit" until the launch command is typed, a start of the agent SHALL be refused with exit 1, saying that it is being restarted, and its pane SHALL NOT be given to another agent. After the launch command is typed, flume SHALL wait up to a minute for the agent to run; when it does not, the restart has failed.
+
+*Intent*: i-c851, i-2d82
+
+#### Scenario: Start during a restart  {#s-d407}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agent alpha asked to end for a restart but not gone yet, or gone while its pane has no prompt yet
+- **WHEN** the user runs flume agent start --name alpha
+- **THEN** it exits 1 and says that alpha is being restarted; the launch command is typed once in all, by the restart
+
+#### Scenario: A restarting agent keeps its pane  {#s-9caa}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, alpha being restarted, its launcher gone and its pane at a prompt, but alpha not launched yet, and agent beta not running, with that same pane saved as its own
+- **WHEN** the user runs flume agent start --name beta
+- **THEN** beta goes to another pane, and alpha is launched in its own
+
+#### Scenario: A launch command that never starts the agent  {#s-3578}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agent alpha restarted, whose launch command is typed but starts nothing
+- **WHEN** the minute has passed (shortened in the test)
+- **THEN** flume agent list shows "restart failed: the launch command was typed in pane %1, but the agent did not start" on the line of alpha, %1 being its pane
+
+#### Scenario: Flume cannot tell whether the agent has ended  {#s-fb2a}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agent alpha asked to end for a restart, when the process check stops working
+- **WHEN** the minute has passed (shortened in the test)
+- **THEN** the launch command is not typed, and flume agent list shows that the restart failed because flume cannot tell whether the agent has exited
+
+### Requirement: An agent whose own pane cannot be used gets another  {#r-f8a1}
+
+When management is on and flume starts or restarts an agent, without --new-window, that has no saved pane (it was staged and never launched, or launched where flume recorded no pane) or whose saved pane is gone or in use (the requirement "Start, stop and restart"), flume SHALL choose the pane itself, in this order: (1) a free pane in one of the windows named below: one that is not in use and whose label is empty or wrong, that is, names an agent that has no entry or has not saved this pane; the pane that asked is never taken; (2) a split of the first of these windows that has fewer than 6 panes, laid out tiled; when tmux cannot split it, the next one; (3) a new window. With an epic the windows are the epic's, in any tmux session, the asking pane's session first. The agent's epic is the epic named by --epic, or the parent epic of the task named by --task; flume SHALL refuse --task and --epic together as a usage error. With no epic (neither option given, a task with no parent epic, or a restart) they are, in order, the window of the agent's own pane if it is still there, the window of the pane that asked (the caller's TMUX_PANE, which start sends), the windows flume opened for agents with no epic, and then every other window that flume opened for agents or in which an agent of this workspace runs; of these, a window in which an agent of another workspace runs is left out, unless it is one of the first two.
+
+Every window flume opens for an agent, with --new-window too, SHALL be marked as one (the window option @flume_agents set to 1), named with the epic's ID and marked with it (the window option @flume_epic) when the agent has an epic, and named agents when it has none. It opens in the tmux session of the pane that asked, else in that of the first window looked at, else where tmux chooses. New panes and windows SHALL open in the folder saved on the agent's entry, and in the workspace folder when the entry has none or that folder no longer exists; in a free pane whose shell is in another folder, or in one flume cannot tell, the typed line SHALL first change to that folder.
+
+flume SHALL label the chosen pane with the agent's name (@flume_agent) and type the launch command into it. A pane chosen for one start SHALL NOT be chosen by another start made at the same time. flume SHALL refuse a task that does not exist, and an --epic that is not an epic, with exit code 1 and an error saying so, before opening a window, splitting a pane or typing, so that a refused start leaves nothing behind.
+
+*Intent*: i-c851
 
 #### Scenario: An idle shell pane in the epic's window is reused  {#s-f8a2}
 
@@ -1342,6 +1520,79 @@ When management is on and the user runs flume agent start --name N for an agent 
 - **GIVEN** a running daemon, management on, an epic, and agent beta not running with a saved pane at its shell
 - **WHEN** the user runs flume agent start --name beta --epic <the epic>
 - **THEN** the launch command is typed into its saved pane and no window or pane is added
+
+#### Scenario: No free pane  {#s-858d}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, agent alpha not running whose pane is gone, no free pane among the agents' panes, and a window that holds agents with room
+- **WHEN** the user runs flume agent start --name alpha
+- **THEN** alpha's launch command is typed into a new pane of that window, and no window was added
+
+#### Scenario: An agent with no saved pane  {#s-b46f}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, agent alpha that ran before, outside tmux, so that its entry holds a folder and no pane, and a free pane in a window flume opened for agents
+- **WHEN** the user runs flume agent start --name alpha
+- **THEN** alpha goes to the free pane, which is then saved on its entry, and no pane and no window was added
+
+#### Scenario: Every window is full  {#s-32cb}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, agent alpha not running whose pane is gone, and every window that holds agents full
+- **WHEN** the user runs flume agent start --name alpha
+- **THEN** one window was added, named agents and marked for agents, and alpha's launch command is typed there
+
+#### Scenario: Room only in a window flume did not open  {#s-a7dd}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, no epic, the windows flume opened full, and a window without flume's mark that has room and in which an agent of this workspace runs
+- **WHEN** the user runs flume agent start --name alpha, whose pane is gone
+- **THEN** alpha goes to a new pane of that window, and no window was added
+
+#### Scenario: Room only in an epic's window  {#s-1a2d}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, no epic, the windows flume opened for agents with no epic full, and room in the window of an epic
+- **WHEN** the user runs flume agent start --name alpha, whose pane is gone
+- **THEN** alpha goes to a new pane of that window, and no window was added
+
+#### Scenario: A window of another workspace's agents is not used  {#s-adb5}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and as the only window that flume opened for agents one with room in which an agent of another workspace runs
+- **WHEN** the user runs flume agent start --name alpha, whose pane is gone
+- **THEN** a window is opened for alpha, and the other window has as many panes as before
+
+#### Scenario: A window asked for by hand is the epic's  {#s-548a}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, an epic that has no window, and staged agents alpha and beta
+- **WHEN** the user runs flume agent start --name alpha --new-window --epic <the epic>, and then flume agent start --name beta --epic <the epic>
+- **THEN** the first opens a window with the epic's name and both marks
+- **AND** beta goes to a new pane of that window, and no other window is opened
+
+#### Scenario: Tmux cannot split a window  {#s-2e04}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, agent alpha not running whose pane is gone, and two windows flume opened, the first too small to split and the second with room
+- **WHEN** the user runs flume agent start --name alpha
+- **THEN** alpha goes to a new pane of the second window, and no window was added
+
+#### Scenario: A free pane in another folder  {#s-8bef}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, agents alpha and beta not running, their panes gone, with a saved folder that has a space in its name, and two free panes, one whose shell is in another folder and one whose shell is in that folder
+- **WHEN** the user runs flume agent start for alpha and then for beta
+- **THEN** both launch commands run in the saved folder, and only the line typed in the first pane changes the folder
 
 ### Requirement: A cap on agents  {#r-f8b1}
 
@@ -1503,9 +1754,87 @@ When the agent is running and has no unread handover note, flume agent restart S
 - **WHEN** the user runs flume agent restart --name alpha and alpha writes no note
 - **THEN** only the request is typed, never "/exit" nor the launch command
 
+### Requirement: A restart that failed is shown  {#r-237c}
+
+When a restart does not bring the agent back after the command has answered, whoever or whatever asked for it, and when flume's own restart at the context limit is refused, flume SHALL save the reason, as one line, in the field restart_failed of the agent's entry, and say it on the daemon's standard error. That holds when the request for the note or "/exit" could not be typed, when no note came in time, when the checks before "/exit" fail, when the session did not end, and when the launch failed or did not start the agent. flume SHALL write nothing to the entry of an agent that has become another workspace's, and an agent that became done meanwhile, at whatever point of the restart, or whose session flume agent stop has ended meanwhile, is not a failure: nothing is written for it. The reason SHALL NOT say that the agent is running when its session has ended. The field SHALL be removed when the agent runs again, however it was launched, when a new restart of it is accepted, and by flume agent stop and flume agent done. flume agent list shows it in the column NOTE.
+
+*Intent*: i-2d82
+
+#### Scenario: A failed restart shows in the list  {#s-b8bb}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agent alpha whose session has ended for a restart, when tmux does not take the launch command
+- **WHEN** the user runs flume agent list, flume agent list --json and flume agent show alpha --json
+- **THEN** the line of alpha ends with "restart failed: " and the reason, and restart_failed holds the reason in both JSON outputs
+
+#### Scenario: It goes away when the agent runs  {#s-432d}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agent alpha whose restart has failed
+- **WHEN** alpha is launched by hand, and in another case with flume agent start
+- **THEN** flume agent list shows - in the column NOTE of alpha, and restart_failed is null in its JSON
+
+#### Scenario: The automatic restart keeps to the same rule  {#s-5104}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agent alpha running with a role that was removed since
+- **WHEN** alpha reaches the context limit at which flume restarts it, and the time until the restart passes
+- **THEN** "/exit" is not typed, alpha is still running, and flume agent list shows that the restart failed and why
+
+#### Scenario: No note in time shows in the list  {#s-d301}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agent alpha running and asked for a handover note by flume agent restart
+- **WHEN** the time to write it passes (shortened in the test)
+- **THEN** flume agent list shows that the restart failed as alpha wrote no note in time
+
+#### Scenario: A session that ended by itself is not said to run  {#s-e6a4}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agent alpha asked for a handover note by flume agent restart
+- **WHEN** alpha's session ends without a note, not by a command of flume, and the time to write the note passes (shortened in the test)
+- **THEN** flume agent list shows that the restart failed, and that alpha's session has ended
+
+#### Scenario: Done or stop while flume waits for the note  {#s-974b}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agent alpha asked for a handover note by flume agent restart
+- **WHEN** the user runs flume agent done --name alpha, and in another case flume agent stop, its session ends, and the time to write the note passes (shortened in the test)
+- **THEN** flume agent list shows - in the column NOTE of alpha, and restart_failed is null in its JSON
+
+#### Scenario: Done after the launch command was typed  {#s-a095}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agent alpha whose session has ended for a restart, and whose launch command was typed but did not start it
+- **WHEN** the user runs flume agent done --name alpha, and the time flume waits for the agent passes
+- **THEN** flume agent list shows - in the column NOTE of alpha, and restart_failed is null in its JSON
+
+#### Scenario: A new restart, a stop and done take the note away  {#s-03bf}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agent alpha running, with a failed restart on its entry
+- **WHEN** the user runs flume agent restart --name alpha, and in other cases flume agent stop and flume agent done
+- **THEN** the entry no longer holds restart_failed once the command has answered
+
+#### Scenario: Nothing is written for an agent that has moved  {#s-080a}
+
+*Verification*: **executable**
+
+- **GIVEN** two workspaces with running daemons and management on, and agent alpha of the first, asked for a handover note by flume agent restart
+- **WHEN** alpha is launched in the second workspace, and the time to write the note passes (shortened in the test)
+- **THEN** alpha's entry holds no restart_failed
+
 ### Requirement: Typing is guarded  {#r-5e30}
 
-flume SHALL type to an agent only between its turns and never over the human's words, for whatever it types to a running agent (a notice, the request for a handover note, "/exit"). Whether the agent is in a turn SHALL be judged by the state that Claude Code itself records for the agent's session, not by what its screen shows: in a turn flume waits until it is over, for at most the ten minutes of the requirement "Start, stop and restart"; when the turn is over, also when a command still runs in the background, flume goes on to the input line; when the agent waits for an answer (a permission prompt or a dialog), and when flume cannot tell (no state, one it does not know, or one left over from before the agent was launched), flume SHALL type nothing and SHALL NOT wait. flume SHALL type nothing while the human has typed text in the agent's input line, on any line of it; a hint or a suggestion that Claude Code shows there is not such text, but the same words typed by the human are; and when flume does not recognize the input line (there is none, or it is in shell mode) it SHALL type nothing. Messages for one agent SHALL be typed one at a time: one that waits behind another is typed only after the turn that the other started, and a message that is refused does not hold up those behind it. Each time flume does not type to an agent, it SHALL say why in one line on the daemon's standard error; stop and restart have replied already. flume SHALL NOT type into a shell whose last line is not an empty prompt; start SHALL then exit 1 saying why, and restart SHALL type nothing.
+flume SHALL type to an agent only between its turns and never over the human's words, for whatever it types to a running agent (a notice, the request for a handover note, "/exit"). Whether the agent is in a turn SHALL be judged by the state that Claude Code itself records for the agent's session, not by what its screen shows: in a turn flume waits until it is over, for at most the ten minutes of the requirement "Start, stop and restart"; when the turn is over, also when a command still runs in the background, flume goes on to the input line; when the agent waits for an answer (a permission prompt or a dialog), and when flume cannot tell (no state, one it does not know, or one left over from before the agent was launched), flume SHALL type nothing and SHALL NOT wait. flume SHALL type nothing while the human has typed text in the agent's input line, on any line of it; a hint or a suggestion that Claude Code shows there is not such text, but the same words typed by the human are; and when flume does not recognize the input line (there is none, or it is in shell mode) it SHALL type nothing. Messages for one agent SHALL be typed one at a time: one that waits behind another is typed only after the turn that the other started, and a message that is refused does not hold up those behind it. Each time flume does not type to an agent, it SHALL say why in one line on the daemon's standard error; stop and restart have replied already. flume SHALL NOT type into a shell whose last line is not an empty prompt: such a pane is in use, and start and restart take another (the requirement "Start, stop and restart").
 
 *Intent*: i-8eb8
 
@@ -1606,6 +1935,14 @@ flume SHALL type to an agent only between its turns and never over the human's w
 - **THEN** the first notice is typed, and the second is not typed during the turn that the first one starts
 - **AND** the second is typed after that turn, and each is typed once
 
+#### Scenario: Text at the prompt of the agent's own pane  {#s-9bd3}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agent alpha not running, its saved pane at a shell with a half-typed command, in a window with room
+- **WHEN** the user runs flume agent start --name alpha
+- **THEN** alpha goes to another pane of that window, and nothing is typed in the first
+
 ### Requirement: Context reporting  {#r-c0c1}
 
 When the user runs "flume statusline" with a Claude Code status line JSON on standard input, flume SHALL print one line made of the status line parts that have data (Status line content requirement), and exit with code 0; and when the agent's name is known (AGENT_NAME, else the tmux pane's @flume_agent), a daemon is running and the context in use is known, flume SHALL send it to the daemon, which records it in the agent's entry when the agent belongs to the daemon's own workspace (the requirement "A workspace's daemon acts only on its own agents") and otherwise records nothing. The context in use is the sum of input_tokens, cache_creation_input_tokens and cache_read_input_tokens of context_window.current_usage in the JSON; when the JSON has none, it is that sum for the last assistant message with usage in the session transcript the JSON names in transcript_path. With no daemon, no name, unreadable input or no context found, flume SHALL still print a line and exit with code 0, and SHALL not start a daemon.
@@ -1632,7 +1969,7 @@ When the user runs "flume statusline" with a Claude Code status line JSON on sta
 *Verification*: **executable**
 - **GIVEN** entries for alpha and beta, both launched in the daemon's workspace, alpha with a reported context of 123456 tokens and beta with none
 - **WHEN** the user runs flume agent list and flume agent list --json
-- **THEN** the CONTEXT column shows 123k for alpha and - for beta, and the JSON holds context_tokens 123456 for alpha and null for beta
+- **THEN** the columns CONTEXT and NOTE end the header, CONTEXT shows 123k for alpha and - for beta, and the JSON holds context_tokens 123456 for alpha and null for beta
 
 ### Requirement: Status line content  {#r-b3a5}
 

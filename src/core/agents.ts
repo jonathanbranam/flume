@@ -37,18 +37,21 @@ export interface Entry {
   staged_prompt?: string;
   /** "true" once the agent ran `flume agent done` (fl-g8xa): it no longer counts toward the cap; any launch or stage clears it. */
   done?: string;
+  /** Why the agent's last restart did not bring it back (jbzp), on one line; removed once it runs. */
+  restart_failed?: string;
 }
 
 /** The entry with its context as JSON-friendly fields: context_tokens a number, or null when none reported. */
 export function withContext(e: Entry): Omit<
   Entry,
-  "context_tokens" | "context_updated" | "staged_prompt" | "model" | "done"
+  "context_tokens" | "context_updated" | "staged_prompt" | "model" | "done" | "restart_failed"
 > & {
   done: boolean;
   model: string | null;
   context_tokens: number | null;
   context_updated: string | null;
   staged_prompt: string | null;
+  restart_failed: string | null;
 } {
   const n = e.context_tokens === undefined ? Number.NaN : Number(e.context_tokens);
   const { context_session: _s, claude_session: _c, statusline_session: _l, ...rest } = e;
@@ -59,6 +62,7 @@ export function withContext(e: Entry): Omit<
     staged_prompt: e.staged_prompt ?? null,
     done: e.done === "true",
     model: e.model ?? null,
+    restart_failed: e.restart_failed ?? null,
   };
 }
 
@@ -169,12 +173,21 @@ export function listEntries(): Entry[] {
     .filter((e): e is Entry => e !== undefined);
 }
 
-/** Record process `pid` as the agent's launcher. */
+/**
+ * The other agent that is in `pane`: its entry saves the pane, and it is running or that cannot be
+ * told (8ess). Entries of every workspace count, as workspaces can share a tmux server.
+ */
+export function otherAgentIn(name: string, pane: string): Entry | undefined {
+  return listEntries().find((e) => e.name !== name && e.pane === pane && liveness(e) !== "no");
+}
+
+/** Record process `pid` as the agent's launcher. It runs, so a failed restart is over. */
 export function setLauncher(name: string, pid: number): void {
   const e = readEntry(name);
   const start = processStart(pid);
-  if (e && start !== undefined)
-    writeEntry({ ...e, launcher_pid: String(pid), launcher_start: start });
+  if (!e || start === undefined) return;
+  const { restart_failed: _f, ...rest } = e;
+  writeEntry({ ...rest, launcher_pid: String(pid), launcher_start: start });
 }
 
 /** Clear the launcher record, only when it is still `pid`'s (a forced launch may have replaced it). */
