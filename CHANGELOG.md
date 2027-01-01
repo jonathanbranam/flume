@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Internal
+## 0.44.2 - 2027-01-01
 
 - Internal: the release notes for developers say that a change that followed the process lands without the human's approval (77ef)
 
