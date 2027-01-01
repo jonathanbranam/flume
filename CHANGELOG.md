@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Internal
+## 0.49.1 - 2027-01-01
 
 - Internal: the spec of flume agent list and show names every value of LIVE: yes, no, unknown and, in the list's table, done (eds4)
 
