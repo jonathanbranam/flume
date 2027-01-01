@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Internal
+
+- Internal: the tests of agent sessions no longer fail now and then on a busy computer, when one test's agent was held up by the test before (g7ry)
+
 ## 0.44.3 - 2027-01-01
 
 - Internal: the old bridle tickets are closed in docs/tickets/resolved/, and each says which flume task took it over or why it was closed (u5ry)

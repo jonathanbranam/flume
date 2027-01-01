@@ -33,6 +33,8 @@ const saved = {
   POLL: process.env.FLUME_SESSION_POLL_MS,
   CONFIG: process.env.CLAUDE_CONFIG_DIR,
 };
+/** How often flume looks at an agent here, in milliseconds. */
+const POLL_MS = 20;
 let dir: string;
 let ws: string;
 let d: Daemon | undefined;
@@ -69,13 +71,20 @@ beforeEach(() => {
   chmodSync(join(dir, "bin", "tmux"), 0o755);
   process.env.PATH = `${join(dir, "bin")}:${saved.PATH}`;
   process.env.HOME = join(dir, "home");
-  process.env.FLUME_SESSION_POLL_MS = "20";
+  process.env.FLUME_SESSION_POLL_MS = String(POLL_MS);
   delete process.env.CLAUDE_CONFIG_DIR;
 });
 afterEach(async () => {
   killAllFakes();
   await d?.close();
   d = undefined;
+  // What flume still does for this test's agents outlives the daemon: after typing to alpha it holds
+  // back the next message for alpha, for up to 2 s, and the next test has an alpha too (g7ry). With no
+  // agent left, each such wait ends at its next look, so give them time for one. The fake tmux stays
+  // until then.
+  rmSync(join(dir, "home"), { recursive: true, force: true });
+  writeFileSync(join(dir, "st", "panes"), "");
+  await nap(2 * POLL_MS);
   process.env.PATH = saved.PATH;
   process.env.HOME = saved.HOME;
   if (saved.POLL === undefined) delete process.env.FLUME_SESSION_POLL_MS;
@@ -488,14 +497,22 @@ describe("agent session management specs", () => {
     process.env.FLUME_SESSION_IDLE_TIMEOUT_MS = "200";
     managed(true);
     await start();
-    await running("alpha", "%1");
+    const alpha = await running("alpha", "%1");
     panes("%1 1 alpha");
     screen(EMPTY);
-    expect((await flume(["agent", "restart", "--name", "alpha"])).code).toBe(0);
-    await nap(600);
+    const err = stderr();
+    const r = await flume(["agent", "restart", "--name", "alpha"]);
+    await until(() => typed().length > 0);
+    await turn(alpha.claude);
+    await until(() => err.length > 0);
+    // Time for a wrong /exit to be typed.
+    await nap(100);
     delete process.env.FLUME_SESSION_IDLE_TIMEOUT_MS;
+    expect(r.code).toBe(0);
     expect(typed()).toHaveLength(1);
     expect(typed()[0]).toContain(REQ);
+    expect(err).toHaveLength(1);
+    expect(err[0]).toContain("alpha wrote no handover note in time");
   });
 
   /** A daemon and alpha running in pane %1, between turns, showing `shows`; standard error is caught. */
@@ -653,9 +670,10 @@ describe("agent session management specs", () => {
     screen(EMPTY);
     state(alpha.claude, "busy");
     const err = stderr();
-    expect((await flume(["agent", "stop", "--name", "alpha"])).code).toBe(0);
-    await nap(500);
+    const r = await flume(["agent", "stop", "--name", "alpha"]);
+    await until(() => err.length > 0);
     delete process.env.FLUME_SESSION_IDLE_TIMEOUT_MS;
+    expect(r.code).toBe(0);
     expect(typed()).toEqual([]);
     expect(err).toEqual(["flume: alpha stayed busy; /exit not typed in pane %1\n"]);
   });
