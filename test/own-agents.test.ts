@@ -18,7 +18,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parse, stringify } from "yaml";
 import { processStart } from "../src/core/agents.ts";
 import { type Daemon, startDaemon } from "../src/daemon/index.ts";
-import { fakeProcess, killAllFakes, killFake } from "./fake-process.ts";
+import {
+  claudeScreen,
+  claudeState,
+  fakeLauncher,
+  fakeProcess,
+  killAllFakes,
+  killFake,
+} from "./fake-process.ts";
 import { currentForm, register } from "./layout-fixture.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
@@ -35,7 +42,13 @@ let stderr: string[];
 const tmuxScript = (st: string) => `#!/bin/sh
 case "$1" in
   list-panes) cat "${st}/panes" ;;
-  capture-pane) cat "${st}/screen" ;;
+  capture-pane)
+    # Without -e, tmux leaves the styling out.
+    esc=$(printf '\\033')
+    case " $* " in
+      *" -e "*) cat "${st}/screen" ;;
+      *) sed "s/$esc\\[[0-9;]*m//g" "${st}/screen" ;;
+    esac ;;
   send-keys) echo "$*" >> "${st}/keys" ;;
   new-window) echo new-window >> "${st}/keys"; echo %9 ;;
 esac
@@ -55,8 +68,8 @@ beforeEach(() => {
   writeFileSync(join(dir, "bin", "tmux"), tmuxScript(join(dir, "st")));
   chmodSync(join(dir, "bin", "tmux"), 0o755);
   writeFileSync(join(dir, "st", "panes"), "");
-  // An empty input line, for claude and for a shell.
-  screen("> \n");
+  // An empty input line of claude, and a shell's prompt below it.
+  screen(IDLE);
   process.env.PATH = `${join(dir, "bin")}:${saved.PATH}`;
   process.env.HOME = join(dir, "home");
   process.env.CLAUDE_CONFIG_DIR = join(dir, "claude");
@@ -81,6 +94,7 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
+const IDLE = `${claudeScreen("empty")}$ \n`;
 const screen = (text: string) => writeFileSync(join(dir, "st", "screen"), text);
 /** The lines typed (without the Enter after each), and the windows opened. */
 const typed = (): string[] => {
@@ -134,9 +148,15 @@ const agentEntry = (name: string, more: Record<string, string> = {}) =>
       ...more,
     }),
   );
-/** Alpha running in pane %1, last launched in `folder` (absent: its workspace is not known). */
+let alphaClaude: number;
+/** Whether alpha is in a turn, as Claude Code records it. */
+const working = (on: boolean) =>
+  claudeState(join(dir, "claude"), alphaClaude, on ? "busy" : "idle");
+/** Alpha running in pane %1, between turns, last launched in `folder` (absent: its workspace is not known). */
 const runningAlpha = async (folder?: string) => {
-  const pid = await fakeProcess();
+  const { launcher: pid, claude } = await fakeLauncher();
+  alphaClaude = claude;
+  working(false);
   const shell = await fakeProcess();
   writeFileSync(join(dir, "st", "panes"), `%1 ${shell} alpha\n`);
   agentEntry("alpha", {
@@ -376,11 +396,11 @@ describe("commands refuse an agent of another workspace", () => {
     config(one, true);
     await serve(one, 60_000);
     await runningAlpha(one);
-    screen("working\n  esc to interrupt\n> \n");
+    working(true);
     await call(one, "POST", "/api/agents/alpha/context", { tokens: 1200, session: "sess-1" });
     await nap(150);
     writeFileSync(entryPath("alpha"), stringify({ ...entry("alpha"), folder: two }));
-    screen("done\n> \n");
+    working(false);
     await until(() => stderr.length > 0);
     await nap(150);
     expect(typed()).toEqual([]);
@@ -394,7 +414,6 @@ describe("commands refuse an agent of another workspace", () => {
   /** Alpha's entry comes to name a folder outside any workspace. */
   const leave = () =>
     writeFileSync(entryPath("alpha"), stringify({ ...entry("alpha"), folder: join(dir, "out") }));
-  const BUSY = "working\n  esc to interrupt\n> \n";
   /** One line on standard error: alpha, workspace one and the text that was dropped. */
   const expectDropped = (text: string) => {
     expect(stderr).toHaveLength(1);
@@ -406,11 +425,11 @@ describe("commands refuse an agent of another workspace", () => {
     config(one, true);
     await serve(one, 60_000);
     await runningAlpha(one);
-    screen(BUSY);
+    working(true);
     await call(one, "POST", "/api/agents/alpha/context", { tokens: 1200, session: "sess-1" });
     await nap(150);
     leave();
-    screen("done\n> \n");
+    working(false);
     await until(() => stderr.length > 0);
     await nap(150);
     expect(typed()).toEqual([]);
@@ -435,11 +454,11 @@ describe("commands refuse an agent of another workspace", () => {
         leave();
         killFake(launcher);
       } else {
-        screen(BUSY);
+        working(true);
         // The restart comes due during the turn.
         await nap(900);
         leave();
-        screen("done\n> \n");
+        working(false);
       }
       await until(() => stderr.length > 0);
       await nap(300);
@@ -454,11 +473,11 @@ describe("commands refuse an agent of another workspace", () => {
     config(one, true);
     await serve(one, 60_000);
     const launcher = await runningAlpha(one);
-    screen(BUSY);
+    working(true);
     const r = await flume(one, ["agent", "restart", "--name", "alpha", "--no-handover"]);
     expect([r.code, r.err]).toEqual([0, ""]);
     leave();
-    screen("done\n> \n");
+    working(false);
     await until(() => typed().length > 0);
     killFake(launcher);
     await until(() => typed().length > 1);
@@ -474,7 +493,7 @@ describe("commands refuse an agent of another workspace", () => {
       config(one, managed);
       await serve(one, 60_000);
       await runningAlpha(one);
-      if (managed) screen("> half a sentence\n");
+      if (managed) screen(claudeScreen("half-a-sentence"));
       await call(one, "POST", "/api/agents/alpha/context", { tokens: 1200, session: "sess-1" });
       // With management on, it waits for the next command once typing it was refused.
       if (managed) await until(() => stderr.length > 0);

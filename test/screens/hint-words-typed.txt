@@ -1,0 +1,40 @@
+
+ [38;5;174m▐[48;5;16m▛███▛█[39m[49m   [1mClaude Code [0m[38;5;248mv2.1.358[39m
+[38;5;174m▝▜[48;5;16m█████[49m█▀  [38;5;248mHaiku 5.5 with medium effort[39m
+[38;5;248m [38;5;174m▝▝   ▝▝   [38;5;248m/tmp/empty[39m
+
+[38;5;248m  [38;5;174m✉ [1m[39mYou've got mail [0m[38;5;248m· a letter from the Claude Code team · [4m[39m/letter[0m [38;5;248mto open[39m
+
+[38;5;248m[48;5;236m❯ [38;5;231mRun this with Bash in the foreground, then say done: sleep 25[39m
+
+[49m  [38;5;248mRan [1m1 [0m[38;5;248mshell command[39m
+
+[38;5;248m[48;5;236m❯ [38;5;231msay ok[39m
+
+[38;5;231m[49m●[39m ok. The [38;5;153msleep 25 [39mwas moved to the background, so it hasn't finished yet. I'll say done once it
+  completes.
+
+[38;5;248m✻ Cooked for 8s · done 3:18 PM · 1 shell still running[39m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ Press up to edit queued messages
+[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────
+[38;5;248m  Haiku 5.5 · 📁 empty[39m
+  [38;5;248m-- INSERT -- [38;5;220m⏵⏵ auto mode on [38;5;248m· [38;5;44m1 shell[39m

@@ -24,3 +24,9 @@ An agent here is a Claude Code session started with flume; its label is the name
 Flume labels a tmux pane for an agent, and records the pane as that agent's, only when it is launching the agent in that pane. A launch run from anywhere else, such as a test, a script or another agent's session, changes neither, even when it inherits that pane's environment. A pane where another agent is running keeps its label in every case. When flume leaves a label alone, it says so and why.
 
 Why: flume finds an agent's pane, types into it and starts the agent again by its label and record. A wrong one makes flume refuse the agent its own pane, or type into someone else's. Agents run flume and its tests all day inside panes that are theirs, so a rule that depends on each caller being careful does not hold.
+
+## i-8eb8 Flume types to an agent only between its turns, and never over the human's words
+
+When flume types to an agent, it waits until the agent's turn is over, and does not type while the human has text in the input line or the agent waits for an answer. Only what the human has typed counts as such text: what the agent's own program shows there, such as a hint or a suggestion, does not hold flume back. When flume cannot tell, it does not type, and says so.
+
+Why: typing into the human's half-written line, or answering a question meant for them, does something they did not choose (P2). Typing in the middle of a turn disturbs the work. But a check that takes hints for words keeps notices and restarts from agents that need them.

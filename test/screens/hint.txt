@@ -1,0 +1,40 @@
+
+ [38;5;174m▐[48;5;16m▛███▛█[39m[49m   [1mClaude Code [0m[38;5;248mv2.1.358[39m
+[38;5;174m▝▜[48;5;16m█████[49m█▀  [38;5;248mHaiku 5.5 with medium effort[39m
+[38;5;248m [38;5;174m▝▝   ▝▝   [38;5;248m/tmp/empty[39m
+
+[38;5;248m  [38;5;174m✉ [1m[39mYou've got mail [0m[38;5;248m· a letter from the Claude Code team · [4m[39m/letter[0m [38;5;248mto open[39m
+
+[38;5;248m[48;5;236m❯ [38;5;231mRun this with Bash in the foreground, then say done: sleep 25[39m
+
+[49m  [38;5;248mRan [1m1 [0m[38;5;248mshell command[39m
+
+[38;5;248m[48;5;236m❯ [38;5;231msay ok[39m
+
+[38;5;231m[49m●[39m ok. The [38;5;153msleep 25 [39mwas moved to the background, so it hasn't finished yet. I'll say done once it
+  completes.
+
+[38;5;248m✻ Cooked for 8s · done 3:18 PM[39m
+
+[38;5;114m● [39mBackground command "Sleep for 25 seconds in the foreground" completed (exit code 0)
+
+[38;5;231m● [39mDone. The [38;5;153msleep 25 [39mfinished with exit code 0.
+
+[38;5;248m✻ Sautéed for 0s · done 3:18 PM[39m
+
+[38;5;248m[48;5;236m❯ [38;5;231mWrite a plain story of 400 words about a river. No tools.[39m
+
+[38;5;231m[49m●[39m The river had no name, only a direction. It ran down from the hills past the last farm, bent
+  around a stand of willows, and kept going until it reached the sea, which it had never seen.
+
+
+[38;5;248m[48;5;236m❯ say ok[39m
+[49m  [38;5;248m⎿  Queued · ctrl+x ctrl+s to send now[39m
+
+
+
+[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────
+[38;5;248m❯ [2m[39mPress up to edit queued messages[0m
+[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────
+[38;5;248m  Haiku 5.5 · 📁 empty[39m
+  [38;5;248m-- INSERT -- [38;5;220m⏵⏵ auto mode on [38;5;248m(shift+tab to cycle)[39m

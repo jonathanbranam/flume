@@ -1145,7 +1145,7 @@ The daemon SHALL watch the context of, notify, restart, end, start, stage and re
 
 ### Requirement: Start, stop and restart  {#r-5e10}
 
-When management is on, flume agent start --name N SHALL launch the agent by typing "flume agent --name N" (with its saved --project, or --workspace when it has none, and its saved --role) into the agent's registered pane when that pane is at its shell (its own process has no child processes, so nothing is typed into an editor or a server), and exit 1 when the agent is already running (saying where); flume agent stop --name N SHALL reply at once and exit 1 when the agent is not running, and then, once the agent's current turn has ended (claude no longer shows its esc to interrupt line), type "/exit" into the agent's pane; flume agent restart --name N SHALL likewise reply at once, type "/exit" after the turn ends and, once the pane is back at its shell, type the launch command in that same pane. flume SHALL NOT open a tmux window unless --new-window is given to start or restart: when the registered pane is gone, busy (something runs in it) or has another agent's tag, or the agent has no pane, start (and the launch of a restart) SHALL type nothing, say what it found and what the human can do, and exit 1. A window opened by --new-window SHALL open in the folder saved on the agent's entry, and in the workspace folder when the entry has none or that folder no longer exists. Stop and restart of a running agent whose pane is gone or unknown (launched outside tmux) SHALL exit 1 and say so. When the turn has not ended within ten minutes, flume SHALL type nothing. Each prints one line naming the pane and, for stop and restart, saying the action happens after the agent's current turn ends so that an agent acting on itself ends its turn now; with --json one JSON object with the fields name and pane (stop and restart also scheduled, true unless the agent was not running and restart only started it; restart also started and asked, true when it asked the agent for a handover note).
+When management is on, flume agent start --name N SHALL launch the agent by typing "flume agent --name N" (with its saved --project, or --workspace when it has none, and its saved --role) into the agent's registered pane when that pane is at its shell (its own process has no child processes, so nothing is typed into an editor or a server), and exit 1 when the agent is already running (saying where); flume agent stop --name N SHALL reply at once and exit 1 when the agent is not running, and then, once the agent's current turn has ended, type "/exit" into the agent's pane; flume agent restart --name N SHALL likewise reply at once, type "/exit" after the turn ends and, once the pane is back at its shell, type the launch command in that same pane. flume SHALL NOT open a tmux window unless --new-window is given to start or restart: when the registered pane is gone, busy (something runs in it) or has another agent's tag, or the agent has no pane, start (and the launch of a restart) SHALL type nothing, say what it found and what the human can do, and exit 1. A window opened by --new-window SHALL open in the folder saved on the agent's entry, and in the workspace folder when the entry has none or that folder no longer exists. Stop and restart of a running agent whose pane is gone or unknown (launched outside tmux) SHALL exit 1 and say so. When the turn has not ended within ten minutes, flume SHALL type nothing. Each prints one line naming the pane and, for stop and restart, saying the action happens after the agent's current turn ends so that an agent acting on itself ends its turn now; with --json one JSON object with the fields name and pane (stop and restart also scheduled, true unless the agent was not running and restart only started it; restart also started and asked, true when it asked the agent for a handover note).
 
 #### Scenario: Start, stop and restart  {#s-5e11}
 
@@ -1161,16 +1161,16 @@ When management is on, flume agent start --name N SHALL launch the agent by typi
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon, management on and agent alpha running, its pane showing esc to interrupt
+- **GIVEN** a running daemon, management on and agent alpha running, in the middle of a turn
 - **WHEN** the user runs flume agent restart --name alpha
-- **THEN** the command exits 0 at once and nothing is typed while the pane shows esc to interrupt
-- **AND** once the pane no longer shows it, "/exit" is typed, and after the pane shows a shell the launch command
+- **THEN** the command exits 0 at once and nothing is typed during the turn
+- **AND** once the turn has ended, "/exit" is typed, and after the pane shows a shell the launch command
 
 #### Scenario: A turn that never ends  {#s-5e15}
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon, management on and agent alpha running, its pane always showing esc to interrupt
+- **GIVEN** a running daemon, management on and agent alpha running, in the middle of a turn that does not end
 - **WHEN** the user runs flume agent stop --name alpha and the ten-minute limit passes (shortened in the test)
 - **THEN** nothing is ever typed
 
@@ -1454,16 +1454,106 @@ When the agent is running and has no unread handover note, flume agent restart S
 
 ### Requirement: Typing is guarded  {#r-5e30}
 
-flume SHALL NOT type into a pane while the last few lines of claude's screen show a permission prompt or its input line has text in it, nor into a shell whose last line is not an empty prompt; start SHALL then exit 1 saying why, and stop and restart (which have replied already) SHALL type nothing.
+flume SHALL type to an agent only between its turns and never over the human's words, for whatever it types to a running agent (a notice, the request for a handover note, "/exit"). Whether the agent is in a turn SHALL be judged by the state that Claude Code itself records for the agent's session, not by what its screen shows: in a turn flume waits until it is over, for at most the ten minutes of the requirement "Start, stop and restart"; when the turn is over, also when a command still runs in the background, flume goes on to the input line; when the agent waits for an answer (a permission prompt or a dialog), and when flume cannot tell (no state, one it does not know, or one left over from before the agent was launched), flume SHALL type nothing and SHALL NOT wait. flume SHALL type nothing while the human has typed text in the agent's input line, on any line of it; a hint or a suggestion that Claude Code shows there is not such text, but the same words typed by the human are; and when flume does not recognize the input line (there is none, or it is in shell mode) it SHALL type nothing. Messages for one agent SHALL be typed one at a time: one that waits behind another is typed only after the turn that the other started, and a message that is refused does not hold up those behind it. Each time flume does not type to an agent, it SHALL say why in one line on the daemon's standard error; stop and restart have replied already. flume SHALL NOT type into a shell whose last line is not an empty prompt; start SHALL then exit 1 saying why, and restart SHALL type nothing.
 
-#### Scenario: Permission prompt and typed text  {#s-5e31}
+*Intent*: i-8eb8
+
+#### Scenario: A hint is not typed text  {#s-d28f}
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon, management on and agent alpha running
-- **WHEN** the pane of alpha shows "Do you want to proceed?" and the user runs flume agent stop --name alpha, and then the pane's input line holds "half a sentence" and the user runs it again
+- **GIVEN** a running daemon, management on and agent alpha running, between turns, its input line showing only a hint of Claude Code's
+- **WHEN** a context notice for alpha comes
+- **THEN** the notice is typed
+
+#### Scenario: Typed text holds flume back  {#s-5e31}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on and agent alpha running, between turns, its input line holding "half a sentence" that the human typed
+- **WHEN** the user runs flume agent stop --name alpha
 - **THEN** nothing is typed
-- **AND** when "Do you want to" appears only far above the bottom of the screen, "/exit" is typed
+- **AND** the daemon's standard error says that alpha's input line has text in it
+
+#### Scenario: Typed text that reads like a hint  {#s-fdf9}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on and agent alpha running, between turns, its input line holding the words of one of Claude Code's hints, typed by the human
+- **WHEN** the user runs flume agent stop --name alpha
+- **THEN** nothing is typed
+- **AND** the daemon's standard error says that alpha's input line has text in it
+
+#### Scenario: Typed text on the second line only  {#s-7831}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on and agent alpha running, between turns, the first line of its input line empty and text that the human typed on the second
+- **WHEN** the user runs flume agent stop --name alpha
+- **THEN** nothing is typed
+- **AND** the daemon's standard error says that alpha's input line has text in it
+
+#### Scenario: An input line flume does not recognize  {#s-dd74}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on and agent alpha running, between turns
+- **WHEN** the user runs flume agent stop --name alpha while alpha's pane shows no input line, and again while its input line is in shell mode
+- **THEN** nothing is typed
+- **AND** the daemon's standard error says each time that flume does not recognize alpha's input line
+
+#### Scenario: A working agent is left to finish  {#s-2e1b}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on and agent alpha running, in the middle of a turn that its screen does not show
+- **WHEN** a context notice for alpha comes, and later the turn ends
+- **THEN** nothing is typed during the turn
+- **AND** the notice is typed, once, after the turn has ended
+
+#### Scenario: An agent that waits for an answer  {#s-464f}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on and agent alpha running, waiting for an answer to a permission prompt
+- **WHEN** the user runs flume agent stop --name alpha, and then the prompt is answered and the turn ends
+- **THEN** nothing is typed, also not after the turn
+- **AND** the daemon's standard error says that alpha is waiting for an answer
+
+#### Scenario: A command still runs in the background  {#s-6954}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on and agent alpha running, its turn over and a command of it still running in the background
+- **WHEN** the user runs flume agent stop --name alpha
+- **THEN** "/exit" is typed
+
+#### Scenario: Flume cannot tell whether the agent is working  {#s-4688}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on and agent alpha running, its input line empty
+- **WHEN** the user runs flume agent stop --name alpha while Claude Code has recorded no state for alpha, and again while the state is one that flume does not know
+- **THEN** nothing is typed
+- **AND** the daemon's standard error says each time that flume cannot tell whether alpha is working
+
+#### Scenario: A state left over from before the launch  {#s-6ff6}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on and agent alpha running, its input line empty, and the only state recorded for its session's process older than alpha's launch
+- **WHEN** the user runs flume agent stop --name alpha
+- **THEN** nothing is typed
+- **AND** the daemon's standard error says that flume cannot tell whether alpha is working
+
+#### Scenario: Two messages wait for one agent  {#s-e7d5}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on and agent alpha running, in the middle of a turn, and two context notices waiting for it
+- **WHEN** the turn ends
+- **THEN** the first notice is typed, and the second is not typed during the turn that the first one starts
+- **AND** the second is typed after that turn, and each is typed once
 
 ### Requirement: Context reporting  {#r-c0c1}
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed: flume types to an agent only once its turn is over, and no longer takes Claude Code's own hint in the input line for text you typed; when it cannot tell, it types nothing and flume serve says why (jyje)
+
 ## 0.43.1 - 2027-01-01
 
 - Fixed: flume agent labels a tmux pane, and records it, only when it is launched at that pane's own terminal and no other agent runs there; otherwise it leaves the label alone and says why (8ess)

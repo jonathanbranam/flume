@@ -14,7 +14,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stringify } from "yaml";
 import { processStart } from "../src/core/agents.ts";
 import { type Daemon, startDaemon } from "../src/daemon/index.ts";
-import { fakeProcess, gone, killAllFakes, killFake } from "./fake-process.ts";
+import {
+  claudeScreen,
+  claudeState,
+  fakeLauncher,
+  fakeProcess,
+  gone,
+  killAllFakes,
+  killFake,
+} from "./fake-process.ts";
 import { currentForm } from "./layout-fixture.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
@@ -22,6 +30,7 @@ const saved = {
   PATH: process.env.PATH,
   HOME: process.env.HOME,
   POLL: process.env.FLUME_SESSION_POLL_MS,
+  CONFIG: process.env.CLAUDE_CONFIG_DIR,
 };
 let dir: string;
 let ws: string;
@@ -30,7 +39,13 @@ let d: Daemon | undefined;
 const tmuxScript = (st: string) => `#!/bin/sh
 case "$1" in
   list-panes) cat "${st}/panes" ;;
-  capture-pane) cat "${st}/screen" 2>/dev/null ;;
+  capture-pane)
+    # Without -e, tmux leaves the styling out.
+    esc=$(printf '\\033')
+    case " $* " in
+      *" -e "*) cat "${st}/screen" 2>/dev/null ;;
+      *) sed "s/$esc\\[[0-9;]*m//g" "${st}/screen" 2>/dev/null ;;
+    esac ;;
   send-keys) echo "$*" >> "${st}/keys" ;;
   new-window) echo new-window >> "${st}/keys"; echo "$*" >> "${st}/windows"; echo %9 ;;
   set-option) echo "$*" >> "${st}/opts" ;;
@@ -51,6 +66,7 @@ beforeEach(() => {
   process.env.PATH = `${join(dir, "bin")}:${saved.PATH}`;
   process.env.HOME = join(dir, "home");
   process.env.FLUME_SESSION_POLL_MS = "20";
+  delete process.env.CLAUDE_CONFIG_DIR;
 });
 afterEach(async () => {
   killAllFakes();
@@ -60,6 +76,8 @@ afterEach(async () => {
   process.env.HOME = saved.HOME;
   if (saved.POLL === undefined) delete process.env.FLUME_SESSION_POLL_MS;
   else process.env.FLUME_SESSION_POLL_MS = saved.POLL;
+  if (saved.CONFIG !== undefined) process.env.CLAUDE_CONFIG_DIR = saved.CONFIG;
+  vi.restoreAllMocks();
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -101,12 +119,33 @@ const agentEntry = (name: string, pane: string, launcher?: number, folder?: stri
     }),
   );
 };
-/** A running agent: a live fake launcher recorded in its entry, in `pane`. Returns the launcher pid. */
-const running = async (name: string, pane: string, folder?: string) => {
-  const pid = await fakeProcess();
-  agentEntry(name, pane, pid, folder);
-  return pid;
+/** What Claude Code records for the session of process `claude`. */
+const state = (claude: number, status: unknown, startedAt?: number) =>
+  claudeState(join(dir, "home", ".claude"), claude, status, startedAt);
+/** Claude Code takes a typed line: a short turn. */
+const turn = async (claude: number) => {
+  state(claude, "busy");
+  await nap(100);
+  state(claude, "idle");
 };
+/** A running agent between turns: a live fake launcher recorded in its entry, in `pane`, and its claude. */
+const running = async (name: string, pane: string, folder?: string) => {
+  const fake = await fakeLauncher();
+  agentEntry(name, pane, fake.launcher, folder);
+  state(fake.claude, "idle");
+  return fake;
+};
+/** The lines the daemon writes on standard error from now on. */
+const stderr = (): string[] => {
+  const out: string[] = [];
+  vi.spyOn(process.stderr, "write").mockImplementation((x) => {
+    out.push(String(x));
+    return true;
+  });
+  return out;
+};
+const EMPTY = claudeScreen("empty");
+const SHELL = "user@host $ \n";
 const opened = () => keys().filter((k) => k === "new-window");
 const start = async () => {
   d = await startDaemon({ root: ws, workspace: ws });
@@ -164,26 +203,30 @@ describe("agent session management specs", () => {
     managed(true);
     await start();
     const shell = await fakeProcess();
-    const launcher = await running("alpha", "%1");
+    const alpha = await running("alpha", "%1");
     agentEntry("beta", "%2");
     // alpha's pane process is its shell; whatever it shows (node) plays no part.
     panes(`%1 ${shell} alpha`, `%2 ${shell} beta`);
-    screen("some output\n> \n");
+    screen(EMPTY);
     let r = await flume(["agent", "stop", "--name", "alpha", "--json"]);
     expect(r.code).toBe(0);
     expect(JSON.parse(r.out)).toEqual({ name: "alpha", pane: "%1", scheduled: true });
     await until(() => typed().length > 0);
     expect(typed()).toEqual(["send-keys -t %1 -l /exit"]);
+    await turn(alpha.claude);
+    // The two panes share the one screen.
+    screen(SHELL);
     r = await flume(["agent", "start", "--name", "beta"]);
     expect(r.code).toBe(0);
     expect(typed().slice(1)).toEqual(["send-keys -t %2 -l flume agent --name beta --workspace"]);
     expect(readFileSync(join(dir, "st", "opts"), "utf8")).toContain("@flume_agent beta");
     // restart: /exit now; the launcher exits shortly, then the launch is typed in the same pane.
+    screen(EMPTY);
     const before = typed().length;
     const flip = setInterval(() => {
       if (typed().length > before) {
-        killFake(launcher);
-        screen("user@host $ \n");
+        killFake(alpha.launcher);
+        screen(SHELL);
       }
     }, 10);
     r = await flume(["agent", "restart", "--name", "alpha", "--no-handover"]);
@@ -226,7 +269,7 @@ describe("agent session management specs", () => {
     await running("alpha", "%1");
     agentEntry("beta", "%2");
     panes("%1 1 alpha", "%2 1 beta");
-    screen("> \n");
+    screen(EMPTY);
     expect((await flume(["agent", "start", "--name", "alpha"])).code).toBe(1);
     expect((await flume(["agent", "stop", "--name", "beta"])).code).toBe(1);
     expect(typed()).toEqual([]);
@@ -301,10 +344,10 @@ describe("agent session management specs", () => {
   it("s-5e21 restart without a note asks for one", async () => {
     managed(true);
     await start();
-    const launcher = await running("alpha", "%1");
+    const alpha = await running("alpha", "%1");
     const shell = await fakeProcess();
     panes(`%1 ${shell} alpha`);
-    screen("> \n");
+    screen(EMPTY);
     const r = await flume(["agent", "restart", "--name", "alpha", "--json"]);
     expect(r.code).toBe(0);
     expect(JSON.parse(r.out)).toMatchObject({ asked: true, scheduled: true });
@@ -312,13 +355,14 @@ describe("agent session management specs", () => {
     await until(() => typed().length > 0);
     expect(typed()).toHaveLength(1);
     expect(typed()[0]).toContain(REQ);
+    await turn(alpha.claude);
     await nap(150);
     expect(typed()).toHaveLength(1);
     await writeNote();
     await until(() => typed().length > 1);
     expect(typed()[1]).toBe("send-keys -t %1 -l /exit");
-    killFake(launcher);
-    screen("user@host $ \n");
+    killFake(alpha.launcher);
+    screen(SHELL);
     await until(() => typed().length > 2);
     expect(typed()[2]).toBe("send-keys -t %1 -l flume agent --name alpha --workspace");
   });
@@ -328,7 +372,7 @@ describe("agent session management specs", () => {
     await start();
     await running("alpha", "%1");
     panes("%1 1 alpha");
-    screen("> \n");
+    screen(EMPTY);
     await writeNote();
     const r = await flume(["agent", "restart", "--name", "alpha", "--json"]);
     expect(r.code).toBe(0);
@@ -342,7 +386,7 @@ describe("agent session management specs", () => {
     await start();
     await running("alpha", "%1");
     panes("%1 1 alpha");
-    screen("> \n");
+    screen(EMPTY);
     const r = await flume(["agent", "restart", "--no-handover", "--name", "alpha"]);
     expect(r.code).toBe(0);
     expect(r.err).toBe("");
@@ -356,7 +400,7 @@ describe("agent session management specs", () => {
     await start();
     await running("alpha", "%1");
     panes("%1 1 alpha");
-    screen("> \n");
+    screen(EMPTY);
     expect((await flume(["agent", "restart", "--name", "alpha"])).code).toBe(0);
     await nap(600);
     delete process.env.FLUME_SESSION_IDLE_TIMEOUT_MS;
@@ -364,41 +408,148 @@ describe("agent session management specs", () => {
     expect(typed()[0]).toContain(REQ);
   });
 
-  it("s-5e31 permission prompt and typed text", async () => {
+  /** A daemon and alpha running in pane %1, between turns, showing `shows`; standard error is caught. */
+  const guarded = async (shows = EMPTY) => {
     managed(true);
     await start();
-    await running("alpha", "%1");
+    const alpha = await running("alpha", "%1", ws);
     panes("%1 1 alpha");
-    screen("Do you want to proceed?\n> 1. Yes\n  2. No\n");
+    screen(shows);
+    return { ...alpha, err: stderr() };
+  };
+  const context = (tokens: number) =>
+    fetch(`${d?.url}/api/agents/alpha/context`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ tokens, session: "s1" }),
+    });
+  const EXIT = "send-keys -t %1 -l /exit";
+  const NOTICE = "may be time to write a handover note";
+  const FINAL = "Write a handover note now";
+  /** `flume agent stop` types nothing and the daemon says why, in one more line on standard error. */
+  const refuses = async (err: string[], why: string) => {
+    const before = err.length;
     expect((await flume(["agent", "stop", "--name", "alpha"])).code).toBe(0);
-    await nap(150);
-    screen("output\n\u2502 > half a sentence \u2502\n");
-    expect((await flume(["agent", "stop", "--name", "alpha"])).code).toBe(0);
+    await until(() => err.length > before);
+    expect(err.slice(before)).toEqual([`flume: not typing for alpha in pane %1: ${why}\n`]);
+    expect(typed()).toEqual([]);
+  };
+  const TEXT = "its input line has text in it";
+  const UNKNOWN = "flume cannot tell whether it is working";
+
+  it("s-d28f a hint is not typed text", async () => {
+    const { err } = await guarded(claudeScreen("hint"));
+    await context(210_000);
+    await until(() => typed().length > 0);
+    expect(typed()).toHaveLength(1);
+    expect(typed()[0]).toContain(NOTICE);
+    expect(err).toEqual([]);
+  });
+
+  for (const [id, what, name] of [
+    ["s-5e31", "typed text holds flume back", "half-a-sentence"],
+    ["s-fdf9", "typed text that reads like a hint", "hint-words-typed"],
+    ["s-7831", "typed text on the second line only", "second-line"],
+  ] as const)
+    it(`${id} ${what}`, async () => {
+      const { err } = await guarded(claudeScreen(name));
+      await refuses(err, TEXT);
+    });
+
+  it("s-dd74 an input line flume does not recognize", async () => {
+    const { err } = await guarded("some output\n> \n");
+    await refuses(err, "flume does not recognize its input line");
+    screen(claudeScreen("shell-mode"));
+    await refuses(err, "flume does not recognize its input line");
+  });
+
+  it("s-2e1b a working agent is left to finish", async () => {
+    const { claude, err } = await guarded();
+    state(claude, "busy");
+    await context(210_000);
+    await nap(200);
+    expect(typed()).toEqual([]);
+    state(claude, "idle");
+    await until(() => typed().length > 0);
+    await nap(100);
+    expect(typed()).toHaveLength(1);
+    expect(typed()[0]).toContain(NOTICE);
+    expect(err).toEqual([]);
+  });
+
+  it("s-464f an agent that waits for an answer", async () => {
+    const { claude, err } = await guarded();
+    state(claude, "waiting");
+    await refuses(err, "it is waiting for an answer");
+    state(claude, "idle");
     await nap(150);
     expect(typed()).toEqual([]);
-    // An old prompt far above the bottom of the screen does not refuse.
-    screen(`Do you want to?\n${"line\n".repeat(10)}> \n`);
+  });
+
+  it("s-6954 a command still runs in the background", async () => {
+    // The upper rule of this screen's input box holds the session's name.
+    const { claude, err } = await guarded(claudeScreen("named"));
+    state(claude, "shell");
     await flume(["agent", "stop", "--name", "alpha"]);
     await until(() => typed().length > 0);
-    expect(typed()).toEqual(["send-keys -t %1 -l /exit"]);
+    expect(typed()).toEqual([EXIT]);
+    expect(err).toEqual([]);
+  });
+
+  it("s-4688 flume cannot tell whether the agent is working", async () => {
+    const { claude, err } = await guarded();
+    rmSync(join(dir, "home", ".claude"), { recursive: true });
+    await refuses(err, UNKNOWN);
+    state(claude, "pondering");
+    await refuses(err, UNKNOWN);
+  });
+
+  it("s-6ff6 a state left over from before the launch", async () => {
+    const { claude, err } = await guarded();
+    state(claude, "idle", Date.now() - 60_000);
+    await refuses(err, UNKNOWN);
+  });
+
+  it("s-e7d5 two messages wait for one agent", async () => {
+    const { claude, err } = await guarded();
+    state(claude, "busy");
+    await context(210_000);
+    await context(260_000);
+    await nap(100);
+    expect(typed()).toEqual([]);
+    state(claude, "idle");
+    await until(() => typed().length > 0);
+    // Claude Code needs a moment before it says that it is busy.
+    await nap(15);
+    state(claude, "busy");
+    await nap(300);
+    expect(typed()).toHaveLength(1);
+    expect(typed()[0]).toContain(NOTICE);
+    state(claude, "idle");
+    await until(() => typed().length > 1);
+    await nap(100);
+    expect(typed()).toHaveLength(2);
+    expect(typed()[1]).toContain(FINAL);
+    expect(err).toEqual([]);
   });
 
   it("s-5e14 a busy agent is exited after its turn", async () => {
     managed(true);
     await start();
-    const launcher = await running("alpha", "%1");
+    const alpha = await running("alpha", "%1");
     const shell = await fakeProcess();
     panes(`%1 ${shell} alpha`);
-    screen("working\n  esc to interrupt\n> \n");
+    screen(EMPTY);
+    state(alpha.claude, "busy");
     const r = await flume(["agent", "restart", "--name", "alpha", "--no-handover"]);
     expect(r.code).toBe(0);
     await nap(150);
     expect(typed()).toEqual([]);
-    screen("done\n> \n");
+    state(alpha.claude, "idle");
     await until(() => typed().length > 0);
     expect(typed()).toEqual(["send-keys -t %1 -l /exit"]);
-    killFake(launcher);
-    screen("user@host $ \n");
+    killFake(alpha.launcher);
+    screen(SHELL);
     await until(() => typed().length > 1);
     expect(typed()[1]).toBe("send-keys -t %1 -l flume agent --name alpha --workspace");
   });
@@ -407,21 +558,25 @@ describe("agent session management specs", () => {
     process.env.FLUME_SESSION_IDLE_TIMEOUT_MS = "200";
     managed(true);
     await start();
-    await running("alpha", "%1");
+    const alpha = await running("alpha", "%1");
     panes("%1 1 alpha");
-    screen("working\n  esc to interrupt\n> \n");
+    screen(EMPTY);
+    state(alpha.claude, "busy");
+    const err = stderr();
     expect((await flume(["agent", "stop", "--name", "alpha"])).code).toBe(0);
     await nap(500);
     delete process.env.FLUME_SESSION_IDLE_TIMEOUT_MS;
     expect(typed()).toEqual([]);
+    expect(err).toEqual(["flume: alpha stayed busy; /exit not typed in pane %1\n"]);
   });
 
   it("s-0056 a queued context notice is dropped", async () => {
     managed(true);
     await start();
-    await running("alpha", "%1", ws);
+    const alpha = await running("alpha", "%1", ws);
     panes("%1 1 alpha");
-    screen("working\n  esc to interrupt\n> \n");
+    screen(EMPTY);
+    state(alpha.claude, "busy");
     const err = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     try {
       const r = await fetch(`${d?.url}/api/agents/alpha/context`, {
@@ -432,7 +587,7 @@ describe("agent session management specs", () => {
       expect(r.status).toBe(200);
       await nap(150);
       managed(false);
-      screen("done\n> \n");
+      state(alpha.claude, "idle");
       await until(() => err.mock.calls.length > 0);
       expect(typed()).toEqual([]);
       const lines = err.mock.calls.map((c) => String(c[0]));
@@ -451,7 +606,7 @@ describe("agent session management specs", () => {
     await start();
     await running("alpha", "%1");
     panes("%1 1 alpha");
-    screen("> \n");
+    screen(EMPTY);
     expect((await post("/api/agents/alpha/stop")).status).toBe(409);
     managed(true);
     expect((await post("/api/agents/alpha/stop")).status).toBe(200);

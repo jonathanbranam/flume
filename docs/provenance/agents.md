@@ -33,3 +33,12 @@ Task 8ess.
 - What happened, 2026-12-31: a test labelled f53y-code's pane %41 as agent "a", and flume then would not start f53y-code there. Pane %45 got the same label later that day.
 - general-advisor's additions, not the human's words: the pane is not recorded as the agent's either; a pane with another running agent keeps its label in every case; flume says when it leaves a label alone.
 - Rejected: only clearing the variables in the tests. Anything else an agent runs could still change a label.
+
+## i-8eb8 Flume types to an agent only between its turns, and never over the human's words
+
+Task jyje.
+
+- The human, 2027-01-01 (to general-advisor), verbatim: "They are saying, multiple times "it has text in its input line" but I feel like that is unlikely. It's possible, depending on exactly when that happened, but mostly I haven't typed much to these agents."
+- The human, 2027-01-01 (to general-advisor), verbatim, asked to approve the jvx5 and jyje proposals: "can we build and land this on flume? That would be my preference"
+- That flume waits for the turn to end and never types over a prompt or a half-written line is existing behaviour (design/specs/agent.md, Typing is guarded), here written as intent for the first time.
+- Rejected: asking the human to switch Claude Code's hints off. The human did, and "Press up to edit queued messages" still shows; flume must work with Claude Code as it is set up.

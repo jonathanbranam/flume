@@ -18,7 +18,7 @@ import { parse, stringify } from "yaml";
 import { isRunning, processStart, readEntry } from "../src/core/agents.ts";
 import { type Daemon, startDaemon } from "../src/daemon/index.ts";
 import { restartAgent } from "../src/daemon/sessions.ts";
-import { fakeProcess, gone, killAllFakes, killFake } from "./fake-process.ts";
+import { claudeState, fakeLauncher, gone, killAllFakes, killFake } from "./fake-process.ts";
 import { currentForm } from "./layout-fixture.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
@@ -26,6 +26,7 @@ const names = [
   "PATH",
   "HOME",
   "SHELL",
+  "CLAUDE_CONFIG_DIR",
   "TMUX",
   "TMUX_PANE",
   "TMUX_TMPDIR",
@@ -59,6 +60,12 @@ const ready = async (pane: string) => {
   await until(() => text(pane).trimEnd().endsWith("$"));
   return pane;
 };
+/** Show claude's empty input line in the pane; the shell's prompt stands below it. */
+const showClaude = async (pane: string) => {
+  const file = new URL("./screens/empty.txt", import.meta.url).pathname;
+  tm("send-keys", "-t", pane, `clear; cat '${file}'`, "Enter");
+  await until(() => text(pane).includes("\u276f") && text(pane).trimEnd().endsWith("$"));
+};
 /** A new window of the epic (or epic-less with ""), with `busy` panes running sleep and `idle` at a prompt. */
 async function epicWindow(epic: string, busy: number, idle: number, session = "main") {
   const first = tm("new-window", "-d", "-P", "-F", "#{pane_id}", "-t", `${session}:`, "-n", "w");
@@ -87,6 +94,7 @@ beforeEach(() => {
   process.env.PATH = `${join(dir, "bin")}:/usr/bin:/bin`;
   process.env.HOME = join(dir, "home");
   process.env.SHELL = "/bin/sh";
+  process.env.CLAUDE_CONFIG_DIR = join(dir, "claude");
   process.env.TMUX_TMPDIR = join(dir, "tmux");
   process.env.FLUME_SESSION_POLL_MS = "20";
   delete process.env.TMUX;
@@ -334,11 +342,17 @@ describe("start places a staged agent", () => {
 });
 
 describe("a launch labels only the pane it runs in (8ess)", () => {
-  /** In the panes: the real flume, and a claude that runs each line it reads, away from the terminal, until /exit. */
+  /**
+   * In the panes: the real flume, and a claude that records itself as between turns, shows its empty
+   * input line and runs each line it reads, away from the terminal, until /exit.
+   */
   beforeEach(() => {
     const scripts = {
       flume: `exec "${process.execPath}" "${bin}" "$@"`,
-      claude: `echo "claude runs as $AGENT_NAME"
+      claude: `mkdir -p "$CLAUDE_CONFIG_DIR/sessions"
+echo "{\\"pid\\":$$,\\"startedAt\\":$(date +%s)000,\\"status\\":\\"idle\\"}" > "$CLAUDE_CONFIG_DIR/sessions/$$.json"
+cat "${new URL("./screens/empty.txt", import.meta.url).pathname}"
+echo "claude runs as $AGENT_NAME"
 while printf '> ' && IFS= read -r line; do
   [ "$line" = /exit ] && exit 0
   sh -c "$line" </dev/null
@@ -479,7 +493,9 @@ describe("done", () => {
     await startD();
     const pane = await ready(allPanes()[0] as string);
     tm("set-option", "-p", "-t", pane, "@flume_agent", "alpha");
-    const launcher = await fakeProcess();
+    const { launcher, claude } = await fakeLauncher();
+    claudeState(join(dir, "claude"), claude, "idle");
+    await showClaude(pane);
     entry("alpha", {
       pane,
       folder: ws,
@@ -527,7 +543,9 @@ describe("done", () => {
     expect(typedIn(pane, "fake flume")).toBe(false);
     expect(readE("alpha").done).toBe("true");
     // A restart already waiting does not launch an agent that became done meanwhile.
-    const launcher = await fakeProcess();
+    const { launcher, claude } = await fakeLauncher();
+    claudeState(join(dir, "claude"), claude, "idle");
+    await showClaude(pane);
     entry("beta", {
       pane,
       folder: ws,
@@ -536,6 +554,8 @@ describe("done", () => {
     });
     const w = restartAgent("beta", ws, ws, { noHandover: true });
     expect(w.scheduled).toBe(true);
+    await until(() => typedIn(pane, "/exit"));
+    expect(typedIn(pane, "/exit")).toBe(true);
     entry("beta", { pane, folder: ws, done: "true" });
     killFake(launcher);
     await gone(launcher);

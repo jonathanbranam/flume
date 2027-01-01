@@ -2,6 +2,7 @@
 // them. Only when the workspace's .flume/config.yaml says `agents: managed`.
 import { existsSync } from "node:fs";
 import { type Entry, isRunning, listEntries, readEntry, writeEntry } from "../core/agents.ts";
+import { type ClaudeStatus, claudeStatus } from "../core/claude-session.ts";
 import { readHandover } from "../core/handover.ts";
 import { hasChildren, shq, tmux, tmuxPanes } from "../core/tmux.ts";
 import { agentsManaged, foreignRefusal, isOwn, real } from "./record.ts";
@@ -18,32 +19,72 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const idleLimitMs = () => Number(process.env.FLUME_SESSION_IDLE_TIMEOUT_MS) || 600_000;
 const pollMs = () => Number(process.env.FLUME_SESSION_POLL_MS) || 500;
 
-const lastLines = (pane: string, n: number): string[] =>
-  (tmux(["capture-pane", "-p", "-t", pane]) ?? "")
-    .split("\n")
-    .filter((l) => l.trim() !== "")
-    .slice(-n);
+/** Whether `params` of a styling sequence (ESC [ params m) leave text dim; `dim` is how it was before. */
+function dimAfter(params: string, dim: boolean): boolean {
+  const codes = params.split(";");
+  for (let i = 0; i < codes.length; i++) {
+    const code = Number(codes[i]);
+    // A colour's own numbers follow it (38;5;N or 38;2;R;G;B): a 2 among them is not "dim".
+    if (code === 38 || code === 48 || code === 58) i += Number(codes[i + 1]) === 5 ? 2 : 4;
+    else if (code === 2) dim = true;
+    else if (code === 0 || code === 22) dim = false;
+  }
+  return dim;
+}
+
+/** The lines of a capture with styling (`capture-pane -e`): all the text, and the text that is not dim. */
+function styledLines(capture: string): { all: string; bright: string }[] {
+  let all = "";
+  let bright = "";
+  let dim = false;
+  const [first = "", ...rest] = capture.split("\u001b");
+  const add = (text: string) => {
+    all += text;
+    bright += dim ? text.replace(/[^\n]/g, "") : text;
+  };
+  add(first);
+  for (const part of rest) {
+    const styling = /^\[([\d;:]*)m/.exec(part);
+    if (styling) dim = dimAfter(styling[1] as string, dim);
+    // Any other sequence is only taken out: a link (ESC ] ... ESC \), or one that ends with a letter.
+    if (part.startsWith("]")) continue;
+    add(part.replace(/^(\[[\d;:?]*[A-Za-z]|\\)/, ""));
+  }
+  const brightLines = bright.split("\n");
+  return all.split("\n").map((line, i) => ({ all: line, bright: brightLines[i] ?? "" }));
+}
 
 /**
- * Whether it is safe to type into `pane`, as a reason when it is not. Typing must never answer a
- * permission prompt nor clobber a line the human is typing: in a shell the last line must end
- * with a prompt and nothing after it; in claude no permission prompt may show and the input
- * line must be empty. (Claude's dim placeholder hint counts as text, so a fresh session may be
- * refused; the caller then says so and the human exits by hand.)
+ * Whether the human has text in claude's input line, as a reason not to type (jyje). The input box
+ * is what stands between the last two horizontal rules; the upper one may hold the agent's name.
+ * Claude Code's own hints there are dim and what the human typed is not, also when the words are
+ * the same.
+ */
+function inputRefusal(pane: string): string | undefined {
+  const lines = styledLines(tmux(["capture-pane", "-e", "-p", "-t", pane]) ?? "");
+  // A rule starts in the first column; typed text never does, so typed dashes are no rule.
+  const rules = lines.flatMap((l, i) => (l.all.startsWith("\u2500\u2500") ? [i] : []));
+  const [upper, lower] = rules.slice(-2);
+  const box = lower === undefined ? [] : lines.slice((upper as number) + 1, lower);
+  if (!box[0]?.all.startsWith(PROMPT)) return "flume does not recognize its input line";
+  const typed = box.map((l, i) => (i === 0 ? l.bright.replace(PROMPT, "") : l.bright));
+  return typed.some((t) => t.trim() !== "") ? "its input line has text in it" : undefined;
+}
+
+/** Claude Code's prompt sign. In shell mode it is another. */
+const PROMPT = "\u276f";
+
+/**
+ * Whether it is safe to type into `pane`, as a reason when it is not. Typing must never clobber a
+ * line the human is typing: in a shell the last line must end with a prompt and nothing after it;
+ * in claude the input line must hold nothing the human typed. Whether claude is in a turn or waits
+ * for an answer is not seen here: see `exitWhenIdle`.
  */
 export function typingRefusal(pane: string, into: "shell" | "claude"): string | undefined {
-  const lines = lastLines(pane, 25);
-  if (into === "shell") {
-    const last = lines.at(-1) ?? "";
-    return /[$#%>❯]\s*$/.test(last) ? undefined : "its shell line is not an empty prompt";
-  }
-  // Only the bottom of the pane counts: older conversation text may say anything.
-  const bottom = lines.slice(-6);
-  if (bottom.some((l) => /Do you want to|Esc to cancel|Enter to confirm|\d\. Yes\b/i.test(l)))
-    return "it is waiting at a prompt";
-  const input = [...bottom].reverse().find((l) => /^[\s│|]*[>❯](\s|$)/.test(l));
-  const text = input?.replace(/^[\s│|]*[>❯]\s?/, "").replace(/[\s│|]*$/, "");
-  return text ? "its input line has text in it" : undefined;
+  if (into === "claude") return inputRefusal(pane);
+  const lines = (tmux(["capture-pane", "-p", "-t", pane]) ?? "").split("\n");
+  const last = lines.findLast((l) => l.trim() !== "") ?? "";
+  return /[$#%>\u276f]\s*$/.test(last) ? undefined : "its shell line is not an empty prompt";
 }
 
 /** What was to be typed is dropped for good, not kept for later. */
@@ -246,30 +287,39 @@ function runningPane(name: string): string | undefined {
   return e.pane;
 }
 
-/** Whether claude is in the middle of a turn (its "esc to interrupt" line shows at the bottom). */
-const busy = (pane: string) => lastLines(pane, 6).some((l) => /esc to interrupt/i.test(l));
+/** Claude Code's state for the agent, from its entry as it is now: it may have been launched again. */
+function statusNow(name: string, pane: string): ClaudeStatus {
+  const e = readEntry(name);
+  // Running in another pane now: its state says nothing about this one.
+  if (!e?.launcher_start || e.pane !== pane) return "unknown";
+  return claudeStatus(Number(e.launcher_pid), e.launcher_start);
+}
 
-/**
- * In the background: wait until the agent's turn is over (up to FLUME_SESSION_IDLE_TIMEOUT_MS,
- * ten minutes by default), then run the guard and type /exit. A refusal, a timeout, management
- * switched off or an agent that `typeLine` leaves alone goes to the daemon's standard error and nothing is typed.
- */
-async function exitWhenIdle(
+type Outcome = "typed" | "dropped" | "refused";
+
+/** Wait until the agent's turn is over, at most until `limit`, then run the guards and type `text`. */
+async function typeAfterTurn(
   ws: string,
   name: string,
   pane: string,
-  { text = "/exit", auto = false }: { text?: string; auto?: boolean } = {},
-): Promise<"typed" | "dropped" | "refused"> {
-  const limit = Date.now() + idleLimitMs();
-  while (busy(pane)) {
+  { text, auto, limit }: { text: string; auto: boolean; limit: number },
+): Promise<Outcome> {
+  let status = statusNow(name, pane);
+  while (status === "busy") {
     if (Date.now() > limit) {
       process.stderr.write(`flume: ${name} stayed busy; ${text} not typed in pane ${pane}\n`);
       return "refused";
     }
     await sleep(pollMs());
+    status = statusNow(name, pane);
   }
   try {
-    const why = typingRefusal(pane, "claude");
+    const why =
+      status === "waiting"
+        ? "it is waiting for an answer"
+        : status === "unknown"
+          ? "flume cannot tell whether it is working"
+          : typingRefusal(pane, "claude");
     if (why) throw new SessionError(409, `not typing for ${name} in pane ${pane}: ${why}`);
     typeLine(ws, name, pane, text, auto);
     return "typed";
@@ -277,6 +327,46 @@ async function exitWhenIdle(
     process.stderr.write(`flume: ${(e as Error).message}\n`);
     return e instanceof Dropped ? "dropped" : "refused";
   }
+}
+
+/** Wait until Claude Code has taken what was typed: its state changes or its session ends. */
+async function typedTaken(name: string, pane: string): Promise<void> {
+  const before = statusNow(name, pane);
+  if (before !== "idle" && before !== "shell") return;
+  for (const end = Date.now() + 2000; Date.now() < end; ) {
+    await sleep(Math.min(pollMs(), 100));
+    if (statusNow(name, pane) !== before) return;
+  }
+}
+
+/** The last message in line for each agent that has one; it settles when the next may be typed. */
+const queues = new Map<string, Promise<void>>();
+
+/**
+ * In the background: wait until the agent's turn is over (up to FLUME_SESSION_IDLE_TIMEOUT_MS,
+ * ten minutes by default), then run the guards and type /exit. A refusal, a timeout, management
+ * switched off or an agent that `typeLine` leaves alone goes to the daemon's standard error and nothing is typed.
+ * Messages for one agent go one at a time (jyje): Claude Code is busy only a moment after Enter,
+ * so a second one could still see it idle and land in the turn that the first one started.
+ */
+function exitWhenIdle(
+  ws: string,
+  name: string,
+  pane: string,
+  { text = "/exit", auto = false }: { text?: string; auto?: boolean } = {},
+): Promise<Outcome> {
+  const limit = Date.now() + idleLimitMs();
+  const outcome = (queues.get(name) ?? Promise.resolve()).then(() =>
+    typeAfterTurn(ws, name, pane, { text, auto, limit }),
+  );
+  const done = outcome
+    .then((o) => (o === "typed" ? typedTaken(name, pane) : undefined))
+    .catch(() => {})
+    .then(() => {
+      if (queues.get(name) === done) queues.delete(name);
+    });
+  queues.set(name, done);
+  return outcome;
 }
 
 /**
