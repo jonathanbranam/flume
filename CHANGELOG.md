@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Fixed
+## 0.43.0 - 2027-01-01
 
 - Fixed: The limit agents_max, flume agent list and flume agent prune keep to the workspace's own agents; flume agent list --all-workspaces, new, shows every agent on the computer with its workspace; restart each workspace's flume serve after updating (ascq)
 
