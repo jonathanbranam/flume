@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Fixed
+## 0.48.0 - 2027-01-01
 
 - Fixed: an agent the human has answered returns the task lent to them, with their words: flume task return ID --consent "TEXT"; flume's help, messages, workflows and roles tell agents to do this (h7d9)
 
