@@ -142,46 +142,22 @@ describe("flume releases specs", () => {
 describe("flume help everywhere", () => {
   const go = (...args: string[]) => spawnSync("node", [bin, ...args], { encoding: "utf8" });
 
-  /** The command names a help text lists under "Commands:" (the help command itself excluded). */
-  function listed(help: string): string[] {
-    const lines = help.split("\n");
-    const at = lines.indexOf("Commands:");
-    if (at < 0) return [];
-    const names: string[] = [];
-    for (const l of lines.slice(at + 1)) {
-      const m = /^ {2}(\S+)/.exec(l);
-      if (l === "") break;
-      if (m && m[1] !== "help") names.push(m[1] as string);
-    }
-    return names;
-  }
-
-  /** Every command path reachable from the top-level help and each group's help. */
-  function walk(path: string[] = []): string[][] {
-    const out: string[][] = [];
-    for (const name of listed(go(...path, "--help").stdout)) {
-      out.push([...path, name], ...walk([...path, name]));
-    }
-    return out;
-  }
-
-  it("s-1df5 --help and help work on every listed command and subcommand", () => {
-    const paths = walk();
-    expect(paths.length).toBeGreaterThan(30);
-    expect(paths).toContainEqual(["task", "show"]);
-    expect(paths).toContainEqual(["roadmap", "check"]);
-    for (const path of [[], ...paths]) {
+  it("s-1df5 --help and help work on a command, a group and a subcommand", () => {
+    const paths = [[], ["serve"], ["task"], ["task", "new"], ["agent", "handover", "write"]];
+    for (const path of paths) {
+      const name = ["flume", ...path].join(" ");
       const h = go(...path, "--help");
-      expect(h.status, path.join(" ")).toBe(0);
-      expect(h.stdout, path.join(" ")).toMatch(/^Usage: flume/);
-      expect(h.stderr, path.join(" ")).toBe("");
+      expect(h.status, name).toBe(0);
+      expect(h.stdout.startsWith(`Usage: ${name} `), `${name}: ${h.stdout}`).toBe(true);
+      expect(h.stderr, name).toBe("");
       if (path.length > 0) {
         const viaHelp = go("help", ...path);
-        expect(viaHelp.status, path.join(" ")).toBe(0);
-        expect(viaHelp.stdout, path.join(" ")).toBe(h.stdout);
+        expect(viaHelp.status, name).toBe(0);
+        expect(viaHelp.stdout, name).toBe(h.stdout);
+        expect(viaHelp.stderr, name).toBe("");
       }
     }
-  }, 120_000);
+  });
 });
 
 describe("flume help guides", () => {

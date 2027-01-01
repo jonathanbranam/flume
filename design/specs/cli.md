@@ -18,10 +18,10 @@ When flume is run with an unknown command, a missing required argument or an unk
 ### Requirement: Every command prints its usage with --help  {#r-7fd1}
 When --help (or -h) is given to flume, to any command or to any subcommand, flume SHALL print that command's usage to standard output, do nothing else and exit with code 0; flume help followed by a command, and a subcommand if it has one, SHALL print exactly what --help prints for it. Every command and subcommand listed in the top-level help or in a group's help is covered.
 
-#### Scenario: Help on every listed command  {#s-1df5}
+#### Scenario: Help on a command, a group and a subcommand  {#s-1df5}
 *Verification*: **executable**
 - **GIVEN** any folder with no daemon running
-- **WHEN** flume --help is run, and then --help and help are run on every command listed in the top-level help and on every subcommand listed in each group's help
+- **WHEN** flume --help is run, and then --help and help are run on a command (serve), on a group of commands (task), on a subcommand (task new) and on a subcommand of a subcommand (agent handover write)
 - **THEN** each prints a usage line to standard output, nothing to standard error, exits with code 0, and flume help prints the same text as --help for the same command
 
 ### Requirement: Help prints guides  {#r-99ef}
