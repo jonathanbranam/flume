@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Internal
+## 0.48.1 - 2027-01-01
 
 - Internal: the test of the commands' help checks a handful of commands and no longer times out on a busy computer (9bn7)
 
