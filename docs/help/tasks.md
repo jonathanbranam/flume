@@ -75,25 +75,26 @@ shows every task from anywhere, and `--project <p>` one project's.
   <id>` prints. In `flume task show`, `follows:` names the workflow and what chose it: the task, its
   kind or the default (`flume help layers`).
 - Until the start anyone can choose it: `flume task new ... --workflow light`, or `flume task update
-  <id> workflow light` ("" for no choice). After it only the human approves a change, and an agent
-  adds their words: `--consent "TEXT"`. The task is then at the new workflow's first step.
+  <id> workflow light` ("" for no choice). After it a change needs the human's approval and
+  restarts it at the new workflow's first step.
+- An agent gives the human's words with `--consent "TEXT"` to change a started task's workflow,
+  `return` a task lent to them, `step go`, or `close` with steps left. They become a comment.
 - `flume task claim <id>` takes a task for yourself. `flume task assign <id> [name]` holds it for
-  NAME, or for yourself when NAME is left out. Yourself is `$AGENT_NAME`; an agent with no name is
-  `agent-` and the first 8 characters of its session ID; the human is `human`.
-- `flume task assign <id> human` hands it to the human for good; to wait on the human, lend it.
-- `flume task new ... --assignee NAME` creates the task held by NAME, by the same rules.
-- An agent needs `--force` to take a task held by someone else, or one that is lent, even to itself.
+  NAME (default: yourself). Yourself is `$AGENT_NAME`; an agent with no name is `agent-` and the
+  first 8 characters of its session ID; the human is `human`.
+- `flume task assign <id> human` hands it to the human for good; to wait on them, lend it.
+- `flume task new ... --assignee NAME` creates the task held by NAME, same rules.
+- An agent needs `--force` to take a task held by another, or a lent one, even to itself.
 - A task has an owner (responsible for it) and an assignee (who has it now), usually the same:
-  claim and assign make the name both. `flume task ask <id> <name> --for <what> ["details"]` lends
+  claim and assign make NAME both. `flume task ask <id> <name> --for <what> ["details"]` lends
   it: the assignee becomes NAME, the owner stays, and details become a comment. `<what>` is one line
   of at most 40 characters: `input` (a fact or thoughts), `decision` (a go or no-go, or a pick),
   `review` (findings), `validation` (does it do what was asked) or `action` (a step only they can
   do). Other short text works, such as `<kind>-review`.
 - `flume task return <id> "result"` gives a lent task back to its owner, with the result as a
-  comment. Only the one who has it, or the human, does this. An agent the human has answered returns
-  it for them with their words: `flume task return <id> --consent "TEXT"`. A lent task is not lent
-  on: its owner asks the next one. A task with no owner can be lent too; returned, it has no holder.
-  Closing a lent task ends the loan.
+  comment. Only who has it, the human, or an agent with `--consent` does this. A lent task is not
+  lent on: its owner asks the next one. A task with no owner can be lent too; returned, it has no
+  holder. Closing a lent task ends the loan.
 - `flume task list` shows "human, for decision" in ASSIGNEE for a lent task, and an OWNER column;
   `--assignee NAME` lists what one holder has.
 

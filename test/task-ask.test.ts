@@ -474,6 +474,7 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
       "--consent",
     ])
       expect(h).toContain(w);
+    expect(h.replace(/\s+/g, " ")).toContain("Ask the human once, on the task");
     expect(flume(repo, ["task", "ask", "abcd", "human"]).status).toBe(2);
     stop(repo);
   });

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- Added: an agent puts a task at any step, or closes one with steps left, with the human's words: --consent "TEXT" on flume task step go and flume task close (rm5v)
+- Added: flume tells every agent to ask the human once, on the task, and that an answer recorded there counts for every agent; a running agent gets this at its next start (rm5v)
+
 ## 0.49.1 - 2027-01-01
 
 - Internal: the spec of flume agent list and show names every value of LIVE: yes, no, unknown and, in the list's table, done (eds4)

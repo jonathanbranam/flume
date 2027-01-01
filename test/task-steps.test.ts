@@ -8,7 +8,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { tmpdir, userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { serveAddress } from "./serve-ready.ts";
@@ -26,6 +26,7 @@ const env = {
   GIT_COMMITTER_EMAIL: "t@example.com",
 };
 const scout = { AGENT_NAME: "scout" };
+const rook = { AGENT_NAME: "rook" };
 const unnamed = { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "abcdef0123456789" };
 let repo = "";
 let url = "";
@@ -151,6 +152,24 @@ const back = (id: string, to: string, extra: NodeJS.ProcessEnv = scout) =>
   ok(["task", "step", "back", id, to, "--comment", "again"], extra);
 const commits = () =>
   Number(execFileSync("git", ["rev-list", "--count", "HEAD"], { cwd: repo, env }).toString());
+/** The ways to leave out the human's words. */
+const NO_WORDS = [[], ["--consent", ""], ["--consent", "  "]];
+/** A started task whose project does not have its workflow. */
+const lost = () => {
+  const id = add("web", "--workflow", "own");
+  ok(["task", "claim", id], scout);
+  ok(["task", "update", id, "project", "api"]);
+  return id;
+};
+/** POST on a connection of its own: one kept open goes stale while the commands between run. */
+const post = async (id: string, path: string, body: unknown, by: string) => {
+  const r = await fetch(`${url}/api/tasks/${id}${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-flume-agent": by, connection: "close" },
+    body: JSON.stringify(body),
+  });
+  return { status: r.status, body: await r.json() };
+};
 
 describe("a task's step", () => {
   it("s-4c9f claim records the step and prints it", () => {
@@ -754,11 +773,82 @@ describe("a task's step", () => {
     expect(show(id).step).toBe("land");
   });
 
-  it("s-8dce agents cannot use step go", () => {
+  it("s-8dce step go without the human's words", () => {
     const id = claimed("four");
+    const before = state(id);
     for (const who of [scout, unnamed])
-      expect(no(["task", "step", "go", id, "land"], who)).toContain("only the human");
-    expect(step(id)).toEqual(["draft", ""]);
+      for (const more of NO_WORDS) {
+        const said = no(["task", "step", "go", id, "land", ...more], who);
+        expect(said).toContain("only with the human's approval");
+        expect(said).toContain(`flume task step go ${id} land --consent "TEXT"`);
+      }
+    expect(state(id)).toEqual(before);
+  });
+
+  it("s-f427 an agent puts a task at any step for the human", () => {
+    const id = claimed("four");
+    complete(id);
+    ok(["task", "ask", id, "human", "--for", "decision"], scout);
+    const had = comments(id);
+    const before = commits();
+    ok(["task", "step", "go", id, "land", "--consent", "Yes, land it.\n"], rook);
+    expect(commits()).toBe(before + 1);
+    expect(step(id)).toEqual(["land", "draft code review"]);
+    expect(show(id)).toMatchObject({ owner: "scout", assignee: "human", asked_for: "decision" });
+    expect(comments(id).startsWith(had.trimEnd())).toBe(true);
+    expect(comments(id).slice(had.trimEnd().length)).toMatch(
+      /^\n\n## [^\n]*, rook\n\nStep changed from code \(complete: draft\) to land, with the human's consent\.\n\nYes, land it\.\n$/,
+    );
+    expect(history(id).slice(-2)).toMatchObject([
+      { by: "rook", action: "step_go", from: "code", to: "land" },
+      { by: "rook", action: "comment" },
+    ]);
+  });
+
+  it("s-18a7 an agent moves a reopened task for the human", () => {
+    const id = claimed("line");
+    complete(id);
+    complete(id);
+    ok(["task", "reopen", id]);
+    ok(["task", "step", "go", id, "ship", "--consent", "Ship again."], scout);
+    expect(step(id)).toEqual(["ship", "draft"]);
+    expect(comments(id)).toContain(
+      "Step changed from none (complete: draft, ship) to ship, with the human's consent.\n\nShip again.\n",
+    );
+  });
+
+  it("s-85ca the human gives words for a move", () => {
+    const [a, b] = [claimed("four"), claimed("four")];
+    ok(["task", "step", "go", a, "code", "--consent", "Skip the draft."]);
+    ok(["task", "step", "go", b, "code", "--consent", "  "]);
+    expect([step(a), step(b)]).toEqual([
+      ["code", "draft"],
+      ["code", "draft"],
+    ]);
+    expect(comments(a)).toContain(
+      `, ${userInfo().username}\n\nStep changed from draft to code, with the human's consent.\n\nSkip the draft.\n`,
+    );
+    expect(history(a).slice(-2)).toMatchObject([
+      { by: "human", action: "step_go" },
+      { by: "human", action: "comment" },
+    ]);
+    expect(comments(b)).toBe("");
+    expect(history(b).at(-1)).toMatchObject({ by: "human", action: "step_go" });
+  });
+
+  it("s-3859 a move that cannot be made is refused first", () => {
+    const [open, closed] = [claimed("four"), claimed("four")];
+    ok(["task", "close", closed]);
+    const before = [open, closed].map(state);
+    for (const [id, to, says] of [
+      [open, "nope", "has no step 'nope'"],
+      [closed, "code", "is resolved"],
+    ] as const) {
+      const said = no(["task", "step", "go", id, to], scout);
+      expect(said).toContain(says);
+      expect(said).toBe(no(["task", "step", "go", id, to]));
+    }
+    expect([open, closed].map(state)).toEqual(before);
   });
 
   it("s-3aaa completing the last step closes the task as done", () => {
@@ -779,12 +869,79 @@ describe("a task's step", () => {
       string,
       string,
     ];
+    const before = state(a);
     for (const who of [scout, unnamed])
-      expect(no(["task", "close", a], who)).toContain("draft, code, review, land");
-    expect(show(a).state).toBe("open");
+      for (const more of NO_WORDS) {
+        const said = no(["task", "close", a, ...more], who);
+        for (const text of [
+          "draft, code, review, land",
+          `flume task step complete ${a}`,
+          `flume task close ${a} --dropped REASON`,
+          `flume task close ${a} --consent "TEXT"`,
+        ])
+          expect(said).toContain(text);
+      }
+    expect(state(a)).toEqual(before);
     ok(["task", "close", b, "--dropped", "not wanted"], scout);
     ok(["task", "close", c]);
     expect([show(b).resolution, show(c).resolution]).toEqual(["dropped", "done"]);
+  });
+
+  it("s-2721 an agent closes a task early for the human", () => {
+    const id = claimed("four");
+    complete(id);
+    const had = comments(id);
+    const before = commits();
+    ok(["task", "close", id, "--consent", "Close it, the rest is not needed."], rook);
+    expect(commits()).toBe(before + 1);
+    expect(show(id)).toMatchObject({ state: "resolved", resolution: "done" });
+    expect(comments(id).slice(had.trimEnd().length)).toMatch(
+      /^\n\n## [^\n]*, rook\n\nClosed as done, with the human's consent\. Steps left: code, review, land\.\n\nClose it, the rest is not needed\.\n$/,
+    );
+    expect(history(id).slice(-2)).toMatchObject([
+      { by: "rook", action: "comment" },
+      { by: "rook", action: "close", resolution: "done" },
+    ]);
+  });
+
+  it("s-9afb the human gives words for a close", () => {
+    const [a, b] = [claimed("line"), claimed("line")];
+    ok(["task", "close", a, "--consent", "Enough."]);
+    ok(["task", "close", b, "--consent", " "]);
+    expect([show(a).resolution, show(b).resolution]).toEqual(["done", "done"]);
+    expect(comments(a)).toContain(
+      `, ${userInfo().username}\n\nClosed as done, with the human's consent. Steps left: draft, ship.\n\nEnough.\n`,
+    );
+    expect(comments(b)).toBe("");
+  });
+
+  it("s-05c7 consent where none is needed", () => {
+    const fresh = add("four");
+    const plain = add("four", "--workflow", "none");
+    ok(["task", "claim", plain], scout);
+    const again = claimed("line");
+    complete(again);
+    complete(again);
+    ok(["task", "reopen", again]);
+    const epic = add("four", "-k", "epic");
+    const parent = add("four", "-k", "epic");
+    ok(["task", "new", "--project", "four", "--parent", parent, "Child"]);
+    const closed = claimed("line");
+    ok(["task", "close", closed]);
+    const all = [fresh, plain, again, epic, parent, closed];
+    const before = all.map(state);
+    for (const who of [scout, {}])
+      for (const text of ["Yes.", " "]) {
+        for (const id of [fresh, plain, again, epic])
+          expect(no(["task", "close", id, "--consent", text], who)).toContain(
+            "closing it needs no consent. Leave out --consent",
+          );
+        for (const id of [parent, closed])
+          expect(no(["task", "close", id, "--consent", text], who)).toBe(
+            no(["task", "close", id], who),
+          );
+      }
+    expect(all.map(state)).toEqual(before);
   });
 
   it("s-e410 the project does not have the workflow", () => {
@@ -795,9 +952,21 @@ describe("a task's step", () => {
     const said = no(["task", "close", id], scout);
     expect(said).toContain("workflow own");
     expect(said).toContain(`flume task update ${id} workflow NAME`);
+    expect(said.trimEnd().endsWith(`flume task close ${id} --consent "TEXT"`)).toBe(true);
     expect(show(id).state).toBe("open");
     ok(["task", "update", id, "workflow", "line", "--consent", "Yes."], scout);
     expect(show(id)).toMatchObject({ workflow: "line", step: "draft" });
+  });
+
+  it("s-cd06 closing with the workflow gone", () => {
+    const [a, b] = [lost(), lost()];
+    ok(["task", "close", a, "--consent", "Close it."], scout);
+    ok(["task", "close", b]);
+    expect([show(a).resolution, show(b).resolution]).toEqual(["done", "done"]);
+    expect(comments(a)).toMatch(
+      /, scout\n\nClosed as done, with the human's consent\. Steps left: not known, as its project does not have workflow own\.\n\nClose it\.\n$/,
+    );
+    expect(comments(b)).toBe("");
   });
 
   it("s-57e1 a task reopened after its last step", () => {
@@ -807,10 +976,53 @@ describe("a task's step", () => {
     ok(["task", "reopen", id]);
     const said = no(["task", "step", id], scout);
     expect(said).toContain("flume task step back");
-    expect(said).toContain("flume task step go");
+    expect(said).toContain(`flume task step go ${id} STEP`);
+    expect(said).toContain('--consent "TEXT"');
     back(id, "ship");
     expect(step(id)).toEqual(["ship", "draft"]);
     expect(comments(id)).toContain("Task reopened: sent back. Next: ship.");
+  });
+
+  it("s-29a7 the help of step go", () => {
+    const go = ok(["task", "step", "go", "--help"]).replace(/\s+/g, " ");
+    for (const text of ["--consent <text>", "the human's words", "who recorded them"])
+      expect(go).toContain(text);
+    for (const help of [go, ok(["task", "step", "--help"]), ok(["task", "--help"])])
+      expect(help).not.toMatch(/only the human|\(the human\)/i);
+  });
+
+  it("s-05d6 a move with consent over HTTP", async () => {
+    const id = claimed("line");
+    const before = state(id);
+    for (const consent of [undefined, 7])
+      expect((await post(id, "/step/go", { step: "ship", consent }, "scout")).status).toBe(400);
+    expect(state(id)).toEqual(before);
+    const count = commits();
+    const moved = await post(id, "/step/go", { step: "ship", consent: "Yes." }, "scout");
+    expect(moved).toMatchObject({ status: 200, body: { ended: "draft", step: "ship" } });
+    expect(commits()).toBe(count + 1);
+  });
+
+  it("s-6cf9 close with consent over HTTP", async () => {
+    const [id, fresh, gone] = [claimed("line"), add("line"), lost()];
+    const all = [id, fresh, gone];
+    const before = all.map(state);
+    const text = "Yes.";
+    for (const [task, body, status] of [
+      [id, {}, 409],
+      [id, { consent: 7 }, 400],
+      [id, { consent: text, dropped: "no" }, 400],
+      [id, { consent: text, unblock: "yes" }, 400],
+      [fresh, { consent: text }, 400],
+      [gone, {}, 400],
+    ] as const)
+      expect((await post(task, "/close", body, "scout")).status).toBe(status);
+    expect(all.map(state)).toEqual(before);
+    const count = commits();
+    const closed = await post(id, "/close", { consent: text }, "scout");
+    expect(closed).toMatchObject({ status: 200, body: { state: "resolved" } });
+    expect(commits()).toBe(count + 1);
+    expect(comments(id)).toMatch(/, scout\n\nClosed as done,/);
   });
 
   it("s-9ec0 the steps over HTTP", async () => {

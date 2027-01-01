@@ -31,9 +31,9 @@ agent` does this); with neither it nor Claude Code set, a command counts as the 
 
 ## Steps
 
-`flume task claim ID` prints the task's workflow and step; so does `flume task step ID`.
-`step complete ID` or `step back ID STEP`, with `--comment`, ends a step; the last closes
-the task. `step go` is the human's. See `flume help layers`.
+`flume task claim ID` and `flume task step ID` print the task's workflow and step.
+`step complete ID` or `step back ID STEP` (`--comment`) ends it; the last closes the task.
+`step go` needs the human's approval. See `flume help layers`.
 
 ## The daemon
 

@@ -588,6 +588,20 @@ describe("flume task commands", () => {
     flume(repo, ["serve", "stop"]);
   });
 
+  it("s-74d9 close takes the human's words", async () => {
+    const repo = await project();
+    const t = mk(repo, "A");
+    const both = flume(repo, ["task", "close", t.id, "--dropped", "no", "--consent", "Yes."]);
+    expect(both.status).toBe(2);
+    expect(ls(repo, "open")).toHaveLength(1);
+    expect(read(repo, t.path)).not.toContain("# Comments");
+    const help = flume(repo, ["task", "close", "--help"]);
+    expect(help.status).toBe(0);
+    for (const text of ["--consent <text>", "steps left", "the human's words", "who recorded them"])
+      expect(help.stdout.replace(/\s+/g, " ")).toContain(text);
+    flume(repo, ["serve", "stop"]);
+  });
+
   it("s-3a09 open children refuse the close of an epic", async () => {
     const repo = await project();
     const epic = mk(repo, "Epic", "-k", "epic");

@@ -24,6 +24,7 @@ import {
   assignTask,
   BrokenLayers,
   checkProject,
+  closeComment,
   completeStep,
   createTask,
   formatGroup,
@@ -55,10 +56,10 @@ import {
   roadmapView,
   SEGMENT_RE,
   type StepMove,
+  StepsLeft,
   sendBack,
   setWorkflow,
   stepNow,
-  stepsLeft,
   type TaskEntry,
   taskFollows,
   taskObject,
@@ -747,11 +748,12 @@ export function startDaemon(opts: {
         throw new HttpError(404, `no such path ${url.pathname}`);
       allow("POST");
       const e = find(id as string);
-      const { comment, next, step } = body;
+      const { comment, next, step, consent } = body;
       for (const [k, v] of [
         ["comment", comment],
         ["next", next],
         ["step", step],
+        ["consent", consent],
       ] as const)
         if (v !== undefined && typeof v !== "string")
           throw new HttpError(400, `${k} must be a string`);
@@ -763,12 +765,15 @@ export function startDaemon(opts: {
           ? completeStep(root, e.nameId, { ...o, next: next as string | undefined })
           : what === "back"
             ? sendBack(root, e.nameId, step as string, o)
-            : goStep(root, e.nameId, step as string, actor),
+            : goStep(root, e.nameId, step as string, {
+                ...o,
+                consent: consent as string | undefined,
+              }),
       );
       const u = move.entry;
       const done = u.state === "resolved";
       log(u, `step_${what}`, { field: "step", from: move.from, to: move.to });
-      if (what !== "go") log(u, "comment");
+      if (move.commented) log(u, "comment");
       if (done) log(u, "close", { resolution: "done" });
       commit(
         u.nameId,
@@ -973,13 +978,26 @@ export function startDaemon(opts: {
         }
         if (c === "close" && body.unblock !== undefined && typeof body.unblock !== "boolean")
           throw new HttpError(400, "unblock must be true or false");
-        if (c === "close" && dropped === undefined && by !== "human") {
-          const left = bad(() => stepsLeft(root, e));
-          if (left.length > 0)
-            throw new HttpError(
-              409,
-              `an agent cannot close task ${e.nameId} as done with steps left to do: ${left.join(", ")}. End your step with flume task step complete ${e.nameId} --comment TEXT (the last one closes the task), or drop it: flume task close ${e.nameId} --dropped REASON`,
-            );
+        if (c === "close" && body.consent !== undefined) {
+          if (typeof body.consent !== "string")
+            throw new HttpError(400, "consent must be a string");
+          if (dropped !== undefined)
+            throw new HttpError(400, "consent is only for closing as done, not with dropped");
+        }
+        if (c === "close" && dropped === undefined) {
+          const actor = by === "human" ? undefined : by;
+          const text = bad(() => {
+            try {
+              return closeComment(root, e, { consent: body.consent as string | undefined, actor });
+            } catch (err) {
+              if (err instanceof StepsLeft) throw new HttpError(409, err.message);
+              throw err;
+            }
+          });
+          if (text !== "") {
+            bad(() => addComment(root, ref, text, actor ?? userInfo().username));
+            log(e, "comment");
+          }
         }
         if (dropped !== undefined) {
           const author =

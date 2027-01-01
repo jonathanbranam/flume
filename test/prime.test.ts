@@ -170,6 +170,27 @@ describe("prime prints the instructions", () => {
     flume(w, "serve", "stop");
   });
 
+  it("s-e9a6c the orientation says that one answer of the human is enough", async () => {
+    const w = workspace();
+    await serve(w);
+    const words = part(flume(w, "prime", "--name", "a").stdout, "flume_orientation").replace(
+      /\s+/g,
+      " ",
+    );
+    for (const text of [
+      "Ask the human about a task once, on the task (`flume task ask ID human --for",
+      "and not in your session as well.",
+      "When the human answers you about a task, whoever asked, record it on that task: the question, and their own words.",
+      '`flume task return ID --consent "their words"`',
+      "Record only what the human told you yourself.",
+      "An answer of the human that is recorded on a task counts for every agent. Act on it and do not ask again,",
+      "give their words with `--consent`: what they told you, or what is recorded on the task, with who recorded it.",
+      "A permission prompt of Claude Code is different: only the human answers it, where it appears.",
+    ])
+      expect(words).toContain(text);
+    flume(w, "serve", "stop");
+  });
+
   it("s-ee07 the general rule reaches every agent", async () => {
     const w = workspace();
     await serve(w);

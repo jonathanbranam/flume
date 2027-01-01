@@ -60,6 +60,7 @@ export interface StepMove {
   from: string;
   /** The step it is at now; "" when the task is done. */
   to: string;
+  commented: boolean;
 }
 
 const listed = (names: string[]) => (names.length === 0 ? "none" : names.join(", "));
@@ -89,6 +90,8 @@ const stored = (e: TaskEntry) => {
     complete: Array.isArray(f.complete) ? f.complete.map(String) : [],
   };
 };
+
+type Stored = ReturnType<typeof stored>;
 
 /** An open task that has a workflow; throws saying why it has none. */
 function load(root: string, ref: string): Loaded {
@@ -124,12 +127,12 @@ function current(t: Loaded): Step {
   const names = t.steps.map((s) => s.name);
   if (t.step === "")
     throw new Error(
-      `task ${t.id} has no current step. Send it back to a complete step (${listed(t.complete.filter((n) => names.includes(n)))}) with flume task step back ${t.id} STEP --comment TEXT, or the human puts it at any step with flume task step go ${t.id} STEP`,
+      `task ${t.id} has no current step. Send it back to a complete step (${listed(t.complete.filter((n) => names.includes(n)))}) with flume task step back ${t.id} STEP --comment TEXT, or put it at any step with the human's approval: flume task step go ${t.id} STEP (an agent adds their words: --consent "TEXT")`,
     );
   const s = t.steps.find((x) => x.name === t.step);
   if (!s)
     throw new Error(
-      `task ${t.id} is at step ${t.step}, which workflow ${t.workflow} does not have now. Its steps are ${listed(names)}; the human can put the task at one with flume task step go ${t.id} STEP`,
+      `task ${t.id} is at step ${t.step}, which workflow ${t.workflow} does not have now. Its steps are ${listed(names)}; put the task at one with the human's approval: flume task step go ${t.id} STEP (an agent adds their words: --consent "TEXT")`,
     );
   return s;
 }
@@ -194,18 +197,63 @@ export function taskStep(root: string, ref: string): TaskWorkflow {
   return { ...view(root, t, step, t.complete), workflow_text };
 }
 
-/**
- * The steps left to do before an agent may close the task as done; [] for one with no steps. Throws
- * when the project does not have the task's workflow, as its steps are not known then.
- */
-export function stepsLeft(root: string, e: TaskEntry): string[] {
-  const { kind, project, started, workflow, complete } = stored(e);
+/** The steps of the task left to do; [] for one with no steps. */
+function stepsLeft(root: string, { kind, project, started, workflow, complete }: Stored): string[] {
   if (kind === "epic" || !started) return [];
-  const names = workflowNames(root, project);
-  if (!names.includes(workflow)) throw lostWorkflow(e.nameId, workflow, names);
   return workflowSteps(root, project, workflow)
     .map((s) => s.name)
     .filter((n) => !complete.includes(n));
+}
+
+/** The human's words, "" for none; an agent (`actor` set) that gives none is refused. */
+function consented(
+  consent: string | undefined,
+  actor: string | undefined,
+  refusal: () => Error,
+): string {
+  const text = (consent ?? "").trimEnd();
+  if (text === "" && actor !== undefined) throw refusal();
+  return text;
+}
+
+/** An agent closes a task as done with steps left, and without the human's words. */
+export class StepsLeft extends Error {}
+
+/**
+ * Whether a task may be closed as done: returns the comment to add, "" for none, or throws the
+ * refusal (StepsLeft when only the consent is missing). Only an agent needs the human's words.
+ */
+export function closeComment(
+  root: string,
+  e: TaskEntry,
+  o: { consent?: string; actor?: string },
+): string {
+  // The human can close a task whose workflow is gone or broken, so it is not read for them.
+  if (o.consent === undefined && o.actor === undefined) return "";
+  const id = e.nameId;
+  const t = stored(e);
+  const names = workflowNames(root, t.project);
+  const lost = t.kind !== "epic" && t.started && !names.includes(t.workflow);
+  const left = lost ? [] : stepsLeft(root, t);
+  if (!lost && left.length === 0) {
+    if (o.consent === undefined) return "";
+    throw new Error(
+      `task ${id} has no steps left to do: closing it needs no consent. Leave out --consent`,
+    );
+  }
+  const how = `Once the human has approved closing it like this, record their words: flume task close ${id} --consent "TEXT"`;
+  const text = consented(o.consent, o.actor, () =>
+    lost
+      ? new Error(`${lostWorkflow(id, t.workflow, names).message}. ${how}`)
+      : new StepsLeft(
+          `an agent cannot close task ${id} as done with steps left to do: ${left.join(", ")}. End your step with flume task step complete ${id} --comment TEXT (the last one closes the task), or drop it: flume task close ${id} --dropped REASON. ${how}`,
+        ),
+  );
+  if (text === "") return "";
+  const which = lost
+    ? `not known, as its project does not have workflow ${t.workflow}`
+    : left.join(", ");
+  return `Closed as done, with the human's consent. Steps left: ${which}.\n\n${text}`;
 }
 
 function save(root: string, t: Loaded, step: string, complete: string[]): void {
@@ -274,7 +322,7 @@ export function completeStep(
   );
   save(root, t, to?.name ?? "", complete);
   const entry = to ? reload(root, t.id) : resolveTask(root, t.id);
-  return { entry, from, to: to?.name ?? "" };
+  return { entry, from, to: to?.name ?? "", commented: true };
 }
 
 /** The names of `step` and of every step that depends on it, directly or not. */
@@ -316,30 +364,42 @@ export function sendBack(
   const ended = from === "" ? "Task reopened" : `Step ${from}`;
   note(root, t.id, `${ended}: sent back. Next: ${to.name}.`, text, o.author);
   save(root, t, to.name, complete);
-  return { entry: reload(root, t.id), from, to: to.name };
+  return { entry: reload(root, t.id), from, to: to.name, commented: true };
 }
 
-/** The human puts the task at any step; what that step depends on counts as complete. */
+/**
+ * Put the task at any step; what that step depends on counts as complete. An agent (`actor` set)
+ * may do it only with the human's words as `consent`. Every check runs before anything is written.
+ */
 export function goStep(
   root: string,
   ref: string,
   step: string,
-  actor: string | undefined,
+  o: { consent?: string; actor?: string; author: string },
 ): StepMove {
-  if (actor !== undefined)
-    throw new Error(
-      "only the human can put a task at any step (flume task step go); end your step with flume task step complete or flume task step back",
-    );
   const t = loadStepped(root, ref);
   const to = named(t, step);
+  const text = consented(
+    o.consent,
+    o.actor,
+    () =>
+      new Error(
+        `task ${t.id} is put at any step only with the human's approval. Once they have approved it, record their words: flume task step go ${t.id} ${to.name} --consent "TEXT". To end your step, use flume task step complete or flume task step back`,
+      ),
+  );
   const again = dependents(t.steps, to.name);
   const complete = t.complete.filter((n) => !again.has(n));
   const before = ancestors(t.steps, to);
   for (const { name } of t.steps)
     if (before.has(name) && !complete.includes(name)) complete.push(name);
   view(root, t, to, complete);
+  if (text !== "") {
+    const was = `${t.step || "none"}${t.complete.length === 0 ? "" : ` (complete: ${t.complete.join(", ")})`}`;
+    const line = `Step changed from ${was} to ${to.name}, with the human's consent.`;
+    note(root, t.id, line, text, o.author);
+  }
   save(root, t, to.name, complete);
-  return { entry: reload(root, t.id), from: t.step, to: to.name };
+  return { entry: reload(root, t.id), from: t.step, to: to.name, commented: text !== "" };
 }
 
 /** The workflow a task follows, or will once it starts. */
@@ -416,11 +476,14 @@ export function setWorkflow(
       `task ${id} has started, so it must follow a workflow: name one of ${workflowNames(root, t.project).join(", ")}`,
     );
   if (name === t.workflow) throw new Error(`task ${id} follows workflow ${name} already`);
-  const text = (o.consent ?? "").trim() === "" ? "" : (o.consent as string).trimEnd();
-  if (text === "" && o.actor !== undefined)
-    throw new Error(
-      `task ${id} has started: its workflow changes only with the human's approval. Once they have approved it, record their words: flume task update ${id} workflow ${name} --consent "TEXT"`,
-    );
+  const text = consented(
+    o.consent,
+    o.actor,
+    () =>
+      new Error(
+        `task ${id} has started: its workflow changes only with the human's approval. Once they have approved it, record their words: flume task update ${id} workflow ${name} --consent "TEXT"`,
+      ),
+  );
   // Read the new workflow's files before writing, so that a broken one changes nothing.
   documentText(root, t.project, workflowDoc(name));
   const first = firstStep(root, t.project, name);

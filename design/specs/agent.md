@@ -449,6 +449,23 @@ flume SHALL tell every agent, in the orientation part of its prime text, to disc
 - **WHEN** the user runs flume prime --name a
 - **THEN** the flume_orientation element holds the words not in messages and the commands flume task comment, flume task step complete and flume task step back, and says that flume task claim prints the workflow and the step, and to run flume task step for a task not claimed yourself or held after a restart
 
+### Requirement: Orientation says that one answer of the human is enough  {#r-5fbb}
+flume SHALL tell every agent, in the orientation part of its prime text and whatever workflow is chosen, to ask the human about a task once, on the task, and not in its session as well; to record an answer the human gives it on that task, with the question and their own words, whoever asked, to return the task when it is lent to them, and to record only what the human told it itself; to act on an answer of the human that is recorded on a task, whichever agent recorded it, without asking again, unless it does not answer the question or what they approved has changed since; and to give the human's words with --consent where flume asks for their approval, either what they told it or what is recorded on the task, with who recorded it, while a permission prompt of Claude Code is answered only by the human, where it appears.
+
+*Intent*: i-1453, i-dbb9
+
+#### Scenario: Prime text holds the rule on the human's answers  {#s-e9a6c}
+*Verification*: **executable**
+- **GIVEN** a running daemon with no layered files
+- **WHEN** the user runs flume prime --name a
+- **THEN** the flume_orientation element says to ask once on the task, naming flume task ask ID human --for, to record the answer, naming flume task return ID --consent, that a recorded answer counts for every agent, and to give the words with --consent but leave a permission prompt of Claude Code to the human
+
+#### Scenario: The waiting agent goes on (a written check)  {#s-a9ab}
+*Verification*: **non-executable**
+- **GIVEN** agent A, which has asked the human for an approval on a task, and agent B, which the human answers
+- **WHEN** a reader follows what flume tells both agents: the orientation, the help and the messages of the commands
+- **THEN** B records the question and the human's words on the task and returns it, A acts on them without asking the human again, and no text says that only the human can run a command that takes --consent
+
 ### Requirement: Orientation says when to make a task  {#r-c9e6}
 flume SHALL tell every agent, in the orientation part of its prime text and whatever workflow is chosen, to make a task for a change to a project's code or when the human asks for one, that questions, research, and edits to notes or docs need none, and that what the human, the project or the workspace says about this comes first.
 

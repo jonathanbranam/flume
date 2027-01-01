@@ -116,3 +116,15 @@ says so too: the human is never asked to run a command only to hand a task back.
 
 Why: the human answers in the conversation they are in, with whichever agent asked. What matters is their answer, and that
 it is on record, not who types the command. A task that waits for the typing alone stands still for no reason.
+
+## i-1453 The human's approval counts for every agent once it is on the task
+
+The human gives an answer about a task once, to any agent. That agent records on the task what they were asked and their own words.
+From then on the answer counts for every agent, and nobody asks the human the same again. What only the human may decide about a
+task, an agent can then carry out for them. Without the human's words flume refuses it, and it says how to record them.
+
+The record shows which agent wrote it. It covers only what was asked: when the words do not answer the question, or what was
+approved has changed since, the human is asked again.
+
+Why: what matters is the human's decision, and that it is on record, not which agent heard it or who types the command. A human
+who has to find the one agent that waits, and say it again there, does the agents' work for them.

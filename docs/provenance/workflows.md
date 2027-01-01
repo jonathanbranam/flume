@@ -157,3 +157,18 @@ Where each intent item in [workflows](../intent/workflows.md) came from. For ref
 - Rejected: only the task's owner being able to return it, as the human may answer another agent.
 - Rejected: agents taking the task over with --force, as today. It changes the owner when another agent does it, and nothing
   asks for the human's words.
+
+## i-1453 The human's approval counts for every agent once it is on the task
+
+- The human, 2026-12-31 (to kinds-advisor): "if I tell an agent to change the task workflow, the agent can do it on my behalf by
+  recording my consent in a comment and making the change."
+- The human, 2027-01-01 (to flume-dispatcher, as it passed them on): "this is not the way I want this to work, right? We need to
+  amend or update our rules and decisions. It's just a bunch of busy work for me to go find that pain and tell the right agents
+  everything."
+- The human, 2027-01-01 (to general-advisor), asked whether their answer quoted on a task by any agent they told counts for the
+  agent that is waiting, including for landings on main: "Yes, I approve RM5V."
+- General-advisor's proposal: that the record covers only what was asked, and the human is asked again when it has changed.
+- Rejected: that the agent the human answers does the approved act itself. An advisor would then have to land a branch.
+- Accepted with it: an agent could misquote the human. The question, the words and the agent's name are on the task.
+- The human, 2027-01-01 (to general-advisor), asked to approve i-1453 on rm5v and one item on another task, verbatim: "Yes, I approve
+  both of those intents, and please commit the edited files to Flume Yard."

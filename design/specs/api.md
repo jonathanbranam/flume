@@ -186,7 +186,7 @@ When POST /api/tasks/{id}/comments is requested with text and an optional author
 - **THEN** the status is 200 and comments holds a header line ending in ", scout", a blank line and Found the cause
 
 ### Requirement: Close and reopen  {#r-17ac}
-When POST /api/tasks/{id}/close or POST /api/tasks/{id}/reopen is requested, the daemon SHALL change the state per the task-files spec and answer 200 with the task object; close with a body holding dropped (a non-empty reason, and optionally author) SHALL resolve the task as dropped and add the reason as a comment, and an empty reason SHALL answer 400 with nothing changed; closing a resolved task or reopening an open one SHALL answer 409 with nothing changed, and an unknown task 404. The reply to a close SHALL also hold blocks (the IDs of the open tasks that still list the closed task in blocked_by) and unblocked; a close with unblock true SHALL remove the closed task from the blocked_by of each such task in the same commit and name them in unblocked, with blocks empty; an unblock that is not true or false SHALL answer 400 with nothing changed.
+When POST /api/tasks/{id}/close or POST /api/tasks/{id}/reopen is requested, the daemon SHALL change the state per the task-files spec and answer 200 with the task object; close with a body holding dropped (a non-empty reason, and optionally author) SHALL resolve the task as dropped and add the reason as a comment, and an empty reason SHALL answer 400 with nothing changed; close with a body holding consent (a string, the human's words) SHALL do as flume task close --consent does for the actor of the X-Flume-Agent header (human without it), in one commit, and a consent that is not a string, comes with dropped or is given where none is needed SHALL answer 400 with nothing changed; closing a resolved task or reopening an open one SHALL answer 409 with nothing changed, and an unknown task 404. The reply to a close SHALL also hold blocks (the IDs of the open tasks that still list the closed task in blocked_by) and unblocked; a close with unblock true SHALL remove the closed task from the blocked_by of each such task in the same commit and name them in unblocked, with blocks empty; an unblock that is not true or false SHALL answer 400 with nothing changed.
 
 #### Scenario: Close twice  {#s-3131}
 *Verification*: **executable**
@@ -199,6 +199,12 @@ When POST /api/tasks/{id}/close or POST /api/tasks/{id}/reopen is requested, the
 - **GIVEN** an open task
 - **WHEN** POST /api/tasks/{id}/close is requested with dropped Duplicate of abcd
 - **THEN** the status is 200, state is resolved, resolution is dropped and comments holds Duplicate of abcd; and a close with an empty dropped answers 400 and leaves the task open
+
+#### Scenario: Close with consent  {#s-6cf9}
+*Verification*: **executable**
+- **GIVEN** a running daemon, a task with steps left, one that has not started and one whose project does not have its workflow
+- **WHEN** POST /api/tasks/{id}/close is requested as scout for the first with no consent, with a number, with a text and dropped, and with a text and an unblock that is not true or false, for the second with a text, for the third with no consent, and then for the first with a text
+- **THEN** the first answers 409, the next five 400, all with nothing changed, and the last 200 with state resolved, in one commit, with a comment by scout
 
 #### Scenario: Close with unblock  {#s-07f6}
 *Verification*: **executable**
@@ -529,12 +535,18 @@ The daemon SHALL send the header x-flume-version on every reply, holding "<versi
 - **THEN** the reply has an x-flume-version header equal to the body's version followed by the commit in parentheses
 
 ### Requirement: Step endpoints  {#r-2c19}
-When GET /api/tasks/{id}/step, or POST /api/tasks/{id}/step/complete (JSON optional comment and next), /step/back (JSON step and optional comment) or /step/go (JSON step) is requested, the daemon SHALL do as flume task step does for the actor of the X-Flume-Agent header (human without it), commit each change as one commit naming the task, and answer 200 with id, state, workflow, step, complete, instructions and documents (each part and template), the GET also with workflow_text (the workflow's merged text for the task's project) and, when the task has no current step or is at one its workflow no longer has, problem (the message; step, instructions and documents are then empty), a POST with neither of these but with ended (the step left) and blocks (the open tasks that list a task it closed in blocked_by); a refused request SHALL answer 400 and change nothing, an unknown task 404, and POST /api/tasks/{id}/close with no dropped by an actor other than human on a task with a step left to do 409.
+When GET /api/tasks/{id}/step, or POST /api/tasks/{id}/step/complete (JSON optional comment and next), /step/back (JSON step and optional comment) or /step/go (JSON step and optional consent, a string) is requested, the daemon SHALL do as flume task step does for the actor of the X-Flume-Agent header (human without it), commit each change as one commit naming the task, and answer 200 with id, state, workflow, step, complete, instructions and documents (each part and template), the GET also with workflow_text (the workflow's merged text for the task's project) and, when the task has no current step or is at one its workflow no longer has, problem (the message; step, instructions and documents are then empty), a POST with neither of these but with ended (the step left) and blocks (the open tasks that list a task it closed in blocked_by); a refused request, also a /step/go by an actor other than human with no consent or a blank one, SHALL answer 400 and change nothing, an unknown task 404, and POST /api/tasks/{id}/close with no dropped and no consent, or a blank one, by an actor other than human on a task with a step left to do 409.
 
-*Intent*: i-891f, i-2d0b, i-b805, i-4223
+*Intent*: i-891f, i-2d0b, i-b805, i-4223, i-1453
 
 #### Scenario: Steps over HTTP  {#s-9ec0}
 *Verification*: **executable**
 - **GIVEN** a running daemon and a task assigned over the API with a workflow that has steps
 - **WHEN** the step is read, completed by scout with no comment and then with one, sent back, moved by scout and then with no actor header, and the task closed by scout, and the step of a task reopened after its last step is read
 - **THEN** the read answers 200 with the instructions and the workflow's text, which no POST reply holds, the completion with no comment answers 400, with one 200 with ended and the next step in one commit, the move answers 400 for scout and 200 without the header, the close answers 409, and the last read answers 200 with the workflow's text and the problem
+
+#### Scenario: A move with consent over HTTP  {#s-05d6}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task at its first step
+- **WHEN** POST /api/tasks/{id}/step/go is requested as scout with no consent, with one that is a number, and with a text
+- **THEN** the first two answer 400 and change nothing, and the last answers 200 with the new step, in one commit

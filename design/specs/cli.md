@@ -687,13 +687,13 @@ Flume SHALL print every list of records as text as a header row naming each colu
 - **THEN** the output is a header line ID, KIND, AREA, PROJECT, STATE, ASSIGNEE, TITLE and two task lines, with each column starting at the same position on all three lines and no line ending in a space
 
 ### Requirement: Task ask and return are commands  {#r-24a9}
-Flume SHALL provide flume task ask ID NAME --for WHAT [DETAILS] and flume task return with ID RESULT or ID --consent TEXT (behaviour: the workflow spec, r-6400 and r-da49), each also taking --json to print the task object as one JSON document and nothing else, and print nothing else on success without it; ask without --for, and return with both RESULT and --consent or with neither, SHALL be a usage error (exit 2) and change nothing; flume task ask --help SHALL list the common words input, decision, review, validation and action with a short meaning of each, say that any other text of one line and at most 40 characters is accepted and that review, or the kind followed by -review, is the one to use when the kind matters, and say that the task's owner stays and that flume task return gives it back, which an agent the human has answered does for them with --consent; flume task return --help SHALL say that the caller need not know the owner, and that an agent the human has answered returns a task lent to them with --consent and their words. Ticket: fl-jde4.
+Flume SHALL provide flume task ask ID NAME --for WHAT [DETAILS] and flume task return with ID RESULT or ID --consent TEXT (behaviour: the workflow spec, r-6400 and r-da49), each also taking --json to print the task object as one JSON document and nothing else, and print nothing else on success without it; ask without --for, and return with both RESULT and --consent or with neither, SHALL be a usage error (exit 2) and change nothing; flume task ask --help SHALL list the common words input, decision, review, validation and action with a short meaning of each, say that any other text of one line and at most 40 characters is accepted and that review, or the kind followed by -review, is the one to use when the kind matters, and say that the task's owner stays and that flume task return gives it back, which an agent the human has answered does for them with --consent, and say to ask the human once, on the task, and not in the agent's own session as well; flume task return --help SHALL say that the caller need not know the owner, and that an agent the human has answered returns a task lent to them with --consent and their words. Ticket: fl-jde4.
 
 #### Scenario: Ask help lists the words  {#s-e58c}
 *Verification*: **executable**
 - **GIVEN** any folder
 - **WHEN** flume task ask --help is run, and flume task ask with a task and a name but no --for
-- **THEN** the help lists input, decision, review, validation and action, says 40 characters and names flume task return and --consent, and the second command exits with code 2
+- **THEN** the help lists input, decision, review, validation and action, says 40 characters, names flume task return and --consent and says to ask the human once, on the task, and the second command exits with code 2
 
 #### Scenario: Ask and return print the task as JSON  {#s-7898}
 *Verification*: **executable**
@@ -972,7 +972,7 @@ When flume task comment is run with an ID and text (as an argument after --text,
 - **THEN** comments.md holds a header line ending in ", scout" and First, then a header line ending in ", scout" and Second, in that order
 
 ### Requirement: Task close and reopen change the state  {#r-7226}
-When flume task close is run with an ID, flume SHALL resolve the task as done; when it is run with --dropped REASON, flume SHALL resolve it as dropped and add REASON as a comment (an empty or missing REASON is a usage error, exit code 2, with nothing changed); and when flume task reopen is run it SHALL reopen it, per the task-files spec; closing a resolved task or reopening an open task SHALL exit with code 1 and change nothing.
+When flume task close is run with an ID, flume SHALL resolve the task as done; when it is run with --dropped REASON, flume SHALL resolve it as dropped and add REASON as a comment (an empty or missing REASON is a usage error, exit code 2, with nothing changed); it SHALL take --consent TEXT, the human's words for closing a task with steps left (behaviour: the workflow spec, r-3f22), which together with --dropped is a usage error (exit code 2) with nothing changed; flume task close --help SHALL say that an agent needs --consent to close a task with steps left as done, that TEXT is the human's words, and that words another agent recorded on the task count when it says who recorded them; and when flume task reopen is run it SHALL reopen it, per the task-files spec; closing a resolved task or reopening an open task SHALL exit with code 1 and change nothing.
 
 #### Scenario: Close twice  {#s-b27b}
 *Verification*: **executable**
@@ -985,6 +985,23 @@ When flume task close is run with an ID, flume SHALL resolve the task as done; w
 - **GIVEN** an open task
 - **WHEN** flume task close is run with its ID and --dropped Duplicate of abcd, and a second task is closed with --dropped and an empty reason
 - **THEN** the first exits with code 0, its folder is in archive/tasks with resolution dropped and its comments hold Duplicate of abcd, and the second exits with code 2 and stays open
+
+#### Scenario: Close takes the human's words  {#s-74d9}
+*Verification*: **executable**
+- **GIVEN** an open task
+- **WHEN** flume task close is run with its ID, --dropped and --consent, and then flume task close --help
+- **THEN** the first exits with code 2 and the task stays open without a comment, and the help names --consent, steps left, the human's words and who recorded them
+
+### Requirement: Step go help says what an agent needs  {#r-7811}
+When flume task step go --help is run, flume SHALL name --consent TEXT and say that an agent must give the human's words with it, that the human may leave it out, and that words another agent recorded on the task count when it says who recorded them; and neither this help nor that of flume task step SHALL say that only the human moves a task (behaviour: the workflow spec, r-51ae).
+
+*Intent*: i-1453
+
+#### Scenario: The help of step go  {#s-29a7}
+*Verification*: **executable**
+- **GIVEN** any folder
+- **WHEN** flume task step go --help and flume task step --help are run
+- **THEN** the first names --consent, the human's words and who recorded them, neither holds only the human, and both exit with code 0
 
 ### Requirement: Closing a blocker names or unblocks its dependents  {#r-7bf2}
 When flume task close is run on a task that open tasks list in blocked_by, flume SHALL close it and print to standard error "N open tasks list ID as blocked-by: IDS" ("1 open task lists" for one), IDS separated by a comma and a space, leaving those tasks unchanged; with --unblock it SHALL instead remove the ID from the blocked_by of each of them as part of the same change (the field removed when nothing is left) and print "removed ID from blocked-by of: IDS" to standard error; tasks of every project count. flume SHALL NOT refuse to claim, assign or close a task because of its blocked_by. flume task update --help SHALL say that blocked-by and related are plain records that flume neither enforces nor clears, except by close --unblock.

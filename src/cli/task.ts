@@ -95,6 +95,8 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       throw new Usage("skip needs --reason TEXT");
     if (sub === "close" && o.dropped !== undefined && o.dropped.trim() === "")
       throw new Usage("--dropped needs a REASON");
+    if (sub === "close" && o.dropped !== undefined && o.consent !== undefined)
+      throw new Usage("use --dropped or --consent, not both: dropping a task needs no consent");
     if (sub === "write" && o.remove && o.file !== undefined)
       throw new Usage("use --file or --remove, not both");
     if (sub === "comment" && o.text === undefined && o.bodyFile === undefined)
@@ -279,6 +281,7 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
         ...(pos[1] !== undefined ? { step: pos[1] } : {}),
         ...(o.comment !== undefined ? { comment: o.comment } : {}),
         ...(o.next !== undefined ? { next: o.next } : {}),
+        ...(o.consent !== undefined ? { consent: o.consent } : {}),
       });
       if (r.blocks.length > 0) err(dependentsText(r.id, r.blocks));
       show(r, r.state === "resolved" ? `task ${r.id} is done` : stepText(r));
@@ -320,6 +323,7 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
               ...(o.dropped !== undefined
                 ? { dropped: o.dropped, ...(isAgent() ? { author: actorName() } : {}) }
                 : {}),
+              ...(o.consent !== undefined ? { consent: o.consent } : {}),
               ...(o.unblock ? { unblock: true } : {}),
             }
           : undefined;
@@ -428,17 +432,23 @@ a task that is lent cannot be lent on; it is returned and its owner asks the nex
 no owner can be lent too (to human: "needs the human's go"). An agent can lend only a task it owns,
 and cannot ask itself. The human is never refused.
 
+Ask the human once, on the task, and not in your own session as well.
+
 --for common words: input (a fact or thoughts), decision (a go or no-go, or a pick between
 options), review (findings; the comment says on what), validation (does it do what was asked),
 action (a step only they can do: a login, a permission, a command outside the sandbox). Any other
 short text is accepted: use review, or <kind>-review (security-review) when the kind matters.
 Anything longer than 40 characters, or on more than one line, goes in [details].`;
 
+/** What an agent gives as --consent, for the help of the commands that need the human's approval. */
+const CONSENT = `An agent gives the human's words: what they told you, or what another agent recorded on the task,
+and then say who recorded them. The words become a comment under your name.`;
+
 /** `flume task step`: the current step, and the commands that end it. */
 function stepCommand() {
   const step = new Command("step")
     .description(
-      "the task's workflow and current step; complete it, send it back, or (the human) move it",
+      "the task's workflow and current step; complete it, send it back, or put it at any step",
     )
     .argument("<id>")
     .argument("[more...]")
@@ -473,8 +483,16 @@ function stepCommand() {
     .action(function (id, to) {
       return run(this as unknown as Command, "back", [id, to]);
     });
-  end("go", "put the task at any step (only the human)")
+  end("go", "put the task at any step, with the human's approval")
     .argument("<step>")
+    .option("--consent <text>", "the human's words that approve it (an agent must give them)")
+    .addHelpText(
+      "after",
+      `
+STEP and every step that needs it are then to be done; the steps it needs count as complete.
+The human can leave out --consent.
+${CONSENT}`,
+    )
     .action(function (id, to) {
       return run(this as unknown as Command, "go", [id, to]);
     });
@@ -681,8 +699,16 @@ whoever owns it: do not ask them to run a command. The words become a comment un
   sub("close", "resolve the task as done, or as dropped with --dropped REASON")
     .argument("<id>")
     .option("--dropped <reason>", "resolve as dropped (not done); REASON is added as a comment")
+    .option("--consent <text>", "the human's words that approve closing it with steps left")
     .option("--unblock", "remove this task from the blocked-by of the open tasks that list it")
     .option(J, JD)
+    .addHelpText(
+      "after",
+      `
+To close a task with steps left as done, an agent needs the human's approval and --consent.
+${CONSENT}
+Anyone may drop a task.`,
+    )
     .action(function (id, o) {
       return run(this, "close", [id], o);
     });

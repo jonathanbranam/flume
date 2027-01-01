@@ -784,8 +784,10 @@ When flume task step back ID STEP is run and STEP is complete, flume SHALL put t
 - **WHEN** flume task step reject ID is run
 - **THEN** it exits with code 2 and names flume task step complete and flume task step back
 
-### Requirement: Only the human puts a task at any step  {#r-51ae}
-When the human runs flume task step go ID STEP, flume SHALL put the task at STEP, count STEP and every step that needs it as not complete and every step STEP needs, directly or not, as complete, add no comment, and add to the history a step_go entry; and if an agent, named or not, runs it, then flume SHALL exit with code 1 and change nothing.
+### Requirement: A task is put at any step with the human's approval  {#r-51ae}
+When flume task step go ID STEP is run by the human, or by an agent, named or not, with --consent TEXT holding the human's words, flume SHALL put the task at STEP, count STEP and every step that needs it as not complete and every step STEP needs, directly or not, as complete, leave its owner, its assignee and what it is lent for as they are, and add to the history a step_go entry; when TEXT is given and not blank, flume SHALL also add, in the same commit, one comment by whoever ran the command, which holds the line "Step changed from STEP (complete: STEPS) to STEP, with the human's consent." (none for a task at no step, and no brackets when no step was complete) and then TEXT, and a comment entry in the history after the step_go entry; without TEXT, or with a blank one, the human's move SHALL add no comment; and if an agent gives no TEXT or a blank one, then flume SHALL exit with code 1, change nothing and show the command with --consent, the task's ID and the step; while an unknown step or a resolved task SHALL be refused first, with the message the human gets.
+
+*Intent*: i-1453
 
 #### Scenario: The human skips ahead  {#s-ce29}
 *Verification*: **executable**
@@ -793,14 +795,40 @@ When the human runs flume task step go ID STEP, flume SHALL put the task at STEP
 - **WHEN** the human runs flume task step go to the third and completes it
 - **THEN** the task is then at the fourth, and it has no comment from the move
 
-#### Scenario: Agents are refused  {#s-8dce}
+#### Scenario: Without the words it is refused  {#s-8dce}
 *Verification*: **executable**
 - **GIVEN** a task at a step
-- **WHEN** an agent and an unnamed Claude Code agent run flume task step go
-- **THEN** both exit with code 1 and the task has not moved
+- **WHEN** an agent and an unnamed Claude Code agent run flume task step go without --consent, with an empty one and with a blank one
+- **THEN** each exits with code 1 and shows flume task step go with the task's ID, the step and --consent "TEXT", and the task, its history and the commits are as before
 
-### Requirement: The last step closes the task, and only the human closes it early as done  {#r-3f22}
-When the last step that was left to do is completed, flume SHALL close the task as done, leaving it no current step; if an agent, named or not, runs flume task close with no --dropped on a task with a step left to do, or on one whose project does not have its workflow, then flume SHALL exit with code 1 and change nothing, while anyone MAY drop it and the human MAY close it as done; and a task reopened after its last step SHALL keep its steps complete and have no current step until flume task step back or go is used.
+#### Scenario: An agent puts a task at any step for the human  {#s-f427}
+*Verification*: **executable**
+- **GIVEN** a task at the second of four steps, owned by scout and lent to the human for decision
+- **WHEN** another agent runs flume task step go to the last step with --consent and the human's words
+- **THEN** the task is at that step, one comment by that agent holds flume's line, with the step it was at and the one complete, and then the words, one commit was made, the history ends with step_go and comment, both by that agent, and the owner, the assignee and what it is lent for are as before
+
+#### Scenario: An agent moves a reopened task for the human  {#s-18a7}
+*Verification*: **executable**
+- **GIVEN** a task reopened after its last step
+- **WHEN** an agent runs flume task step go with the human's words
+- **THEN** the task is at that step, and the comment's line says that the step changed from none
+
+#### Scenario: The human gives words for a move  {#s-85ca}
+*Verification*: **executable**
+- **GIVEN** two tasks at their first step
+- **WHEN** the human runs flume task step go on one with --consent and a text, and on the other with a blank one
+- **THEN** both are moved, the first has a comment by the human with flume's line, which has no brackets, and the text, and the second has no comment
+
+#### Scenario: A move that cannot be made is refused first  {#s-3859}
+*Verification*: **executable**
+- **GIVEN** an open task at a step and a resolved task
+- **WHEN** an agent without --consent, and then the human, put the first at a step its workflow does not have and the second at one it has
+- **THEN** each exits with code 1, the agent gets the message the human gets, and nothing is changed
+
+### Requirement: The last step closes the task, and closing it early as done needs the human's approval  {#r-3f22}
+When the last step that was left to do is completed, flume SHALL close the task as done, leaving it no current step; anyone MAY drop a task and the human MAY close it as done with steps left; when an agent, named or not, runs flume task close ID --consent TEXT, TEXT holding the human's words, on a task with a step left to do, or on one whose project does not have its workflow, flume SHALL close it as done and add, in the same commit, one comment by that agent, which holds the line "Closed as done, with the human's consent. Steps left: STEPS." (or "Steps left: not known, as its project does not have workflow NAME.") and then TEXT, and a comment entry in the history before the close entry, as it SHALL for the human when they give a TEXT that is not blank; if an agent gives no TEXT or a blank one for such a task, then flume SHALL exit with code 1, change nothing and show the command with --consent and the task's ID, beside the steps left and the other ways to end the work, or beside the command that chooses another workflow; if anyone gives --consent, also a blank one, for a task with no step left to do, one that has not started or an epic, then flume SHALL exit with code 1, change nothing and say to leave out --consent, while a resolved task and an epic with an open child SHALL be refused first, as without it; and a task reopened after its last step SHALL keep its steps complete and have no current step until flume task step back or go is used.
+
+*Intent*: i-1453
 
 #### Scenario: Completing the last step  {#s-3aaa}
 *Verification*: **executable**
@@ -811,17 +839,41 @@ When the last step that was left to do is completed, flume SHALL close the task 
 #### Scenario: The project does not have the workflow  {#s-e410}
 *Verification*: **executable**
 - **GIVEN** a started task of a project that alone has its workflow
-- **WHEN** it is moved to another project, an agent closes it as done, and its workflow is then changed with --consent
-- **THEN** it keeps its workflow when it is moved, the close exits with code 1 naming flume task update ID workflow NAME, and the change puts it at the first step of the new workflow
+- **WHEN** it is moved to another project, an agent closes it as done without --consent, and its workflow is then changed with --consent
+- **THEN** it keeps its workflow when it is moved, the close exits with code 1 naming flume task update ID workflow NAME and then flume task close ID --consent "TEXT", and the change puts it at the first step of the new workflow
 
-#### Scenario: Closing early  {#s-4934}
+#### Scenario: Closing with the workflow gone  {#s-cd06}
+*Verification*: **executable**
+- **GIVEN** two started tasks moved to a project that does not have their workflow
+- **WHEN** an agent closes one with --consent and the human's words, and the human closes the other without words
+- **THEN** both are resolved as done, the first with a comment whose line says that the steps left are not known, naming the workflow, and the second without a comment
+
+#### Scenario: Without the words it is refused  {#s-4934}
 *Verification*: **executable**
 - **GIVEN** three tasks at their first step
-- **WHEN** an agent and an unnamed agent close one as done, an agent drops one and the human closes one
-- **THEN** the closes as done by agents are refused naming the steps left, and the other two succeed
+- **WHEN** an agent and an unnamed agent close one as done without --consent, with an empty one and with a blank one, an agent drops one and the human closes one
+- **THEN** the closes as done by agents are refused with code 1, naming the steps left, flume task step complete, --dropped and flume task close with the ID and --consent "TEXT", and change nothing, and the other two succeed
+
+#### Scenario: An agent closes a task early for the human  {#s-2721}
+*Verification*: **executable**
+- **GIVEN** a task at the second of four steps
+- **WHEN** an agent runs flume task close with --consent and the human's words
+- **THEN** the task is resolved as done, one comment by that agent holds flume's line with the steps left and then the words, one commit was made, and the history ends with comment and close, both by that agent
+
+#### Scenario: The human gives words for a close  {#s-9afb}
+*Verification*: **executable**
+- **GIVEN** two tasks with steps left
+- **WHEN** the human closes one with --consent and a text, and the other with a blank one
+- **THEN** both are resolved as done, the first with a comment by the human that holds flume's line and the text, and the second without a comment
+
+#### Scenario: Consent where none is needed  {#s-05c7}
+*Verification*: **executable**
+- **GIVEN** a task that has not started, one whose workflow has no steps, one reopened with every step complete, an epic with no open child, an epic with an open child and a resolved task
+- **WHEN** an agent and the human run flume task close on each with --consent, with a text and with a blank one
+- **THEN** each exits with code 1 and changes nothing; the first four say to leave out --consent, and the last two give the message they give without it
 
 #### Scenario: Reopened after the last step  {#s-57e1}
 *Verification*: **executable**
 - **GIVEN** a task closed by completing its last step
 - **WHEN** it is reopened, flume task step is run and it is sent back to a step by an agent
-- **THEN** flume task step exits with code 1, naming on standard error flume task step back and flume task step go, and the task is then at the step named
+- **THEN** flume task step exits with code 1, naming on standard error flume task step back, flume task step go and, for an agent, --consent "TEXT", and the task is then at the step named
