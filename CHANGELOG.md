@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Fixed
+## 0.43.3 - 2027-01-01
 
 - Fixed: An agent that runs flume agent start, stop, restart or done, or flume prime, without --name acts on itself or gets its own text, whatever its tmux pane's label says (rxtd)
 
