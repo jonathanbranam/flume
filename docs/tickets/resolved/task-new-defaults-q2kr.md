@@ -9,7 +9,10 @@ changes: []
 specs: []
 blocked_by: []
 related: [fl-zc33]
+resolved: 2027-01-01T21:18:21Z
 ---
+
+**Resolved 2027-01-01**: closed, not moved: superseded, dropped before.
 
 ## The ask
 

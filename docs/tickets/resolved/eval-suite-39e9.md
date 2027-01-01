@@ -9,7 +9,10 @@ changes: []
 specs: []
 blocked_by: []
 related: [fl-tf7c, fl-ytzp]
+resolved: 2027-01-01T21:18:21Z
 ---
+
+**Resolved 2027-01-01**: moved to flume task fet3.
 
 ## The ask
 

@@ -9,7 +9,10 @@ changes: []
 specs: []
 blocked_by: []
 related: [fl-xp8s, fl-b2yb]
+resolved: 2027-01-01T21:18:21Z
 ---
+
+**Resolved 2027-01-01**: closed, not moved: in use; its agents area is flume task d4uh.
 
 ## The ask
 

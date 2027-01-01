@@ -9,7 +9,10 @@ changes: []
 specs: []
 blocked_by: []
 related: []
+resolved: 2027-01-01T21:18:21Z
 ---
+
+**Resolved 2027-01-01**: closed, not moved: both entries are met; new feedback becomes a task.
 
 ## The ask
 

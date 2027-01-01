@@ -9,7 +9,10 @@ changes: []
 specs: []
 blocked_by: []
 related: [fl-87ym, fl-84w9, fl-tf7c, fl-e9dc]
+resolved: 2027-01-01T21:18:21Z
 ---
+
+**Resolved 2027-01-01**: closed, not moved: done, docs/intent/workspaces.md has its items.
 
 ## The ask
 

@@ -9,7 +9,10 @@ changes: []
 specs: []
 blocked_by: []
 related: [fl-yatv]
+resolved: 2027-01-01T21:18:21Z
 ---
+
+**Resolved 2027-01-01**: taken over by flume task htdj.
 
 ## The ask
 

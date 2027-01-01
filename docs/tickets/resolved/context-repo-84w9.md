@@ -9,7 +9,10 @@ changes: []
 specs: []
 blocked_by: []
 related: [fl-g4yx, fl-tf7c]
+resolved: 2027-01-01T21:18:21Z
 ---
+
+**Resolved 2027-01-01**: closed, not moved: decided by the human on 2026-12-07; what follows from it is flume task g9n4 and flume task haze.
 
 ## The ask
 

@@ -9,7 +9,10 @@ changes: []
 specs: []
 blocked_by: []
 related: [fl-upf5, fl-22rj]
+resolved: 2027-01-01T21:18:21Z
 ---
+
+**Resolved 2027-01-01**: moved to flume task d4uh. The warning before an agent ends is flume task ju64.
 
 **Changes intent and the architecture: waits for the human's explicit word (P8).**
 

@@ -9,7 +9,10 @@ changes: []
 specs: []
 blocked_by: []
 related: [fl-84w9, fl-tf7c]
+resolved: 2027-01-01T21:18:21Z
 ---
+
+**Resolved 2027-01-01**: moved to flume task g9n4.
 
 ## The ask
 
