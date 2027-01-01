@@ -217,6 +217,9 @@ describe("agent liveness unknown (fl-6wzr)", () => {
     expect(JSON.parse(j.stdout)[0].live).toBe("unknown");
     const y = flumeNoPs(repo, ["agent", "show", "a"]);
     expect([y.status, y.stdout]).toEqual([0, expect.stringContaining("live: unknown")]);
+    const t = flumeNoPs(repo, ["agent", "list", "--all-projects"]);
+    const [header = [], row = []] = t.stdout.split("\n").map((l) => l.split(/\s+/));
+    expect([t.status, header[3], row[0], row[3]]).toEqual([0, "LIVE", "a", "unknown"]);
   }, 20000);
 
   it("s-0886 remove refused when unknown, --force removes", async () => {

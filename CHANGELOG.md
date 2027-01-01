@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Internal
+
+- Internal: the spec of flume agent list and show names every value of LIVE: yes, no, unknown and, in the list's table, done (eds4)
+
 ## 0.49.0 - 2027-01-01
 
 - Changed: the web UI opens a document or folder of a large repository about as fast as one of a small repository, and search and Recently changed no longer hold up flume serve (dmqu)
