@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed: a task that has started can no longer be made an epic, which took it out of its workflow's steps; make a new epic instead, and close the task as dropped if it is no longer needed (b9tp)
+
 ## 0.48.1 - 2027-01-01
 
 - Internal: the test of the commands' help checks a handful of commands and no longer times out on a busy computer (9bn7)

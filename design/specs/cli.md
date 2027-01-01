@@ -112,13 +112,13 @@ flume agent start --help SHALL list --task and --epic and say that flume picks a
 - **THEN** the first holds "--task", "--epic", "agents_max" and "flume agent prune", the second holds "stays open" and "cap", the third holds "done", and each exits 0
 
 ### Requirement: Command help names the current rules  {#r-9ff2}
-flume check --help SHALL say that it validates the task files, workflow files, guides, roadmap and packs; flume guide --help SHALL say that it needs the daemon except with --layers; flume task new --help SHALL list the six task kinds; flume task update --help SHALL say that area, slug, project and parent rename or move the folder; and the top-level help SHALL name flume help tasks and flume help workspace.
+flume check --help SHALL say that it validates the task files, workflow files, guides, roadmap and packs; flume guide --help SHALL say that it needs the daemon except with --layers; flume task new --help SHALL list the six task kinds; flume task update --help SHALL say that area, slug, project and parent rename or move the folder, and that a started task cannot become an epic; and the top-level help SHALL name flume help tasks and flume help workspace.
 
 #### Scenario: The help names the rules  {#s-9e63}
 *Verification*: **executable**
 - **GIVEN** any folder
 - **WHEN** flume check --help, flume guide --help, flume task new --help, flume task update --help and flume --help are run
-- **THEN** check's help holds "workflow files", guide's holds "Needs the daemon", task new's holds "research or epic", task update's holds "renames the folder", the top-level help holds "flume help tasks" and "flume help workspace", and each exit code is 0
+- **THEN** check's help holds "workflow files", guide's holds "Needs the daemon", task new's holds "research or epic", task update's holds "renames the folder" and "cannot become an epic", the top-level help holds "flume help tasks" and "flume help workspace", and each exit code is 0
 
 ### Requirement: The CLI finds the daemon by walking up  {#r-656f}
 When a command needs the daemon, flume SHALL use the address in the FLUME_URL environment variable if set, and otherwise the address in the file .flume/daemon.json of the workspace (the requirement "Every command finds the same workspace"); it SHALL NOT use the daemon of a workspace further up.

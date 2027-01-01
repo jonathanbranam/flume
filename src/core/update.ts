@@ -82,6 +82,11 @@ export function updateTask(
   if (patch.kind !== undefined) {
     if (!(KINDS as readonly string[]).includes(patch.kind))
       throw new Error(`unknown kind '${patch.kind}': allowed kinds are ${KINDS.join(", ")}`);
+    const now = fields(file);
+    if (patch.kind === "epic" && now.kind !== "epic" && hasStarted(now))
+      throw new Error(
+        `task ${e.nameId} has started on workflow ${now.workflow}, so it cannot become an epic: an epic has no workflow. Make a new epic instead: flume task new "TITLE" -k epic --area AREA. If this task is no longer needed: flume task close ${e.nameId} --dropped "REASON"`,
+      );
     setField(file, "kind", patch.kind);
   }
   if (patch.area !== undefined) {

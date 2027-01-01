@@ -105,7 +105,7 @@ When a task is created, flume SHALL give it an ID that no open or resolved task 
 - **THEN** all 400 IDs are different
 
 ### Requirement: The folder name changes only with the fields it is made of  {#r-a0da}
-When a task's title changes or the task is resolved or reopened, flume SHALL keep the folder name unchanged, apart from the place it sits in. When its area, slug, parent or project is set, or its kind changes to or from epic, flume SHALL give the folder the name and the place that its fields give, also when the value is the one it has, adding a missing slug from the title; when an epic's folder is named, flume SHALL do the same for every task whose parent it is, open and resolved, in whatever project, giving them the epic's area. The ID SHALL never change. Setting an area other than the epic's on a task in an epic SHALL be refused, naming the epic; a task that leaves an epic SHALL keep its area.
+When a task's title changes or the task is resolved or reopened, flume SHALL keep the folder name unchanged, apart from the place it sits in. When its area, slug, parent or project is set, or its kind changes to or from epic (a started task cannot become one, r-a18f in workflow.md), flume SHALL give the folder the name and the place that its fields give, also when the value is the one it has, adding a missing slug from the title; when an epic's folder is named, flume SHALL do the same for every task whose parent it is, open and resolved, in whatever project, giving them the epic's area. The ID SHALL never change. Setting an area other than the epic's on a task in an epic SHALL be refused, naming the epic; a task that leaves an epic SHALL keep its area.
 
 #### Scenario: Retitle keeps the name  {#s-b4b4}
 *Verification*: **executable**

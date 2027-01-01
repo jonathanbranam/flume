@@ -381,7 +381,9 @@ describe("flume help guides", () => {
     expect(check).toContain("workflow files, guides, roadmap and packs");
     expect(norm(go("guide", "--help").stdout)).toContain("Needs the daemon");
     expect(norm(go("task", "new", "--help").stdout)).toContain("research or epic");
-    expect(norm(go("task", "update", "--help").stdout)).toContain("renames the folder");
+    const update = norm(go("task", "update", "--help").stdout);
+    expect(update).toContain("renames the folder");
+    expect(update).toContain("cannot become an epic");
     const top = norm(go("--help").stdout);
     expect(top).toContain("flume help tasks");
     expect(top).toContain("flume help workspace");

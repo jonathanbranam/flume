@@ -611,7 +611,7 @@ export function taskCommand(): Command {
     .option(J, JD)
     .addHelpText(
       "after",
-      `\nUntil a task is first claimed or assigned, anyone can choose its workflow (flume workflow lists\nthem); an empty value leaves it to flume.yaml again. After that it changes only with the human's\napproval: an agent gives their words with --consent, which adds them as a comment. The task then\nbegins at the new workflow's first step, and its documents stay.\n\nSetting area, slug, project or parent renames the folder or moves it (also with the value it\nhas), and an epic's tasks follow the epic. The ID stays. [[links]] to the old name in roadmap.md\nand in the tasks' Markdown files get the new one; commit your own changes to them first.\nA new title does not rename the folder.\n${RELATIONS}`,
+      `\nUntil a task is first claimed or assigned, anyone can choose its workflow (flume workflow lists\nthem); an empty value leaves it to flume.yaml again. After that it changes only with the human's\napproval: an agent gives their words with --consent, which adds them as a comment. The task then\nbegins at the new workflow's first step, and its documents stay. A task that has started cannot\nbecome an epic, which has no workflow.\n\nSetting area, slug, project or parent renames the folder or moves it (also with the value it\nhas), and an epic's tasks follow the epic. The ID stays. [[links]] to the old name in roadmap.md\nand in the tasks' Markdown files get the new one; commit your own changes to them first.\nA new title does not rename the folder.\n${RELATIONS}`,
     )
     .action(function (id, field, value, o) {
       return run(this, "update", [id, field, value], o);

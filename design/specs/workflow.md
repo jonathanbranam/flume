@@ -591,6 +591,35 @@ When flume task new is run with --workflow NAME, or flume task update ID workflo
 - **WHEN** the human gives the first an empty workflow, the one it follows and one that does not exist, gives the second a workflow with --consent, and uses --consent with the field title
 - **THEN** the last exits with code 2, the others with code 1, and neither task is changed
 
+### Requirement: A started task cannot become an epic  {#r-a18f}
+An epic has no workflow. When flume task update ID kind epic is run for a task that is not an epic and has started, open or resolved, by the human or an agent, flume SHALL exit with code 1, change nothing and name the task, the workflow it follows, the command that makes a new epic and the one that closes the task as dropped; there SHALL be no option to do it anyway. A task that has not started, also one with a chosen workflow, MAY become an epic. Setting the kind epic on an epic SHALL be allowed, also on one that records a workflow, which it then keeps.
+
+*Intent*: i-6538, i-2d0b, i-2c86
+
+#### Scenario: A started task is made an epic  {#s-2a95}
+*Verification*: **executable**
+- **GIVEN** a started task past its first step
+- **WHEN** the agent that holds it, an unnamed agent and the human each run flume task update ID kind epic, and the human again after it is closed as dropped
+- **THEN** each exits with code 1 and names the task, its workflow, flume task new "TITLE" -k epic --area AREA and flume task close ID --dropped "REASON", and nothing is changed or committed
+
+#### Scenario: A started task without steps is made an epic  {#s-be7a}
+*Verification*: **executable**
+- **GIVEN** a started task whose workflow has no steps
+- **WHEN** its kind is set to epic
+- **THEN** it exits with code 1 with the same message, and nothing is changed or committed
+
+#### Scenario: A task that has not started becomes an epic  {#s-633fd}
+*Verification*: **executable**
+- **GIVEN** a task nobody has held, and another created with --workflow
+- **WHEN** the kind of each is set to epic
+- **THEN** each exits with code 0 and its task.yaml has the kind epic
+
+#### Scenario: An epic that records a workflow is made an epic again  {#s-e097}
+*Verification*: **executable**
+- **GIVEN** an epic whose task.yaml records a workflow
+- **WHEN** its kind is set to epic
+- **THEN** it exits with code 0, and the task is an epic that still records the workflow
+
 ### Requirement: Task step prints the workflow and what the current step asks for  {#r-38bc}
 When flume task step ID is run, flume SHALL print the text of the task's workflow, merged for the task's project and without front matter, in an element workflow whose attribute name is the workflow's name, and after it the current step, its merged instructions for the task's project, each document it writes with the workflow's template for it, and how to end the step, or, when the workflow has no steps, one line saying so; with --json it SHALL print the same as one JSON document. If the task has no current step, or is at a step its workflow no longer has, then flume SHALL print the workflow's text, say which on standard error, naming the steps or commands to choose from, and exit with code 1 (a claim, which prints the same, gives that message as a warning and exits with code 0). If the task records no workflow (the message says to claim it), is an epic or resolved, or records a workflow its project does not have (the message names it and flume task update ID workflow NAME), then flume SHALL exit with code 1 saying which and print nothing on standard output. It SHALL change nothing.
 

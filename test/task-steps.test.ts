@@ -254,6 +254,49 @@ describe("a task's step", () => {
     });
   });
 
+  /** Making the started task an epic is refused for whoever asks, and changes nothing. */
+  const noEpic = (id: string, workflow: string, extra: NodeJS.ProcessEnv = {}) => {
+    const before = state(id);
+    const said = no(["task", "update", id, "kind", "epic"], extra);
+    for (const text of [
+      `task ${id} has started on workflow ${workflow}, so it cannot become an epic`,
+      'flume task new "TITLE" -k epic --area AREA',
+      `flume task close ${id} --dropped "REASON"`,
+    ])
+      expect(said).toContain(text);
+    expect(state(id)).toEqual(before);
+  };
+
+  it("s-2a95 a started task is made an epic", () => {
+    const id = claimed("four");
+    complete(id);
+    for (const who of [scout, unnamed, {}]) noEpic(id, "four", who);
+    ok(["task", "close", id, "--dropped", "not needed"]);
+    expect(show(id).state).toBe("resolved");
+    noEpic(id, "four");
+  });
+
+  it("s-be7a a started task without steps is made an epic", () => {
+    noEpic(claimed("plain"), "standard", scout);
+  });
+
+  it("s-633fd a task that has not started becomes an epic", () => {
+    for (const id of [add("four"), add("four", "--workflow", "move")]) {
+      ok(["task", "update", id, "kind", "epic"], scout);
+      expect(read(id, "task.yaml")).toMatch(/^kind: epic$/m);
+    }
+  });
+
+  it("s-e097 an epic that records a workflow is made an epic again", () => {
+    const id = add("four", "-k", "epic", "--slug", "old");
+    const path = `${show(id).path}/task.yaml`;
+    writeFileSync(join(repo, path), `${read(id, "task.yaml").trimEnd()}\nworkflow: four\n`);
+    execFileSync("git", ["commit", "-qm", "an old epic", "--", path], { cwd: repo, env });
+    ok(["task", "update", id, "kind", "epic"], scout);
+    expect(read(id, "task.yaml")).toMatch(/^kind: epic$/m);
+    expect(read(id, "task.yaml")).toMatch(/^workflow: four$/m);
+  });
+
   it("s-0c35 the configuration changes after the start", () => {
     const research = () => {
       const id = add("kinds", "-k", "research");
