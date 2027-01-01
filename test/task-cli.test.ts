@@ -97,6 +97,9 @@ function mk(repo: string, ...args: string[]): { id: string; path: string } {
   return { id, path };
 }
 
+/** The line about the workflow of a task nobody has held, in a workspace that chooses none. */
+const FOLLOWS = "follows: standard (the default, once it starts)\n";
+
 describe("flume task commands", () => {
   it("s-0ab5 what a task blocks, and a resolved blocker is marked", async () => {
     const repo = await project();
@@ -123,7 +126,9 @@ describe("flume task commands", () => {
     expect(flume(repo, ["task", "close", a]).status).toBe(0);
     expect(list()).toContain(`${a} (resolved), ${b}\n`);
     const shown = flume(repo, ["task", "show", both]).stdout;
-    expect(shown).toMatch(new RegExp(`parts: body\nblocked-by: ${a} \\(resolved\\), ${b}\n$`));
+    expect(shown).toMatch(
+      new RegExp(`parts: body\nfollows: .*\nblocked-by: ${a} \\(resolved\\), ${b}\n$`),
+    );
     for (const t of [
       JSON.parse(flume(repo, ["task", "show", both, "--json"]).stdout),
       JSON.parse(list("--json")).find((x: any) => x.id === both),
@@ -347,7 +352,7 @@ describe("flume task commands", () => {
     const t = mk(repo, "Shown", "--body", "Hello");
     const r = flume(repo, ["task", "show", t.id]);
     expect(r.status).toBe(0);
-    expect(r.stdout).toBe(`${readFile(repo, t.path, "task.yaml")}\nparts: body\n`);
+    expect(r.stdout).toBe(`${readFile(repo, t.path, "task.yaml")}\nparts: body\n${FOLLOWS}`);
     const missing = flume(repo, ["task", "show", "abcd"]);
     expect(missing.status).toBe(1);
     expect(missing.stderr).toContain("abcd");
@@ -362,6 +367,43 @@ describe("flume task commands", () => {
     expect(r.stdout).toBe(
       `${readFile(repo, t.path.replace("flume/tasks/", "flume/archive/tasks/"), "task.yaml")}\nparts: body\n`,
     );
+    flume(repo, ["serve", "stop"]);
+  });
+
+  it("s-fd52 the workflow a task follows", async () => {
+    const repo = await project();
+    const yaml = join(repo, "flume.yaml");
+    writeFileSync(
+      yaml,
+      `${readFileSync(yaml, "utf8").trimEnd()}\nworkflows: { kinds: { bug: light } }\n`,
+    );
+    const line = (id: string) =>
+      /^follows: .*$/m.exec(flume(repo, ["task", "show", id]).stdout)?.[0];
+    for (const [id, follows] of [
+      [mk(repo, "Plain").id, "standard (the default"],
+      [mk(repo, "Bug", "-k", "bug").id, "light (from its kind"],
+      [mk(repo, "Own", "--workflow", "none").id, "none (chosen for this task"],
+    ] as const) {
+      expect(line(id)).toBe(`follows: ${follows}, once it starts)`);
+      expect(flume(repo, ["task", "assign", id, "human"]).status).toBe(0);
+      expect(line(id)).toBe(`follows: ${follows})`);
+    }
+    flume(repo, ["serve", "stop"]);
+  });
+
+  it("s-3f32 a workflow that cannot be worked out", async () => {
+    const repo = await project();
+    const yaml = join(repo, "flume.yaml");
+    writeFileSync(
+      yaml,
+      `${readFileSync(yaml, "utf8").trimEnd()}\nworkflows: { kinds: { bug: x } }\n`,
+    );
+    const bug = flume(repo, ["task", "show", mk(repo, "Bug", "-k", "bug").id]);
+    expect(bug.status, bug.stderr).toBe(0);
+    expect(bug.stdout).toMatch(/^follows: .*no workflow named 'x'/m);
+    const epic = flume(repo, ["task", "show", mk(repo, "Big", "-k", "epic").id]);
+    expect(epic.status).toBe(0);
+    expect(epic.stdout).not.toContain("follows:");
     flume(repo, ["serve", "stop"]);
   });
 
@@ -602,7 +644,7 @@ describe("flume task commands", () => {
     expect(existsSync(join(wt, "flume"))).toBe(false);
     expect(flume(wt, ["task", "list"]).stdout).toContain("From the worktree");
     expect(flume(wt, ["task", "show", t.id]).stdout).toBe(
-      `${readFile(repo, t.path, "task.yaml")}\nparts: body\n`,
+      `${readFile(repo, t.path, "task.yaml")}\nparts: body\n${FOLLOWS}`,
     );
     expect(flume(wt, ["task", "update", t.id, "title", "Renamed"]).status).toBe(0);
     expect(flume(wt, ["task", "comment", t.id, "--text", "n"]).status).toBe(0);

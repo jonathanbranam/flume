@@ -3,7 +3,17 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { documentText } from "./documents.ts";
 import { templateFor } from "./parts.ts";
-import { type Step, startableSteps, stepInstructions, workflowSteps } from "./steps.ts";
+import {
+  chosenOf,
+  firstStep,
+  hasStarted,
+  recordStart,
+  type Step,
+  startableSteps,
+  stepInstructions,
+  workflowFor,
+  workflowSteps,
+} from "./steps.ts";
 import {
   listTaskFiles,
   parseOrThrow,
@@ -14,7 +24,13 @@ import {
 } from "./store.ts";
 import { deleteField, fields, serializeTaskYaml, setField, type TaskFile } from "./taskfile.ts";
 import { addComment } from "./update.ts";
-import { workflowDoc, workflowNames } from "./workflows.ts";
+import {
+  checkWorkflowName,
+  lostWorkflow,
+  type WorkflowFrom,
+  workflowDoc,
+  workflowNames,
+} from "./workflows.ts";
 
 /**
  * What a task's step asks for. All but id and state are empty once the task is done; step,
@@ -65,7 +81,10 @@ const stored = (e: TaskEntry) => {
   return {
     kind: text("kind"),
     project: text("project"),
+    started: hasStarted(f),
     workflow: text("workflow"),
+    from: text("workflow_from"),
+    chosen: chosenOf(f),
     step: text("step"),
     complete: Array.isArray(f.complete) ? f.complete.map(String) : [],
   };
@@ -76,19 +95,16 @@ function load(root: string, ref: string): Loaded {
   const e = resolveRef(listTaskFiles(root), ref);
   if (!e) throw new Error(`no task '${ref}'`);
   const id = e.nameId;
-  const { kind, project, workflow, step, complete } = stored(e);
+  const { kind, project, started, workflow, step, complete } = stored(e);
   if (kind === "epic") throw new Error(`task ${id} is an epic: an epic has no steps`);
   if (e.state === "resolved")
     throw new Error(`task ${id} is resolved: flume task reopen ${id} first`);
-  if (workflow === "")
+  if (!started)
     throw new Error(
       `task ${id} has no workflow yet. A task gets one when it is claimed or assigned: flume task claim ${id}`,
     );
   const names = workflowNames(root, project);
-  if (!names.includes(workflow))
-    throw new Error(
-      `task ${id} follows workflow ${workflow}, which its project does not have now; the workflows are ${names.join(", ")}`,
-    );
+  if (!names.includes(workflow)) throw lostWorkflow(id, workflow, names);
   const steps = workflowSteps(root, project, workflow);
   return { e, file: parseOrThrow(e), id, project, workflow, steps, step, complete };
 }
@@ -128,7 +144,12 @@ function named(t: Loaded, name: string): Step {
 }
 
 /** `step` of the task as it is read: its instructions, documents and their templates. */
-function view(root: string, t: Loaded, step: Step, complete: string[]): StepView {
+function view(
+  root: string,
+  t: Pick<Loaded, "id" | "project" | "workflow">,
+  step: Step,
+  complete: string[],
+): StepView {
   return {
     id: t.id,
     state: "open",
@@ -173,10 +194,15 @@ export function taskStep(root: string, ref: string): TaskWorkflow {
   return { ...view(root, t, step, t.complete), workflow_text };
 }
 
-/** The steps left to do before an agent may close the task as done; [] for one with no steps. */
+/**
+ * The steps left to do before an agent may close the task as done; [] for one with no steps. Throws
+ * when the project does not have the task's workflow, as its steps are not known then.
+ */
 export function stepsLeft(root: string, e: TaskEntry): string[] {
-  const { kind, project, workflow, complete } = stored(e);
-  if (kind === "epic" || workflow === "") return [];
+  const { kind, project, started, workflow, complete } = stored(e);
+  if (kind === "epic" || !started) return [];
+  const names = workflowNames(root, project);
+  if (!names.includes(workflow)) throw lostWorkflow(e.nameId, workflow, names);
   return workflowSteps(root, project, workflow)
     .map((s) => s.name)
     .filter((n) => !complete.includes(n));
@@ -314,4 +340,107 @@ export function goStep(
   view(root, t, to, complete);
   save(root, t, to.name, complete);
   return { entry: reload(root, t.id), from: t.step, to: to.name };
+}
+
+/** The workflow a task follows, or will once it starts. */
+export interface Follows {
+  workflow: string;
+  from: WorkflowFrom | "";
+  started: boolean;
+  /** Why the workflow cannot be worked out; workflow and from are then empty. */
+  problem?: string;
+}
+
+/** What the task follows; null for an epic and for a task closed before it started. */
+export function taskFollows(root: string, e: TaskEntry): Follows | null {
+  const { kind, project, started, workflow, from, chosen } = stored(e);
+  if (kind === "epic" || (e.state === "resolved" && !started)) return null;
+  if (started)
+    return { workflow, from: from === "task" || from === "kind" ? from : "default", started };
+  try {
+    const w = workflowFor(root, { id: e.nameId, project, kind, chosen });
+    return w ? { ...w, started } : null;
+  } catch (err) {
+    // Whatever is wrong with flume.yaml, the task itself can still be read.
+    return { workflow: "", from: "", started, problem: (err as Error).message };
+  }
+}
+
+export interface WorkflowChange {
+  entry: TaskEntry;
+  /** False when the task had this choice already; nothing was written. */
+  changed: boolean;
+  /** The workflow chosen or followed before and now; "" for none. */
+  from: string;
+  to: string;
+  /** The step a started task was put at; "" when there is none. */
+  step: string;
+  commented: boolean;
+}
+
+/**
+ * Choose the workflow `name` for a task that has not started ("" removes the choice), or change the
+ * one a started task follows, which puts it at the first step. An agent (`actor` set) may do the
+ * latter only with the human's words as `consent`. Every check runs before anything is written.
+ */
+export function setWorkflow(
+  root: string,
+  ref: string,
+  name: string,
+  o: { consent?: string; actor?: string; author: string },
+): WorkflowChange {
+  const e = resolveRef(listTaskFiles(root), ref);
+  if (!e) throw new Error(`no task '${ref}'`);
+  const id = e.nameId;
+  const t = stored(e);
+  if (t.kind === "epic") throw new Error(`task ${id} is an epic: an epic has no workflow`);
+  if (e.state === "resolved")
+    throw new Error(`task ${id} is resolved: flume task reopen ${id} first`);
+  if (name !== "") checkWorkflowName(root, t.project, name);
+  const file = parseOrThrow(e);
+  const write = () => writeFileSync(join(root, e.path, TASK_YAML), serializeTaskYaml(file));
+  if (!t.started) {
+    if (o.consent !== undefined)
+      throw new Error(
+        `task ${id} has not started: choosing its workflow needs no consent. Leave out --consent`,
+      );
+    const same = { entry: e, from: t.chosen, to: name, step: "", commented: false };
+    if (name === t.chosen) return { ...same, changed: false };
+    if (name === "") deleteField(file, "chosen_workflow");
+    else setField(file, "chosen_workflow", name);
+    write();
+    return { ...same, entry: reload(root, id), changed: true };
+  }
+  if (name === "")
+    throw new Error(
+      `task ${id} has started, so it must follow a workflow: name one of ${workflowNames(root, t.project).join(", ")}`,
+    );
+  if (name === t.workflow) throw new Error(`task ${id} follows workflow ${name} already`);
+  const text = (o.consent ?? "").trim() === "" ? "" : (o.consent as string).trimEnd();
+  if (text === "" && o.actor !== undefined)
+    throw new Error(
+      `task ${id} has started: its workflow changes only with the human's approval. Once they have approved it, record their words: flume task update ${id} workflow ${name} --consent "TEXT"`,
+    );
+  // Read the new workflow's files before writing, so that a broken one changes nothing.
+  documentText(root, t.project, workflowDoc(name));
+  const first = firstStep(root, t.project, name);
+  if (first) view(root, { id, project: t.project, workflow: name }, first, []);
+  const step = first?.name ?? "";
+  if (text !== "") {
+    const was = [
+      ...(t.step === "" ? [] : [`step ${t.step}`]),
+      ...(t.complete.length === 0 ? [] : [`complete: ${t.complete.join(", ")}`]),
+    ].join("; ");
+    note(
+      root,
+      id,
+      `Workflow changed from ${t.workflow}${was === "" ? "" : ` (${was})`} to ${name}, with the human's consent.${first ? ` Next: ${step}.` : ""}`,
+      text,
+      o.author,
+    );
+  }
+  recordStart(file, { workflow: name, from: "task", step });
+  write();
+  const entry = reload(root, id);
+  return { entry, changed: true, from: t.workflow, to: name, step, commented: text !== "" };
 }

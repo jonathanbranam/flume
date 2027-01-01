@@ -12,7 +12,7 @@ import { checkProject } from "./check.ts";
 import { validProjectName } from "./projects.ts";
 import { type MayRewrite, type Renamed, settle } from "./rename.ts";
 import { areaError, slugError } from "./slug.ts";
-import { startOf } from "./steps.ts";
+import { chosenOf, hasStarted, recordStart, type Start, startOf } from "./steps.ts";
 import {
   COMMENTS_MD,
   listTaskFiles,
@@ -207,7 +207,7 @@ export function planAssign(
   assignee: string,
   actor: string | undefined,
   force: boolean,
-): { entry: TaskEntry; changed: boolean; start?: ReturnType<typeof startOf> } {
+): { entry: TaskEntry; changed: boolean; start?: Start } {
   checkAssigneeName(assignee);
   const e = load(root, ref);
   if (actor !== undefined && assignee === actor)
@@ -223,8 +223,13 @@ export function planAssign(
   // A task with no workflow recorded gets one when it is claimed or assigned, also by its holder.
   const f = fields(parseOrThrow(e));
   const start =
-    e.state === "open" && f.workflow === undefined
-      ? startOf(root, projectOf(e), String(f.kind))
+    e.state === "open" && !hasStarted(f)
+      ? startOf(root, {
+          id: e.nameId,
+          project: projectOf(e),
+          kind: String(f.kind),
+          chosen: chosenOf(f),
+        })
       : undefined;
   if (!lent && holder === assignee) return { entry: e, changed: false, start };
   if (actor !== undefined && holder !== "" && holder !== actor && !force)
@@ -242,15 +247,12 @@ export function assignTask(
   assignee: string,
   actor: string | undefined,
   force: boolean,
-): { entry: TaskEntry; changed: boolean; start?: ReturnType<typeof startOf> } {
+): { entry: TaskEntry; changed: boolean; start?: Start } {
   const p = planAssign(root, ref, assignee, actor, force);
   if (!p.changed && !p.start) return p;
   const entry = editYaml(root, ref, (file) => {
     if (p.changed) holdTask(file, assignee);
-    if (p.start) {
-      setField(file, "workflow", p.start.workflow);
-      if (p.start.step !== "") setField(file, "step", p.start.step);
-    }
+    if (p.start) recordStart(file, p.start);
   });
   return { ...p, entry };
 }

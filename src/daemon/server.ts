@@ -59,9 +59,11 @@ import {
   SEGMENT_RE,
   type StepMove,
   sendBack,
+  setWorkflow,
   stepNow,
   stepsLeft,
   type TaskEntry,
+  taskFollows,
   taskObject,
   taskStep,
   templateFor,
@@ -403,11 +405,16 @@ export function startDaemon(opts: {
     if (!e) throw new HttpError(404, `no task ${ref}`);
     return e;
   };
-  /** The task object as replies carry it: also which of its blockers are resolved. */
-  const view = (e: TaskEntry, entries = listTaskFiles(root)) => {
+  /** The task object as the list carries it: also which of its blockers are resolved. */
+  const listed = (e: TaskEntry, entries: TaskEntry[]) => {
     const t = taskObject(e);
     return { ...t, blocked_by_resolved: resolvedAmong(entries, t.blocked_by) };
   };
+  /** The task object as a reply about one task carries it: also the workflow it follows. */
+  const view = (e: TaskEntry) => ({
+    ...listed(e, listTaskFiles(root)),
+    follows: taskFollows(root, e),
+  });
   const bad = <T>(f: () => T): T => {
     try {
       return f();
@@ -515,6 +522,27 @@ export function startDaemon(opts: {
     }
     const log = (e: TaskEntry, action: string, data: HistoryData = {}) =>
       appendHistory(root, e.path, by, action, data);
+    /** PATCH with workflow: the choice of a task that has not started, or a started one's change. */
+    const changeWorkflow = (e: TaskEntry, { workflow, consent, ...rest }: Json) => {
+      const other = Object.keys(rest)[0];
+      if (other !== undefined)
+        throw new HttpError(400, `workflow and consent go in a request of their own, not ${other}`);
+      if (workflow === undefined) throw new HttpError(400, "consent is only for workflow");
+      if (workflow !== null && typeof workflow !== "string")
+        throw new HttpError(400, "workflow must be a string or null");
+      if (consent !== undefined && typeof consent !== "string")
+        throw new HttpError(400, "consent must be a string");
+      const actor = by === "human" ? undefined : by;
+      const author = actor ?? userInfo().username;
+      const r = bad(() => setWorkflow(root, e.nameId, workflow ?? "", { consent, actor, author }));
+      if (r.changed) {
+        log(r.entry, "update", { field: "workflow", from: r.from, to: r.to });
+        if (r.commented) log(r.entry, "comment");
+        if (r.step !== "") logStart(r.entry, by, r.step);
+        commit(e.nameId, "update workflow", [r.entry.path]);
+      }
+      return view(r.entry);
+    };
     const parts = url.pathname.split("/").filter(Boolean);
     if (parts[0] !== "api") throw new HttpError(404, `no such path ${url.pathname}`);
     const [, a, id, c] = parts;
@@ -619,6 +647,7 @@ export function startDaemon(opts: {
           blocked_by,
           related,
           assignee: assignTo,
+          workflow,
           actor,
           ...rest
         } = body;
@@ -648,6 +677,8 @@ export function startDaemon(opts: {
             throw new HttpError(400, `${k} must be a list of task IDs`);
         if (assignTo !== undefined && typeof assignTo !== "string")
           throw new HttpError(400, "assignee must be a string");
+        if (workflow !== undefined && typeof workflow !== "string")
+          throw new HttpError(400, "workflow must be a string");
         if (actor !== undefined && typeof actor !== "string")
           throw new HttpError(400, "actor must be a string");
         const e = bad(() =>
@@ -662,6 +693,7 @@ export function startDaemon(opts: {
             blockedBy: blocked_by as string[] | undefined,
             related: related as string[] | undefined,
             assignee: assignTo as string | undefined,
+            workflow: workflow as string | undefined,
             actor: actor as string | undefined,
           }),
         );
@@ -690,7 +722,7 @@ export function startDaemon(opts: {
         .filter((e) => state === "all" || e.state === state)
         .flatMap((e) => {
           try {
-            const { body: _body, comments: _comments, fields: _fields, ...t } = view(e, entries);
+            const { body: _body, comments: _comments, fields: _fields, ...t } = listed(e, entries);
             return [t];
           } catch {
             return [];
@@ -827,6 +859,8 @@ export function startDaemon(opts: {
         allow("GET", "PATCH");
         const e = find(ref);
         if (method === "GET") return [200, view(e)];
+        if (body.workflow !== undefined || body.consent !== undefined)
+          return [200, changeWorkflow(e, body)];
         const unknown = Object.keys(body).filter(
           (k) => !(PATCH_FIELDS as readonly string[]).includes(k),
         );

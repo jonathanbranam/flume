@@ -83,3 +83,26 @@ at any time while the task is open, as after a restart or when someone else assi
 
 Why: which workflow holds is known only once there is a task. An agent given another one at its start would follow the wrong
 rules, or have to work out which of the two holds.
+
+## i-0818 A task's kind chooses its workflow, and a task can choose another
+
+A project has one default workflow for every kind of task, and can name a different one for a kind. A single task
+can use a different workflow from the one its kind gives.
+
+The most specific choice wins: the workflow chosen for the task, then the one for its kind, then the default. The
+workspace can name a default and a workflow for a kind too, and for each of these the project's choice comes before the
+workspace's. So the workspace's workflow for a kind comes before a project's default.
+
+Why: a research task, a docs update, a bug fix and a new feature do not need the same steps.
+
+## i-6538 Once a task starts, its workflow changes only with the human's approval
+
+A task starts when it is first claimed or assigned. Until then the human or an agent can choose its workflow, and when
+nobody has, flume works it out at the start, from the kind the task has then. From the start on, the task keeps its
+workflow, also when its kind or the configuration changes, unless the human approves another. The human can make that
+change, or an agent can make it on their behalf, by recording the human's consent in a comment on the task. Without that
+record flume refuses an agent.
+
+Why: what a task is becomes clear while it is being written, so the choice should be free at first. Later, an agent that
+could change the workflow by itself could get out of a step it asks for (P2). But a rule that only the human can carry out
+holds up the work: what matters is their approval, and that it is on record, not who makes the change.

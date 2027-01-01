@@ -70,8 +70,9 @@ function workflow(name: string, steps: Record<string, string[]>, writes: string[
 
 const PROJECTS = ["line", "four", "fork", "plain", "move", "gone", "web", "api"];
 const WORKFLOW: Record<string, string> = { plain: "standard", web: "line", api: "line" };
-const yaml = (over: Record<string, string> = {}) =>
-  `dir: flume\nprojects:\n${PROJECTS.map((p) => `  ${p}:\n    workflows: { default: [${over[p] ?? WORKFLOW[p] ?? p}] }\n`).join("")}`;
+/** flume.yaml: each project's default, and a project kinds with `kinds` beside the default line. */
+const yaml = (over: Record<string, string> = {}, kinds = "{}") =>
+  `dir: flume\nprojects:\n  kinds:\n    workflows: { default: [line], kinds: ${kinds} }\n${PROJECTS.map((p) => `  ${p}:\n    workflows: { default: [${over[p] ?? WORKFLOW[p] ?? p}] }\n`).join("")}`;
 
 beforeAll(async () => {
   repo = realpathSync(mkdtempSync(join(tmpdir(), "flume-whhc-")));
@@ -93,6 +94,13 @@ beforeAll(async () => {
     tasks: ["design", "specs"],
   });
   workflow("move", { one: [], two: ["one"] });
+  // A workflow only project web has.
+  file(
+    "flume/projects/web/workflows/own/workflow.md",
+    "---\nname: own\ndescription: x\n---\n\n# own\n",
+  );
+  file("flume/projects/web/workflows/own/workflow.yaml", "steps:\n  first:\n");
+  file("flume/projects/web/workflows/own/instructions/first.md", "# first\n\nDo it.\n");
   workflow("gone", { one: [], two: ["one"], three: ["two"] });
   git("add", "-A");
   git("commit", "-qm", "setup");
@@ -105,6 +113,7 @@ afterAll(() => {
   for (const d of [repo, home]) rmSync(d, { recursive: true, force: true });
 });
 
+const setKinds = (kinds: string) => writeFileSync(join(repo, "flume.yaml"), yaml({}, kinds));
 const add = (project: string, ...more: string[]) =>
   ok(["task", "new", "--area", "misc", "--project", project, "Work", ...more]).trim();
 /** A new task of `project`, claimed by scout, so it has a step. */
@@ -197,6 +206,227 @@ describe("a task's step", () => {
     expect(read(epic, "task.yaml")).not.toMatch(/^(workflow|step):/m);
   });
 
+  it("s-ee1e what the workflow came from is recorded", () => {
+    setKinds("{ bug: four }");
+    const bug = (...more: string[]) => add("kinds", "-k", "bug", ...more);
+    const [claim, assign, held] = [bug(), bug(), bug("--assignee", "scout")];
+    ok(["task", "claim", claim], scout);
+    ok(["task", "assign", assign, "human"]);
+    for (const id of [claim, assign, held]) {
+      expect(show(id)).toMatchObject({ workflow: "four", step: "draft" });
+      expect(read(id, "task.yaml")).toMatch(/^workflow_from: kind$/m);
+      expect(history(id).map((h) => h.action)).toEqual(["create", "assign", "step_start"]);
+    }
+    const feature = claimed("kinds");
+    expect(show(feature)).toMatchObject({ workflow: "line", step: "draft" });
+    expect(read(feature, "task.yaml")).not.toContain("workflow_from");
+  });
+
+  it("s-574e a kind whose workflow has no steps", () => {
+    setKinds("{ research: none }");
+    const id = add("kinds", "-k", "research");
+    ok(["task", "claim", id], scout);
+    expect(show(id)).toMatchObject({ workflow: "none", step: "" });
+    ok(["task", "close", id], scout);
+    expect(show(id)).toMatchObject({ state: "resolved", resolution: "done" });
+  });
+
+  it("s-1517 the kind changes before the start", () => {
+    setKinds("{ research: four, feature: move }");
+    const id = add("kinds", "-k", "research");
+    ok(["task", "update", id, "kind", "feature"]);
+    ok(["task", "claim", id], scout);
+    expect(show(id)).toMatchObject({ workflow: "move", step: "one" });
+  });
+
+  it("s-89ce the kind changes after the start", () => {
+    setKinds("{ research: four, feature: move }");
+    const id = add("kinds", "-k", "research");
+    ok(["task", "claim", id], scout);
+    complete(id);
+    ok(["task", "update", id, "kind", "feature"]);
+    ok(["task", "claim", id], scout);
+    expect(show(id)).toMatchObject({
+      kind: "feature",
+      workflow: "four",
+      step: "code",
+      complete: ["draft"],
+    });
+  });
+
+  it("s-0c35 the configuration changes after the start", () => {
+    const research = () => {
+      const id = add("kinds", "-k", "research");
+      ok(["task", "claim", id], scout);
+      return id;
+    };
+    setKinds("{ research: four }");
+    const first = research();
+    setKinds("{ research: move }");
+    const second = research();
+    ok(["task", "claim", first], scout);
+    expect(show(first)).toMatchObject({ workflow: "four", step: "draft" });
+    expect(show(second)).toMatchObject({ workflow: "move", step: "one" });
+  });
+
+  /** The last entry of the history for the field workflow. */
+  const change = (id: string) => history(id).findLast((h) => h.field === "workflow");
+  /** What must stay as it is when a command on the task is refused. */
+  const state = (id: string) => [read(id, "task.yaml"), comments(id), history(id), commits()];
+
+  it("s-cffb a workflow for one task", () => {
+    setKinds("{ bug: four }");
+    const chosen = add("kinds", "-k", "bug", "--workflow", "move");
+    const other = add("kinds", "-k", "bug");
+    expect(read(chosen, "task.yaml")).toMatch(/^chosen_workflow: move$/m);
+    for (const id of [chosen, other]) ok(["task", "claim", id], scout);
+    expect(show(chosen)).toMatchObject({ workflow: "move", step: "one" });
+    expect(read(chosen, "task.yaml")).toMatch(/^workflow_from: task$/m);
+    expect(read(chosen, "task.yaml")).not.toContain("chosen_workflow");
+    expect(show(other).workflow).toBe("four");
+  });
+
+  it("s-f8ac an agent chooses before the start", () => {
+    setKinds("{}");
+    const first = ok(
+      ["task", "new", "--area", "misc", "--project", "kinds", "Work", "--workflow", "move"],
+      scout,
+    ).trim();
+    const second = add("kinds");
+    const before = commits();
+    ok(["task", "update", second, "workflow", "four"], scout);
+    expect(commits()).toBe(before + 1);
+    expect(change(second)).toMatchObject({ by: "scout", action: "update", from: "", to: "four" });
+    // The same choice again changes nothing.
+    ok(["task", "update", second, "workflow", "four"], scout);
+    expect(commits()).toBe(before + 1);
+    for (const id of [first, second]) ok(["task", "claim", id], scout);
+    expect([show(first).workflow, show(second).workflow]).toEqual(["move", "four"]);
+  });
+
+  it("s-8de7 a choice is removed", () => {
+    setKinds("{ bug: four }");
+    const id = add("kinds", "-k", "bug", "--workflow", "move");
+    ok(["task", "update", id, "workflow", ""], scout);
+    expect(read(id, "task.yaml")).not.toContain("workflow");
+    expect(change(id)).toMatchObject({ from: "move", to: "" });
+    ok(["task", "claim", id], scout);
+    expect(show(id).workflow).toBe("four");
+  });
+
+  it("s-dde5 chosen and held at once", () => {
+    setKinds("{}");
+    const id = add("kinds", "--workflow", "four", "--assignee", "scout");
+    expect(show(id)).toMatchObject({ workflow: "four", step: "draft", assignee: "scout" });
+    expect(read(id, "task.yaml")).toMatch(/^workflow_from: task$/m);
+    expect(read(id, "task.yaml")).not.toContain("chosen_workflow");
+  });
+
+  it("s-3f1c choices that are refused", () => {
+    setKinds("{}");
+    const id = add("kinds");
+    const epic = add("kinds", "-k", "epic", "--slug", "refused");
+    const closed = add("kinds");
+    ok(["task", "close", closed]);
+    const before = [id, epic, closed].map(state);
+    const tasks = ok(["task", "list", "--all-projects", "--all"]);
+    const create = ["task", "new", "--area", "misc", "--project", "kinds", "--workflow"];
+    for (const args of [
+      [...create, "nope", "Work"],
+      ["task", "update", id, "workflow", "nope"],
+    ]) {
+      expect(no(args)).toMatch(/nope.*standard, light, none, .*four/);
+    }
+    expect(no([...create, "four", "-k", "epic", "Big"])).toContain("an epic has no workflow");
+    expect(no(["task", "update", epic, "workflow", "four"])).toContain("an epic has no workflow");
+    expect(no(["task", "update", closed, "workflow", "four"])).toContain("resolved");
+    expect([id, epic, closed].map(state)).toEqual(before);
+    expect(ok(["task", "list", "--all-projects", "--all"])).toBe(tasks);
+  });
+
+  it("s-86ee moved before the start", () => {
+    const id = add("web", "--workflow", "own");
+    ok(["task", "update", id, "project", "api"]);
+    const r = flume(["task", "claim", id], scout);
+    expect([r.status, r.stdout]).toEqual([1, ""]);
+    expect(r.stderr).toContain("own");
+    expect(r.stderr).toContain(`flume task update ${id} workflow NAME`);
+    expect(show(id)).toMatchObject({ assignee: "", workflow: "" });
+    ok(["task", "update", id, "workflow", "four"]);
+    ok(["task", "claim", id], scout);
+    expect(show(id)).toMatchObject({ workflow: "four", step: "draft" });
+  });
+
+  it("s-536f an agent without consent", () => {
+    const id = claimed("four");
+    complete(id);
+    const before = state(id);
+    for (const who of [scout, unnamed])
+      for (const more of [[], ["--consent", ""], ["--consent", "  "]]) {
+        const said = no(["task", "update", id, "workflow", "move", ...more], who);
+        expect(said).toContain("only with the human's approval");
+        expect(said).toContain(`flume task update ${id} workflow move --consent "TEXT"`);
+      }
+    expect(state(id)).toEqual(before);
+  });
+
+  it("s-b74d an agent with the human's consent", () => {
+    const id = claimed("four");
+    writeFileSync(join(home, "design.md"), "# Design\n\nkept\n");
+    ok(["task", "write", id, "design", "--file", join(home, "design.md")], scout);
+    complete(id);
+    const before = commits();
+    ok(["task", "update", id, "workflow", "move", "--consent", "Yes, use move."], scout);
+    expect(commits()).toBe(before + 1);
+    expect(show(id)).toMatchObject({ workflow: "move", step: "one", complete: [] });
+    expect(read(id, "task.yaml")).toMatch(/^workflow_from: task$/m);
+    expect(ok(["task", "show", id, "design"])).toContain("kept");
+    expect(comments(id)).toMatch(
+      /, scout\n\nWorkflow changed from four \(step code; complete: draft\) to move, with the human's consent\. Next: one\.\n\nYes, use move\.\n$/,
+    );
+    expect(history(id).slice(-3)).toMatchObject([
+      { by: "scout", action: "update", field: "workflow", from: "four", to: "move" },
+      { by: "scout", action: "comment" },
+      { by: "scout", action: "step_start", to: "one" },
+    ]);
+    complete(id);
+    expect(step(id)).toEqual(["two", "one"]);
+  });
+
+  it("s-b888 the human changes it after the start", () => {
+    const id = claimed("four");
+    ok(["task", "update", id, "workflow", "move"]);
+    expect(show(id)).toMatchObject({ workflow: "move", step: "one" });
+    expect(comments(id)).toBe("");
+  });
+
+  it("s-4f6e a change to a workflow without steps", () => {
+    const id = claimed("four");
+    complete(id);
+    ok(["task", "update", id, "workflow", "none"]);
+    expect(show(id).workflow).toBe("none");
+    expect(read(id, "task.yaml")).not.toMatch(/^(step|complete):/m);
+    expect(history(id).at(-1)).toMatchObject({ action: "update", from: "four", to: "none" });
+    // And back to one with steps: the comment names no step it was at.
+    ok(["task", "update", id, "workflow", "move", "--consent", "Yes."], scout);
+    expect(comments(id)).toContain("Workflow changed from none to move, with the human's consent.");
+  });
+
+  it("s-f870 changes that are refused", () => {
+    const [started, fresh] = [claimed("four"), add("four")];
+    const before = [started, fresh].map(state);
+    for (const [name, says] of [
+      ["", "has started"],
+      ["four", "follows workflow four already"],
+      ["nope", "no workflow 'nope'"],
+    ] as const)
+      expect(no(["task", "update", started, "workflow", name, "--consent", "x"])).toContain(says);
+    const early = no(["task", "update", fresh, "workflow", "move", "--consent", "x"]);
+    expect(early).toContain("has not started");
+    no(["task", "update", started, "title", "Other", "--consent", "x"], {}, 2);
+    expect([started, fresh].map(state)).toEqual(before);
+  });
+
   it("s-bf8f task step prints the current step, as text and JSON", () => {
     const id = claimed("line");
     const text = ok(["task", "step", id], scout);
@@ -260,6 +490,7 @@ describe("a task's step", () => {
     renameSync(join(home, "gone"), dir);
     expect([r.status, r.stdout]).toEqual([1, ""]);
     expect(r.stderr).toContain("follows workflow gone");
+    expect(r.stderr).toContain(`flume task update ${id} workflow NAME`);
   });
 
   it("s-2a42 a task nobody has held has no workflow yet", () => {
@@ -511,6 +742,19 @@ describe("a task's step", () => {
     ok(["task", "close", b, "--dropped", "not wanted"], scout);
     ok(["task", "close", c]);
     expect([show(b).resolution, show(c).resolution]).toEqual(["dropped", "done"]);
+  });
+
+  it("s-e410 the project does not have the workflow", () => {
+    const id = add("web", "--workflow", "own");
+    ok(["task", "claim", id], scout);
+    ok(["task", "update", id, "project", "api"]);
+    expect(show(id)).toMatchObject({ project: "api", workflow: "own", step: "first" });
+    const said = no(["task", "close", id], scout);
+    expect(said).toContain("workflow own");
+    expect(said).toContain(`flume task update ${id} workflow NAME`);
+    expect(show(id).state).toBe("open");
+    ok(["task", "update", id, "workflow", "line", "--consent", "Yes."], scout);
+    expect(show(id)).toMatchObject({ workflow: "line", step: "draft" });
   });
 
   it("s-57e1 a task reopened after its last step", () => {

@@ -223,7 +223,7 @@ describe("task parts and templates", () => {
     const id = mk(repo);
     const r = flume(repo, ["task", "show", id]);
     expect(r.status).toBe(0);
-    expect(r.stdout).toMatch(/\nparts: body\n$/);
+    expect(r.stdout).toMatch(/\nparts: body\nfollows: .*\n$/);
     expect(r.stdout).not.toContain("flume/tasks");
     flume(repo, ["serve", "stop"]);
   });
@@ -242,9 +242,9 @@ describe("task parts and templates", () => {
     const id = mk(repo);
     expect(flume(repo, ["task", "write", id, "design"], "## Context\nHi\n").status).toBe(0);
     expect(flume(repo, ["task", "show", id, "design"]).stdout).toBe("## Context\nHi\n");
-    expect(flume(repo, ["task", "show", id]).stdout).toMatch(/parts: body, design\n$/);
+    expect(flume(repo, ["task", "show", id]).stdout).toMatch(/parts: body, design\nfollows: .*\n$/);
     expect(flume(repo, ["task", "write", id, "design", "--remove"]).status).toBe(0);
-    expect(flume(repo, ["task", "show", id]).stdout).toMatch(/parts: body\n$/);
+    expect(flume(repo, ["task", "show", id]).stdout).toMatch(/parts: body\nfollows: .*\n$/);
     flume(repo, ["serve", "stop"]);
   });
 
@@ -267,7 +267,9 @@ describe("task parts and templates", () => {
     const id = mk(repo);
     expect(flume(repo, ["task", "write", id, "release-notes"], "Notes\n").status).toBe(0);
     expect(flume(repo, ["task", "show", id, "release-notes"]).stdout).toBe("Notes\n");
-    expect(flume(repo, ["task", "show", id]).stdout).toMatch(/parts: body, release-notes\n$/);
+    expect(flume(repo, ["task", "show", id]).stdout).toMatch(
+      /parts: body, release-notes\nfollows: .*\n$/,
+    );
     expect(flume(repo, ["task", "write", id, "../escape"], "x").status).toBe(1);
     expect(flume(repo, ["task", "write", id, "Release-Notes"], "x").status).toBe(1);
     expect(flume(repo, ["task", "show", id, "release-notes"]).stdout).toBe("Notes\n");
@@ -363,7 +365,7 @@ describe("the plan", () => {
       expect(r.status, bad).toBe(1);
       expect(r.stderr).toContain("plan form");
     }
-    expect(flume(repo, ["task", "show", id]).stdout).toMatch(/parts: body\n$/);
+    expect(flume(repo, ["task", "show", id]).stdout).toMatch(/parts: body\nfollows: .*\n$/);
     flume(repo, ["serve", "stop"]);
   });
 

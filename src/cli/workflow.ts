@@ -65,13 +65,25 @@ function show(cwd: string, o: ShowOptions): number {
       return 0;
     }
     const list = configured.default;
-    const unknown = list
+    const kinds = Object.entries(configured.kinds);
+    const unknown = [...new Set([...list, ...kinds.map(([, name]) => name)])]
       .filter((n) => !available.some((w) => w.name === n))
       .map((name) => ({ name, description: "no such workflow (see flume check)" }));
     const choice = (n: string) => (n === list[0] ? "default" : list.includes(n) ? "listed" : "");
+    const kindsOf = (n: string) =>
+      kinds
+        .filter(([, name]) => name === n)
+        .map(([kind]) => kind)
+        .join(", ");
     printTable(
-      ["NAME", "CHOICE", "DESCRIPTION"],
-      [...available, ...unknown].map((w) => [w.name, choice(w.name), w.description]),
+      // The KINDS column is there only when a kind has a workflow.
+      ["NAME", "CHOICE", ...(kinds.length > 0 ? ["KINDS"] : []), "DESCRIPTION"],
+      [...available, ...unknown].map((w) => [
+        w.name,
+        choice(w.name),
+        ...(kinds.length > 0 ? [kindsOf(w.name)] : []),
+        w.description,
+      ]),
       o.header,
     );
     return 0;
@@ -98,7 +110,7 @@ export function workflowCommand(): CommandUnknownOpts {
     .addHelpText("after", defaultHelp())
     .addHelpText(
       "after",
-      "\nflume.yaml chooses, for the workspace (workflows) or a project (projects.NAME.workflows):\n  workflows: { default: [standard, light] }   # the first is the default\nflume help layers says how to write a workflow.\n\nWith a name, this is for writing and checking workflows: an agent gets its workflow with its task\n(flume task claim ID).",
+      "\nflume.yaml chooses, for the workspace (workflows) or a project (projects.NAME.workflows):\n  workflows: { default: [standard, light] }   # the first is the default\n  workflows: { kinds: { bug: light } }         # the workflow for one kind of task\nflume help layers says how to write a workflow.\n\nWith a name, this is for writing and checking workflows: an agent gets its workflow with its task\n(flume task claim ID).",
     )
     .option("--no-header", "print the rows without the header row")
     .option("--json", "print JSON")

@@ -55,7 +55,7 @@ When GET /api/status is requested, the daemon SHALL answer 200 with the fields v
 - **THEN** the status is 200 and the body has a non-empty version and commit and the project root as root
 
 ### Requirement: Create a task  {#r-4b3f}
-When POST /api/tasks is requested with title (required), kind (default feature), project (optional name), area and slug (per the task-files spec: area is required without a parent, slug is optional), parent (optional), blocked_by (optional list of task IDs), related (optional list of task IDs), body (optional), assignee (optional name, which holds the task from the start as POST /api/tasks/{id}/assign leaves it) and actor (optional, the agent making the request), the daemon SHALL create the task per the task-files spec, with the links in the same task.yaml, and answer 201 with the task object; an assignee SHALL follow the same name rule and, when actor equals the assignee, the same project rule as assign (the workflow spec, r-ee06). For an invalid request, including a blocked_by or related entry that names no task, or an assignee refused by those rules, it SHALL answer 400 and write and commit nothing. A create with an assignee SHALL append a create line and then an assign line to the task's history, in one commit.
+When POST /api/tasks is requested with title (required), kind (default feature), project (optional name), area and slug (per the task-files spec: area is required without a parent, slug is optional), parent (optional), blocked_by (optional list of task IDs), related (optional list of task IDs), body (optional), assignee (optional name, which holds the task from the start as POST /api/tasks/{id}/assign leaves it), workflow (optional, the workflow chosen for the task: the workflow spec) and actor (optional, the agent making the request), the daemon SHALL create the task per the task-files spec, with the links in the same task.yaml, and answer 201 with the task object; an assignee SHALL follow the same name rule and, when actor equals the assignee, the same project rule as assign (the workflow spec, r-ee06). For an invalid request, including a blocked_by or related entry that names no task, or an assignee refused by those rules, it SHALL answer 400 and write and commit nothing. A create with an assignee SHALL append a create line and then an assign line to the task's history, in one commit.
 
 #### Scenario: Create  {#s-301e}
 *Verification*: **executable**
@@ -88,7 +88,7 @@ When POST /api/tasks is requested with title (required), kind (default feature),
 - **THEN** both requests answer 400, no task folder is written and the git history gained no commit
 
 ### Requirement: Read a task  {#r-0645}
-When GET /api/tasks/{id} is requested, the daemon SHALL answer 200 with the task object, which holds area and slug (empty when the task has none) and workflow, step (empty when it has none) and complete (a list), finding it among the open and resolved tasks of every project and of none, and 404 when no task has that ID.
+When GET /api/tasks/{id} is requested, the daemon SHALL answer 200 with the task object, which holds area and slug (empty when the task has none) and workflow, step (empty when it has none) and complete (a list), and follows: null where flume task show has no line follows: (cli spec), else an object with workflow, from (task, kind or default), started (true or false) and, when the workflow cannot be worked out, problem, workflow and from then being empty, finding it among the open and resolved tasks of every project and of none, and 404 when no task has that ID.
 
 #### Scenario: Read a resolved task  {#s-34d3}
 *Verification*: **executable**
@@ -102,8 +102,14 @@ When GET /api/tasks/{id} is requested, the daemon SHALL answer 200 with the task
 - **WHEN** GET /api/tasks/abcd is requested
 - **THEN** the status is 404 and the body has an error message
 
+#### Scenario: The workflow a task follows, over HTTP  {#s-ec12}
+*Verification*: **executable**
+- **GIVEN** a task with a chosen workflow and an epic
+- **WHEN** each is requested with GET, the task again once it is assigned, and then the list of tasks
+- **THEN** follows holds the workflow, from task and started, first false and then true, is null for the epic, and is in no task of the list
+
 ### Requirement: List tasks  {#r-b71d}
-When GET /api/tasks is requested, the daemon SHALL answer 200 with a list of task objects without the body field, ordered by created date and then ID, keeping only tasks that match the optional query parameters state (open, resolved or all; default open), kind, area, parent and blocked_by (an ID: the tasks that list it in blocked_by).
+When GET /api/tasks is requested, the daemon SHALL answer 200 with a list of task objects without the fields body and follows, ordered by created date and then ID, keeping only tasks that match the optional query parameters state (open, resolved or all; default open), kind, area, parent and blocked_by (an ID: the tasks that list it in blocked_by).
 
 #### Scenario: List with filters  {#s-a3ca}
 *Verification*: **executable**
@@ -118,7 +124,7 @@ When GET /api/tasks is requested, the daemon SHALL answer 200 with a list of tas
 - **THEN** the status is 400
 
 ### Requirement: Update a task  {#r-8f5d}
-When PATCH /api/tasks/{id} is requested with an object of fields to set (title, kind, area, slug, project, parent, blocked_by, related), the daemon SHALL apply them all or none per the task-files spec and answer 200 with the task object; a null value clears project, parent, blocked_by or related; a request that changes nothing SHALL answer 200 and commit nothing; an unknown field or a value that breaks a rule SHALL answer 400, and an unknown task 404, with the files unchanged.
+When PATCH /api/tasks/{id} is requested with an object of fields to set (title, kind, area, slug, project, parent, blocked_by, related), the daemon SHALL apply them all or none per the task-files spec and answer 200 with the task object; a null value clears project, parent, blocked_by or related; workflow, with no other field but consent in the request, sets the workflow chosen for the task (null removes the choice) or, once it has started, changes its workflow, consent being the human's words and the agent the one of the X-Flume-Agent header, as the workflow spec says for flume task update; a request that changes nothing SHALL answer 200 and commit nothing; an unknown field or a value that breaks a rule SHALL answer 400, and an unknown task 404, with the files unchanged.
 
 #### Scenario: Retitle  {#s-7abb}
 *Verification*: **executable**
@@ -143,6 +149,12 @@ When PATCH /api/tasks/{id} is requested with an object of fields to set (title, 
 - **GIVEN** an open task titled Same and a clean working tree
 - **WHEN** PATCH /api/tasks/{id} is requested with title Same
 - **THEN** the status is 200, no new commit exists and the working tree is clean
+
+#### Scenario: Choose and change the workflow  {#s-88b4}
+*Verification*: **executable**
+- **GIVEN** a running daemon
+- **WHEN** a task is created with workflow, its choice is changed and removed with PATCH, and, once it is assigned, its workflow is changed with an agent's header, without and with consent
+- **THEN** each change is one commit, and the one without consent answers 400, as does workflow together with title, and consent without workflow
 
 ### Requirement: Add a comment  {#r-c1a0}
 When POST /api/tasks/{id}/comments is requested with text and an optional author, the daemon SHALL add the text as a comment per the task-files spec, with the author given or, when it is missing or empty, the operating system user name of the daemon, and answer 200 with the task object; an empty text SHALL answer 400 and an unknown task 404.
@@ -506,4 +518,3 @@ When GET /api/tasks/{id}/step, or POST /api/tasks/{id}/step/complete (JSON optio
 - **GIVEN** a running daemon and a task assigned over the API with a workflow that has steps
 - **WHEN** the step is read, completed by scout with no comment and then with one, sent back, moved by scout and then with no actor header, and the task closed by scout, and the step of a task reopened after its last step is read
 - **THEN** the read answers 200 with the instructions and the workflow's text, which no POST reply holds, the completion with no comment answers 400, with one 200 with ended and the next step in one commit, the move answers 400 for scout and 200 without the header, the close answers 409, and the last read answers 200 with the workflow's text and the problem
-

@@ -426,9 +426,9 @@ When an agent (AGENT_NAME set, with an agent entry) runs flume task claim, or fl
 - **THEN** it exits with code 0 and the task is assigned to scout
 
 ### Requirement: A task records its workflow and step when it is first held  {#r-fbea}
-When a task that is not an epic and records no workflow is claimed or assigned (also by the name that holds it already, also with flume task new --assignee), flume SHALL record in task.yaml the workflow chosen for its project and, when that workflow has steps, as its step the first step in the file that needs none, with a step_start entry in the history; with no steps it SHALL record no step and add no step_start. Flume SHALL record neither for an epic, a recorded workflow SHALL NOT change when the chosen workflow does, flume task claim (and assign with no name) SHALL print what flume task step prints for a task that records a workflow, and flume task show and flume task list SHALL show the step.
+When a task that is not an epic and records no workflow is claimed or assigned (also by the name that holds it already, also with flume task new --assignee), flume SHALL record in task.yaml the workflow chosen for the task, else the one for its kind and project (layers spec, r-13ce), workflow_from with the value task when it was chosen for the task or kind when kinds of flume.yaml gave it (no such field when it is the default) and, when that workflow has steps, as its step the first step in the file that needs none, with a step_start entry in the history; with no steps it SHALL record no step and add no step_start. The task has then started. Flume SHALL record none of these for an epic, neither a later change of the task's kind or project nor one of flume.yaml SHALL change the recorded workflow or step, flume task claim (and assign with no name) SHALL print what flume task step prints for a task that records a workflow, and flume task show and flume task list SHALL show the step.
 
-*Intent*: i-891f, i-2c86, i-ff22, i-4223
+*Intent*: i-891f, i-2c86, i-ff22, i-4223, i-0818, i-6538
 
 #### Scenario: Claim records the step and prints it  {#s-4c9f}
 *Verification*: **executable**
@@ -448,8 +448,109 @@ When a task that is not an epic and records no workflow is claimed or assigned (
 - **WHEN** the default changes to a workflow with steps and both are claimed again
 - **THEN** the task keeps its workflow, with no step in task.yaml and no step_start in its history, and the epic has neither a workflow nor a step
 
+#### Scenario: What the workflow came from is recorded  {#s-ee1e}
+*Verification*: **executable**
+- **GIVEN** a project whose default has steps and whose kinds names another workflow with steps for bug
+- **WHEN** a bug is claimed, one is assigned and one is created with --assignee, and a feature is claimed
+- **THEN** each bug records the workflow for bugs, its first step and workflow_from kind, and the feature the default, its first step and no workflow_from
+
+#### Scenario: A kind whose workflow has no steps  {#s-574e}
+*Verification*: **executable**
+- **GIVEN** a project whose default has steps and whose kinds names a workflow without steps for research
+- **WHEN** an agent claims a research task and closes it as done
+- **THEN** the task had no step, and is resolved as done
+
+#### Scenario: The kind changes before the start  {#s-1517}
+*Verification*: **executable**
+- **GIVEN** a research task nobody has held, in a project whose kinds names one workflow for research and another for feature
+- **WHEN** its kind is changed to feature and it is claimed
+- **THEN** it follows the workflow for features
+
+#### Scenario: The kind changes after the start  {#s-89ce}
+*Verification*: **executable**
+- **GIVEN** a claimed research task past its first step
+- **WHEN** its kind is changed to feature, for which another workflow is named, and it is claimed again
+- **THEN** its workflow, step and complete steps are as they were
+
+#### Scenario: The configuration changes after the start  {#s-0c35}
+*Verification*: **executable**
+- **GIVEN** a claimed research task
+- **WHEN** flume.yaml names another workflow for research and another research task is claimed
+- **THEN** the first keeps its workflow and step, and the second follows the new workflow
+
+### Requirement: A task's workflow is chosen before it starts, and then changes only with the human's approval  {#r-2551}
+When flume task new is run with --workflow NAME, or flume task update ID workflow NAME for a task that has not started, by the human or an agent, flume SHALL record NAME in task.yaml as chosen_workflow; an empty NAME given to update SHALL remove it, and the history SHALL have an update entry for the field workflow, as for any field. When such a task starts (r-fbea), it SHALL follow that workflow, whatever flume.yaml chooses, with workflow_from task and no chosen_workflow any more. For a task that has started, flume task update ID workflow NAME --consent TEXT SHALL record NAME as its workflow with workflow_from task, put it at that workflow's first step with no step complete (with neither field step nor complete when it has no steps) and keep its documents, also when the project no longer has its old workflow; TEXT, the human's words, SHALL be added as a comment by whoever runs the command, after a line by flume saying which workflow, step and complete steps the task had, which workflow it has, that the human consented and which step is next; and the history SHALL have an update entry for the field workflow, a comment entry when there is a comment, and a step_start entry when the workflow has steps, all in one commit. The human MAY leave --consent out, and then there is no comment. If an agent, named or not, gives no TEXT or an empty one, then flume SHALL exit with code 1, change nothing and say that the human has to approve and which command records it. Flume SHALL also refuse, with exit code 1 and nothing changed or created: a NAME that is no workflow of the task's project (naming those there are), an epic, a resolved task, --consent for a task that has not started, and for one that has, an empty NAME or the workflow it follows already; --consent with another field SHALL exit with code 2. If a task is moved to a project that does not have the workflow chosen for it, then the move SHALL succeed, and claiming or assigning it SHALL be refused, naming flume task update ID workflow NAME.
+
+*Intent*: i-0818, i-6538, i-2c86
+
+#### Scenario: A workflow for one task  {#s-cffb}
+*Verification*: **executable**
+- **GIVEN** a project whose kinds names a workflow for bug
+- **WHEN** a bug is created with --workflow and the name of another, and it and a second bug are claimed
+- **THEN** the first follows the workflow chosen for it, with workflow_from task and no chosen_workflow, and the second the one for bugs
+
+#### Scenario: An agent chooses before the start  {#s-f8ac}
+*Verification*: **executable**
+- **GIVEN** a task created by an agent with --workflow, and one created without
+- **WHEN** an agent sets the workflow of the second with flume task update, and both are claimed
+- **THEN** both follow the workflow chosen, and the history of the second has an update entry by the agent for the field workflow
+
+#### Scenario: A choice is removed  {#s-8de7}
+*Verification*: **executable**
+- **GIVEN** a bug with a chosen workflow, in a project whose kinds names another for bug
+- **WHEN** its workflow is set to an empty value and it is claimed
+- **THEN** it follows the workflow for bugs
+
+#### Scenario: Chosen and held at once  {#s-dde5}
+*Verification*: **executable**
+- **GIVEN** a project with a default workflow
+- **WHEN** a task is created with --workflow, naming another, and --assignee
+- **THEN** it has started on the workflow named, at its first step
+
+#### Scenario: Choices that are refused  {#s-3f1c}
+*Verification*: **executable**
+- **GIVEN** a task, an epic and a resolved task
+- **WHEN** a workflow that does not exist is given to flume task new and to flume task update for the task, and one that exists for the epic, for a new epic and for the resolved task
+- **THEN** each exits with code 1, the first two naming the workflows there are, no task is created and none is changed
+
+#### Scenario: Moved before the start  {#s-86ee}
+*Verification*: **executable**
+- **GIVEN** a task with a chosen workflow that only its project has
+- **WHEN** it is moved to another project, claimed, given a workflow of that project and claimed again
+- **THEN** the move succeeds, the first claim exits with code 1 naming flume task update ID workflow NAME and leaves the task with no holder, and after the second it follows the workflow given
+
+#### Scenario: An agent without consent  {#s-536f}
+*Verification*: **executable**
+- **GIVEN** a started task past its first step
+- **WHEN** an agent and an unnamed agent run flume task update ID workflow NAME, without --consent and with an empty one
+- **THEN** each exits with code 1 and shows the command with --consent, and nothing is changed or committed
+
+#### Scenario: An agent with the human's consent  {#s-b74d}
+*Verification*: **executable**
+- **GIVEN** a started task past its first step, with a document
+- **WHEN** an agent runs flume task update ID workflow NAME --consent TEXT
+- **THEN** in one commit the task is at the first step of NAME with no step complete and its document kept, its last comment is by the agent and has the line by flume and then TEXT, and the history ends with update, comment and step_start
+
+#### Scenario: The human changes it after the start  {#s-b888}
+*Verification*: **executable**
+- **GIVEN** a started task
+- **WHEN** the human runs flume task update ID workflow NAME without --consent
+- **THEN** the task is at the first step of NAME and has no comment
+
+#### Scenario: A change to a workflow without steps  {#s-4f6e}
+*Verification*: **executable**
+- **GIVEN** a started task past its first step
+- **WHEN** its workflow is changed to one without steps
+- **THEN** task.yaml has neither step nor complete, and the change adds no step_start to the history
+
+#### Scenario: Changes that are refused  {#s-f870}
+*Verification*: **executable**
+- **GIVEN** a started task and one that has not started
+- **WHEN** the human gives the first an empty workflow, the one it follows and one that does not exist, gives the second a workflow with --consent, and uses --consent with the field title
+- **THEN** the last exits with code 2, the others with code 1, and neither task is changed
+
 ### Requirement: Task step prints the workflow and what the current step asks for  {#r-38bc}
-When flume task step ID is run, flume SHALL print the text of the task's workflow, merged for the task's project and without front matter, in an element workflow whose attribute name is the workflow's name, and after it the current step, its merged instructions for the task's project, each document it writes with the workflow's template for it, and how to end the step, or, when the workflow has no steps, one line saying so; with --json it SHALL print the same as one JSON document. If the task has no current step, or is at a step its workflow no longer has, then flume SHALL print the workflow's text, say which on standard error, naming the steps or commands to choose from, and exit with code 1 (a claim, which prints the same, gives that message as a warning and exits with code 0). If the task records no workflow (the message says to claim it), is an epic or resolved, or records a workflow its project does not have (the message names it), then flume SHALL exit with code 1 saying which and print nothing on standard output. It SHALL change nothing.
+When flume task step ID is run, flume SHALL print the text of the task's workflow, merged for the task's project and without front matter, in an element workflow whose attribute name is the workflow's name, and after it the current step, its merged instructions for the task's project, each document it writes with the workflow's template for it, and how to end the step, or, when the workflow has no steps, one line saying so; with --json it SHALL print the same as one JSON document. If the task has no current step, or is at a step its workflow no longer has, then flume SHALL print the workflow's text, say which on standard error, naming the steps or commands to choose from, and exit with code 1 (a claim, which prints the same, gives that message as a warning and exits with code 0). If the task records no workflow (the message says to claim it), is an epic or resolved, or records a workflow its project does not have (the message names it and flume task update ID workflow NAME), then flume SHALL exit with code 1 saying which and print nothing on standard output. It SHALL change nothing.
 
 *Intent*: i-891f, i-2c86, i-1b83, i-4223
 
@@ -499,7 +600,7 @@ When flume task step ID is run, flume SHALL print the text of the task's workflo
 *Verification*: **executable**
 - **GIVEN** a task claimed under a workflow whose folder is then removed
 - **WHEN** flume task step is run for it
-- **THEN** it exits with code 1 naming the workflow and prints nothing on standard output
+- **THEN** it exits with code 1 naming the workflow and flume task update ID workflow NAME, and prints nothing on standard output
 
 #### Scenario: A task with no workflow yet  {#s-2a42}
 *Verification*: **executable**
@@ -628,13 +729,19 @@ When the human runs flume task step go ID STEP, flume SHALL put the task at STEP
 - **THEN** both exit with code 1 and the task has not moved
 
 ### Requirement: The last step closes the task, and only the human closes it early as done  {#r-3f22}
-When the last step that was left to do is completed, flume SHALL close the task as done, leaving it no current step; if an agent, named or not, runs flume task close with no --dropped on a task with a step left to do, then flume SHALL exit with code 1 and change nothing, while anyone MAY drop it and the human MAY close it as done; and a task reopened after its last step SHALL keep its steps complete and have no current step until flume task step back or go is used.
+When the last step that was left to do is completed, flume SHALL close the task as done, leaving it no current step; if an agent, named or not, runs flume task close with no --dropped on a task with a step left to do, or on one whose project does not have its workflow, then flume SHALL exit with code 1 and change nothing, while anyone MAY drop it and the human MAY close it as done; and a task reopened after its last step SHALL keep its steps complete and have no current step until flume task step back or go is used.
 
 #### Scenario: Completing the last step  {#s-3aaa}
 *Verification*: **executable**
 - **GIVEN** a workflow where design and specs each need proposal, and a task with only specs left of the two
 - **WHEN** specs is completed
 - **THEN** the task is resolved as done, its comment says the task is done, and finishing design earlier did not close it
+
+#### Scenario: The project does not have the workflow  {#s-e410}
+*Verification*: **executable**
+- **GIVEN** a started task of a project that alone has its workflow
+- **WHEN** it is moved to another project, an agent closes it as done, and its workflow is then changed with --consent
+- **THEN** it keeps its workflow when it is moved, the close exits with code 1 naming flume task update ID workflow NAME, and the change puts it at the first step of the new workflow
 
 #### Scenario: Closing early  {#s-4934}
 *Verification*: **executable**

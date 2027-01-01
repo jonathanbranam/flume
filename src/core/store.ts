@@ -16,7 +16,7 @@ import { isValidId, mintId } from "./ids.ts";
 import { rel } from "./layout.ts";
 import { listParts } from "./parts.ts";
 import { areaError, folderName, slugError, slugFromTitle } from "./slug.ts";
-import { startOf } from "./steps.ts";
+import { recordStart, startOf } from "./steps.ts";
 import {
   deleteField,
   fields,
@@ -27,6 +27,7 @@ import {
   setField,
   type TaskFile,
 } from "./taskfile.ts";
+import { checkWorkflowName } from "./workflows.ts";
 
 export type State = "open" | "resolved";
 
@@ -124,6 +125,8 @@ export interface NewTask {
   related?: string[];
   /** Hold the task from the start (an agent name or human); the actor check is as for assign. */
   assignee?: string;
+  /** The workflow chosen for the task, whatever flume.yaml chooses. */
+  workflow?: string;
   /** The agent running the command, when it is one. */
   actor?: string;
   /** Defaults to the current time. */
@@ -183,6 +186,10 @@ export function createTask(root: string, t: NewTask): TaskEntry {
     if (t.actor !== undefined && t.assignee === t.actor)
       refuseOtherProject(t.project ?? "", "the new task", t.actor);
   }
+  if (t.workflow !== undefined) {
+    if (t.kind === "epic") throw new Error("an epic has no workflow: leave out --workflow");
+    checkWorkflowName(root, t.project ?? "", t.workflow);
+  }
   const id = mintId(new Set(entries.map((e) => e.nameId)));
   const file = newTaskFile();
   setField(file, "id", id);
@@ -194,12 +201,14 @@ export function createTask(root: string, t: NewTask): TaskEntry {
   if (t.project) setField(file, "project", t.project);
   if (t.assignee !== undefined) {
     holdTask(file, t.assignee);
-    const start = startOf(root, t.project ?? "", t.kind);
-    if (start) {
-      setField(file, "workflow", start.workflow);
-      if (start.step !== "") setField(file, "step", start.step);
-    }
-  }
+    const start = startOf(root, {
+      id,
+      project: t.project ?? "",
+      kind: t.kind,
+      chosen: t.workflow ?? "",
+    });
+    if (start) recordStart(file, start);
+  } else if (t.workflow !== undefined) setField(file, "chosen_workflow", t.workflow);
   if (t.parent !== undefined) setField(file, "parent", bare(entries, t.parent));
   if (t.blockedBy?.length)
     setField(

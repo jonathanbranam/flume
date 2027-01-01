@@ -9,6 +9,7 @@ import { FLUME_YAML, flumeRoot } from "./layout.ts";
 import { chainFolders } from "./packs.ts";
 import { SEGMENT_RE } from "./prime.ts";
 import { readProjects } from "./projects.ts";
+import { KINDS } from "./taskfile.ts";
 
 /** The workflow used when flume.yaml chooses none. */
 export const STANDARD = "standard";
@@ -48,9 +49,14 @@ export function listWorkflows(root: string, project: string): WorkflowInfo[] {
   });
 }
 
-/** The lists of one `workflows:` entry of flume.yaml. Only `default` so far. */
+/** The kinds that can have a workflow: an epic has none. */
+const WORKFLOW_KINDS: readonly string[] = KINDS.filter((k) => k !== "epic");
+
+/** What one `workflows:` entry of flume.yaml holds. */
 export interface WorkflowLists {
   default?: string[];
+  /** The workflow of a kind, by kind. */
+  kinds?: Record<string, string>;
 }
 
 interface Entry {
@@ -72,10 +78,32 @@ function entry(where: string, project: string, value: unknown): Entry {
     return out;
   }
   for (const [key, list] of Object.entries(value)) {
-    if (key !== "default") out.problems.push(`${where}: unknown key ${key}; the key is default`);
+    if (key === "kinds") out.lists.kinds = kindsOf(`${where}.kinds`, list, out.problems);
+    else if (key !== "default")
+      out.problems.push(`${where}: unknown key ${key}; the keys are default and kinds`);
     else if (!Array.isArray(list) || list.length === 0 || list.some((x) => typeof x !== "string"))
       out.problems.push(`${where}.default must be a list of workflow names, the first the default`);
     else out.lists.default = list as string[];
+  }
+  return out;
+}
+
+/** The kinds of one entry that are of the form; what is wrong with the others goes to `problems`. */
+function kindsOf(where: string, value: unknown, problems: string[]): Record<string, string> {
+  if (value === null || value === "") return {};
+  if (!isMap(value)) {
+    problems.push(`${where} must name a workflow for each kind, such as kinds: { bug: light }`);
+    return {};
+  }
+  const out: Record<string, string> = {};
+  for (const [kind, name] of Object.entries(value)) {
+    const kinds = `the kinds are ${WORKFLOW_KINDS.join(", ")}`;
+    if (kind === "epic") problems.push(`${where}.epic: an epic has no workflow; ${kinds}`);
+    else if (!WORKFLOW_KINDS.includes(kind))
+      problems.push(`${where}.${kind}: no kind '${kind}'; ${kinds}`);
+    else if (typeof name !== "string" || name === "")
+      problems.push(`${where}.${kind} must be the name of one workflow, such as ${kind}: light`);
+    else out[kind] = name;
   }
   return out;
 }
@@ -104,26 +132,72 @@ export class BrokenChoice extends BrokenLayers {
 }
 
 /**
- * The lists that apply to `project`: the workspace's, each key replaced by the project's when it
- * has that key. With none configured, the default list is the standard workflow. Throws
- * BrokenChoice when an entry that applies cannot be read.
+ * What applies to `project`: the workspace's default list and kinds, the list replaced by the
+ * project's when it has one, and each kind by the project's workflow for it. With none configured,
+ * the default list is the standard workflow. Throws BrokenChoice when an entry that applies cannot
+ * be read.
  */
 export function configuredWorkflows(root: string, project: string): Required<WorkflowLists> {
   const apply = readEntries(root).filter((e) => e.project === "" || e.project === project);
   const problem = apply.flatMap((e) => e.problems)[0];
   if (problem !== undefined) throw new BrokenChoice(problem);
-  return Object.assign({ default: [STANDARD] }, ...apply.map((e) => e.lists));
+  const merged: Record<string, string> = Object.assign({}, ...apply.map((e) => e.lists.kinds));
+  return {
+    default: apply.findLast((e) => e.lists.default)?.lists.default ?? [STANDARD],
+    kinds: Object.fromEntries(
+      WORKFLOW_KINDS.flatMap((k) => (merged[k] === undefined ? [] : [[k, merged[k]]])),
+    ),
+  };
 }
 
-/** The workflow `project`'s agents follow; BrokenChoice when flume.yaml names none that exists. */
-export function chosenWorkflow(root: string, project: string): string {
-  const name = configuredWorkflows(root, project).default[0] as string;
+/** `name` when it is a workflow of `project`; else BrokenChoice. */
+function existing(root: string, project: string, name: string): string {
   const names = workflowNames(root, project);
   if (!names.includes(name))
     throw new BrokenChoice(
       `no workflow named '${name}'; the workflows are ${names.join(", ")} (flume workflow lists them)`,
     );
   return name;
+}
+
+/** The default workflow of `project`; BrokenChoice when flume.yaml names none that exists. */
+export function chosenWorkflow(root: string, project: string): string {
+  return existing(root, project, configuredWorkflows(root, project).default[0] as string);
+}
+
+/** Refuses a name that is no workflow of `project`, naming those there are. */
+export function checkWorkflowName(root: string, project: string, name: string): void {
+  const names = workflowNames(root, project);
+  if (!names.includes(name))
+    throw new Error(
+      `${project === "" ? "the workspace" : `project ${project}`} has no workflow '${name}'; the workflows are ${names.join(", ")}`,
+    );
+}
+
+/** The workflow a task records or was given, when its project does not have it: what to do. */
+export const lostWorkflow = (id: string, workflow: string, names: string[]): Error =>
+  new Error(
+    `task ${id} follows workflow ${workflow}, which its project does not have now; the workflows are ${names.join(", ")}. Choose one with flume task update ${id} workflow NAME`,
+  );
+
+/** What a task's workflow came from: the task's own choice, its kind, or the default. */
+export type WorkflowFrom = "task" | "kind" | "default";
+
+/**
+ * The workflow flume.yaml gives a task of `kind` in `project`, and what it came from. Throws
+ * BrokenChoice, for a name that is no workflow only when it is the one the task would follow.
+ */
+export function workflowForKind(
+  root: string,
+  project: string,
+  kind: string,
+): { workflow: string; from: WorkflowFrom } {
+  const c = configuredWorkflows(root, project);
+  const own = c.kinds[kind];
+  return {
+    workflow: existing(root, project, own ?? (c.default[0] as string)),
+    from: own === undefined ? "default" : "kind",
+  };
 }
 
 /** One problem per bad `workflows:` entry of flume.yaml and per name that is no workflow. */
@@ -138,9 +212,12 @@ export function checkWorkflowChoices(root: string): { path: string; message: str
     // A project name that is not a folder name is reported by checkProjects.
     if (e.project !== "" && !SEGMENT_RE.test(e.project)) return [];
     const names = workflowNames(root, e.project);
-    const unknown = (e.lists.default ?? [])
-      .filter((n) => !names.includes(n))
-      .map((n) => `${e.where}.default: no workflow named '${n}'`);
+    const unknown = [
+      ...(e.lists.default ?? []).map((n) => ["default", n] as const),
+      ...Object.entries(e.lists.kinds ?? {}).map(([k, n]) => [`kinds.${k}`, n] as const),
+    ]
+      .filter(([, n]) => !names.includes(n))
+      .map(([key, n]) => `${e.where}.${key}: no workflow named '${n}'`);
     return [...e.problems, ...unknown].map((message) => ({ path: FLUME_YAML, message }));
   });
 }

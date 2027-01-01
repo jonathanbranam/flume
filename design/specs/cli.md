@@ -561,7 +561,7 @@ When flume serve stop is run, it SHALL ask the daemon to exit, wait until it has
 - **THEN** stop exits with code 0 and status prints not running with exit code 1
 
 ### Requirement: Task new creates a task  {#r-9812}
-When flume task new is run with a title, flume SHALL create the task and print its ID alone on one line (no path in the tasks repository); options are -k or --kind (default feature), --area AREA and --slug SLUG (the task-files spec; an area or a parent is required), --project NAME (default: the current project, see the requirement on it), --workspace, --parent ID, --blocked-by IDS and --related IDS (comma separated lists), --assignee NAME (see the requirement after this one), and the body as --body TEXT or --body-file PATH (a dash means standard input).
+When flume task new is run with a title, flume SHALL create the task and print its ID alone on one line (no path in the tasks repository); options are -k or --kind (default feature), --area AREA and --slug SLUG (the task-files spec; an area or a parent is required), --project NAME (default: the current project, see the requirement on it), --workspace, --parent ID, --blocked-by IDS and --related IDS (comma separated lists), --assignee NAME (see the requirement after this one), --workflow NAME (the workflow chosen for the task: the workflow spec), and the body as --body TEXT or --body-file PATH (a dash means standard input).
 
 #### Scenario: New with a body from standard input  {#s-f616}
 *Verification*: **executable**
@@ -651,19 +651,31 @@ When any flume task command is given --json, flume SHALL print the daemon's JSON
 - **THEN** both print a usage message to standard error and exit with code 2
 
 ### Requirement: Task show prints the task  {#r-c36b}
-When flume task show is run with an ID, flume SHALL print the task's task.yaml exactly as stored, then a blank line, then the line "parts: " and the names of the parts the task has, separated by a comma and a space, to standard output, followed, when a blocked_by entry names a resolved task, by a line "blocked-by: " and the entries as in task list's BLOCKED-BY column, and exit with code 0; for an ID that names no task it SHALL print a message to standard error and exit with code 1. (The text of one part: see the workflow spec.)
+When flume task show is run with an ID, flume SHALL print the task's task.yaml exactly as stored, then a blank line, then the line "parts: " and the names of the parts the task has, separated by a comma and a space, to standard output, followed by a line "follows: " with the workflow of the task and, in brackets, what it came from (chosen for this task, from its kind, or the default) with ", once it starts" after that while the task has not started, or why it cannot be worked out (no such line for an epic or a task closed before it started), and, when a blocked_by entry names a resolved task, by a line "blocked-by: " and the entries as in task list's BLOCKED-BY column, and exit with code 0; for an ID that names no task it SHALL print a message to standard error and exit with code 1. (The text of one part: see the workflow spec.)
 
 #### Scenario: Show a task by bare ID  {#s-8c13}
 *Verification*: **executable**
 - **GIVEN** an open task with ID k7tm
 - **WHEN** flume task show k7tm is run
-- **THEN** the output is task.yaml as stored, a blank line and the line parts: body, and nothing more
+- **THEN** the output is task.yaml as stored, a blank line, the line parts: body and the line with the workflow it follows, and nothing more
 
 #### Scenario: Show a resolved task  {#s-e84a}
 *Verification*: **executable**
-- **GIVEN** a resolved task with ID k7tm
+- **GIVEN** a task with ID k7tm, resolved before anyone held it
 - **WHEN** flume task show k7tm is run
 - **THEN** the output is task.yaml as stored, a blank line and the line parts: body, and nothing more
+
+#### Scenario: The workflow a task follows  {#s-fd52}
+*Verification*: **executable**
+- **GIVEN** a flume.yaml that names a workflow for bug, and a feature, a bug and a feature with a chosen workflow, none of them held
+- **WHEN** flume task show is run for each, before and after it is claimed
+- **THEN** each has a line naming its workflow and that it is the default, from its kind or chosen for this task, with "once it starts" only before the claim
+
+#### Scenario: A workflow that cannot be worked out  {#s-3f32}
+*Verification*: **executable**
+- **GIVEN** a flume.yaml that names x, which is no workflow, for bug, a bug nobody has held, and an epic
+- **WHEN** flume task show is run for both
+- **THEN** both exit with code 0, the bug has a line starting follows: that names x, and the epic has no such line
 
 ### Requirement: Lists print a header row and aligned columns  {#r-cafd}
 Flume SHALL print every list of records as text as a header row naming each column in capitals, then one line per record, with each column starting at the same position on every line (padded with spaces and separated by at least two), no spaces at the end of a line, and a line break or tab inside a value shown as a space; with --no-header it SHALL print the same lines without the header row; an empty list SHALL print the header row alone, and nothing with --no-header, and exit with code 0; --no-header SHALL change nothing in what --json prints. The lists are task list, task history, agent list, agent roles, project list, pack list, pack install with no path, guide with no name, workflow and roadmap show.
@@ -903,7 +915,7 @@ The --help of each command that has a project scope SHALL say which project it u
 - **THEN** each names --project and the project of the folder you are in
 
 ### Requirement: Task update changes one field  {#r-6eca}
-When flume task update is run with an ID, a field and a value, flume SHALL set that field in the task's task.yaml and print nothing else; the fields are title, kind, area, slug, project, parent, blocked-by and related; a project SHALL be one that flume.yaml names, as for --project, or empty for none; for blocked-by and related the value is a comma separated list of IDs, and an empty value clears a field; an unknown field or a value that would break a rule of the task-files spec SHALL be refused with exit code 1 and the file left unchanged.
+When flume task update is run with an ID, a field and a value, flume SHALL set that field in the task's task.yaml and print nothing else; the fields are title, kind, area, slug, project, parent, blocked-by, related and workflow (with the option --consent TEXT: see the workflow spec); a project SHALL be one that flume.yaml names, as for --project, or empty for none; for blocked-by and related the value is a comma separated list of IDs, and an empty value clears a field; an unknown field or a value that would break a rule of the task-files spec SHALL be refused with exit code 1 and the file left unchanged.
 
 #### Scenario: Set blocked-by  {#s-9277}
 *Verification*: **executable**

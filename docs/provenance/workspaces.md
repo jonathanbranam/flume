@@ -49,6 +49,8 @@ Where each intent item in [workspaces](../intent/workspaces.md) came from. For r
 - The human, 2026-12-08: quoted in the item itself.
 - The change of words follows from i-ff22 A workflow applies to a task, not to a project; the wording is the advisor's, approved by
   the human the same day.
+- The workflow for a kind follows from i-0818 A task's kind chooses its workflow, and a task can choose another; the wording is the advisor's.
+- "A project's tasks follow", in place of "a project follows", was approved by the human on f53y, 2026-12-31.
 
 ## i-d9d9 Agents' tools and permissions fit their project and role
 

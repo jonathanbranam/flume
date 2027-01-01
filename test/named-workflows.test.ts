@@ -67,7 +67,7 @@ const claim = (d: string, name?: string, id = task(d, name)) =>
     encoding: "utf8",
     env: { ...env, AGENT_NAME: "scout" },
   });
-const task = (d: string, name?: string) =>
+const task = (d: string, name?: string, kind = "feature") =>
   flume(
     d,
     "task",
@@ -75,8 +75,16 @@ const task = (d: string, name?: string) =>
     "x",
     "--area",
     "misc",
+    "--kind",
+    kind,
     ...(name ? ["--project", name] : []),
   ).stdout.trim();
+/** The workflow a new task of `kind` in project `name` follows once an agent claims it. */
+const followed = (d: string, kind: string, name?: string): string => {
+  const r = claim(d, name, task(d, name, kind));
+  expect(r.status, r.stderr).toBe(0);
+  return /^<workflow name="([^"]+)">/.exec(r.stdout)?.[1] ?? "";
+};
 
 const holder = (d: string, id: string): string =>
   JSON.parse(flume(d, "task", "show", id, "--json").stdout).assignee ?? "";
@@ -128,6 +136,44 @@ describe("named workflows", () => {
     expect(got.stdout, got.stderr).toContain('<workflow name="light">');
     expect(got.stdout).toContain("is at step proposal (workflow light)");
     expect(claim(d, undefined, before).stdout).toContain('<workflow name="standard">');
+  });
+
+  it("s-2d91 a workflow for one kind", async () => {
+    const d = project(projects({ web: "{ default: [standard], kinds: { bug: light } }" }));
+    await serve(d);
+    expect(followed(d, "docs", "web")).toBe("standard");
+    expect(followed(d, "bug", "web")).toBe("light");
+    const check = flume(d, "check");
+    expect([check.status, check.stdout]).toEqual([0, ""]);
+  });
+
+  it("s-4b6e the workspace's kind before the project's default", async () => {
+    const d = project(
+      `workflows:\n  kinds: { research: none }\n${projects({ web: "{ default: [light] }" })}`,
+    );
+    await serve(d);
+    expect(followed(d, "research", "web")).toBe("none");
+    expect(followed(d, "feature", "web")).toBe("light");
+  });
+
+  it("s-6618 the project's kind before the workspace's", async () => {
+    const d = project(
+      `workflows:\n  kinds: { research: none, bug: light }\n${projects({
+        web: "{ kinds: { research: light } }",
+        docs: "{}",
+      })}`,
+    );
+    await serve(d);
+    expect(followed(d, "research", "web")).toBe("light");
+    expect(followed(d, "bug", "web")).toBe("light");
+    expect(followed(d, "research", "docs")).toBe("none");
+  });
+
+  it("s-fd1b no workflow named for a kind", async () => {
+    const d = project("workflows:\n  default: [light]\n");
+    await serve(d);
+    for (const kind of ["feature", "bug", "chore", "docs", "research"])
+      expect(followed(d, kind), kind).toBe("light");
   });
 
   it("s-3ab6 a workspace changes a built-in workflow and adds its own", async () => {
@@ -262,6 +308,60 @@ describe("named workflows", () => {
     }
   });
 
+  it("s-d4f1 wrong kinds and names are reported", () => {
+    const d = project(
+      `workflows:\n  kinds:\n    bugs: light\n    epic: light\n    docs:\n${projects({
+        web: "{ kinds: { bug: x } }",
+      })}`,
+    );
+    const check = flume(d, "check");
+    expect(check.status).toBe(1);
+    for (const says of [
+      "flume.yaml: workflows.kinds.bugs: no kind 'bugs'; the kinds are feature, bug, chore, docs, research\n",
+      "flume.yaml: workflows.kinds.epic: an epic has no workflow",
+      "flume.yaml: workflows.kinds.docs must be",
+      "flume.yaml: projects.web.workflows.kinds.bug: no workflow named 'x'\n",
+    ])
+      expect(check.stdout).toContain(says);
+  });
+
+  it("s-ffc6 a wrong name stops only its own kind", async () => {
+    const d = project("workflows:\n  kinds: { bug: x }\n");
+    await serve(d);
+    const id = task(d, undefined, "bug");
+    const bug = claim(d, undefined, id);
+    expect([bug.status, bug.stdout]).toEqual([1, ""]);
+    expect(bug.stderr).toContain("no workflow named 'x'");
+    expect(holder(d, id)).toBe("");
+    expect(followed(d, "feature")).toBe("standard");
+  });
+
+  it("s-bb8a a wrong kind stops every task the entry applies to", async () => {
+    const d = project(
+      `${projects({ web: "{ kinds: { bugs: light } }", docs: "{ kinds: [light] }" })}  api: {}\n`,
+    );
+    await serve(d);
+    for (const [name, says] of [
+      ["web", "projects.web.workflows.kinds.bugs"],
+      ["docs", "projects.docs.workflows.kinds"],
+    ] as const) {
+      const r = claim(d, name);
+      expect([r.status, r.stdout]).toEqual([1, ""]);
+      expect(r.stderr).toContain(`flume.yaml: ${says}`);
+    }
+    expect(followed(d, "feature", "api")).toBe("standard");
+  });
+
+  it("s-b500 a chosen workflow needs no kinds", async () => {
+    const d = project("workflows:\n  kinds: [light]\n");
+    await serve(d);
+    const id = task(d);
+    expect(flume(d, "task", "update", id, "workflow", "light").status).toBe(0);
+    const r = claim(d, undefined, id);
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toContain('<workflow name="light">');
+  });
+
   it("s-4d4c the choice and the available workflows", () => {
     const d = project(projects({ web: "{ default: [light, review] }" }), {
       "workspace/workflows/review/workflow.md": workflow(
@@ -277,7 +377,7 @@ describe("named workflows", () => {
     expect(web.stdout).toMatch(/^review +listed +read it first$/m);
     const json = JSON.parse(flume(d, "workflow", "--project", "web", "--json").stdout);
     expect(json.project).toBe("web");
-    expect(json.workflows).toEqual({ default: ["light", "review"] });
+    expect(json.workflows).toEqual({ default: ["light", "review"], kinds: {} });
     expect(json.available.map((w: { name: string }) => w.name)).toEqual([
       "standard",
       "light",
@@ -286,6 +386,26 @@ describe("named workflows", () => {
     ]);
     const workspace = flume(d, "workflow", "show");
     expect(workspace.stdout).toMatch(/^standard +default +\S/m);
+    expect(web.stdout + workspace.stdout).not.toContain("KINDS");
+  });
+
+  it("s-0501 the workflow of each kind", () => {
+    const d = project(
+      `workflows:\n  kinds: { bug: light, research: none }\n${projects({
+        web: "{ kinds: { docs: light, chore: x } }",
+      })}`,
+    );
+    const web = flume(d, "workflow", "--project", "web");
+    expect(web.status, web.stderr).toBe(0);
+    expect(web.stdout).toMatch(/^NAME +CHOICE +KINDS +DESCRIPTION\n/);
+    expect(web.stdout).toMatch(/^light +bug, docs +\S/m);
+    expect(web.stdout).toMatch(/^none +research +\S/m);
+    expect(web.stdout).toMatch(/^x +chore +no such workflow/m);
+    const json = JSON.parse(flume(d, "workflow", "--project", "web", "--json").stdout);
+    expect(json.workflows).toEqual({
+      default: ["standard"],
+      kinds: { bug: "light", chore: "x", docs: "light", research: "none" },
+    });
   });
 
   /** What `flume workflow show` prints with `args`, which must succeed. */

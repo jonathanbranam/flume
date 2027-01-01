@@ -250,6 +250,17 @@ describe("daemon api", () => {
     expect(files("open")).toEqual([]);
   });
 
+  it("s-ec12 the workflow a task follows", async () => {
+    const t = await create("Work", { workflow: "light" });
+    const epic = await create("Big", { kind: "epic" });
+    const follows = async (id: string) => (await call("GET", `/api/tasks/${id}`)).body.follows;
+    expect(await follows(t.id)).toEqual({ workflow: "light", from: "task", started: false });
+    await call("POST", `/api/tasks/${t.id}/assign`, { assignee: "human" });
+    expect(await follows(t.id)).toEqual({ workflow: "light", from: "task", started: true });
+    expect(await follows(epic.id)).toBeNull();
+    for (const x of (await call("GET", "/api/tasks")).body) expect(x).not.toHaveProperty("follows");
+  });
+
   it("s-34d3 read a resolved task", async () => {
     const t = await create("Done thing");
     await call("POST", `/api/tasks/${t.id}/close`);
@@ -318,6 +329,40 @@ describe("daemon api", () => {
     expect(r.status).toBe(200);
     expect(r.body.title).toBe("New title");
     expect(r.body.path).toBe(t.path);
+  });
+
+  it("s-88b4 choose and change the workflow", async () => {
+    const t = await create("Work", { workflow: "light" });
+    const path = `/api/tasks/${t.id}`;
+    const yaml = () => parse(readFileSync(join(root, t.path, "task.yaml"), "utf8"));
+    expect(yaml().chosen_workflow).toBe("light");
+    /** PATCH that must succeed with one commit. */
+    const patch = async (body: object, headers = {}) => {
+      const before = head();
+      const r = await raw("PATCH", path, headers, body);
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      expect(commitsSince(before)).toHaveLength(1);
+      expect(clean()).toBe("");
+      return r.body;
+    };
+    await patch({ workflow: "none" });
+    expect(yaml().chosen_workflow).toBe("none");
+    await patch({ workflow: null });
+    expect(yaml()).not.toHaveProperty("chosen_workflow");
+    await call("POST", `${path}/assign`, { assignee: "human" });
+    const agent = { "x-flume-agent": "scout" };
+    const before = [snap(t.path), head()];
+    for (const body of [
+      { workflow: "light" },
+      { workflow: "light", consent: "Yes.", title: "Other" },
+      { consent: "Yes." },
+      { workflow: 1, consent: "Yes." },
+    ])
+      expect((await raw("PATCH", path, agent, body)).status, JSON.stringify(body)).toBe(400);
+    expect([snap(t.path), head()]).toEqual(before);
+    const changed = await patch({ workflow: "light", consent: "Yes." }, agent);
+    expect(changed).toMatchObject({ workflow: "light", step: "proposal" });
+    expect(changed.comments).toMatch(/, scout\n\nWorkflow changed from standard to light/);
   });
 
   it("s-90c8 all or none", async () => {

@@ -120,6 +120,9 @@ flume workflow                    # the chosen and the available workflows (--js
 flume workflow --project web      # another project's
 ```
 
+Its column KINDS names the kinds that `flume.yaml` gives each workflow; it is left out when no kind
+has one.
+
 `flume workflow show NAME` prints a workflow's merged text. It is for writing and checking workflows:
 an agent gets its workflow with its task.
 
@@ -131,16 +134,23 @@ In `flume.yaml` (top of the tasks repo), for the workspace and, if it differs, f
 dir: flume
 workflows:
   default: [standard, light]     # the first is the default, which new tasks follow
+  kinds: { bug: light, research: none }   # one workflow for a kind, instead of the default
 projects:
   web:
     url: git@example.com:web.git
     workflows:
       default: [light]           # replaces the workspace's default list for web
+      kinds: { bug: standard }   # only for bugs: web's research tasks still follow none
 ```
 
-With no `workflows` anywhere, tasks follow `standard`. Commit `flume.yaml` yourself and run
-`flume check`: it reports a name that is no workflow. A task cannot be
-claimed or assigned for the first time while the default it needs is such a name.
+A task follows the first there is of: the workflow chosen for the task itself; the one for its kind,
+the project's, then the workspace's; the first of the `default` list that applies; `standard`. The
+kinds are feature, bug, chore, docs and research: an epic has no workflow. `flume help tasks` says
+how to choose a workflow for one task, and until when.
+
+Commit `flume.yaml` yourself and run `flume check`: it reports a name that is no workflow and a kind
+that does not exist. A task cannot be claimed or assigned for the first time while the workflow it
+would follow is such a name, or while `workflows` has a wrong kind or is not in this form.
 
 ### Changing a workflow or writing one
 
@@ -197,7 +207,7 @@ empty. `design` and `specs` here are a branch: whoever completes `proposal` may 
 `--next`, else the first in the file comes first. Completing the last step closes the task.
 
 A task gets its workflow, and its first step if the workflow has steps, when it is first claimed or
-assigned, and keeps them when `flume.yaml` changes. `flume task claim ID` prints the text of
+assigned, and keeps them when its kind or `flume.yaml` changes. `flume task claim ID` prints the text of
 `workflow.md` and then the step: its instructions, then each part to write and its template, then how
 to end it. `flume task step ID` prints the same at any time, as for an agent that was assigned the
 task or restarted. Completing a step or sending it back prints only the step that comes next. So

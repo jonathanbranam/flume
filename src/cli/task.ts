@@ -3,7 +3,7 @@ import { Command } from "@commander-js/extra-typings";
 import { historyColumns } from "../core/history.ts";
 import { guideBlocks } from "../core/plan-guides.ts";
 import { xmlBlock } from "../core/prime.ts";
-import type { StepView, TaskWorkflow } from "../core/task-steps.ts";
+import type { Follows, StepView, TaskWorkflow } from "../core/task-steps.ts";
 import { actorName, isAgent } from "../daemon/actor.ts";
 import { daemonUrl, findWorkspace, noDaemon, request } from "../daemon/index.ts";
 import { act, Usage } from "./program.ts";
@@ -40,7 +40,11 @@ const FIELDS: Record<string, string> = {
   parent: "parent",
   "blocked-by": "blocked_by",
   related: "related",
+  workflow: "workflow",
 };
+
+/** The fields with one value that an empty value clears. */
+const CLEARED = ["parent", "project", "workflow"];
 
 // biome-ignore lint/suspicious/noExplicitAny: JSON from the daemon
 type Task = any;
@@ -69,6 +73,8 @@ interface Opts {
   for?: string;
   comment?: string;
   next?: string;
+  workflow?: string;
+  consent?: string;
   unblock?: boolean;
   layers?: boolean;
   json?: boolean;
@@ -93,6 +99,8 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       throw new Usage("use --file or --remove, not both");
     if (sub === "comment" && o.text === undefined && o.bodyFile === undefined)
       throw new Usage("comment needs --text or --body-file");
+    if (sub === "update" && o.consent !== undefined && pos[1] !== "workflow")
+      throw new Usage("--consent is only for the field workflow");
     if (sub === "ask" && o.for === undefined) throw new Usage("ask needs --for WHAT");
     if (sub === "new" && (pos[0] as string).trim() === "") throw new Usage("the title is empty");
 
@@ -134,6 +142,7 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       if (body !== undefined) payload.body = body;
       if (o.blockedBy !== undefined) payload.blocked_by = ids(o.blockedBy);
       if (o.related !== undefined) payload.related = ids(o.related);
+      if (o.workflow !== undefined) payload.workflow = o.workflow;
       if (o.assignee !== undefined) {
         payload.assignee = o.assignee;
         if (isAgent()) payload.actor = actorName();
@@ -149,6 +158,7 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       if (json) out(JSON.stringify(t));
       else {
         process.stdout.write(`${t.fields}\nparts: ${t.parts.join(", ")}\n`);
+        if (t.follows) out(`follows: ${followsText(t.follows)}`);
         if (t.blocked_by_resolved?.length > 0) out(`blocked-by: ${blockedByText(t)}`);
         if (t.asked_for) out(`waiting-on: ${waitingText(t)} (owner: ${t.owner || "none"})`);
       }
@@ -290,10 +300,8 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       if (key === "project" && v !== "") await scope(v); // as --project: one that flume.yaml names
       const value = key === "blocked_by" || key === "related" ? ids(v) : v;
       const t = await call("PATCH", `/api/tasks/${enc(pos[0] as string)}`, {
-        [key]:
-          v === "" && (key === "parent" || key === "project" || Array.isArray(value))
-            ? null
-            : value,
+        [key]: v === "" && (CLEARED.includes(key) || Array.isArray(value)) ? null : value,
+        ...(o.consent !== undefined ? { consent: o.consent } : {}),
       });
       if (json) out(JSON.stringify(t));
     } else if (sub === "comment") {
@@ -366,6 +374,18 @@ function workflowText(s: TaskWorkflow): string {
       ? `Task ${s.id} follows workflow ${s.workflow}, which has no steps.`
       : stepText(s);
   return `${text}\n${step}`;
+}
+
+/** The workflow a task follows and what it came from, or why that cannot be worked out. */
+function followsText(f: Follows): string {
+  if (f.problem !== undefined) return `cannot be worked out: ${f.problem}`;
+  const from = {
+    task: "chosen for this task",
+    kind: "from its kind",
+    default: "the default",
+    "": "",
+  };
+  return `${f.workflow} (${from[f.from]}${f.started ? "" : ", once it starts"})`;
 }
 
 /** Who has the task, and what they are asked for when it is lent: "human, for decision". */
@@ -490,6 +510,7 @@ export function taskCommand(): Command {
     .option("--blocked-by <ids>", "comma separated task IDs")
     .option("--related <ids>", "comma separated task IDs")
     .option("--assignee <name>", "hold the task from the start: an agent name, or human")
+    .option("--workflow <name>", "the workflow for this task (default: from its kind and project)")
     .option("--body <text>", "the body text")
     .option("--body-file <path>", "the body from a file; a dash means standard input")
     .option(J, JD)
@@ -573,17 +594,21 @@ export function taskCommand(): Command {
     .action(function (o) {
       return run(this, "list", [], o);
     });
-  sub("update", "set a field: title, kind, area, slug, project, parent, blocked-by or related")
+  sub(
+    "update",
+    "set a field: title, kind, area, slug, project, parent, blocked-by, related or workflow",
+  )
     .argument("<id>")
     .argument("<field>")
     .argument(
       "<value>",
-      "for blocked-by and related: comma separated IDs; empty clears (also project and parent)",
+      "for blocked-by and related: comma separated IDs; empty clears (also project, parent and workflow)",
     )
+    .option("--consent <text>", "the human's words that approve a new workflow for a started task")
     .option(J, JD)
     .addHelpText(
       "after",
-      `\nSetting area, slug, project or parent renames the folder or moves it (also with the value it\nhas), and an epic's tasks follow the epic. The ID stays. [[links]] to the old name in roadmap.md\nand in the tasks' Markdown files get the new one; commit your own changes to them first.\nA new title does not rename the folder.\n${RELATIONS}`,
+      `\nUntil a task is first claimed or assigned, anyone can choose its workflow (flume workflow lists\nthem); an empty value leaves it to flume.yaml again. After that it changes only with the human's\napproval: an agent gives their words with --consent, which adds them as a comment. The task then\nbegins at the new workflow's first step, and its documents stay.\n\nSetting area, slug, project or parent renames the folder or moves it (also with the value it\nhas), and an epic's tasks follow the epic. The ID stays. [[links]] to the old name in roadmap.md\nand in the tasks' Markdown files get the new one; commit your own changes to them first.\nA new title does not rename the folder.\n${RELATIONS}`,
     )
     .action(function (id, field, value, o) {
       return run(this, "update", [id, field, value], o);

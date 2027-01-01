@@ -7,7 +7,8 @@ import { BrokenLayers } from "./layers.ts";
 import { flumeRoot, rel } from "./layout.ts";
 import { chainFolders } from "./packs.ts";
 import { SEGMENT_RE } from "./prime.ts";
-import { chosenWorkflow, workflowNames } from "./workflows.ts";
+import { deleteField, setField, type TaskFile } from "./taskfile.ts";
+import { lostWorkflow, type WorkflowFrom, workflowForKind, workflowNames } from "./workflows.ts";
 
 export interface Step {
   name: string;
@@ -108,23 +109,66 @@ export function stepInstructions(
   return documentText(root, project, instructionsDoc(workflow, step));
 }
 
-/**
- * The workflow and first step a task of `kind` in `project` gets when it is first held, the step ""
- * when the workflow has none; undefined for an epic. Throws BrokenLayers.
- */
-export function startOf(
-  root: string,
-  project: string,
-  kind: string,
-): { workflow: string; step: string } | undefined {
-  if (kind === "epic") return undefined;
-  const workflow = chosenWorkflow(root, project);
+/** The first step of `workflow` in the file that needs none; undefined when it has no steps. */
+export function firstStep(root: string, project: string, workflow: string): Step | undefined {
   const steps = workflowSteps(root, project, workflow);
-  if (steps.length === 0) return { workflow, step: "" };
   const first = startableSteps(steps, [])[0];
-  if (!first) throw new BrokenSteps(stepsDoc(workflow), "no step can start; run flume check");
-  return { workflow, step: first.name };
+  if (!first && steps.length > 0)
+    throw new BrokenSteps(stepsDoc(workflow), "no step can start; run flume check");
+  return first;
 }
+
+/** How a task starts: its workflow, what that came from, and its first step, "" when it has none. */
+export interface Start {
+  workflow: string;
+  from: WorkflowFrom;
+  step: string;
+}
+
+export interface Unstarted {
+  id: string;
+  project: string;
+  kind: string;
+  /** The workflow chosen for the task; "" when none is. */
+  chosen: string;
+}
+
+/** The workflow a task that has not started would follow; undefined for an epic. */
+export function workflowFor(
+  root: string,
+  t: Unstarted,
+): { workflow: string; from: WorkflowFrom } | undefined {
+  if (t.kind === "epic") return undefined;
+  if (t.chosen === "") return workflowForKind(root, t.project, t.kind);
+  const names = workflowNames(root, t.project);
+  if (!names.includes(t.chosen)) throw lostWorkflow(t.id, t.chosen, names);
+  return { workflow: t.chosen, from: "task" };
+}
+
+/** What a task gets when it is first held; undefined for an epic. Throws when it cannot start. */
+export function startOf(root: string, t: Unstarted): Start | undefined {
+  const w = workflowFor(root, t);
+  return w && { ...w, step: firstStep(root, t.project, w.workflow)?.name ?? "" };
+}
+
+/** Put the task at the start of a workflow, with no step complete. */
+export function recordStart(file: TaskFile, start: Start): void {
+  setField(file, "workflow", start.workflow);
+  if (start.from === "default") deleteField(file, "workflow_from");
+  else setField(file, "workflow_from", start.from);
+  if (start.step === "") deleteField(file, "step");
+  else setField(file, "step", start.step);
+  deleteField(file, "complete");
+  deleteField(file, "chosen_workflow");
+}
+
+/** The workflow chosen for a task that has not started; "" when none is. */
+export const chosenOf = (f: Record<string, unknown>): string =>
+  typeof f.chosen_workflow === "string" ? f.chosen_workflow : "";
+
+/** Whether a task with these fields has started: it records the workflow it follows. */
+export const hasStarted = (f: Record<string, unknown>): boolean =>
+  typeof f.workflow === "string" && f.workflow !== "";
 
 /** Each circle of steps that need each other, as their names in the file's order. */
 function circles(steps: Step[]): string[][] {

@@ -109,3 +109,39 @@ Where each intent item in [workflows](../intent/workflows.md) came from. For ref
   with the item ("I reviewed the intent for f53y and approve").
 - Rejected: giving the default workflow at startup, and another one only when a task follows another (the advisor's first
   proposal, on h8ty).
+
+## i-0818 A task's kind chooses its workflow, and a task can choose another
+
+- The human, 2026-11-19 (to the advisor, dictated; fl-h8ty): "By default, there's a default workflow for all
+  tickets, but if there's an override for a specific kind, we would use that workflow."
+- The human, 2026-11-25 (to the advisor): "There is one default "scheme" (our workflow) for a workspace + project
+  and then each ticket can choose a different workflow. In flume also I would allow a map from kind to workflow".
+- The human, 2026-12-30 (to the advisor), approving the first paragraph and the why: "I approve those currently written."
+- The human, 2026-12-31 (to kinds-advisor), on which choice wins:
+
+  > yes, A - the most specific assignment wins. So, this is correct. Order should be:
+  >
+  > 1. If agent/human assigns a workflow, use that one
+  > 2. Look for a workflow by kind, use it (normal layer rules apply, a project setting overrides workspace)
+  > 3. If no assigned workflow, and no workflow specified for this kind, use the default workflow (again, following layering order).
+
+- Rejected: a project's default coming before the workspace's workflow for a kind, as every project with its own default
+  would have to repeat the workspace's choices.
+
+## i-6538 Once a task starts, its workflow changes only with the human's approval
+
+- The human, 2026-12-31 (to kinds-advisor), on the suggestion "the human or an agent until the task has started; after
+  that, only the human": "yes, human or agent can choose early in the process."
+- Same day, on when the workflow is worked out: "Start the ticket - no assigned workflow, so use the criteria to find the
+  proper workflow", and, for a kind changed before the start: "Start the ticket - flume resolves the workflow for kind
+  feature". The four examples these are from are on my4k.
+- Same day, "yes" to approving the proposal, "including that a task under way keeps its workflow when its kind changes".
+- That a task keeps its workflow when the configuration changes is how flume works already (r-fbea). That the start is the
+  first claim or assignment is the advisor's reading, shown to the human in the proposal they approved.
+- Same day, on the advisor's draft "only the human can change it": "I am concerned about rules like this b/c in bridle they
+  have held up work. By "a human" this means "only with human approval" so, if I tell an agent to change the task workflow,
+  the agent can do it on my behalf by recording my consent in a comment and making the change."
+- The advisor's wording, approved by the human the same day ("yes, approved."): that flume refuses an agent that records no consent, and the first two
+  sentences of the why.
+- Rejected: only the human being able to make the change, as it holds up work.
+- Not decided here: a draft phase, which may change what starts a task (my4k).

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- Added: workflows.kinds in flume.yaml names a workflow for a kind of task, such as bug: light, for the workspace or a project; flume workflow and flume check cover it (h8ty)
+- Added: choose one task's workflow with flume task new --workflow or flume task update ID workflow NAME; once the task has started, an agent needs the human's approval (--consent); flume task show says what it follows (h8ty)
+
 ## 0.43.3 - 2027-01-01
 
 - Fixed: An agent that runs flume agent start, stop, restart or done, or flume prime, without --name acts on itself or gets its own text, whatever its tmux pane's label says (rxtd)

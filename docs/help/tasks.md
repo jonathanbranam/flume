@@ -4,8 +4,8 @@ A task is a unit of work that an agent holds and works. Flume keeps each task as
 Markdown and YAML files in the tasks repo. Only the CLI changes them: every change is committed in
 the tasks repo and logged in the task's history. `flume help workspace` says where the folders are.
 
-The examples use the todo app (`flume help workspace` has its layout): its tasks live in todo-flume.
-Commands need the daemon, which the human runs (`flume help usage`).
+The examples use the todo app of `flume help workspace`. Commands need the daemon, which the human
+runs (`flume help usage`).
 
 ## Identity and files
 
@@ -31,7 +31,7 @@ Commands need the daemon, which the human runs (`flume help usage`).
 - **Slug** (`--slug`): short words joined by hyphens, at most 20 characters, 10 for an epic. Without
   it flume takes the first words of the title.
 - `flume task update <id> slug retry` renames the folder; so do `area`, `project` (moves it) and
-  `parent`. An epic's tasks follow the epic. A new title does not rename it.
+  `parent`. An epic's tasks follow it. A new title does not rename it.
 - `[[old-name]]` links get the new name in `roadmap.md` and the tasks' Markdown files; nothing else
   does (Markdown links, guides, handover notes). Flume commits those files, so it refuses while one
   has uncommitted changes.
@@ -45,8 +45,7 @@ Commands need the daemon, which the human runs (`flume help usage`).
   children.
 - `blocked-by` and `related` take comma separated IDs. They are plain records, not enforced: a
   blocked task can be claimed (`claim` and `assign` warn about open blockers) and closed, and flume
-  clears `blocked-by` only if you close with `--unblock`. Put dependencies in these fields, not in
-  the body.
+  clears `blocked-by` only if you close with `--unblock`. Put dependencies here, not in the body.
 
 ```sh
 flume task new "Show overdue" --area todos --blocked-by k7tm --related q3rp,m2xd
@@ -55,41 +54,42 @@ flume task list --blocked-by k7tm              # the open tasks k7tm blocks
 flume task close k7tm --unblock                # close it and remove it from their blocked-by
 ```
 
-`task list` (a BLOCKED-BY column) and `task show` mark a blocker that is already resolved. Closing
-a task that open tasks list as blocked-by names them on standard error. Whether a blocked task may
-be started is the workflow's choice.
+`task list` and `task show` mark a resolved blocker. Closing a task names the open tasks it blocked
+on standard error. Whether a blocked task may be started is the workflow's choice.
 
 ## Projects
 
-A task belongs to one project, or to none. `task new` takes the project of the folder you are in
-(its repo, a folder in it, or a git worktree of it); elsewhere, the project of your registered
-agent (`$AGENT_NAME`); otherwise none, the workspace's. `--project <p>` names another project from
-any folder. `flume task update <id> project <p>` changes it ("" for none).
+A task belongs to one project, or to none. `task new` takes the project whose repo (or a git
+worktree of it) you are in; elsewhere, that of your registered agent (`$AGENT_NAME`); otherwise
+none. `--project <p>` names another. `flume task update <id> project <p>` changes it ("" for none).
 
-`task list` in a project's folder shows that project's tasks only. Elsewhere it shows every task
-(a flume agent with a registered project sees that project's). `--all-projects` shows every task
-from anywhere, and `--project <p>` one project's.
+`task list` shows the tasks of the same project, or every task when there is none. `--all-projects`
+shows every task from anywhere, and `--project <p>` one project's.
 
 ## States and holding a task
 
 - A task is either open or resolved. `flume task close <id>` resolves it as done;
   `flume task close <id> --dropped "why"` as dropped; `flume task reopen <id>` reverses either.
   Closing moves the folder to the `archive/tasks/` beside its `tasks/`.
-- The first claim or assign records a workflow and step; `flume task step <id>` prints both.
+- The first claim or assign starts a task: it records its workflow and step, which `flume task step
+  <id>` prints. In `flume task show`, `follows:` names the workflow and what chose it: the task, its
+  kind or the default (`flume help layers`).
+- Until the start anyone can choose it: `flume task new ... --workflow light`, or `flume task update
+  <id> workflow light` ("" for no choice). After it only the human approves a change, and an agent
+  adds their words: `--consent "TEXT"`. The task is then at the new workflow's first step.
 - `flume task claim <id>` takes a task for yourself. `flume task assign <id> [name]` holds it for
   NAME, or for yourself when NAME is left out. Yourself is `$AGENT_NAME`; an agent with no name is
   `agent-` and the first 8 characters of its session ID; the human is `human`.
 - `flume task assign <id> human` hands it to the human for good; to wait on the human, lend it.
 - `flume task new ... --assignee NAME` creates the task already held by NAME, by the same rules.
-- An agent that finds a task held by someone else needs `--force` to take it, and also when the
-  task is lent, even to itself.
+- An agent needs `--force` to take a task held by someone else, or one that is lent, even to itself.
 - A task has an owner (responsible for it) and an assignee (who has it now), usually the same:
   claim and assign make the name both. `flume task ask <id> <name> --for <what> ["details"]` lends
   it: the assignee becomes NAME, the owner stays, and details become a comment. `<what>` is one line
   of at most 40 characters: `input` (a fact or thoughts), `decision` (a go or no-go, or a pick),
   `review` (findings; the comment says on what), `validation` (does it do what was asked) or
   `action` (a step only they can do). Any other short text works; use `review`, or `<kind>-review`.
-- `flume task return <id> "result"` gives a lent task back to its owner, whoever that is, with the
+- `flume task return <id> "result"` gives a lent task back to its owner, with the
   result as a comment. Only the one who has it returns it (the human always can). A lent task is not
   lent on: return it, and the owner asks the next one. A task with no owner can be lent to the human
   and returned; it then has no holder. Closing a lent task ends the loan.
@@ -122,8 +122,7 @@ and a skipped one is `- [-]` with a `Skipped: reason` line under it.
 
 - Exit 0 on success. Exit 1 when a change is refused or fails. Exit 2 for a usage error (a wrong
   flag or argument).
-- Errors go to standard error and start with `flume:`. The codes are the same with or without
-  `--json`.
+- Errors go to standard error and start with `flume:`. `--json` changes no exit code.
 - Most commands take `--json` and print one JSON document, and nothing else, on standard output:
   `flume task show <id> --json | jq -r .name` is the folder name.
 - A list prints a header row and aligned columns (ID, KIND, AREA, PROJECT, STATE, ASSIGNEE, TITLE
@@ -131,7 +130,5 @@ and a skipped one is `- [-]` with a `Skipped: reason` line under it.
 
 ## See also
 
-- `flume help usage`: who runs which command, the daemon, handover notes and checks.
-- `flume help workspace`: where the task folders and the other files are, and which of them the
-  CLI commits.
-- `flume help layers`: the workflow files that tell an agent how to work a task.
+`flume help usage` (commands, daemon, handover notes), `flume help workspace` (where files are, and
+who commits them) and `flume help layers` (workflows).

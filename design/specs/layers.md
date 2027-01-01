@@ -205,7 +205,9 @@ When a layer folder or pack folder of the flume root holds a file workflow.md or
 - **THEN** the claim prints neither file's text, and check exits with code 1 naming both and their new paths
 
 ### Requirement: flume.yaml chooses the workflow  {#r-13ce}
-flume SHALL read from flume.yaml the key workflows of the workspace and the key workflows of each project of projects, each holding lists of workflow names under the key default; a project's key replaces the workspace's for that key. A task that gets its workflow (workflow spec, r-fbea) SHALL get the workflow named first in the default list that applies to its project, or standard when none is configured.
+flume SHALL read from flume.yaml the key workflows of the workspace and the key workflows of each project of projects, each holding a list of workflow names under the key default and a map from a kind (feature, bug, chore, docs or research) to one workflow name under the key kinds; a project's default list replaces the workspace's, and a project's entry in kinds replaces the workspace's for that kind only. A task that gets its workflow (workflow spec, r-fbea) SHALL get the first there is of: the workflow chosen for the task (workflow spec), the workflow kinds names for its kind (its project's, else the workspace's), the first name of the default list that applies to its project, and standard.
+
+*Intent*: i-0818, i-6c44, i-c1be
 
 #### Scenario: A project follows light  {#s-3343}
 *Verification*: **executable**
@@ -225,8 +227,34 @@ flume SHALL read from flume.yaml the key workflows of the workspace and the key 
 - **WHEN** only flume.yaml is changed, to another shipped workflow, and the other task is claimed
 - **THEN** the other task follows the new default and the first keeps its workflow
 
+#### Scenario: A workflow for one kind  {#s-2d91}
+*Verification*: **executable**
+- **GIVEN** a flume.yaml whose project web has the default standard and, in kinds, light for bug, with no workflow file in the flume root
+- **WHEN** an agent claims a docs task and a bug of web
+- **THEN** the docs task follows standard, the bug follows light, and flume check reports nothing
+
+#### Scenario: The workspace's kind before the project's default  {#s-4b6e}
+*Verification*: **executable**
+- **GIVEN** a flume.yaml whose workspace names none for research, and whose project web names only the default light
+- **WHEN** an agent claims a research task and a feature of web
+- **THEN** the research task follows none and the feature light
+
+#### Scenario: The project's kind before the workspace's  {#s-6618}
+*Verification*: **executable**
+- **GIVEN** a flume.yaml whose workspace names none for research and light for bug, and whose project web names light for research
+- **WHEN** an agent claims a research task and a bug of web, and a research task of project docs
+- **THEN** the research task of web follows light, the bug of web light (the workspace's), and the research task of docs none
+
+#### Scenario: No workflow named for a kind  {#s-fd1b}
+*Verification*: **executable**
+- **GIVEN** a flume.yaml with the default light and no kinds
+- **WHEN** an agent claims a task of each of the five kinds
+- **THEN** every one follows light
+
 ### Requirement: A bad choice is reported  {#r-e91c}
-When a name in a workflows list of flume.yaml is not a workflow of that workspace or project, or the entry is not lists under known keys, flume check SHALL report flume.yaml with the entry; when this applies to the entry's default (an unknown first name, or an unreadable entry), claiming or assigning a task of it that has no workflow yet SHALL be refused with that message on standard error, nothing on standard output and exit code 1, and the task SHALL stay as it is, while flume prime and flume agent SHALL work as without the mistake.
+When a name in the default list or in kinds of a workflows entry of flume.yaml is not a workflow of that workspace or project, kinds names a kind that does not exist or epic (which has no workflow), or the entry is not of the form of r-13ce, flume check SHALL report flume.yaml with the entry, for a kind that does not exist also naming the kinds there are. Claiming or assigning a task that has no workflow yet, and none chosen for it, SHALL be refused with that message on standard error, nothing on standard output and exit code 1, the task staying as it is, when the name it would follow is no workflow, or when an entry that applies to its project has a wrong kind or is not of the form; a name it would not follow SHALL NOT stop it. flume prime and flume agent SHALL work as without the mistake.
+
+*Intent*: i-6c44, i-0818
 
 #### Scenario: Check flags an unknown name  {#s-34e2}
 *Verification*: **executable**
@@ -240,14 +268,44 @@ When a name in a workflows list of flume.yaml is not a workflow of that workspac
 - **WHEN** flume check and flume prime are run, and an agent claims a task
 - **THEN** check and the claim exit with code 1 and name flume.yaml and workflows.default, and prime exits with code 0
 
+#### Scenario: Wrong kinds and names are reported  {#s-d4f1}
+*Verification*: **executable**
+- **GIVEN** a flume.yaml whose workspace names light for bugs and for epic and nothing for docs, and whose project web names x for bug
+- **WHEN** flume check is run
+- **THEN** it exits with code 1 and reports workflows.kinds.bugs and workflows.kinds.epic, the first with the five kinds, workflows.kinds.docs, and projects.web.workflows.kinds.bug
+
+#### Scenario: A wrong name stops only its own kind  {#s-ffc6}
+*Verification*: **executable**
+- **GIVEN** a flume.yaml that names x, which is no workflow, for bug
+- **WHEN** an agent claims a bug and a feature
+- **THEN** the first exits with code 1 naming x, prints nothing on standard output and leaves the bug with no holder, and the second succeeds
+
+#### Scenario: A wrong kind stops every task the entry applies to  {#s-bb8a}
+*Verification*: **executable**
+- **GIVEN** a flume.yaml whose project web names light for bugs, whose project docs has a list as its kinds, and whose project api has no workflows
+- **WHEN** an agent claims a feature of each
+- **THEN** the first two exit with code 1 naming the entry and the third succeeds
+
+#### Scenario: A chosen workflow needs no kinds  {#s-b500}
+*Verification*: **executable**
+- **GIVEN** a flume.yaml whose kinds is a list, and a task for which the workflow light is chosen
+- **WHEN** an agent claims the task
+- **THEN** it follows light
+
 ### Requirement: Showing the workflows  {#r-4fa0}
-When flume workflow (or flume workflow show with no NAME) is run in a workspace, with or without the daemon, flume SHALL print for the current project (cli spec) a list (cli spec, r-cafd) with the columns NAME, CHOICE and DESCRIPTION of every available workflow, CHOICE being default for the first name of the default list, listed for its other names and empty otherwise; with --json it SHALL print one object holding project (null for the workspace), workflows (the lists that apply) and available (name and description of each).
+When flume workflow (or flume workflow show with no NAME) is run in a workspace, with or without the daemon, flume SHALL print for the current project (cli spec) a list (cli spec, r-cafd) with the columns NAME, CHOICE and DESCRIPTION of every available workflow, CHOICE being default for the first name of the default list, listed for its other names and empty otherwise, and, only when kinds names a workflow for some kind, a column KINDS after CHOICE with the kinds each workflow is named for, separated by a comma and a space; a name in the default list or in kinds that is no workflow SHALL have a row that says so; with --json it SHALL print one object holding project (null for the workspace), workflows (the default list and the kinds that apply, kinds being empty when there are none) and available (name and description of each).
 
 #### Scenario: The choice and the available workflows  {#s-4d4c}
 *Verification*: **executable**
 - **GIVEN** a workspace with its own workflows/review/workflow.md and a flume.yaml choosing light then review for project web
 - **WHEN** flume workflow --project web, the same with --json, and flume workflow with no project are run
-- **THEN** web marks light default and review listed, the JSON names project web, that default list and standard, light, none and review as available, and the last marks standard default
+- **THEN** web marks light default and review listed, the JSON names project web, that default list, no kinds, and standard, light, none and review as available, the last marks standard default, and neither list has a column KINDS
+
+#### Scenario: The workflow of each kind  {#s-0501}
+*Verification*: **executable**
+- **GIVEN** a flume.yaml whose workspace names light for bug and none for research, and whose project web names light for docs and x, which is no workflow, for chore
+- **WHEN** flume workflow --project web is run, also with --json
+- **THEN** the column KINDS has bug, docs for light and research for none, x has a row saying that there is no such workflow, and the JSON has the four kinds with their workflows
 
 ### Requirement: Showing one workflow's text  {#r-bc5c}
 When flume workflow show NAME is run in a workspace, with or without the daemon, flume SHALL print the text of the workflow NAME merged for the current project (cli spec), whether or not the project follows it, each section preceded by the file it came from as --layers prints a document; with --json it SHALL print the sections as flume guide NAME --layers --json does. The help of the command and flume help layers SHALL say that it is for writing and checking workflows and that an agent gets its workflow with its task.

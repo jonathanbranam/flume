@@ -43,7 +43,8 @@ Why: a project that replaced its workflow also lost every workspace-wide line, s
 ## i-6c44 Choosing a workflow is apart from writing one
 
 A workspace holds several named workflows. Which of them a project's tasks follow is configuration, kept separate from the
-workflow files: a list of names, the first the default, set for the workspace and replaceable by a project.
+workflow files: a list of names, the first the default, and a workflow for any kind of task that needs its own, set for the
+workspace and replaceable by a project.
 
 Why: a project's tasks can follow a different workflow without redefining or overlaying one. The human, 2026-12-08: "the
 workflow defaults have to be in a config that lives separate from the workflow"; and, approving the design (fl-apm6):
