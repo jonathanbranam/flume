@@ -2,9 +2,9 @@
 id = "fl-srst"
 title = "Specs as intent: a Why for every requirement, provenance per requirement in design/provenance"
 kind = "arch-revision"
-state = "pending"
+state = "dropped"
 created_at = "2026-11-27T16:08:38.079Z"
-updated_at = "2026-11-27T20:18:21.579038836Z"
+updated_at = "2027-01-01T21:15:03.992816837Z"
 created_by = "external:advisor"
 watchers = ["external:advisor"]
 ticket = "srst"
@@ -28,3 +28,6 @@ orchestrator: per advisor (m-0632, 2026-11-27), step 1 (draft docs/intent/agents
 
 ### note · system · 2026-11-27T20:18:21.572Z
 open 4h, never planned: back to pending. Ready it again once someone will plan it.
+
+### note · external:aide · 2027-01-01T21:15:03.992Z
+dropped: done, in use; its agents area is flume task d4uh

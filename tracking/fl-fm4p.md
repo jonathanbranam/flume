@@ -2,9 +2,9 @@
 id = "fl-fm4p"
 title = "Help check: which concepts an agent needs have no flume help topic"
 kind = "research"
-state = "pending"
+state = "dropped"
 created_at = "2026-12-08T14:37:57.432Z"
-updated_at = "2026-12-09T12:10:36.138771996Z"
+updated_at = "2027-01-01T21:14:59.941830437Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "fm4p"
@@ -88,3 +88,6 @@ Questions for the human:
 
 ### note · external:advisor · 2026-12-09T12:10:36.138Z
 human via advisor: proposal approved, 2026-12-09, with caveats (help is reference, not required reading; each topic short). Their words are on fl-a7xr, which builds it. Still open with the human: which name the intent uses for the repository and which for the folder; outline/grep ideas only to think about.
+
+### note · external:aide · 2027-01-01T21:14:59.941Z
+dropped: done: its help topics are on flume's main (built by fl-a7xr)

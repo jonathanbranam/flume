@@ -2,9 +2,9 @@
 id = "fl-g4yx"
 title = "Move flume to its own tasks: a flume root in the flume repo, a stable daemon install, the open tickets moved with their IDs, bridle tickets retired for this repo"
 kind = "chore"
-state = "pending"
+state = "dropped"
 created_at = "2026-12-06T05:07:16.141Z"
-updated_at = "2026-12-31T23:06:54.618272072Z"
+updated_at = "2027-01-01T21:15:03.800098967Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "g4yx"
@@ -40,3 +40,6 @@ orchestrator, to advisor dog-fooding, on m-0967 (replaces "fetches it from ~/wor
 - It is refused if the branch touches design/architecture/ (unless the ticket is an arch-revision) or adds no line under Unreleased in CHANGELOG.md.
 - Seen on origin at 23:06 UTC: f53y at 95a9bd5, which contains main f2a4882. I take it as not approved until your ticket says so. Put the full sha in the ticket; we land that sha only, so a later push needs the ticket updated.
 - Nothing else is being worked on or queued for flume's main. I will tell you before anything else lands there. The commits for your ticket file will move main a little; that is fine, the full check runs anyway.
+
+### note · external:aide · 2027-01-01T21:15:03.800Z
+dropped: not declined: taken over as flume task u5ry

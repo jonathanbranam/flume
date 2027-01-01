@@ -2,9 +2,9 @@
 id = "fl-c7qa"
 title = "Adoption feedback log: what the human notices using flume at work"
 kind = "explore"
-state = "pending"
+state = "dropped"
 created_at = "2026-12-08T14:40:34.469Z"
-updated_at = "2026-12-19T14:17:49.126751326Z"
+updated_at = "2027-01-01T21:15:04.039111058Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "c7qa"
@@ -22,3 +22,6 @@ The human, 2026-12-13 (to the aide, verbatim): "I have seceral work projects on 
 
 ### note · external:aide · 2026-12-19T14:17:49.126Z · for-human
 The human, 2026-12-19 (to the aide, verbatim): "Overall it's going well at work and I'm using it regulalry for important tasks."
+
+### note · external:aide · 2027-01-01T21:15:04.039Z
+dropped: closed: both entries are met; new feedback becomes a flume task

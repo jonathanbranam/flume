@@ -2,9 +2,9 @@
 id = "fl-z6gj"
 title = "Why flume types into panes: intent and architecture for agents"
 kind = "arch-revision"
-state = "pending"
+state = "dropped"
 created_at = "2026-12-14T14:25:15.259Z"
-updated_at = "2026-12-30T16:43:33.996380488Z"
+updated_at = "2027-01-01T21:15:03.105546903Z"
 created_by = "external:advisor"
 watchers = ["external:aide"]
 ticket = "z6gj"
@@ -31,3 +31,6 @@ And the provenance behind this is maybe pretty clear, but I've had this happen m
 Also update the acceptance test, and our acceptance test should have names. There could be multiple tests for each intent. I think they should have some sort of a title, an ID, or a name."
 
 This is a request to revise the text. It is not an approval of i-54fe or i-652f.
+
+### note · external:aide · 2027-01-01T21:15:03.105Z
+dropped: not declined: taken over as flume task d4uh, and ju64 for the warning before an agent ends

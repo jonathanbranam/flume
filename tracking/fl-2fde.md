@@ -2,9 +2,9 @@
 id = "fl-2fde"
 title = "Role-specific agent settings, overridable per project: context limits, Remote Control and similar management settings"
 kind = "feature"
-state = "pending"
+state = "dropped"
 created_at = "2026-12-06T16:40:12.336Z"
-updated_at = "2026-12-10T00:12:28.300463625Z"
+updated_at = "2027-01-01T21:15:03.263743537Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "2fde"
@@ -23,3 +23,6 @@ advisor: the human, 2026-12-09 (to the advisor, verbatim), on role-based tool li
 Advisor's reading, for when this is taken up (not to build now):
 1. Claude Code's own permissions: the allowed and denied tools a role's agent starts with, set by flume at launch (a settings file or claude's tool options). Claude Code enforces it, and it covers every tool, not only flume.
 2. flume's CLI and daemon refusing a command based on who asks (the agent's role or project, read from its entry). flume enforces it, and it covers only flume commands. Today's one check of this kind is by project, not role: an agent can't claim another project's task (fl-k52d). For agent launch (fl-g8xa) the human chose no such check: with agents: managed on, any agent may.
+
+### note · external:aide · 2027-01-01T21:15:03.263Z
+dropped: not declined: taken over as flume task edfj

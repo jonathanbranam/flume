@@ -2,9 +2,9 @@
 id = "fl-ha37"
 title = "Repo metadata: mark each repo as reference only or worked on, and whether pushing and pulling matters"
 kind = "feature"
-state = "pending"
+state = "dropped"
 created_at = "2026-12-12T13:31:44.435Z"
-updated_at = "2026-12-31T16:03:56.967828153Z"
+updated_at = "2027-01-01T21:15:03.403108600Z"
 created_by = "external:aide"
 watchers = ["external:aide"]
 ticket = "ha37"
@@ -38,3 +38,6 @@ Its suggestions, not a spec:
 - local-first: nothing changes; flume could warn if origin has commits the master clone lacks.
 
 Still open, for the human: the default, whether the daemon pushes project repos (their note of 2026-12-12 above), and which of these warnings they want. Not ready.
+
+### note · external:aide · 2027-01-01T21:15:03.403Z
+dropped: not declined: taken over as flume task haze
