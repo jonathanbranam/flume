@@ -43,6 +43,17 @@ Task jyje.
 - That flume waits for the turn to end and never types over a prompt or a half-written line is existing behaviour (design/specs/agent.md, Typing is guarded), here written as intent for the first time.
 - Rejected: asking the human to switch Claude Code's hints off. The human did, and "Press up to edit queued messages" still shows; flume must work with Claude Code as it is set up.
 
+Task 8psb.
+
+- The item as it was, with its provenance: jyje.
+- The human, 2027-01-01 (to general-advisor), approving the proposal that what flume types arrives as text in either mode,
+  that their vim setting stays as it is, and that flume types nothing where it cannot make sure: "approve 8psb Yeah, I
+  approve this proposal. It looks fine. I think we could probably find a solution here."
+- The wording is general-advisor's.
+- Rejected: refusing whenever the line may be in NORMAL mode. An agent left like that would get no notice and no restart until
+  someone noticed.
+- Rejected: turning vim mode off in the agents' sessions. The human uses it there.
+
 ## i-543e When a restart is requested, flume does not stop an agent it cannot restart
 
 Task jbzp.

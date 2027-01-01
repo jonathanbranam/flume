@@ -70,22 +70,68 @@ function styledLines(capture: string): { all: string; bright: string }[] {
   return all.split("\n").map((line, i) => ({ all: line, bright: brightLines[i] ?? "" }));
 }
 
+/** Claude Code's input box, as the pane shows it. */
+interface InputBox {
+  /** What was typed or pasted, line by line, without the prompt sign, hints and suggestions. */
+  typed: string[];
+  /** Its first line has the prompt sign. */
+  prompt: boolean;
+  /** The pane is small: the box's first lines are hidden. */
+  hidden: boolean;
+  /** The pane is small: the box's lower rule is off the screen. */
+  cut: boolean;
+  /** The lines below the box. */
+  below: string[];
+}
+
 /**
- * Whether the human has text in claude's input line, as a reason not to type (jyje). The input box
- * is what stands between the last two horizontal rules; the upper one may hold the agent's name.
- * Claude Code's own hints there are dim and what the human typed is not, also when the words are
- * the same.
+ * The input box is what stands between the last two horizontal rules; the upper one may hold the
+ * agent's name. Claude Code's own hints there are dim and what the human typed is not, also when
+ * the words are the same.
  */
-function inputRefusal(pane: string): string | undefined {
+function inputBox(pane: string): InputBox | undefined {
   const lines = styledLines(tmux(["capture-pane", "-e", "-p", "-t", pane]) ?? "");
   // A rule starts in the first column; typed text never does, so typed dashes are no rule.
   const rules = lines.flatMap((l, i) => (l.all.startsWith("\u2500\u2500") ? [i] : []));
-  const [upper, lower] = rules.slice(-2);
-  const box = lower === undefined ? [] : lines.slice((upper as number) + 1, lower);
-  if (!box[0]?.all.startsWith(PROMPT)) return "flume does not recognize its input line";
-  const typed = box.map((l, i) => (i === 0 ? l.bright.replace(PROMPT, "") : l.bright));
-  return typed.some((t) => t.trim() !== "") ? "its input line has text in it" : undefined;
+  const hides = (rule: number) => /\u2191 \d+ more/.test(lines[rule]?.all ?? "");
+  const last = rules.at(-1);
+  if (last === undefined) return undefined;
+  const cut = hides(last) || lines[last + 1]?.all.startsWith(PROMPT) === true;
+  const [upper, lower] = cut ? [last, lines.length] : rules.slice(-2);
+  if (upper === undefined || lower === undefined) return undefined;
+  const box = lines.slice(upper + 1, lower);
+  return {
+    typed: box.map((l, i) => (i === 0 ? l.bright.replace(PROMPT, "") : l.bright)),
+    prompt: box[0]?.all.startsWith(PROMPT) === true,
+    hidden: hides(upper),
+    cut,
+    below: lines.slice(lower + 1).map((l) => l.all),
+  };
 }
+
+/** Whether the human has text in claude's input line, as a reason not to type (jyje). */
+function inputRefusal(pane: string): string | undefined {
+  const box = inputBox(pane);
+  if (!box?.prompt || box.cut) return "flume does not recognize its input line";
+  return box.typed.some((t) => t.trim() !== "") ? "its input line has text in it" : undefined;
+}
+
+/**
+ * Whether the input line holds `text`: nothing else ("only"), among other text, or not at all. The
+ * box wraps, so blanks do not count. Of a box whose first lines are hidden, the end is compared.
+ */
+function lineHolds(pane: string, text: string): "only" | "among" | "no" {
+  const box = inputBox(pane);
+  if (!box || !(box.prompt || box.hidden)) return "no";
+  const bare = (t: string) => t.replace(/\s+/g, "");
+  const [shown, whole] = [bare(box.typed.join("")), bare(text)];
+  if (box.hidden ? shown !== "" && whole.endsWith(shown) : shown === whole) return "only";
+  return shown.includes(whole) ? "among" : "no";
+}
+
+/** Whether the input line is in vim's VISUAL or VISUAL LINE mode, which Claude Code says below it. */
+const inVisualMode = (pane: string) =>
+  inputBox(pane)?.below.some((l) => l.trimStart().startsWith("-- VISUAL")) === true;
 
 /** Claude Code's prompt sign. In shell mode it is another. */
 const PROMPT = "\u276f";
@@ -107,13 +153,13 @@ export function typingRefusal(pane: string, into: "shell" | "claude"): string | 
 class Dropped extends SessionError {}
 
 /**
- * Refuse to type for agent `name`. Called where keys are typed, the only place, so
- * management is read again here (fl-rnbb), and so is the agent's workspace (jvx5): typing may have
- * been queued before management was switched off or the agent was launched in another workspace.
- * `auto`: the daemon types it by itself, not for a command, so an agent whose workspace is not
- * known is left alone too.
+ * Throw when flume may not type `text` for agent `name`. Called before the first key of whatever is
+ * typed, so management is read again here (fl-rnbb), and so is the agent's workspace (jvx5): typing
+ * may have been queued before management was switched off or the agent was launched in another
+ * workspace. `auto`: the daemon types it by itself, not for a command, so an agent whose workspace
+ * is not known is left alone too.
  */
-function guardTyping(ws: string, name: string, pane: string, text: string, auto: boolean): void {
+function checkMayType(ws: string, name: string, pane: string, text: string, auto: boolean): void {
   const entry = readEntry(name);
   const foreign =
     foreignRefusal(ws, entry) ??
@@ -128,11 +174,12 @@ function guardTyping(ws: string, name: string, pane: string, text: string, auto:
     );
 }
 
-/** Type one line into agent `name`'s pane and press Enter. */
+const cannotType = (pane: string) => new SessionError(500, `tmux could not type into pane ${pane}`);
+
+/** Type one line into agent `name`'s pane, which is at its shell, and press Enter. */
 function typeLine(ws: string, name: string, pane: string, text: string, auto: boolean): void {
-  guardTyping(ws, name, pane, text, auto);
-  if (tmux(["send-keys", "-t", pane, "-l", text]) === undefined)
-    throw new SessionError(500, `tmux could not type into pane ${pane}`);
+  checkMayType(ws, name, pane, text, auto);
+  if (tmux(["send-keys", "-t", pane, "-l", text]) === undefined) throw cannotType(pane);
   tmux(["send-keys", "-t", pane, "Enter"]);
 }
 
@@ -302,7 +349,7 @@ function launch(name: string, workspace: string, where: Where): string {
   const { newWindow = false, auto = false } = where;
   const command = launchCommand(name);
   // Before a pane or a window is made for a line that will not be typed.
-  guardTyping(workspace, name, e.pane || "-", command, auto);
+  checkMayType(workspace, name, e.pane || "-", command, auto);
   // Without ps every pane looks busy, and the agent may be running: another pane could run it twice.
   const ranBefore = e.pane !== "" || e.folder !== undefined;
   if (liveness(e) === "unknown" || (ranBefore && childrenOf(process.pid) === undefined))
@@ -385,38 +432,158 @@ function statusNow(name: string, pane: string): ClaudeStatus {
 /** What became of a line: typed; dropped for good; or refused, as it could not be typed now. */
 type Outcome = { is: "typed" } | { is: "dropped" | "refused"; why: string };
 
-interface Line {
+const notTyping = (name: string, pane: string, why: string) =>
+  new SessionError(409, `not typing for ${name} in pane ${pane}: ${why}`, why);
+const NOT_TAKEN = "its input line did not take the text";
+const NOT_SENT = "the text was not sent";
+
+/** What to type to an agent. */
+interface Message {
   text: string;
+  /** As for `checkMayType`. */
   auto: boolean;
-  /** Asked right before typing: a reason not to. */
+  /** The time to wait until. */
+  limit: number;
+  /** Asked before the first key, and again before Enter: a reason not to. */
   check?: () => string | undefined;
+  /** Called right before Enter is pressed. */
+  sending?: () => void;
 }
 
-/** Wait until the agent's turn is over, at most until `limit`, then run the guards and type `text`. */
+/** Look until `seen` is true, for `ms` at most; whether it was. */
+async function within(ms: number, seen: () => boolean): Promise<boolean> {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(25)) if (seen()) return true;
+  return seen();
+}
+
+/** Wait until the agent's turn is over, at most until `limit`; throw when the text may not be typed then. */
+async function turnOver(
+  ws: string,
+  name: string,
+  pane: string,
+  { text, auto, limit, check }: Message,
+): Promise<void> {
+  let status = statusNow(name, pane);
+  while (status === "busy") {
+    if (Date.now() > limit)
+      throw new SessionError(
+        409,
+        `${name} stayed busy; ${text} not typed in pane ${pane}`,
+        `it stayed busy; ${text} was not typed`,
+      );
+    await sleep(pollMs());
+    status = statusNow(name, pane);
+  }
+  const why =
+    status === "waiting"
+      ? "it is waiting for an answer"
+      : status === "unknown"
+        ? "flume cannot tell whether it is working"
+        : (typingRefusal(pane, "claude") ?? check?.());
+  if (why) throw notTyping(name, pane, why);
+  checkMayType(ws, name, pane, text, auto);
+}
+
+/**
+ * Take flume's text out of the input line, while the agent's state is still `status` and the line
+ * holds nothing else. Ctrl-C empties the line, but on an empty one a second Ctrl-C ends Claude Code:
+ * look each time.
+ */
+async function takeOut(
+  name: string,
+  pane: string,
+  text: string,
+  status: ClaudeStatus,
+): Promise<void> {
+  const only = () => lineHolds(pane, text) === "only";
+  for (let i = 0; i < 2 && statusNow(name, pane) === status && only(); i++) {
+    tmux(["send-keys", "-t", pane, "C-c"]);
+    await within(1000, () => !only());
+  }
+}
+
+/**
+ * After the paste, wait until Enter may be pressed: the agent is between turns and its line holds
+ * exactly the text. A turn or a question for the human can begin just after the paste. The text then
+ * stays in the line until that is over, as the keys that take it out could interrupt the turn or
+ * answer the question. Returns the agent's state; throws when the text may not be sent, and leaves
+ * it, as the human's words may be in the line with it. Only when `check` fails is it taken out.
+ */
+async function readyToSend(
+  ws: string,
+  name: string,
+  pane: string,
+  { text, auto, limit, check }: Message,
+): Promise<ClaudeStatus> {
+  for (;;) {
+    const shown = await within(1000, () => lineHolds(pane, text) === "only");
+    const status = statusNow(name, pane);
+    if (status === "unknown")
+      throw notTyping(name, pane, `flume cannot tell whether it is working; ${NOT_SENT}`);
+    if (status === "idle" || status === "shell") {
+      checkMayType(ws, name, pane, text, auto);
+      const why = check?.();
+      if (why) {
+        await takeOut(name, pane, text, status);
+        throw notTyping(name, pane, why);
+      }
+      // The line is looked at last, so that little time is left for the human to type in.
+      if (shown && lineHolds(pane, text) === "only") return status;
+      throw notTyping(name, pane, NOT_TAKEN);
+    }
+    if (Date.now() > limit)
+      throw notTyping(
+        name,
+        pane,
+        `it ${status === "busy" ? "stayed busy" : "is waiting for an answer"}; ${NOT_SENT}`,
+      );
+    await sleep(pollMs());
+  }
+}
+
+/**
+ * Put `text` in agent `name`'s empty input line and press Enter (8psb). It is pasted, marked as
+ * such, as Claude Code then takes it as text in vim's NORMAL mode too, where typed keys are
+ * commands. Throws when the line does not show it, or still holds it after Enter.
+ */
+async function pasteLine(ws: string, name: string, pane: string, message: Message): Promise<void> {
+  const { text } = message;
+  // A buffer of flume's own: the human's stay as they are.
+  const buffer = `flume-${pane}`;
+  if (
+    tmux(["set-buffer", "-b", buffer, "--", text]) === undefined ||
+    tmux(["paste-buffer", "-p", "-d", "-b", buffer, "-t", pane]) === undefined
+  ) {
+    tmux(["delete-buffer", "-b", buffer]);
+    throw cannotType(pane);
+  }
+  const before = await readyToSend(ws, name, pane, message);
+  message.sending?.();
+  tmux(["send-keys", "-t", pane, "Enter"]);
+  const same = () => statusNow(name, pane) === before;
+  if (await within(2000, () => !same() || inputRefusal(pane) === undefined)) return;
+  if (lineHolds(pane, text) === "no") return;
+  await takeOut(name, pane, text, before);
+  throw notTyping(name, pane, NOT_TAKEN);
+}
+
+/** Wait until the agent's turn is over, at most until `limit`, then run the guards and send it `text`. */
 async function typeAfterTurn(
   ws: string,
   name: string,
   pane: string,
-  { text, auto, limit, check }: Line & { limit: number },
+  message: Message,
 ): Promise<Outcome> {
-  let status = statusNow(name, pane);
-  while (status === "busy") {
-    if (Date.now() > limit) {
-      process.stderr.write(`flume: ${name} stayed busy; ${text} not typed in pane ${pane}\n`);
-      return { is: "refused", why: `it stayed busy; ${text} was not typed` };
-    }
-    await sleep(pollMs());
-    status = statusNow(name, pane);
-  }
   try {
-    const why =
-      status === "waiting"
-        ? "it is waiting for an answer"
-        : status === "unknown"
-          ? "flume cannot tell whether it is working"
-          : (typingRefusal(pane, "claude") ?? check?.());
-    if (why) throw new SessionError(409, `not typing for ${name} in pane ${pane}: ${why}`, why);
-    typeLine(ws, name, pane, text, auto);
+    await turnOver(ws, name, pane, message);
+    if (inVisualMode(pane)) {
+      // Enter does not send in VISUAL mode. Escape also interrupts a turn, but none is running.
+      tmux(["send-keys", "-t", pane, "Escape"]);
+      await within(1000, () => !inVisualMode(pane));
+      await turnOver(ws, name, pane, message);
+      if (inVisualMode(pane)) throw notTyping(name, pane, "its input line is in VISUAL mode");
+    }
+    await pasteLine(ws, name, pane, message);
     return { is: "typed" };
   } catch (e) {
     process.stderr.write(`flume: ${(e as Error).message}\n`);
@@ -440,8 +607,8 @@ const queues = new Map<string, Promise<void>>();
 
 /**
  * In the background: wait until the agent's turn is over (up to FLUME_SESSION_IDLE_TIMEOUT_MS,
- * ten minutes by default), then run the guards and type /exit. A refusal, a timeout, management
- * switched off or an agent that `typeLine` leaves alone goes to the daemon's standard error and nothing is typed.
+ * ten minutes by default), then run the guards and send `text`. A refusal, a timeout, management
+ * switched off or an agent that `checkMayType` leaves alone goes to the daemon's standard error and nothing is typed.
  * Messages for one agent go one at a time (jyje): Claude Code is busy only a moment after Enter,
  * so a second one could still see it idle and land in the turn that the first one started.
  */
@@ -449,11 +616,11 @@ function exitWhenIdle(
   ws: string,
   name: string,
   pane: string,
-  { text = "/exit", auto = false, check }: Partial<Line> = {},
+  { text = "/exit", auto = false, ...more }: Partial<Omit<Message, "limit">> = {},
 ): Promise<Outcome> {
   const limit = Date.now() + idleLimitMs();
   const outcome = (queues.get(name) ?? Promise.resolve()).then(() =>
-    typeAfterTurn(ws, name, pane, { text, auto, limit, check }),
+    typeAfterTurn(ws, name, pane, { ...more, text, auto, limit }),
   );
   const done = outcome
     .then((o) => (o.is === "typed" ? typedTaken(name, pane) : undefined))
@@ -693,11 +860,16 @@ async function restart(
     }
   }
   const check = () => launchProblem(root, name);
-  const exit = await exitWhenIdle(ws, name, pane, { auto, check });
-  if (exit.is !== "typed") return fail(exit.why, true);
   const id = key(ws, name);
-  restarting.add(id);
+  // Marked as Enter is pressed: the session may be gone before flume has seen that "/exit" was taken.
+  let marked = false;
+  const sending = () => {
+    restarting.add(id);
+    marked = true;
+  };
   try {
+    const exit = await exitWhenIdle(ws, name, pane, { auto, check, sending });
+    if (exit.is !== "typed") return fail(exit.why, true);
     let live = liveness(readEntry(name));
     for (let i = 0; i < 120 && live !== "no"; i++) {
       await sleep(pollMs());
@@ -724,7 +896,8 @@ async function restart(
   } catch (e) {
     return fail(e instanceof SessionError ? e.reason : (e as Error).message);
   } finally {
-    restarting.delete(id);
+    // Another restart of it may be the one that is under way.
+    if (marked) restarting.delete(id);
   }
   for (let i = 0; i < 120; i++) {
     await sleep(pollMs());

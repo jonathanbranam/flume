@@ -60,11 +60,12 @@ const ready = async (pane: string) => {
   await until(() => text(pane).trimEnd().endsWith("$"));
   return pane;
 };
-/** Show claude's empty input line in the pane; the shell's prompt stands below it. */
+/** What stands in for claude in a pane, as a shell command. */
+const FAKE_CLAUDE = `'${process.execPath}' '${new URL("./fake-claude.ts", import.meta.url).pathname}'`;
+/** Run the stand-in for claude in the pane: an empty input line. */
 const showClaude = async (pane: string) => {
-  const file = new URL("./screens/empty.txt", import.meta.url).pathname;
-  tm("send-keys", "-t", pane, `clear; cat '${file}'`, "Enter");
-  await until(() => text(pane).includes("\u276f") && text(pane).trimEnd().endsWith("$"));
+  tm("send-keys", "-t", pane, FAKE_CLAUDE, "Enter");
+  await until(() => text(pane).includes("\u276f"), 20_000);
 };
 /** A new window of the epic (or epic-less with ""), with `busy` panes running sleep and `idle` at a prompt. */
 async function epicWindow(epic: string, busy: number, idle: number, session = "main") {
@@ -458,9 +459,11 @@ describe("an agent whose own pane cannot be used gets another (jbzp)", () => {
     process.env.FLUME_SESSION_POLL_MS = "3000";
     expect(restartAgent("alpha", ws, ws, { noHandover: true }).scheduled).toBe(true);
     await until(() => typedIn(pane, "/exit"));
+    await ready(pane);
+    // Flume sees that "/exit" was taken and looks at alpha once, before alpha has ended.
+    await nap(300);
     killFake(fake.launcher);
     await gone(fake.launcher);
-    await ready(pane);
     const r = await api("/api/agents/beta/start", "POST", {});
     expect(r.status).toBe(200);
     process.env.FLUME_SESSION_POLL_MS = "20";
@@ -643,20 +646,16 @@ describe("an agent whose own pane cannot be used gets another (jbzp)", () => {
 /** The tests of this name run the real flume in the panes, with a made-up claude. */
 describe("a launch labels only the pane it runs in (8ess), and an agent comes back there (jbzp)", () => {
   /**
-   * In the panes: the real flume, and a claude that records itself as between turns, shows its empty
-   * input line and runs each line it reads, away from the terminal, until /exit.
+   * In the panes: the real flume, and a claude that records itself as between turns, is
+   * the stand-in from then on.
    */
   beforeEach(() => {
     const scripts = {
       flume: `exec "${process.execPath}" "${bin}" "$@"`,
       claude: `mkdir -p "$CLAUDE_CONFIG_DIR/sessions"
 echo "{\\"pid\\":$$,\\"startedAt\\":$(date +%s)000,\\"status\\":\\"idle\\"}" > "$CLAUDE_CONFIG_DIR/sessions/$$.json"
-cat "${new URL("./screens/empty.txt", import.meta.url).pathname}"
 echo "claude runs as $AGENT_NAME"
-while printf '> ' && IFS= read -r line; do
-  [ "$line" = /exit ] && exit 0
-  sh -c "$line" </dev/null
-done`,
+exec ${FAKE_CLAUDE}`,
     };
     for (const [n, s] of Object.entries(scripts)) {
       writeFileSync(join(dir, "bin", n), `#!/bin/sh\n${s}\n`);

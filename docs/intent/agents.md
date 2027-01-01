@@ -27,9 +27,9 @@ Why: flume finds an agent's pane, types into it and starts the agent again by it
 
 ## i-8eb8 Flume types to an agent only between its turns, and never over the human's words
 
-When flume types to an agent, it waits until the agent's turn is over, and does not type while the human has text in the input line or the agent waits for an answer. Only what the human has typed counts as such text: what the agent's own program shows there, such as a hint or a suggestion, does not hold flume back. When flume cannot tell, it does not type, and says so.
+When flume types to an agent, it waits until the agent's turn is over, and does not type while the human has text in the input line or the agent waits for an answer. Only what the human has typed counts as such text: what the agent's own program shows there, such as a hint or a suggestion, does not hold flume back. What flume types arrives whole and as text, whatever mode the human left the input line in, and their settings for it stay theirs. When flume cannot tell, or cannot make sure of that, it does not type, and says so.
 
-Why: typing into the human's half-written line, or answering a question meant for them, does something they did not choose (P2). Typing in the middle of a turn disturbs the work. But a check that takes hints for words keeps notices and restarts from agents that need them.
+Why: typing into the human's half-written line, or answering a question meant for them, does something they did not choose (P2). Typing in the middle of a turn disturbs the work. But a check that takes hints for words keeps notices and restarts from agents that need them. And text that is read as commands does something nobody chose, while the notice or restart is lost.
 
 ## i-543e When a restart is requested, flume does not stop an agent it cannot restart
 

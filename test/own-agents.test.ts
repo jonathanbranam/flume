@@ -26,6 +26,7 @@ import {
   killAllFakes,
   killFake,
 } from "./fake-process.ts";
+import { installTmux, typedIn } from "./fake-tmux.ts";
 import { currentForm, register } from "./layout-fixture.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
@@ -39,22 +40,6 @@ const daemons = new Map<string, Daemon>();
 let growing: NodeJS.Timeout | undefined;
 let stderr: string[];
 
-const tmuxScript = (st: string) => `#!/bin/sh
-case "$1" in
-  list-panes) cat "${st}/panes" ;;
-  capture-pane)
-    # Without -e, tmux leaves the styling out.
-    esc=$(printf '\\033')
-    case " $* " in
-      *" -e "*) cat "${st}/screen" ;;
-      *) sed "s/$esc\\[[0-9;]*m//g" "${st}/screen" ;;
-    esac ;;
-  send-keys) echo "$*" >> "${st}/keys" ;;
-  new-window) echo new-window >> "${st}/keys"; echo %9 ;;
-esac
-exit 0
-`;
-
 beforeEach(() => {
   dir = realpathSync(mkdtempSync(join(tmpdir(), "flume-own-")));
   for (const d of ["bin", "st", "home/.flume/agents", "claude/projects/p"])
@@ -65,8 +50,7 @@ beforeEach(() => {
     currentForm(ws);
     return ws;
   }) as [string, string];
-  writeFileSync(join(dir, "bin", "tmux"), tmuxScript(join(dir, "st")));
-  chmodSync(join(dir, "bin", "tmux"), 0o755);
+  installTmux(join(dir, "bin"), join(dir, "st"));
   writeFileSync(join(dir, "st", "panes"), "");
   // An empty input line of claude, and a shell's prompt below it.
   screen(IDLE);
@@ -97,15 +81,7 @@ afterEach(async () => {
 const IDLE = `${claudeScreen("empty")}$ \n`;
 const screen = (text: string) => writeFileSync(join(dir, "st", "screen"), text);
 /** The lines typed (without the Enter after each), and the windows opened. */
-const typed = (): string[] => {
-  try {
-    return readFileSync(join(dir, "st", "keys"), "utf8")
-      .split("\n")
-      .filter((k) => k.includes(" -l ") || k === "new-window");
-  } catch {
-    return [];
-  }
-};
+const typed = () => typedIn(join(dir, "st"));
 const nap = (ms: number) => new Promise((x) => setTimeout(x, ms));
 const until = async (f: () => boolean, ms = 10_000) => {
   for (const end = Date.now() + ms; Date.now() < end && !f(); ) await nap(10);
@@ -231,7 +207,7 @@ describe("a daemon's own work reaches only its workspace's agents", () => {
     await until(() => typed().length > 0);
     await nap(500);
     expect(typed()).toHaveLength(1);
-    expect(typed()[0]).toContain("send-keys -t %1 -l");
+    expect(typed()[0]).toContain("paste %1 ");
     expect(typed()[0]).toContain(NOTICE);
     expect(stderr).toEqual([]);
   });
@@ -251,7 +227,7 @@ describe("a daemon's own work reaches only its workspace's agents", () => {
     expect(keys).toHaveLength(3);
     expect(keys[0]).toContain(FINAL);
     expect(keys.slice(1)).toEqual([
-      "send-keys -t %1 -l /exit",
+      "paste %1 /exit",
       "send-keys -t %1 -l flume agent --name alpha --workspace",
     ]);
     expect(stderr).toEqual([]);
@@ -499,7 +475,7 @@ describe("commands refuse an agent of another workspace", () => {
       const keys = typed();
       expect(keys).toHaveLength(step === "the launch" ? 2 : 1);
       expect(keys[0]).toContain(FINAL);
-      if (step === "the launch") expect(keys[1]).toBe("send-keys -t %1 -l /exit");
+      if (step === "the launch") expect(keys[1]).toBe("paste %1 /exit");
       expectDropped(text);
     });
 
@@ -516,7 +492,7 @@ describe("commands refuse an agent of another workspace", () => {
     killFake(launcher);
     await until(() => typed().length > 1);
     expect(typed()).toEqual([
-      "send-keys -t %1 -l /exit",
+      "paste %1 /exit",
       "send-keys -t %1 -l flume agent --name alpha --workspace",
     ]);
     expect(stderr).toEqual([]);
