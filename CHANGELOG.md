@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Changed
+## 0.46.0 - 2027-01-01
 
 - Changed: flume agent start and restart bring an agent back in its own pane whatever its label says, else in a free or new pane among the agents' panes; a new window opens only when those windows are full (jbzp)
 - Changed: flume agent restart leaves the agent running when it is known that it could not start again, and flume agent list shows in a new column, NOTE, why a restart failed; restart each workspace's flume serve after updating (jbzp)
