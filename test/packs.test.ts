@@ -13,7 +13,6 @@ const env = {
   GIT_AUTHOR_EMAIL: "t@example.com",
   GIT_COMMITTER_NAME: "t",
   GIT_COMMITTER_EMAIL: "t@example.com",
-  FLUME_URL: "",
 };
 const dirs: string[] = [];
 afterAll(() => {

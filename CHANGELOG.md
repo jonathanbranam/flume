@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed: flume agent labels a tmux pane, and records it, only when it is launched at that pane's own terminal and no other agent runs there; otherwise it leaves the label alone and says why (8ess)
+
+### Internal
+
+- Internal: flume's tests reach no real tmux pane, agent, daemon or workspace, wherever they are run (8ess)
+
 ## 0.43.0 - 2027-01-01
 
 - Fixed: The limit agents_max, flume agent list and flume agent prune keep to the workspace's own agents; flume agent list --all-workspaces, new, shows every agent on the computer with its workspace; restart each workspace's flume serve after updating (ascq)

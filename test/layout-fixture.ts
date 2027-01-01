@@ -29,10 +29,6 @@ export function sandbox(prefix: string): { top: string; home: string; env: NodeJ
   const env = {
     ...process.env,
     HOME: home,
-    FLUME_URL: "",
-    AGENT_NAME: "",
-    TMUX: "",
-    TMUX_PANE: "",
   };
   mkdirSync(home, { recursive: true });
   return { top, home, env };

@@ -31,7 +31,6 @@ const shellEnv: NodeJS.ProcessEnv = {
   TMUX_TMPDIR: join(top, "tmux"),
   CLAUDE_CONFIG_DIR: join(top, "claude"),
 };
-for (const k of ["CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "AGENT_NAME"]) delete shellEnv[k];
 mkdirSync(join(top, "tmux"));
 const agentEnv = {
   ...shellEnv,
@@ -275,7 +274,7 @@ describe("flume doctor (fl-hjfb)", () => {
   it("s-fe18 not saved when nothing can be written", () => {
     const loose = join(top, "loose");
     mkdirSync(loose);
-    const r = doctor({ ...shellEnv, FLUME_URL: "" }, loose);
+    const r = doctor(shellEnv, loose);
     expect(r.status).toBe(0);
     expect(r.stdout).toContain("not saved");
     expect(r.stdout).toContain("node and git");

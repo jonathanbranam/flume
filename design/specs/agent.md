@@ -199,6 +199,10 @@ When no --name is given, flume SHALL read the name from the tmux pane option @fl
 
 An agent is running when the launcher process it recorded in its entry (launcher_pid and launcher_start, its process ID and its start time) is alive and started at that time; flume SHALL NOT judge it from a process name, from what a pane runs or from what a pane shows, and a process ID reused by a later process (another start time) SHALL NOT count. When the process check cannot run (the tool that reads process start times fails or is not allowed, as in a sandbox), the agent's liveness is unknown, not no: flume SHALL print unknown wherever it prints live, and SHALL NOT treat an unknown agent as not running (fl-6wzr). A launch SHALL record its own process ID and start time in the entry before it runs claude, and SHALL remove them when claude exits. When a launch finds the agent running, other than in the launch itself, flume SHALL change nothing, name the recorded pane (or say it was launched outside tmux) on standard error and exit with code 1, unless --force is given; otherwise, whatever pane the entry records, flume SHALL launch, record the current pane and, inside tmux, set the pane option @flume_agent of the current pane to the name, and when the entry recorded a different pane SHALL print one line naming that pane to standard error.
 
+Inside tmux (TMUX_PANE names a pane), flume SHALL record that pane and set its option only when the launch is really in it: the launch's standard input is the terminal tmux gives for the pane, and no entry of another agent records the pane while that agent is running or its liveness is unknown. Otherwise, with or without --force, flume SHALL still launch, as it does outside tmux: it SHALL record an empty pane, leave the pane's option as it is, and print one line on standard error, which is "flume: left the label of pane <pane> alone: " followed by the reason: "this launch does not run at that pane's terminal", "agent <name> is running in it" or "tmux did not say which terminal it has".
+
+*Intent*: i-4fc6
+
 #### Scenario: Refused while running in another pane  {#s-a5c1}
 
 *Verification*: **executable**
@@ -212,7 +216,7 @@ An agent is running when the launcher process it recorded in its entry (launcher
 *Verification*: **executable**
 
 - **GIVEN** an entry for alpha recording pane %7 and a live launcher process
-- **WHEN** the user runs flume agent --name alpha --force in pane %1
+- **WHEN** the user runs flume agent --name alpha --force at the terminal of pane %1
 - **THEN** claude runs, the entry records pane %1 and the pane option @flume_agent is set to alpha
 
 #### Scenario: Takes over a pane when the agent is not running  {#s-16ed}
@@ -220,9 +224,67 @@ An agent is running when the launcher process it recorded in its entry (launcher
 *Verification*: **executable**
 
 - **GIVEN** an entry for alpha recording pane %7 and no live launcher: no launcher recorded, its process gone, or its process ID now held by a process with another start time; and pane %7 gone, or tagged alpha, or tagged beta
-- **WHEN** the user runs flume agent --name alpha in pane %1
+- **WHEN** the user runs flume agent --name alpha at the terminal of pane %1
 - **THEN** claude runs, the entry records pane %1 and one line on standard error names %7
 - **AND** while claude runs the entry holds the launch's process ID and start time, and after claude exits it holds neither
+
+#### Scenario: A launch in a pane labels it  {#s-d6b0}
+
+*Verification*: **executable**
+
+- **GIVEN** a shell in a tmux pane with no label
+- **WHEN** the user runs flume agent --name alpha there
+- **THEN** the pane's option @flume_agent is alpha, alpha's entry records that pane, and standard error says nothing about a label
+
+#### Scenario: A launch from a script leaves the label alone  {#s-8b9f}
+
+*Verification*: **executable**
+
+- **GIVEN** a tmux pane labelled beta
+- **WHEN** a program that has the pane's environment, but whose standard input is not the pane's terminal, runs flume agent --name alpha
+- **THEN** claude runs, the pane is still labelled beta and alpha's entry records no pane
+- **AND** standard error holds the line saying that the label was left alone because the launch does not run at that pane's terminal
+
+#### Scenario: A launch from a script in a pane with no label  {#s-318b}
+
+*Verification*: **executable**
+
+- **GIVEN** a tmux pane with no label
+- **WHEN** a program that has the pane's environment, but whose standard input is not the pane's terminal, runs flume agent --name alpha
+- **THEN** claude runs, the pane still has no label, alpha's entry records no pane, and standard error holds the same line
+
+#### Scenario: A launch from inside a running agent's session  {#s-6c41}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agent beta running in its pane
+- **WHEN** a command that beta runs, whose standard input is not the pane's terminal, runs flume agent --name alpha
+- **THEN** the pane is still labelled beta and beta's entry still records it
+- **AND** flume agent restart --name beta --no-handover ends beta and launches it again in that pane
+
+#### Scenario: A pane with another running agent is not relabelled by force  {#s-f40d}
+
+*Verification*: **executable**
+
+- **GIVEN** agent beta running in a tmux pane
+- **WHEN** flume agent --name alpha --force is run at that pane's terminal
+- **THEN** claude runs, the pane is still labelled beta, alpha's entry records no pane, and standard error holds the line saying that the label was left alone because agent beta is running in it
+
+#### Scenario: Flume starting an agent labels its pane  {#s-de8c}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, agent beta running in its pane, and a staged agent alpha
+- **WHEN** beta runs flume agent start --name alpha
+- **THEN** alpha runs in another pane, which is labelled alpha and recorded in alpha's entry, and beta's pane is still labelled beta
+
+#### Scenario: Flume cannot tell  {#s-55e5}
+
+*Verification*: **executable**
+
+- **GIVEN** a launch of alpha at the terminal of a pane, when tmux does not say which terminal the pane has, or when the pane is recorded for agent beta and the process check cannot run
+- **WHEN** the user runs flume agent --name alpha there
+- **THEN** claude runs, the pane's label is left as it is, alpha's entry records no pane, and standard error holds the line with the reason: tmux did not say which terminal it has, or agent beta is running in it
 
 ### Requirement: Prime in the system prompt  {#r-a6c0}
 

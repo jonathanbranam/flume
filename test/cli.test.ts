@@ -68,9 +68,7 @@ describe("flume releases specs", () => {
   it("s-129b version offline: one line, exit 0, no daemon", () => {
     const dir = mkdtempSync(join(tmpdir(), "flume-offline-"));
     try {
-      const env = { ...process.env };
-      delete env.FLUME_URL;
-      const out = execFileSync("node", [bin, "--version"], { encoding: "utf8", cwd: dir, env });
+      const out = execFileSync("node", [bin, "--version"], { encoding: "utf8", cwd: dir });
       const lines = out.split("\n");
       expect(lines).toHaveLength(2);
       expect(lines[0]).not.toBe("");
@@ -125,9 +123,7 @@ describe("flume releases specs", () => {
   it("s-7662 version as a command is unknown", () => {
     const dir = mkdtempSync(join(tmpdir(), "flume-unknown-"));
     try {
-      const env = { ...process.env };
-      delete env.FLUME_URL;
-      const r = spawnSync("node", [bin, "version"], { encoding: "utf8", cwd: dir, env });
+      const r = spawnSync("node", [bin, "version"], { encoding: "utf8", cwd: dir });
       expect(r.status).toBe(2);
       expect(r.stderr).toMatch(/unknown command 'version'/);
     } finally {
@@ -425,10 +421,7 @@ describe("flume help changelog and removed commands", () => {
 
   it("s-fb62 stop, bug and preview are unknown commands", () => {
     for (const c of ["stop", "bug", "preview"]) {
-      const r = spawnSync("node", [bin, c], {
-        encoding: "utf8",
-        env: { ...process.env, FLUME_URL: "" },
-      });
+      const r = spawnSync("node", [bin, c], { encoding: "utf8" });
       expect(r.status, c).toBe(2);
       expect(r.stderr).toMatch(/unknown command/);
     }

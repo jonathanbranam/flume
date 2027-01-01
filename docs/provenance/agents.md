@@ -24,3 +24,12 @@ Task ascq.
 - General-advisor's proposal: that prune has no such option, as a daemon cannot see the tasks agents hold in other
   workspaces. The human named the option for listing only.
 - Rejected: one limit for the computer, as the count worked until then. It let one workspace's agents stop another's work.
+
+## i-4fc6 A pane's label names the agent launched in it
+
+Task 8ess.
+
+- The human, 2026-12-31 (to general-advisor), verbatim: "We need a long-term fix to the issue with running tests and tmux pane labels; that behavior should not be allowed. Somehow flume should detect that it is running as a test or within another session or agent and refuse to update the tmux variables"
+- What happened, 2026-12-31: a test labelled f53y-code's pane %41 as agent "a", and flume then would not start f53y-code there. Pane %45 got the same label later that day.
+- general-advisor's additions, not the human's words: the pane is not recorded as the agent's either; a pane with another running agent keeps its label in every case; flume says when it leaves a label alone.
+- Rejected: only clearing the variables in the tests. Anything else an agent runs could still change a label.

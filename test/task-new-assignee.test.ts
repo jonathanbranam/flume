@@ -17,11 +17,6 @@ const env = {
   GIT_AUTHOR_EMAIL: "t@example.com",
   GIT_COMMITTER_NAME: "t",
   GIT_COMMITTER_EMAIL: "t@example.com",
-  FLUME_URL: "",
-  AGENT_NAME: "",
-  AGENT_PROJECT: "",
-  CLAUDECODE: "",
-  CLAUDE_CODE_SESSION_ID: "",
 };
 const dirs: string[] = [home];
 const pids: number[] = [];

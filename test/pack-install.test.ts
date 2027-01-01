@@ -23,7 +23,6 @@ const env = {
   GIT_AUTHOR_EMAIL: "t@example.com",
   GIT_COMMITTER_NAME: "t",
   GIT_COMMITTER_EMAIL: "t@example.com",
-  FLUME_URL: "",
 };
 const dirs: string[] = [];
 const tmp = (p: string) => {
@@ -294,11 +293,11 @@ describe("pack install, update and remove", { timeout: 60_000 }, () => {
 
   it("s-4490 installs the shipped vitest built-in pack and it checks", () => {
     const d = workspace();
-    // FLUME_BUILTIN_PACKS empty: use the packs/ folder shipped in this checkout.
+    // No FLUME_BUILTIN_PACKS: use the packs/ folder shipped in this checkout.
     const r = spawnSync("node", [bin, "pack", "install", "--builtin", "vitest", "--force"], {
       cwd: d,
       encoding: "utf8",
-      env: { ...env, FLUME_BUILTIN_PACKS: "" },
+      env,
     });
     expect(r.status).toBe(0);
     expect(existsSync(join(d, "flume/workspace/packs/vitest/guides/vitest-worktrees.md"))).toBe(

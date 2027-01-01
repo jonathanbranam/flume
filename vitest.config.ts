@@ -9,6 +9,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     globalSetup: "./test/global-home.ts",
+    setupFiles: "./test/empty-folder.ts",
     testTimeout: 30_000,
     maxWorkers: 6,
   },

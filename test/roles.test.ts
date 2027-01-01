@@ -5,7 +5,6 @@ import { bin, documentedWorkspace, git, repo, run, sandbox, write } from "./layo
 import { serveAddress } from "./serve-ready.ts";
 
 const { top, env } = sandbox("flume-roles-");
-delete env.AGENT_PROJECT;
 
 const role = (name: string) => `# ${name}\n\ntext\n`;
 let ws: string;

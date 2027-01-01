@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parse, stringify } from "yaml";
-import { processStart } from "../src/core/agents.ts";
+import { isRunning, processStart, readEntry } from "../src/core/agents.ts";
 import { type Daemon, startDaemon } from "../src/daemon/index.ts";
 import { restartAgent } from "../src/daemon/sessions.ts";
 import { fakeProcess, gone, killAllFakes, killFake } from "./fake-process.ts";
@@ -331,6 +331,111 @@ describe("start places a staged agent", () => {
     expect(allPanes().length).toBe(panes);
     expect(windows().length).toBe(wins);
   });
+});
+
+describe("a launch labels only the pane it runs in (8ess)", () => {
+  /** In the panes: the real flume, and a claude that runs each line it reads, away from the terminal, until /exit. */
+  beforeEach(() => {
+    const scripts = {
+      flume: `exec "${process.execPath}" "${bin}" "$@"`,
+      claude: `echo "claude runs as $AGENT_NAME"
+while printf '> ' && IFS= read -r line; do
+  [ "$line" = /exit ] && exit 0
+  sh -c "$line" </dev/null
+done`,
+    };
+    for (const [n, s] of Object.entries(scripts)) {
+      writeFileSync(join(dir, "bin", n), `#!/bin/sh\n${s}\n`);
+      chmodSync(join(dir, "bin", n), 0o755);
+    }
+  });
+  const LEFT = "left the label of pane";
+  const type = (pane: string, line: string) => {
+    tm("send-keys", "-t", pane, "-l", line);
+    tm("send-keys", "-t", pane, "Enter");
+  };
+  const sure = async (f: () => boolean) => {
+    await until(f, 20_000);
+    expect(f(), allPanes().map(text).join("\n----\n")).toBe(true);
+  };
+  const running = (n: string) => isRunning(readEntry(n));
+  /** A pane at its shell, in the workspace, where flume finds the test's daemon. */
+  const shell = async () => {
+    const pane = await ready(allPanes()[0] as string);
+    type(pane, `cd ${ws}; export FLUME_URL=${d?.url ?? ""}`);
+    return pane;
+  };
+  const betaRuns = async () => {
+    const pane = await shell();
+    type(pane, "flume agent --name beta --workspace");
+    await sure(() => running("beta") && typedIn(pane, "claude runs as beta"));
+    expect(tag(pane)).toBe("beta");
+    return pane;
+  };
+
+  it("s-d6b0 a launch in a pane labels it", async () => {
+    const pane = await shell();
+    type(pane, "flume agent --name alpha");
+    await sure(() => typedIn(pane, "claude runs as alpha"));
+    expect(tag(pane)).toBe("alpha");
+    expect(readE("alpha").pane).toBe(pane);
+    expect(text(pane)).not.toContain(LEFT);
+  });
+
+  it("s-8b9f a launch from a script leaves the label alone", async () => {
+    const pane = await shell();
+    tm("set-option", "-p", "-t", pane, "@flume_agent", "beta");
+    type(pane, "echo | flume agent --name alpha; echo ended $?");
+    await sure(() => typedIn(pane, "ended 0"));
+    expect(typedIn(pane, "claude runs as alpha")).toBe(true);
+    expect(tag(pane)).toBe("beta");
+    expect(readE("alpha").pane).toBe("");
+    expect(text(pane)).toContain(
+      `flume: ${LEFT} ${pane} alone: this launch does not run at that pane's terminal`,
+    );
+  });
+
+  it("s-6c41 a launch from inside a running agent's session", async () => {
+    await startD();
+    const pane = await betaRuns();
+    type(pane, "flume agent --name alpha --workspace; echo ended $?");
+    await sure(() => typedIn(pane, "ended 0"));
+    expect(typedIn(pane, "claude runs as alpha")).toBe(true);
+    expect(tag(pane)).toBe("beta");
+    expect(readE("beta").pane).toBe(pane);
+    expect(readE("alpha").pane).toBe("");
+    const first = readE("beta").launcher_pid;
+    const r = await flume(["agent", "restart", "--name", "beta", "--no-handover"]);
+    expect(r.code, r.err).toBe(0);
+    await sure(() => running("beta") && readE("beta").launcher_pid !== first);
+    expect(readE("beta").pane).toBe(pane);
+    expect(tag(pane)).toBe("beta");
+  }, 60_000);
+
+  it("s-f40d a pane with another running agent is not relabelled by force", async () => {
+    const pane = await betaRuns();
+    const tty = tm("display", "-p", "-t", pane, "#{pane_tty}");
+    type(pane, `flume agent --name alpha --force --workspace <${tty}`);
+    await sure(() => typedIn(pane, "claude runs as alpha"));
+    expect(tag(pane)).toBe("beta");
+    expect(readE("alpha").pane).toBe("");
+    expect(readE("beta").pane).toBe(pane);
+    expect(text(pane)).toContain(`flume: ${LEFT} ${pane} alone: agent beta is running in it`);
+  }, 60_000);
+
+  it("s-de8c flume starting an agent labels its pane, not the asking agent's", async () => {
+    await startD();
+    const pane = await betaRuns();
+    entry("alpha");
+    type(pane, "flume agent start --name alpha");
+    await sure(() => running("alpha"));
+    const its = readE("alpha").pane;
+    expect(allPanes()).toContain(its);
+    expect(its).not.toBe(pane);
+    expect(tag(its)).toBe("alpha");
+    expect(tag(pane)).toBe("beta");
+    expect(text(its)).not.toContain(LEFT);
+  }, 60_000);
 });
 
 describe("the cap", () => {

@@ -16,3 +16,11 @@ that workspace's agents. Only looking can go further: the user can ask to see th
 
 Why: each workspace is set up by itself and knows only its own tasks. Counting other workspaces' agents lets one workspace stop
 the work in another, and changing them acts on agents whose tasks it cannot see.
+
+## i-4fc6 A pane's label names the agent launched in it
+
+An agent here is a Claude Code session started with flume; its label is the name flume puts on its tmux pane.
+
+Flume labels a tmux pane for an agent, and records the pane as that agent's, only when it is launching the agent in that pane. A launch run from anywhere else, such as a test, a script or another agent's session, changes neither, even when it inherits that pane's environment. A pane where another agent is running keeps its label in every case. When flume leaves a label alone, it says so and why.
+
+Why: flume finds an agent's pane, types into it and starts the agent again by its label and record. A wrong one makes flume refuse the agent its own pane, or type into someone else's. Agents run flume and its tests all day inside panes that are theirs, so a rule that depends on each caller being careful does not hold.

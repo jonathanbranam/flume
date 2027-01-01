@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { currentForm, register } from "./layout-fixture.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
-const env = { ...process.env, FLUME_URL: "" };
+const env = { ...process.env };
 const dirs: string[] = [];
 afterAll(() => {
   for (const d of dirs) rmSync(d, { recursive: true, force: true });

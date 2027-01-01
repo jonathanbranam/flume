@@ -41,11 +41,6 @@ const env: NodeJS.ProcessEnv = {
   GIT_AUTHOR_EMAIL: "t@example.com",
   GIT_COMMITTER_NAME: "t",
   GIT_COMMITTER_EMAIL: "t@example.com",
-  FLUME_URL: "",
-  TMUX_PANE: "",
-  AGENT_NAME: "",
-  CLAUDECODE: "",
-  CLAUDE_CODE_SESSION_ID: "",
 };
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", args, { cwd, encoding: "utf8", env }).trim();

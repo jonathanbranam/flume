@@ -16,7 +16,6 @@ write(stubs, {
 chmodSync(join(stubs, "claude"), 0o755);
 chmodSync(join(stubs, "tmux"), 0o755);
 env.PATH = `${stubs}:${env.PATH}`;
-delete env.AGENT_PROJECT;
 
 let ws: string;
 let daemon: ChildProcess;

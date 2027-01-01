@@ -74,6 +74,18 @@ export function shq(w: string): string {
   return /^[A-Za-z0-9_@%+=:,./-]+$/.test(w) ? w : `'${w.replaceAll("'", "'\\''")}'`;
 }
 
+/**
+ * Whether this process runs at the pane's own terminal (8ess): its standard input is the terminal
+ * tmux gives for the pane. A test, a script or an agent's command inherits TMUX_PANE but not that;
+ * it does keep the controlling terminal, so that one cannot tell. "unknown" when tmux does not say.
+ */
+export function atPaneTerminal(pane: string): "yes" | "no" | "unknown" {
+  const its = tmux(["display-message", "-p", "-t", pane, "#{pane_tty}"])?.trim();
+  if (!its) return "unknown";
+  const r = spawnSync("tty", { encoding: "utf8", stdio: ["inherit", "pipe", "ignore"] });
+  return r.status === 0 && r.stdout.trim() === its ? "yes" : "no";
+}
+
 /** The @flume_agent option of this process's tmux pane; undefined outside tmux or when unset. */
 export function paneName(): string | undefined {
   const pane = process.env.TMUX_PANE;

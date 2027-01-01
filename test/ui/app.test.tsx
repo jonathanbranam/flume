@@ -59,7 +59,10 @@ const WEB: [string, number, string][] = [
   ["big.txt", 18, "x".repeat(3_000_000)],
 ];
 
-const START = `import("./src/migrations/format.ts").then((m) => process.stdout.write(m.startText()))`;
+/** The checkout: in the simulated browser import.meta.url may be an address of the web, not of a file. */
+const REPO = join(import.meta.dirname, "../..");
+const bin = join(REPO, "bin/flume.js");
+const START = `import("${join(REPO, "src/migrations/format.ts")}").then((m) => process.stdout.write(m.startText()))`;
 const { top, env } = sandbox("flume-ui-");
 const realFetch = globalThis.fetch;
 let daemon: ChildProcess;
@@ -87,7 +90,6 @@ beforeAll(async () => {
   const keep = new Date(Date.UTC(2026, 0, 1));
   utimesSync(join(web, ".keep"), keep, keep);
   // A process of its own: the daemon cannot run inside the simulated browser.
-  const bin = join(process.cwd(), "bin/flume.js");
   daemon = spawn("node", [bin, "serve"], { cwd: top, env });
   url = await serveAddress(daemon);
 });
@@ -374,7 +376,6 @@ describe("a link an agent gives", () => {
   // s-8f99
   it("opens the file flume ui link names, with its project picked", async () => {
     localStorage.setItem("flume.repo", "*");
-    const bin = join(process.cwd(), "bin/flume.js");
     const link = execFileSync("node", [bin, "ui", "link", "docs/guide.md"], {
       cwd: join(top, "web"),
       env,

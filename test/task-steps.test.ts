@@ -24,11 +24,6 @@ const env = {
   GIT_AUTHOR_EMAIL: "t@example.com",
   GIT_COMMITTER_NAME: "t",
   GIT_COMMITTER_EMAIL: "t@example.com",
-  FLUME_URL: "",
-  AGENT_NAME: "",
-  AGENT_PROJECT: "",
-  CLAUDECODE: "",
-  CLAUDE_CODE_SESSION_ID: "",
 };
 const scout = { AGENT_NAME: "scout" };
 const unnamed = { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "abcdef0123456789" };

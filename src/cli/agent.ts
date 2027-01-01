@@ -8,6 +8,7 @@ import {
   type Entry,
   isRunning,
   type Liveness,
+  listEntries,
   liveness,
   readEntry,
   setLauncher,
@@ -20,7 +21,7 @@ import { ownGuideNames, RESERVED_GUIDE } from "../core/guides.ts";
 import { AGENT_NAME_RE } from "../core/handover.ts";
 import { xmlBlock, xmlOpen, xmlText } from "../core/prime.ts";
 import { listRoles, ownRoleNames, type RoleRow } from "../core/roles.ts";
-import { paneName, shq, tmux } from "../core/tmux.ts";
+import { atPaneTerminal, paneName, shq, tmux } from "../core/tmux.ts";
 import { daemonMismatch } from "../daemon/client.ts";
 import {
   daemonUrl,
@@ -614,6 +615,17 @@ export async function prime(p: {
   }
 }
 
+/** Why a launch of `name` may not label or record `pane` (8ess); undefined when the pane is its own. */
+function notItsPane(name: string, pane: string): string | undefined {
+  const at = atPaneTerminal(pane);
+  if (at === "unknown") return "tmux did not say which terminal it has";
+  if (at === "no") return "this launch does not run at that pane's terminal";
+  const other = listEntries().find(
+    (e) => e.name !== name && e.pane === pane && liveness(e) !== "no",
+  );
+  return other && `agent ${other.name} is running in it`;
+}
+
 /** `flume agent ...`; returns the exit code (claude's, for a launch). */
 export async function agent(args: string[]): Promise<number> {
   const p = parse(args);
@@ -644,7 +656,6 @@ export async function agent(args: string[]): Promise<number> {
   }
   const role = p.role ?? old?.role ?? "";
   const model = p.model ?? old?.model;
-  const pane = process.env.TMUX_PANE ?? "";
   // Only a real conflict refuses: the agent's recorded launcher is alive (and is not this process).
   if (isRunning(old) && Number(old?.launcher_pid) !== process.pid && !p.force) {
     const where = old?.pane ? `pane ${old.pane}` : "another terminal (outside tmux)";
@@ -652,6 +663,12 @@ export async function agent(args: string[]): Promise<number> {
       `flume: agent '${name}' is running in ${where}; use --force to launch it anyway\n`,
     );
     return 1;
+  }
+  let pane = process.env.TMUX_PANE ?? "";
+  const why = pane ? notItsPane(name, pane) : undefined;
+  if (why) {
+    process.stderr.write(`flume: left the label of pane ${pane} alone: ${why}\n`);
+    pane = "";
   }
   const now = new Date().toISOString();
   const entry: Entry = {

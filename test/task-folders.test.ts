@@ -343,7 +343,7 @@ describe("through the daemon", () => {
     call("PATCH", `/api/tasks/${t.id}`, body, by);
   const flume = (...args: string[]) =>
     new Promise<{ status: number; stdout: string; stderr: string }>((done) => {
-      const e = { ...env, FLUME_URL: d.url, CLAUDECODE: "", CLAUDE_CODE_SESSION_ID: "" };
+      const e = { ...env, FLUME_URL: d.url };
       execFile("node", [bin, ...args], { cwd: top, env: e }, (err, stdout, stderr) =>
         done({ status: err ? Number(err.code) : 0, stdout, stderr }),
       );

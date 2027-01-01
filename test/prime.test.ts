@@ -22,7 +22,6 @@ const base = {
   GIT_AUTHOR_EMAIL: "t@example.com",
   GIT_COMMITTER_NAME: "t",
   GIT_COMMITTER_EMAIL: "t@example.com",
-  FLUME_URL: "",
 };
 /** The identity line for agent a comes first, before the first element and outside it. */
 const identityFirst = (out: string, name: string) => {
@@ -339,7 +338,7 @@ describe("prime prints the instructions", () => {
     const i = spawnSync("node", [bin, "pack", "install", "--builtin", "coordinator", "--force"], {
       cwd: w.d,
       encoding: "utf8",
-      env: { ...w.env, FLUME_BUILTIN_PACKS: "" },
+      env: w.env,
     });
     expect(i.status).toBe(0);
     expect(existsSync(join(w.d, "flume/workspace/packs/coordinator/roles/worker.md"))).toBe(true);

@@ -11,7 +11,7 @@ import { serveAddress } from "./serve-ready.ts";
 const made = sandbox("flume-push-");
 const top = made.top;
 // The human's own shell: no agent.
-const env: NodeJS.ProcessEnv = { ...made.env, CLAUDECODE: "", CLAUDE_CODE_SESSION_ID: "" };
+const env: NodeJS.ProcessEnv = made.env;
 const agent = { ...env, AGENT_NAME: "scout" };
 
 const daemons: ChildProcess[] = [];

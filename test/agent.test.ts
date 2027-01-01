@@ -32,13 +32,20 @@ exit \${FAKE_CLAUDE_EXIT:-0}
 case "$1" in
   show-options) printf '%s\\n' "$FAKE_PANE_OPT" ;;
   set-option) echo "$@" >> "${dir}/tmux.log" ;;
+  display-message) printf '%s\\n' "$FAKE_PANE_TTY" ;;
   list-panes) [ -z "$FAKE_PANES_FAIL" ] || exit 1; cat "${dir}/panes" 2>/dev/null ;;
 esac
 exit 0
 `;
+  // The terminal of flume's standard input: FAKE_TTY, or none.
+  const tty = `#!/bin/sh
+[ -n "$FAKE_TTY" ] || { echo "not a tty"; exit 1; }
+echo "$FAKE_TTY"
+`;
   for (const [n, s] of [
     ["claude", claude],
     ["tmux", tmux],
+    ["tty", tty],
   ] as const) {
     writeFileSync(join(dir, "bin", n), s);
     chmodSync(join(dir, "bin", n), 0o755);
@@ -58,6 +65,8 @@ function flume(args: string[], env: Record<string, string> = {}) {
   const r = spawnSync("node", [bin, ...args], { encoding: "utf8", env: e, cwd: dir });
   return { out: r.stdout, err: r.stderr, code: r.status };
 }
+/** A launch at the terminal of pane %1: tmux and tty name the same one. */
+const at1 = { TMUX_PANE: "%1", FAKE_PANE_TTY: "/dev/pts/91", FAKE_TTY: "/dev/pts/91" };
 const claudeRuns = () => {
   try {
     return readFileSync(join(dir, "claude.log"), "utf8")
@@ -219,7 +228,7 @@ describe("flume agent specs", () => {
   it("s-a5c2 forced", async () => {
     await alphaIn7("live");
     panes("%7 2 alpha");
-    const r = flume(["agent", "--name", "alpha", "--force"], { TMUX_PANE: "%1" });
+    const r = flume(["agent", "--name", "alpha", "--force"], at1);
     expect(r.code).toBe(0);
     expect(claudeRuns()).toHaveLength(1);
     expect(entry("alpha").pane).toBe("%1");
@@ -233,11 +242,54 @@ describe("flume agent specs", () => {
   ] as const)("s-16ed takes over when %s", async (_, launcher, line) => {
     await alphaIn7(launcher);
     panes(line);
-    const r = flume(["agent", "--name", "alpha"], { TMUX_PANE: "%1" });
+    const r = flume(["agent", "--name", "alpha"], at1);
     expect(r.code).toBe(0);
     expect(claudeRuns()).toHaveLength(1);
     expect(entry("alpha").pane).toBe("%1");
     expect(r.err).toMatch(/^[^\n]*%7[^\n]*\n$/);
+  });
+
+  /** The launch ran claude, and left pane %1 alone with exactly this line. */
+  const leftAlone = (r: ReturnType<typeof flume>, why: string) => {
+    expect(r.code).toBe(0);
+    expect(claudeRuns()).toHaveLength(1);
+    expect(r.err).toBe(`flume: left the label of pane %1 alone: ${why}\n`);
+    expect(entry("alpha").pane).toBe("");
+    expect(existsSync(join(dir, "tmux.log"))).toBe(false);
+  };
+
+  it.each([
+    ["s-8b9f a launch from a script in a pane labelled beta", "beta", {}],
+    ["s-318b a launch from a script in a pane with no label", "", {}],
+    ["s-8b9f a launch at another terminal", "beta", { FAKE_TTY: "/dev/pts/92" }],
+  ])("%s", (_, label, tty) => {
+    const r = flume(["agent", "--name", "alpha"], {
+      ...at1,
+      FAKE_TTY: "",
+      FAKE_PANE_OPT: label,
+      ...tty,
+    });
+    leftAlone(r, "this launch does not run at that pane's terminal");
+  });
+
+  it("s-55e5 tmux does not say which terminal the pane has", () => {
+    const r = flume(["agent", "--name", "alpha"], { ...at1, FAKE_PANE_TTY: "" });
+    leftAlone(r, "tmux did not say which terminal it has");
+  });
+
+  it("s-55e5 the other agent's liveness is unknown", () => {
+    writeFileSync(join(dir, "bin", "ps"), "#!/bin/sh\necho 'ps: not allowed' >&2\nexit 1\n");
+    chmodSync(join(dir, "bin", "ps"), 0o755);
+    writeEntry("beta", {
+      name: "beta",
+      project: "",
+      pane: "%1",
+      created: "",
+      last_launch: "",
+      launcher_pid: String(process.pid),
+      launcher_start: "Thu Jan  1 00:00:00 1970",
+    });
+    leftAlone(flume(["agent", "--name", "alpha"], at1), "agent beta is running in it");
   });
 
   it("s-16ed the launcher is recorded while claude runs and cleared after", () => {
