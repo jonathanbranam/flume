@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Internal
+## 0.44.3 - 2027-01-01
 
 - Internal: the old bridle tickets are closed in docs/tickets/resolved/, and each says which flume task took it over or why it was closed (u5ry)
 
