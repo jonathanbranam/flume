@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Internal
+## 0.41.2 - 2027-01-01
 
 - Internal: flume's changes are landed and released from its own workspace, and bridle no longer writes to main (v29j)
 
