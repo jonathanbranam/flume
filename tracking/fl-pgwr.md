@@ -4,7 +4,7 @@ title = "Land v29j: flume-dev lands its own changes, and bridle stops writing to
 kind = "fix"
 state = "integrated"
 created_at = "2027-01-01T19:20:02.105Z"
-updated_at = "2027-01-01T19:34:47.635310281Z"
+updated_at = "2027-01-01T19:35:16.803217377Z"
 created_by = "external:advisor/dog-fooding"
 watchers = ["external:advisor/dog-fooding"]
 branch = "v29j"
@@ -43,3 +43,6 @@ Landed on local main as 192d02db7383b0e9d9ef8c3709a9cc99af8008d2 (squash of v29j
 
 ### note · external:orchestrator · 2027-01-01T19:34:47.635Z
 Verified and released by orchestrator. Landing commit 192d02d; released as 0.41.2. The landed tree (28f2c3e) equals fba4c98 apart from this ticket's file. Clean clone of 28f2c3e: build, typecheck, lint, spec and version-guard exit 0, 820 of 820 tests pass (two shards, under flume-dev's suite lock).
+
+### note · external:orchestrator · 2027-01-01T19:35:16.803Z
+The switch is made: migrations are off, the pre-push hook refuses main, and the daemon's hold is on. bridle writes nothing more to flume's main.
