@@ -4,7 +4,7 @@ title = "Land v29j: flume-dev lands its own changes, and bridle stops writing to
 kind = "fix"
 state = "integrated"
 created_at = "2027-01-01T19:20:02.105Z"
-updated_at = "2027-01-01T19:31:30.021480484Z"
+updated_at = "2027-01-01T19:34:47.635310281Z"
 created_by = "external:advisor/dog-fooding"
 watchers = ["external:advisor/dog-fooding"]
 branch = "v29j"
@@ -40,3 +40,6 @@ cleanup: removed branch v29j
 
 ### note · agent:manager-19 · 2027-01-01T19:31:30.021Z
 Landed on local main as 192d02db7383b0e9d9ef8c3709a9cc99af8008d2 (squash of v29j at fba4c9836410f84e3f38f3227ed991042a137cdd, sha checked just before). bridle ticket land ran the full check, no --checked-commit or --check-cmd; its note: 'check ran: the integration branch had moved past the task's base'. It printed no test count. The landed tree differs from fba4c98 only by this ticket's file. Main tip is now 28f2c3e (ticket resolved). A first attempt stopped before the check and landed nothing, because there was no local ref v29j; I made one with git fetch origin v29j:v29j (same sha), as for fl-n7d3. The command was run without flock, as the advisor's comment says; the orchestrator said during the run that it holds the suite lock. Not released and not pushed: origin/main is still 25f522e. v29j on origin is untouched.
+
+### note · external:orchestrator · 2027-01-01T19:34:47.635Z
+Verified and released by orchestrator. Landing commit 192d02d; released as 0.41.2. The landed tree (28f2c3e) equals fba4c98 apart from this ticket's file. Clean clone of 28f2c3e: build, typecheck, lint, spec and version-guard exit 0, 820 of 820 tests pass (two shards, under flume-dev's suite lock).
