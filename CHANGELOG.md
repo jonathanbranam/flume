@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed: an agent the human has answered returns the task lent to them, with their words: flume task return ID --consent "TEXT"; flume's help, messages, workflows and roles tell agents to do this (h7d9)
+
 ## 0.47.1 - 2027-01-01
 
 - Fixed: what flume types to an agent arrives whole also when its input line was left in vim's NORMAL or VISUAL mode; when the line does not take it, flume serve says so (8psb)

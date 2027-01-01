@@ -81,20 +81,21 @@ shows every task from anywhere, and `--project <p>` one project's.
   NAME, or for yourself when NAME is left out. Yourself is `$AGENT_NAME`; an agent with no name is
   `agent-` and the first 8 characters of its session ID; the human is `human`.
 - `flume task assign <id> human` hands it to the human for good; to wait on the human, lend it.
-- `flume task new ... --assignee NAME` creates the task already held by NAME, by the same rules.
+- `flume task new ... --assignee NAME` creates the task held by NAME, by the same rules.
 - An agent needs `--force` to take a task held by someone else, or one that is lent, even to itself.
 - A task has an owner (responsible for it) and an assignee (who has it now), usually the same:
   claim and assign make the name both. `flume task ask <id> <name> --for <what> ["details"]` lends
   it: the assignee becomes NAME, the owner stays, and details become a comment. `<what>` is one line
   of at most 40 characters: `input` (a fact or thoughts), `decision` (a go or no-go, or a pick),
-  `review` (findings; the comment says on what), `validation` (does it do what was asked) or
-  `action` (a step only they can do). Any other short text works; use `review`, or `<kind>-review`.
-- `flume task return <id> "result"` gives a lent task back to its owner, with the
-  result as a comment. Only the one who has it returns it (the human always can). A lent task is not
-  lent on: return it, and the owner asks the next one. A task with no owner can be lent to the human
-  and returned; it then has no holder. Closing a lent task ends the loan.
-- `flume task list` shows "human, for decision" in ASSIGNEE for a lent task, with an OWNER column.
-- `flume task list --assignee NAME` shows what one holder has.
+  `review` (findings), `validation` (does it do what was asked) or `action` (a step only they can
+  do). Other short text works, such as `<kind>-review`.
+- `flume task return <id> "result"` gives a lent task back to its owner, with the result as a
+  comment. Only the one who has it, or the human, does this. An agent the human has answered returns
+  it for them with their words: `flume task return <id> --consent "TEXT"`. A lent task is not lent
+  on: its owner asks the next one. A task with no owner can be lent too; returned, it has no holder.
+  Closing a lent task ends the loan.
+- `flume task list` shows "human, for decision" in ASSIGNEE for a lent task, and an OWNER column;
+  `--assignee NAME` lists what one holder has.
 
 ## Writing parts
 

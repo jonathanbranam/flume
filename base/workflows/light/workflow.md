@@ -15,6 +15,9 @@ description: 'five steps: proposal, design, plan, code and land'
    `input` (a fact or thoughts), `decision` (a go or no-go, or a pick), `review`
    (findings), `validation` (does it do what was asked) or `action` (a step only
    they can do); any other short text works, or `<kind>-review`. When you are
-   the one asked, give it back with `flume task return ID "result"`.
+   the one asked, give it back with `flume task return ID "result"`. Once the
+   human has answered you, return the task for them, whoever owns it:
+   `flume task return ID --consent "their words"`. Do not ask them to run a
+   command.
 3. Record important conversations with the human as comments
    (`flume task comment ID`), quoting the human verbatim.

@@ -902,7 +902,7 @@ export function startDaemon(opts: {
       if (c === "ask" || c === "return") {
         allow("POST");
         const e = find(ref);
-        const { actor, details, result } = body;
+        const { actor, details, result, consent } = body;
         if (actor !== undefined && typeof actor !== "string")
           throw new HttpError(400, "actor must be a string");
         const who = actor === undefined ? undefined : (actor as string);
@@ -928,10 +928,16 @@ export function startDaemon(opts: {
           });
           change = `ask ${assignee} for ${r.askedFor}`;
         } else {
-          if (typeof result !== "string") throw new HttpError(400, "result is required");
-          text = result;
-          const r = bad(() => returnTask(root, ref, result, who));
+          if ((result === undefined) === (consent === undefined))
+            throw new HttpError(400, "give either result or consent");
+          if (result !== undefined && typeof result !== "string")
+            throw new HttpError(400, "result must be a string");
+          if (consent !== undefined && typeof consent !== "string")
+            throw new HttpError(400, "consent must be a string");
+          const given = consent === undefined ? { result: result as string } : { consent };
+          const r = bad(() => returnTask(root, ref, given, who));
           u = r.entry;
+          text = r.comment;
           log(u, "return", { field: "assignee", from: r.from, to: r.to });
           change = `return to ${r.to === "" ? "nobody" : r.to}`;
         }

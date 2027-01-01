@@ -194,6 +194,10 @@ export function askedForName(e: TaskEntry): string {
   return askedForOf(fields(parseOrThrow(e)));
 }
 
+/** How an agent that the human has answered returns a task lent to them, as the refusals say it. */
+const returnForHuman = (id: string): string =>
+  `Once they have answered you, return it for them with their words: flume task return ${id} --consent "TEXT"`;
+
 /**
  * The checks of assignTask, with no write: throws when the assignment is refused, else says
  * whether it would change anything. `actor` is the agent running the command, or undefined for
@@ -216,8 +220,13 @@ export function planAssign(
   const lent = askedForName(e) !== "";
   if (actor !== undefined && lent && !force) {
     const owner = ownerName(e);
+    const by = owner === "" ? "" : ` by ${owner}`;
+    if (holder === "human")
+      throw new Error(
+        `task ${e.nameId} is lent${by} to the human for ${askedForName(e)}. ${returnForHuman(e.nameId)}; --force takes it from its owner`,
+      );
     throw new Error(
-      `task ${e.nameId} is lent${owner === "" ? "" : ` by ${owner}`} to ${holder} for ${askedForName(e)}; the one who has it gives it back with flume task return ${e.nameId} "<result>"; --force takes it from its owner`,
+      `task ${e.nameId} is lent${by} to ${holder} for ${askedForName(e)}; the one who has it gives it back with flume task return ${e.nameId} "<result>"; --force takes it from its owner`,
     );
   }
   // A task with no workflow recorded gets one when it is claimed or assigned, also by its holder.
@@ -275,6 +284,10 @@ export function askTask(
   const owner = ownerName(e);
   const from = assigneeOf(e);
   if (actor !== undefined) {
+    if (askedForName(e) !== "" && from === "human")
+      throw new Error(
+        `task ${e.nameId} is lent to the human for ${askedForName(e)}: a lent task cannot be lent on. ${returnForHuman(e.nameId)}; then its owner asks the next one`,
+      );
     if (askedForName(e) !== "")
       throw new Error(
         `task ${e.nameId} is lent to ${from}: whoever has a lent task cannot lend it on. Give it back with flume task return ${e.nameId} "<result>" and its owner asks the next one`,
@@ -293,30 +306,49 @@ export function askTask(
 
 /**
  * Give a lent task back to its owner (the assignee is removed when it has none) and clear
- * asked_for. An agent may return only a task lent to it. The result text is a comment, added by
- * the caller in the same change.
+ * asked_for. The one it is lent to gives a result, and so may the human always; for a task lent to
+ * the human any agent may give their words as the consent instead. Every check runs before
+ * anything is written. `comment` is the text of the comment, added by the caller in the same change.
  */
 export function returnTask(
   root: string,
   ref: string,
-  result: unknown,
+  given: { result: string } | { consent: string },
   actor: string | undefined,
-): { entry: TaskEntry; from: string; to: string } {
-  if (typeof result !== "string" || result.trim() === "")
-    throw new Error("the result must not be empty: say what you are giving back");
+): { entry: TaskEntry; from: string; to: string; comment: string } {
   const e = load(root, ref);
+  const id = e.nameId;
   const from = assigneeOf(e);
-  if (askedForName(e) === "")
-    throw new Error(`task ${e.nameId} is not lent: there is nothing to return`);
-  if (actor !== undefined && from !== actor)
-    throw new Error(`task ${e.nameId} is lent to ${from}: only ${from} can return it`);
+  const askedFor = askedForName(e);
+  if (askedFor === "") throw new Error(`task ${id} is not lent: there is nothing to return`);
+  const consent = "consent" in given;
+  const text = (consent ? given.consent : given.result).trimEnd();
+  if (from === "human") {
+    if (actor !== undefined && (!consent || text === ""))
+      throw new Error(`task ${id} is lent to the human for ${askedFor}. ${returnForHuman(id)}`);
+  } else if (consent) {
+    const only = "--consent is only for a task lent to the human";
+    throw new Error(
+      actor === undefined
+        ? `task ${id} is lent to ${from}: give a RESULT instead, as in flume task return ${id} "RESULT"; ${only}`
+        : `task ${id} is lent to ${from}: only ${from} can return it, and ${only}`,
+    );
+  } else if (actor !== undefined && from !== actor)
+    throw new Error(`task ${id} is lent to ${from}: only ${from} can return it`);
+  if (text === "")
+    throw new Error(
+      consent
+        ? "the text of --consent must not be empty: give the human's words"
+        : "the result must not be empty: say what you are giving back",
+    );
   const owner = ownerName(e);
   const entry = editYaml(root, ref, (file) => {
     if (owner !== "") setField(file, "assignee", owner);
     else deleteField(file, "assignee");
     deleteField(file, "asked_for");
   });
-  return { entry, from, to: owner };
+  const line = `Returned${owner === "" ? "" : ` to ${owner}`}, with the human's consent. It was lent to the human for ${askedFor}.`;
+  return { entry, from, to: owner, comment: consent ? `${line}\n\n${text}` : text };
 }
 
 /** Local time with its UTC offset, minutes precision: 2026-11-17 14:05 -05:00. */

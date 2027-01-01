@@ -124,7 +124,7 @@ A task SHALL have an owner (who is responsible for it) and an assignee (who has 
 - **THEN** after the claim owner, assignee and agent are scout, after the assign owner and assignee are human and agent is still scout, and asked_for is empty both times
 
 ### Requirement: Ask lends a task  {#r-6400}
-When flume task ask ID NAME --for WHAT [DETAILS] is run, flume SHALL make NAME the assignee, keep the owner, set asked_for to WHAT, add DETAILS (when given) as a comment, append an ask line and then, for DETAILS, a comment line to the task's history, and make all of it one commit; an agent SHALL be refused, with exit code 1, a message naming the reason and no change at all (no task file, history line or commit), when the task is lent (whoever has it cannot lend it on: the message names flume task return), when the task has an owner who is not that agent, or when NAME is the agent itself (the owner asking itself included; the message names flume task claim); an agent MAY ask for a task that has no owner; the human SHALL never be refused for who holds the task, and may lend a lent task again, which keeps the owner. A name SHALL follow the name rule of assign. WHAT SHALL be required, trimmed, on one line and at most 40 characters; the help and the agents' text list the common words input, decision, review, validation and action, and say that any other short text is accepted. Ticket: fl-jde4.
+When flume task ask ID NAME --for WHAT [DETAILS] is run, flume SHALL make NAME the assignee, keep the owner, set asked_for to WHAT, add DETAILS (when given) as a comment, append an ask line and then, for DETAILS, a comment line to the task's history, and make all of it one commit; an agent SHALL be refused, with exit code 1, a message naming the reason and no change at all (no task file, history line or commit), when the task is lent (whoever has it cannot lend it on: the message names flume task return, with --consent when the task is lent to the human), when the task has an owner who is not that agent, or when NAME is the agent itself (the owner asking itself included; the message names flume task claim); an agent MAY ask for a task that has no owner; the human SHALL never be refused for who holds the task, and may lend a lent task again, which keeps the owner. A name SHALL follow the name rule of assign. WHAT SHALL be required, trimmed, on one line and at most 40 characters; the help and the agents' text list the common words input, decision, review, validation and action, and say that any other short text is accepted. Ticket: fl-jde4.
 
 #### Scenario: An agent lends a task to another agent and gets it back  {#s-479f}
 *Verification*: **executable**
@@ -136,7 +136,7 @@ When flume task ask ID NAME --for WHAT [DETAILS] is run, flume SHALL make NAME t
 *Verification*: **executable**
 - **GIVEN** a running daemon and a task owned by scout
 - **WHEN** scout asks human for decision with no details, and the human runs flume task return with the result "go"
-- **THEN** after the ask the assignee is human, the owner is scout, and flume task list says "human, for decision"; after the return the assignee is scout, and each step was one commit
+- **THEN** after the ask the assignee is human, the owner is scout, and flume task list says "human, for decision"; after the return the assignee is scout, the comment is "go" alone, and each step was one commit
 
 #### Scenario: A task with no owner is lent to the human  {#s-aabd}
 *Verification*: **executable**
@@ -163,7 +163,7 @@ When flume task ask ID NAME --for WHAT [DETAILS] is run, flume SHALL make NAME t
 - **THEN** the first three exit with code 1 and change nothing, and the last exits with code 0
 
 ### Requirement: Return gives a lent task back to its owner  {#r-da49}
-When flume task return ID RESULT is run, flume SHALL make the owner the assignee (and remove the assignee when the task has no owner), clear asked_for, add RESULT as a comment, append a return line and then a comment line to the task's history, and make all of it one commit; the caller does not name the owner. RESULT SHALL be required and not empty. An agent SHALL be refused, with exit code 1 and no change at all, when the task is not lent to it, and any task that is not lent SHALL be refused, for the human too. Ticket: fl-jde4.
+When flume task return ID RESULT or flume task return ID --consent TEXT is run, flume SHALL make the owner the assignee (and remove the assignee when the task has no owner), clear asked_for, add a comment, append a return line and then a comment line to the task's history, and make all of it one commit; the caller does not name the owner. With RESULT, which SHALL not be empty, the comment is RESULT alone, and an agent MAY return only a task that is lent to it. With --consent, which is only for a task lent to the human, any agent MAY return the task for them, and the human may use it too: TEXT, which SHALL not be empty, is the human's words, and the comment, by the one who ran the command, is a first line by flume, "Returned to OWNER, with the human's consent. It was lent to the human for WHAT." ("Returned, with the human's consent." and the same second sentence when the task has no owner), then an empty line and TEXT; the one who ran the command becomes neither owner nor assignee. Flume SHALL refuse, with exit code 1 and no change at all: an agent that gives no words of the human for a task lent to the human, with a message that shows the command with --consent; --consent for a task lent to an agent, whoever runs it; RESULT from an agent the task is not lent to; and, for the human too, any task that is not lent. Ticket: fl-jde4.
 
 #### Scenario: Return refusals change nothing  {#s-32a8}
 *Verification*: **executable**
@@ -171,14 +171,56 @@ When flume task return ID RESULT is run, flume SHALL make the owner the assignee
 - **WHEN** scout returns the lent task, rook returns it with an empty result, and the human and scout each return the task that is not lent
 - **THEN** every command exits with code 1, standard error gives the reason, and no task file, history line or commit changes
 
+#### Scenario: The owner returns it with the human's words  {#s-5141}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task owned by scout and lent to human for decision
+- **WHEN** scout runs flume task return with --consent "yes, go"
+- **THEN** the assignee and the owner are scout and asked_for is empty; the task has one new comment, by scout, that is the line "Returned to scout, with the human's consent. It was lent to the human for decision.", an empty line and "yes, go"; the history gained a return line and then a comment line, both by scout, and the git history one commit
+
+#### Scenario: Another agent returns it  {#s-d958}
+*Verification*: **executable**
+- **GIVEN** two tasks owned by scout and lent to human for decision
+- **WHEN** rook returns the first with --consent and the human's words, and an agent with no name the second
+- **THEN** each task's assignee, owner and agent are scout, and the comment and the history lines are by the agent that returned it
+
+#### Scenario: A task with no owner is returned with the human's words  {#s-bd73}
+*Verification*: **executable**
+- **GIVEN** a task with no owner, lent to human for decision
+- **WHEN** rook returns it with --consent and the human's words
+- **THEN** the task has no assignee and no owner, and the comment begins with the line "Returned, with the human's consent. It was lent to the human for decision."
+
+#### Scenario: The human uses --consent  {#s-6ad4}
+*Verification*: **executable**
+- **GIVEN** two tasks owned by scout and lent to human for decision
+- **WHEN** the human returns the first with --consent and a text, and the second with --consent and an empty text
+- **THEN** the first goes back to scout, with a comment that is flume's line and then the text; the second command exits with code 1, and no task file, history line or commit changes
+
+#### Scenario: An agent without the human's words  {#s-dc0b}
+*Verification*: **executable**
+- **GIVEN** a task owned by scout and lent to human for decision
+- **WHEN** scout and rook each return it with a RESULT, with an empty --consent and with a blank one
+- **THEN** every command exits with code 1 and standard error shows flume task return with the task ID and --consent "TEXT", and no task file, history line or commit changes
+
+#### Scenario: --consent is only for a task lent to the human  {#s-df77}
+*Verification*: **executable**
+- **GIVEN** a task owned by scout and lent to rook, and a task owned by scout that is not lent
+- **WHEN** scout, rook and the human each return both tasks with --consent and a text
+- **THEN** every command exits with code 1; for the lent task standard error says that it is lent to rook and that --consent is only for a task lent to the human, and tells the human to give a RESULT; for the other it says that the task is not lent; and no task file, history line or commit changes
+
 ### Requirement: A lent task is not taken by accident  {#r-54bb}
-When an agent runs flume task assign or claim on a lent task, also when it is the one who has it, flume SHALL, without --force, change nothing, exit with code 1 and say who lent the task, to whom, and that flume task return gives it back; with --force the assignment SHALL make the agent owner and assignee and clear asked_for; the human SHALL never need --force. Closing a lent task SHALL end the loan: the assignee goes back to the owner (none without an owner) and asked_for is cleared. Ticket: fl-jde4.
+When an agent runs flume task assign or claim on a lent task, also when it is the one who has it, flume SHALL, without --force, change nothing, exit with code 1 and say who lent the task, to whom, and that flume task return gives it back (for a task lent to the human, that an agent they have answered returns it with --consent and their words); with --force the assignment SHALL make the agent owner and assignee and clear asked_for; the human SHALL never need --force. Closing a lent task SHALL end the loan: the assignee goes back to the owner (none without an owner) and asked_for is cleared. Ticket: fl-jde4.
 
 #### Scenario: Claim on a lent task needs force  {#s-d1d9}
 *Verification*: **executable**
 - **GIVEN** a running daemon and a task owned by scout and lent to rook for review
 - **WHEN** rook runs flume task claim, then flume task claim --force, and on another such task the human assigns it to human
 - **THEN** the first exits with code 1 naming scout, rook, flume task return and changing nothing, the second exits with code 0 and rook is owner and assignee with no asked_for, and the human's assign needs no --force
+
+#### Scenario: A refusal on a task lent to the human names --consent  {#s-1b4b}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task owned by scout and lent to human for decision
+- **WHEN** scout runs flume task claim, flume task assign with no name and flume task ask for another agent on it
+- **THEN** every command exits with code 1 and standard error shows flume task return with the task ID and --consent "TEXT", for claim and assign with --force named after it, and no task file, history line or commit changes
 
 #### Scenario: Closing a lent task ends the loan  {#s-04d6}
 *Verification*: **executable**

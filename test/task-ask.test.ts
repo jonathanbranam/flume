@@ -81,6 +81,20 @@ const owned = (repo: string, who: string, title = "Work") =>
 /** scout lends the task. */
 const lend = (repo: string, id: string, to: string, what = "review") =>
   flume(repo, ["task", "ask", id, to, "--for", what], as("scout"));
+/** The author and the text of the last comment. */
+const lastComment = (repo: string, id: string) => {
+  const last = files(repo, id).comments.split(/^## /m).at(-1) as string;
+  const end = last.indexOf("\n");
+  return { by: last.slice(0, end).split(", ")[1], text: last.slice(end).trim() };
+};
+/** The first line flume writes when scout's task is returned with the human's words. */
+const CONSENT =
+  "Returned to scout, with the human's consent. It was lent to the human for decision.";
+const unnamed: NodeJS.ProcessEnv = {
+  AGENT_NAME: "",
+  CLAUDECODE: "1",
+  CLAUDE_CODE_SESSION_ID: "12345678-9abc",
+};
 const stop = (repo: string) => flume(repo, ["serve", "stop"]);
 
 describe("owner, assignee, ask and return (fl-jde4)", () => {
@@ -170,6 +184,7 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
     expect(show(repo, id).assignee).toBe("scout");
     expect(commits(repo) - before).toBe(1);
     expect(history(repo, id).at(-2)).toMatchObject({ by: "human", action: "return" });
+    expect(lastComment(repo, id).text).toBe("go");
     stop(repo);
   });
 
@@ -260,6 +275,138 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
     stop(repo);
   });
 
+  it("s-5141 the owner returns a task with the human's words", async () => {
+    const { repo } = await project();
+    const id = owned(repo, "scout");
+    expect(lend(repo, id, "human", "decision").status).toBe(0);
+    const before = commits(repo);
+    const r = flume(repo, ["task", "return", id, "--consent", "yes, go"], as("scout"));
+    expect([r.status, r.stdout, r.stderr]).toEqual([0, "", ""]);
+    const t = show(repo, id);
+    expect([t.assignee, t.owner, t.asked_for]).toEqual(["scout", "scout", ""]);
+    expect(lastComment(repo, id)).toEqual({ by: "scout", text: `${CONSENT}\n\nyes, go` });
+    expect(files(repo, id).comments.match(/^## /gm)).toHaveLength(1);
+    const h = history(repo, id).slice(-2);
+    expect(h[0]).toMatchObject({ by: "scout", action: "return", from: "human", to: "scout" });
+    expect(h[1]).toMatchObject({ by: "scout", action: "comment" });
+    expect(commits(repo) - before).toBe(1);
+    stop(repo);
+  });
+
+  it("s-d958 another agent, named or not, returns a task with the human's words", async () => {
+    const { repo } = await project();
+    const cases: [string, NodeJS.ProcessEnv][] = [
+      ["rook", as("rook")],
+      ["agent-12345678", unnamed],
+    ];
+    for (const [who, extra] of cases) {
+      const id = owned(repo, "scout");
+      expect(lend(repo, id, "human", "decision").status).toBe(0);
+      expect(flume(repo, ["task", "return", id, "--consent", "yes"], extra).status).toBe(0);
+      const t = show(repo, id);
+      expect([t.assignee, t.owner, t.agent, t.asked_for]).toEqual(["scout", "scout", "scout", ""]);
+      expect(lastComment(repo, id)).toEqual({ by: who, text: `${CONSENT}\n\nyes` });
+      expect(
+        history(repo, id)
+          .slice(-2)
+          .map((x) => [x.by, x.action]),
+      ).toEqual([
+        [who, "return"],
+        [who, "comment"],
+      ]);
+    }
+    stop(repo);
+  });
+
+  it("s-bd73 a task with no owner is returned with the human's words", async () => {
+    const { repo } = await project();
+    const id = flume(repo, ["task", "new", "--area", "misc", "Needs a go"]).stdout.trim();
+    expect(lend(repo, id, "human", "decision").status).toBe(0);
+    expect(flume(repo, ["task", "return", id, "--consent", "go"], as("rook")).status).toBe(0);
+    const t = show(repo, id);
+    expect([t.assignee, t.owner, t.asked_for]).toEqual(["", "", ""]);
+    expect(lastComment(repo, id)).toEqual({
+      by: "rook",
+      text: "Returned, with the human's consent. It was lent to the human for decision.\n\ngo",
+    });
+    stop(repo);
+  });
+
+  it("s-6ad4 the human may use --consent, with a text", async () => {
+    const { repo } = await project();
+    const a = owned(repo, "scout", "One");
+    const b = owned(repo, "scout", "Two");
+    for (const id of [a, b]) expect(lend(repo, id, "human", "decision").status).toBe(0);
+    expect(flume(repo, ["task", "return", a, "--consent", "go"]).status).toBe(0);
+    expect(show(repo, a).assignee).toBe("scout");
+    expect(lastComment(repo, a).text).toBe(`${CONSENT}\n\ngo`);
+    expect(history(repo, a).at(-2)).toMatchObject({ by: "human", action: "return" });
+    const before = snap(repo, [a, b]);
+    const r = flume(repo, ["task", "return", b, "--consent", ""]);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("must not be empty");
+    expect(snap(repo, [a, b])).toBe(before);
+    stop(repo);
+  });
+
+  it("s-dc0b an agent without the human's words is refused", async () => {
+    const { repo } = await project();
+    const id = owned(repo, "scout");
+    expect(lend(repo, id, "human", "decision").status).toBe(0);
+    const before = snap(repo, [id]);
+    for (const who of ["scout", "rook"])
+      for (const args of [["they said yes"], ["--consent", ""], ["--consent", "  \n"]]) {
+        const r = flume(repo, ["task", "return", id, ...args], as(who));
+        expect(r.status, `${who} ${args}`).toBe(1);
+        expect(r.stderr).toContain("is lent to the human for decision");
+        expect(r.stderr).toContain(`flume task return ${id} --consent "TEXT"`);
+        expect(snap(repo, [id])).toBe(before);
+      }
+    stop(repo);
+  });
+
+  it("s-df77 --consent is only for a task lent to the human", async () => {
+    const { repo } = await project();
+    const lent = owned(repo, "scout", "Lent");
+    const plain = owned(repo, "scout", "Plain");
+    expect(lend(repo, lent, "rook").status).toBe(0);
+    const before = snap(repo, [lent, plain]);
+    for (const who of ["scout", "rook", ""]) {
+      const extra = who ? as(who) : {};
+      const r = flume(repo, ["task", "return", lent, "--consent", "yes"], extra);
+      expect(r.status, who).toBe(1);
+      expect(r.stderr).toContain("is lent to rook");
+      expect(r.stderr).toContain("--consent is only for a task lent to the human");
+      expect(r.stderr).toContain(who ? "only rook can return it" : "RESULT");
+      const p = flume(repo, ["task", "return", plain, "--consent", "yes"], extra);
+      expect(p.status, who).toBe(1);
+      expect(p.stderr).toContain("is not lent");
+      expect(snap(repo, [lent, plain])).toBe(before);
+    }
+    stop(repo);
+  });
+
+  it("s-1b4b claim, assign and ask on a task lent to the human name --consent", async () => {
+    const { repo } = await project();
+    const id = owned(repo, "scout");
+    expect(lend(repo, id, "human", "decision").status).toBe(0);
+    const before = snap(repo, [id]);
+    const says = `flume task return ${id} --consent "TEXT"`;
+    for (const args of [
+      ["claim", id],
+      ["assign", id],
+      ["ask", id, "rook", "--for", "review"],
+    ]) {
+      const r = flume(repo, ["task", ...args], as("scout"));
+      expect(r.status, args[0]).toBe(1);
+      expect(r.stderr).toContain(says);
+      if (args[0] !== "ask")
+        expect(r.stderr.indexOf("--force")).toBeGreaterThan(r.stderr.indexOf(says));
+      expect(snap(repo, [id])).toBe(before);
+    }
+    stop(repo);
+  });
+
   it("s-d1d9 claim on a lent task needs force; the human does not", async () => {
     const { repo } = await project();
     const id = owned(repo, "scout");
@@ -324,6 +471,7 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
       "action",
       "40",
       "flume task return",
+      "--consent",
     ])
       expect(h).toContain(w);
     expect(flume(repo, ["task", "ask", "abcd", "human"]).status).toBe(2);
@@ -339,6 +487,24 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
     const r = flume(repo, ["task", "return", id, "ok", "--json"], as("rook"));
     const u = JSON.parse(r.stdout);
     expect([u.assignee, u.asked_for]).toEqual(["scout", ""]);
+    stop(repo);
+  });
+
+  it("s-e7f9 return takes a result or the human's words", async () => {
+    const { repo } = await project();
+    const id = owned(repo, "scout");
+    expect(lend(repo, id, "human", "decision").status).toBe(0);
+    const before = snap(repo, [id]);
+    for (const args of [[], ["yes", "--consent", "yes"]]) {
+      const r = flume(repo, ["task", "return", id, ...args], as("scout"));
+      expect(r.status, args.join(" ")).toBe(2);
+      expect(snap(repo, [id])).toBe(before);
+    }
+    const help = flume(repo, ["task", "return", "--help"]).stdout.replace(/\s+/g, " ");
+    for (const w of ["--consent", "the human's words", "need not know"]) expect(help).toContain(w);
+    const r = flume(repo, ["task", "return", id, "--consent", "yes", "--json"], as("scout"));
+    const t = JSON.parse(r.stdout);
+    expect([t.assignee, t.asked_for]).toEqual(["scout", ""]);
     stop(repo);
   });
 
@@ -363,6 +529,29 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
     const t = show(repo, id);
     expect([t.assignee, t.asked_for]).toEqual(["scout", ""]);
     expect(commits(repo) - before).toBe(2);
+    stop(repo);
+  });
+
+  it("s-baa3 return with consent over the API", async () => {
+    const { repo, url } = await project();
+    const id = owned(repo, "scout");
+    expect(lend(repo, id, "human", "decision").status).toBe(0);
+    const before = snap(repo, [id]);
+    const count = commits(repo);
+    const post = (body: object) =>
+      fetch(`${url}/api/tasks/${id}/return`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ actor: "scout", ...body }),
+      });
+    for (const body of [{}, { result: "yes", consent: "yes" }, { consent: 1 }, { result: "yes" }]) {
+      expect((await post(body)).status, JSON.stringify(body)).toBe(400);
+      expect(snap(repo, [id])).toBe(before);
+    }
+    const ok = await post({ consent: "yes" });
+    expect(ok.status).toBe(200);
+    expect(((await ok.json()) as { assignee: string }).assignee).toBe("scout");
+    expect(commits(repo) - count).toBe(1);
     stop(repo);
   });
 

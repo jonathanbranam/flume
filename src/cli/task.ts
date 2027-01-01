@@ -101,6 +101,8 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       throw new Usage("comment needs --text or --body-file");
     if (sub === "update" && o.consent !== undefined && pos[1] !== "workflow")
       throw new Usage("--consent is only for the field workflow");
+    if (sub === "return" && (pos[1] === undefined) === (o.consent === undefined))
+      throw new Usage("return needs either RESULT or --consent TEXT");
     if (sub === "ask" && o.for === undefined) throw new Usage("ask needs --for WHAT");
     if (sub === "new" && (pos[0] as string).trim() === "") throw new Usage("the title is empty");
 
@@ -290,7 +292,7 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       if (json) out(JSON.stringify(t));
     } else if (sub === "return") {
       const t = await call("POST", `/api/tasks/${enc(pos[0] as string)}/return`, {
-        result: pos[1],
+        ...(o.consent !== undefined ? { consent: o.consent } : { result: pos[1] }),
         ...(isAgent() ? { actor: actorName() } : {}),
       });
       if (json) out(JSON.stringify(t));
@@ -420,10 +422,11 @@ Slug: at most 20 characters (10 for an epic), words joined by hyphens; give a sh
 const ASK_HELP = `
 A task has an owner (responsible for it) and an assignee (who has it now), usually the same
 name. ask lends it: the assignee becomes NAME, the owner stays, and the task is waiting on NAME
-until NAME runs: flume task return ID "<result>". Never more than two: a task that is lent
-cannot be lent on; it is returned and its owner asks the next one. A task with no owner can be
-lent too (to human: "needs the human's go"). An agent can lend only a task it owns, and cannot
-ask itself. The human is never refused.
+until NAME runs: flume task return ID "<result>". When the human has answered an agent, that agent
+returns it for them, with their words: flume task return ID --consent "TEXT". Never more than two:
+a task that is lent cannot be lent on; it is returned and its owner asks the next one. A task with
+no owner can be lent too (to human: "needs the human's go"). An agent can lend only a task it owns,
+and cannot ask itself. The human is never refused.
 
 --for common words: input (a fact or thoughts), decision (a go or no-go, or a pick between
 options), review (findings; the comment says on what), validation (does it do what was asked),
@@ -655,15 +658,25 @@ export function taskCommand(): Command {
       return run(this, "ask", details === undefined ? [id, name] : [id, name, details], o);
     });
   sub("return", "give a lent task back to its owner, with the result as a comment")
+    .usage("[options] ID RESULT | ID --consent TEXT")
     .argument("<id>")
-    .argument("<result>", "what you are giving back; added as a comment")
+    .argument("[result]", "what you are giving back; added as a comment")
+    .option(
+      "--consent <text>",
+      "the human's words, when they have answered you; takes RESULT's place",
+    )
     .option(J, JD)
     .addHelpText(
       "after",
-      "\nYou need not know who the owner is. Only the one the task is lent to can return it (the human can always). Without an owner the task is left with no holder.",
+      `
+You need not know who the owner is. Without an owner the task is left with no holder.
+
+RESULT is for the one the task is lent to (the human can always give one). When the task is lent to
+the human and they have answered you, return it for them with --consent and the human's words,
+whoever owns it: do not ask them to run a command. The words become a comment under your name.`,
     )
     .action(function (id, result, o) {
-      return run(this, "return", [id, result], o);
+      return run(this, "return", result === undefined ? [id] : [id, result], o);
     });
   sub("close", "resolve the task as done, or as dropped with --dropped REASON")
     .argument("<id>")

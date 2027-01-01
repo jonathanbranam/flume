@@ -106,3 +106,13 @@ record flume refuses an agent.
 Why: what a task is becomes clear while it is being written, so the choice should be free at first. Later, an agent that
 could change the workflow by itself could get out of a step it asks for (P2). But a rule that only the human can carry out
 holds up the work: what matters is their approval, and that it is on record, not who makes the change.
+
+## i-fce7 An agent the human has answered can return the task for them
+
+A task that waits on the human goes back to its owner once they have answered, whether they return it themselves or tell
+an agent. Any agent they answered can return it for them, not only its owner, by recording their words on the task. The
+task shows the words, and which agent recorded them. Without the words flume refuses the agent. What flume tells agents
+says so too: the human is never asked to run a command only to hand a task back.
+
+Why: the human answers in the conversation they are in, with whichever agent asked. What matters is their answer, and that
+it is on record, not who types the command. A task that waits for the typing alone stands still for no reason.

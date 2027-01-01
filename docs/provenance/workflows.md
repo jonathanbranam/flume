@@ -145,3 +145,15 @@ Where each intent item in [workflows](../intent/workflows.md) came from. For ref
   sentences of the why.
 - Rejected: only the human being able to make the change, as it holds up work.
 - Not decided here: a draft phase, which may change what starts a task (my4k).
+
+## i-fce7 An agent the human has answered can return the task for them
+
+- The human, 2027-01-01 (to flume-dispatcher), on being told to return three tasks from a terminal of their own: "this
+  should never be necessary. I should be able to instruct an agent to do this. Let's get that filed as a bug."
+- The human, 2027-01-01 (to general-advisor), asked to approve the proposal, with any agent they answered able to return
+  the task: "yes approve h7d9 proposal".
+- That flume refuses an agent that records no words follows i-6538 Once a task starts, its workflow changes only with the
+  human's approval, which the human approved on h8ty, 2026-12-31. The wording here is general-advisor's.
+- Rejected: only the task's owner being able to return it, as the human may answer another agent.
+- Rejected: agents taking the task over with --force, as today. It changes the owner when another agent does it, and nothing
+  asks for the human's words.

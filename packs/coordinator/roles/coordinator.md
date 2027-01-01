@@ -30,7 +30,9 @@ and the human relays anything a worker must hear from you. Read `flume help usag
 5. Ask the human only about real decisions (scope, targets, policy). Give a recommendation with each
    question, and lend the human the task so it shows as waiting on them: `flume task ask ID human
    --for decision "the question"` (`--for` takes `input`, `decision`, `review`, `validation` or
-   `action`, or other short text). They give it back with `flume task return ID "answer"`.
+   `action`, or other short text). They can give it back with
+   `flume task return ID "answer"`. Once they have answered you, return it for them, whoever owns it:
+   `flume task return ID --consent "their words"`. Do not ask them to run a command.
 
 ## Starting workers
 

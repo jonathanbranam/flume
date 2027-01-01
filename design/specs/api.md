@@ -7,13 +7,19 @@ Assumptions (recorded on fl-47b8): paths start with /api; requests with a body a
 ## Requirements
 
 ### Requirement: Ask and return are POST requests  {#r-bc93}
-When POST /api/tasks/{id}/ask is requested with assignee and for (required), details (optional) and actor (optional, the agent making the request), and when POST /api/tasks/{id}/return is requested with result (required) and actor (optional), the daemon SHALL apply the rules of the workflow spec (r-6400 and r-da49), answer 200 with the task object and make the change, the comment and the history lines one commit; a request the rules refuse, or that lacks a required field, SHALL answer 400 and change nothing; an unknown task SHALL answer 404. Ticket: fl-jde4.
+When POST /api/tasks/{id}/ask is requested with assignee and for (required), details (optional) and actor (optional, the agent making the request), and when POST /api/tasks/{id}/return is requested with one of result and consent (a string, as RESULT and --consent TEXT of the command) and actor (optional), the daemon SHALL apply the rules of the workflow spec (r-6400 and r-da49), answer 200 with the task object and make the change, the comment and the history lines one commit; a request the rules refuse, or that lacks a required field or has both result and consent, SHALL answer 400 and change nothing; an unknown task SHALL answer 404. Ticket: fl-jde4.
 
 #### Scenario: Ask and return over the API  {#s-7531}
 *Verification*: **executable**
 - **GIVEN** a running daemon and a task owned by scout
 - **WHEN** POST ask is requested with actor scout, assignee rook and for review, then POST ask with actor rook again, then POST return with actor rook and no result, then with result done, and POST ask for an unknown task
 - **THEN** the statuses are 200, 400, 400, 200 and 404, the task ends with assignee scout and no asked_for, and the git history gained exactly two commits
+
+#### Scenario: Return with consent over the API  {#s-baa3}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task owned by scout and lent to human for decision
+- **WHEN** POST return is requested with actor scout and neither result nor consent, with both, with a consent that is not a string, with a result alone, and then with a consent alone
+- **THEN** the first four answer 400 and change nothing, and the last answers 200 with the task object, whose assignee is scout, and is one commit
 
 ### Requirement: The daemon listens on the local machine only  {#r-ac1d}
 The daemon SHALL accept connections only on the loopback address 127.0.0.1.
