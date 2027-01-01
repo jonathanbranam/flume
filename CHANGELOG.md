@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed: An agent that runs flume agent start, stop, restart or done, or flume prime, without --name acts on itself or gets its own text, whatever its tmux pane's label says (rxtd)
+
 ## 0.43.2 - 2027-01-01
 
 - Fixed: flume types to an agent only once its turn is over, and no longer takes Claude Code's own hint in the input line for text you typed; when it cannot tell, it types nothing and flume serve says why (jyje)

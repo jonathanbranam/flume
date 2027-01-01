@@ -41,8 +41,12 @@ async function run(
 ): Promise<number> {
   if (o.task !== undefined && o.epic !== undefined)
     throw new Usage("use --task or --epic, not both");
-  const name = o.name ?? paneName() ?? process.env.AGENT_NAME;
-  if (!name) throw new Usage("no agent name given (use --name <name>) and none in the tmux pane");
+  // An agent acts on itself, whatever its pane's label says (rxtd).
+  const name = o.name ?? (process.env.AGENT_NAME || paneName());
+  if (!name)
+    throw new Usage(
+      "no agent name given (use --name <name>), AGENT_NAME is not set, and none in the tmux pane",
+    );
   if (!AGENT_NAME_RE.test(name))
     throw new Usage(`agent name '${name}' is not allowed (pattern ${AGENT_NAME_RE.source})`);
   const ws = findWorkspace(process.cwd());
@@ -113,7 +117,7 @@ export function sessionCommands(): Command[] {
     const c = new Command(what)
       .helpOption("-h, --help")
       .description(TEXT[what])
-      .option("--name <name>", "the agent (else the tmux pane's, else AGENT_NAME)")
+      .option("--name <name>", "the agent (else AGENT_NAME, else the tmux pane's)")
       .option("--json", "print JSON");
     if (what !== "done")
       c.option(

@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -49,6 +50,9 @@ case "$1" in
   send-keys) echo "$*" >> "${st}/keys" ;;
   new-window) echo new-window >> "${st}/keys"; echo "$*" >> "${st}/windows"; echo %9 ;;
   set-option) echo "$*" >> "${st}/opts" ;;
+  show-options)
+    while [ $# -gt 1 ] && [ "$1" != -t ]; do shift; done
+    while read -r id _ label; do [ "$id" != "$2" ] || echo "$label"; done < "${st}/panes" ;;
 esac
 exit 0
 `;
@@ -151,12 +155,15 @@ const start = async () => {
   d = await startDaemon({ root: ws, workspace: ws });
 };
 
-/** Run flume async, so the in-process daemon can answer. */
-function flume(args: string[]): Promise<{ out: string; err: string; code: number | null }> {
+/** Run flume async, so the in-process daemon can answer; `env` is added to its environment. */
+function flume(
+  args: string[],
+  env: Record<string, string> = {},
+): Promise<{ out: string; err: string; code: number | null }> {
   return new Promise((res) => {
     const c = spawn("node", [bin, ...args], {
       cwd: ws,
-      env: { PATH: process.env.PATH, HOME: process.env.HOME, FLUME_URL: d?.url ?? "" },
+      env: { PATH: process.env.PATH, HOME: process.env.HOME, FLUME_URL: d?.url ?? "", ...env },
     });
     let out = "";
     let err = "";
@@ -331,6 +338,89 @@ describe("agent session management specs", () => {
     const r = await flume(["agent", "start", "--name", "nobody"]);
     expect(r.code).toBe(1);
     expect(r.err).toContain("no agent 'nobody'");
+  });
+
+  const entryText = (name: string) =>
+    readFileSync(join(dir, "home", ".flume", "agents", `${name}.yaml`), "utf8");
+  /** alpha in %1, beta in %2 and gamma in %3, all running, each pane labelled with its own agent. */
+  const three = async () => {
+    managed(true);
+    await start();
+    const shell = await fakeProcess();
+    const alpha = await running("alpha", "%1");
+    await running("beta", "%2");
+    await running("gamma", "%3");
+    panes(`%1 ${shell} alpha`, `%2 ${shell} beta`, `%3 ${shell} gamma`, `%4 ${shell}`);
+    screen(EMPTY);
+    return alpha;
+  };
+  const alphaInBetas = { AGENT_NAME: "alpha", TMUX_PANE: "%2" };
+
+  it.each([["stop"], ["restart", "--no-handover"], ["done"], ["start"]])(
+    "s-2c66 an agent in a pane with another agent's label: %s",
+    async (what, ...more) => {
+      const alpha = await three();
+      const beta = entryText("beta");
+      const r = await flume(["agent", what, ...more], alphaInBetas);
+      if (what === "start") {
+        expect(r.code).toBe(1);
+        expect(r.err).toContain("'alpha' is already running");
+        expect(typed()).toEqual([]);
+      } else {
+        expect(r.code).toBe(0);
+        await until(() => typed().length > 0);
+        expect(typed()).toEqual(["send-keys -t %1 -l /exit"]);
+        killFake(alpha.launcher);
+        screen(SHELL);
+        if (what === "restart") {
+          await until(() => typed().length > 1);
+          expect(typed().slice(1)).toEqual([
+            "send-keys -t %1 -l flume agent --name alpha --workspace",
+          ]);
+        }
+        if (what === "done") {
+          await until(() => entryText("alpha").includes("done: "));
+          expect(entryText("alpha")).toMatch(/^done: /m);
+        }
+      }
+      expect(keys().filter((k) => k.includes("%2"))).toEqual([]);
+      const opts = join(dir, "st", "opts");
+      expect(existsSync(opts) ? readFileSync(opts, "utf8") : "").not.toContain("%2");
+      expect(entryText("beta")).toBe(beta);
+    },
+  );
+
+  it.each([
+    ["not set", { TMUX_PANE: "%2" }],
+    ["empty", { TMUX_PANE: "%2", AGENT_NAME: "" }],
+  ] as [string, Record<string, string>][])(
+    "s-adb2 the pane's label names the agent, AGENT_NAME %s",
+    async (_, env) => {
+      await three();
+      expect((await flume(["agent", "restart", "--no-handover"], env)).code).toBe(0);
+      await until(() => typed().length > 0);
+      expect(typed()).toEqual(["send-keys -t %2 -l /exit"]);
+    },
+  );
+
+  it("s-401f a name given wins over AGENT_NAME and the label", async () => {
+    await three();
+    expect((await flume(["agent", "stop", "--name", "gamma"], alphaInBetas)).code).toBe(0);
+    await until(() => typed().length > 0);
+    expect(typed()).toEqual(["send-keys -t %3 -l /exit"]);
+  });
+
+  it("s-53dc no name to be found", async () => {
+    await three();
+    for (const what of ["start", "stop", "restart", "done"]) {
+      const r = await flume(["agent", what], { TMUX_PANE: "%4" });
+      expect(r.code).toBe(2);
+      // The first line alone: the usage text after it names them too.
+      for (const text of ["--name", "AGENT_NAME", "pane"])
+        expect(r.err.split("\n")[0]).toContain(text);
+    }
+    await nap(100);
+    expect(keys()).toEqual([]);
   });
 
   const writeNote = () =>

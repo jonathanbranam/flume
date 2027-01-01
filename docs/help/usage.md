@@ -106,7 +106,7 @@ launch command in a shell window, and `restart` both, asking first for a handove
 unread. It types only between the agent's turns, waiting up to ten minutes, and never while the
 agent waits for an answer, your text is in its input line, or flume cannot tell; `flume serve` then
 prints why. With management off they exit 1 and say what the human does by hand. Anyone may run them
-on any of the workspace's agents (`--name N`, else the pane's, else `AGENT_NAME`).
+on any of the workspace's agents (`--name N`, else `AGENT_NAME`, else the pane's).
 
 ## Context reporting
 

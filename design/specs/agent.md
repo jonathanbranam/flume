@@ -370,7 +370,9 @@ flume's own part of the prime text SHALL come only from the base documents (orie
 
 ### Requirement: prime  {#r-a9c0}
 
-When the user runs "flume prime [--name <name>] [--project <p>] [--role <r>]", flume SHALL print the prime text a launch would send, the identity lines then the documents, in the XML layout of the requirement below, with no --json, and exit with code 0; with no --project it SHALL use the current project (cli spec), and with no --role the one saved on the entry.
+When the user runs "flume prime [--name <name>] [--project <p>] [--role <r>]", flume SHALL print the prime text a launch would send, the identity lines then the documents, in the XML layout of the requirement below, with no --json, and exit with code 0; with no --project it SHALL use the current project (cli spec), and with no --role the one saved on the entry. Without --name, also with --layers, the name is the one that the requirement "A command without a name acts on the calling agent" gives; with no name found, flume SHALL exit with code 2, but with --layers it SHALL print the layers without an agent's role.
+
+*Intent*: i-4fc6
 
 #### Scenario: Prime with a project  {#s-a9c1}
 
@@ -379,6 +381,15 @@ When the user runs "flume prime [--name <name>] [--project <p>] [--role <r>]", f
 - **GIVEN** a home folder with no agents
 - **WHEN** the user runs flume prime --name alpha --project web
 - **THEN** the output contains "You are agent alpha" and "You are working on project web, stored in $AGENT_PROJECT." and "CLAUDE.md"
+
+#### Scenario: Prime without a name in a pane with another agent's tag  {#s-3716}
+
+*Verification*: **executable**
+
+- **GIVEN** agents alpha and beta, each with a role of its own, and a pane tagged beta
+- **WHEN** flume prime, and flume prime --layers, are run in that pane without --name, with AGENT_NAME alpha, then with AGENT_NAME not set, then with it empty
+- **THEN** with AGENT_NAME alpha the prime text names alpha and alpha's role, and --layers prints the text of alpha's role and not of beta's
+- **AND** in the other two cases they give beta and beta's role
 
 ### Requirement: Prime XML layout  {#r-87a1}
 The prime text (flume prime, and what flume agent passes to claude) SHALL be one flume_prime element with attributes agent, project (only when known) and role (only when known), holding the identity lines first (the identity requirement, outside every other element), then one child element per part, in this order: flume_orientation (the merged orientation.md), workspace (the merged workspace.md), project (the merged project.md, only with a project), role_instructions (the merged roles/ROLE.md, only with a role), then instructions_missing, server_not_running or flume_not_set_up when one applies, then guides; a document with no text and no sub-heading under its H1 SHALL have no element (so the built-in workspace.md alone gives no workspace element); each opening and closing tag SHALL be on its own line with the part's text unchanged between them, and one blank line between parts. Where a part's text, a guide's description or an attribute value would end or forge one of these elements (a tag with one of these element names, opening or closing, in text; for the names project and workspace, which are common placeholders, a closing tag only; a double quote in an attribute value), flume SHALL neutralize it (the less-than sign of the tag written as &lt;; quotes in attributes as &quot;) and SHALL pass all other text through as written. flume prime SHALL take no --json.
@@ -973,7 +984,47 @@ When flume agent launches with no prompt from the user and the agent's note is u
 
 ## Session management
 
-Ticket fl-kwv4. Agent session management is opt-in: it is on only when the workspace's .flume/config.yaml holds the line "agents: managed". Every agent is an interactive claude session in a tmux pane tagged with the agent's name. Anyone may run start, stop and restart on any agent of the workspace they are in (the requirement "A workspace's daemon acts only on its own agents"): the agent on itself, the human, or another agent. The agent is named by --name, else by the tmux pane tag, else by AGENT_NAME. The daemon types into the pane; it needs the agent to have been launched once by hand, so that its entry exists. Assumptions (recorded on fl-kwv4): typing is guarded as the next requirement says, a restart of an agent that is not running just starts it, and the wait before the launch command is until the pane is back at its shell (up to one minute), not a fixed time.
+Ticket fl-kwv4. Agent session management is opt-in: it is on only when the workspace's .flume/config.yaml holds the line "agents: managed". Every agent is an interactive claude session in a tmux pane tagged with the agent's name. Anyone may run start, stop and restart on any agent of the workspace they are in (the requirement "A workspace's daemon acts only on its own agents"): the agent on itself, the human, or another agent. Which agent a command without --name acts on: the requirement "A command without a name acts on the calling agent". The daemon types into the pane; it needs the agent to have been launched once by hand, so that its entry exists. Assumptions (recorded on fl-kwv4): typing is guarded as the next requirement says, a restart of an agent that is not running just starts it, and the wait before the launch command is until the pane is back at its shell (up to one minute), not a fixed time.
+
+### Requirement: A command without a name acts on the calling agent  {#r-11e0}
+
+When the user or an agent runs flume agent start, stop, restart or done, flume SHALL act on the agent named by --name, else by AGENT_NAME, else by the tag of the tmux pane the command runs in; an empty AGENT_NAME counts as not set. So an agent acts on itself, whatever the tag of its pane says, and in a shell that is no agent's the tag gives the name. With none of the three, flume SHALL type nothing, say on standard error that no name was given, that AGENT_NAME is not set and that the pane has none, and exit with code 2.
+
+*Intent*: i-4fc6
+
+#### Scenario: An agent in a pane with another agent's tag  {#s-2c66}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agents alpha and beta both running, each in its own pane
+- **WHEN** flume agent stop, restart --no-handover, done and start are run, each without --name, with AGENT_NAME alpha in the pane tagged beta
+- **THEN** stop, restart and done exit 0 and "/exit" is typed into alpha's pane; once alpha's launcher has exited, restart types alpha's launch command there, and done marks alpha's entry done
+- **AND** start exits 1 and says that alpha is already running
+- **AND** nothing is typed into beta's pane, its tag is not touched and beta's entry does not change
+
+#### Scenario: The pane's tag names the agent in a shell that is no agent's  {#s-adb2}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agents alpha and beta both running, each in its own pane
+- **WHEN** the user runs flume agent restart --no-handover without --name in the pane tagged beta, once with AGENT_NAME not set and once with it empty
+- **THEN** each exits 0 and types "/exit" into beta's pane, and nothing into alpha's
+
+#### Scenario: A name given wins over AGENT_NAME and the tag  {#s-401f}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agents alpha, beta and gamma all running, each in its own pane
+- **WHEN** flume agent stop --name gamma is run with AGENT_NAME alpha in the pane tagged beta
+- **THEN** it exits 0, and "/exit" is typed into gamma's pane and nothing into any other
+
+#### Scenario: No name to be found  {#s-53dc}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and a pane with no tag
+- **WHEN** the user runs flume agent start, stop, restart and done in that pane, each without --name and with AGENT_NAME not set
+- **THEN** each exits with code 2, nothing is typed into any pane, and standard error names --name, AGENT_NAME and the pane
 
 ### Requirement: Session management is off by default  {#r-5e01}
 
@@ -1343,7 +1394,7 @@ When the user runs flume agent start for an agent that is not running, and the n
 
 ### Requirement: An agent is done  {#r-f8c1}
 
-When the user runs flume agent done (with --name, else the calling agent's tag, else AGENT_NAME) and management is on, flume SHALL reply at once and exit 0, and then, once the agent's current turn has ended, end its session as flume agent stop does (type /exit), then, when its launcher has exited, clear the @flume_agent tag of its pane (only while the tag is still that agent's), leave the pane open at its shell, and mark the entry done. An agent that is not running is marked done at once, and its pane's tag cleared. A done agent SHALL show done in the LIVE column of flume agent list (--json: done true, and live as usual), SHALL NOT count toward the cap, and SHALL stay in the registry until flume agent prune removes it. Launching it (flume agent), staging it or starting it again SHALL make it not done. The automatic restart at the final context threshold, and any restart still waiting for a note or an exit, SHALL NOT launch a done agent; an explicit flume agent start or restart SHALL. With management off the command SHALL behave as the requirement "Session management is off by default" says for stop: nothing typed, the Sorry message on standard error, exit 1. An agent with no entry is refused with exit 1.
+When the user runs flume agent done (for the agent that the requirement "A command without a name acts on the calling agent" gives) and management is on, flume SHALL reply at once and exit 0, and then, once the agent's current turn has ended, end its session as flume agent stop does (type /exit), then, when its launcher has exited, clear the @flume_agent tag of its pane (only while the tag is still that agent's), leave the pane open at its shell, and mark the entry done. An agent that is not running is marked done at once, and its pane's tag cleared. A done agent SHALL show done in the LIVE column of flume agent list (--json: done true, and live as usual), SHALL NOT count toward the cap, and SHALL stay in the registry until flume agent prune removes it. Launching it (flume agent), staging it or starting it again SHALL make it not done. The automatic restart at the final context threshold, and any restart still waiting for a note or an exit, SHALL NOT launch a done agent; an explicit flume agent start or restart SHALL. With management off the command SHALL behave as the requirement "Session management is off by default" says for stop: nothing typed, the Sorry message on standard error, exit 1. An agent with no entry is refused with exit 1.
 
 #### Scenario: Done ends the session and frees the pane  {#s-f8c2}
 

@@ -16,6 +16,7 @@ import { parse, stringify } from "yaml";
 import { processStart } from "../src/core/agents.ts";
 import { launchCommand } from "../src/daemon/sessions.ts";
 import { fakeProcess, killAllFakes } from "./fake-process.ts";
+import { currentForm } from "./layout-fixture.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
 let dir: string;
@@ -494,6 +495,38 @@ describe("flume agent specs", () => {
     expect(r.out).toContain("You are working on project web, stored in $AGENT_PROJECT.");
     expect(r.out).toContain("Read that project's CLAUDE.md and follow its instructions.");
   });
+
+  it.each([
+    ["alpha", { AGENT_NAME: "alpha" }, "alpha", "maker"],
+    ["not set", {}, "beta", "checker"],
+    ["empty", { AGENT_NAME: "" }, "beta", "checker"],
+  ] as [string, Record<string, string>, string, string][])(
+    "s-3716 prime without a name in a pane labelled beta, AGENT_NAME %s",
+    (_, env, name, role) => {
+      config("root: .\n");
+      currentForm(dir);
+      mkdirSync(join(dir, "flume", "workspace", "roles"), { recursive: true });
+      for (const [n, r] of [
+        ["alpha", "maker"],
+        ["beta", "checker"],
+      ] as const) {
+        writeEntry(n, { name: n, project: "", role: r, created: "", last_launch: "" });
+        writeFileSync(
+          join(dir, "flume", "workspace", "roles", `${r}.md`),
+          `# Role\n\nI am a ${r}.\n`,
+        );
+      }
+      const inPane = { TMUX_PANE: "%2", FAKE_PANE_OPT: "beta", ...env };
+      const text = flume(["prime"], inPane);
+      expect(text.err).toBe("");
+      expect(text.code).toBe(0);
+      expect(text.out.split("\n")[0]).toBe(`<flume_prime agent="${name}" role="${role}">`);
+      expect(text.out).toContain(`You are agent ${name},`);
+      const layers = flume(["prime", "--layers"], inPane);
+      expect(layers.code).toBe(0);
+      expect(layers.out.match(/I am a \w+/g)).toEqual([`I am a ${role}`]);
+    },
+  );
 
   const listEntry = (n: string, pane: string, project = "", extra: Record<string, string> = {}) =>
     writeEntry(n, { name: n, project, pane, created: "", last_launch: `t-${n}`, ...extra });

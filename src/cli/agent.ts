@@ -583,7 +583,7 @@ export async function prime(p: {
   if (p.json && !p.layers) throw new Usage("--json only with --layers");
   if (p.layers) {
     // Local, like the launcher's fallback: the layers on disk, marked with their files.
-    const name = p.name ?? paneName();
+    const name = p.name ?? (process.env.AGENT_NAME || paneName());
     const bad = name ? badName(name) : undefined;
     if (bad) throw new Usage(bad);
     const old = name ? readEntry(name) : undefined;
@@ -599,8 +599,11 @@ export async function prime(p: {
         ];
     return showLayers(docs, { project, json: p.json, keyed: !p.firstPrompt });
   }
-  const name = p.name ?? paneName();
-  if (!name) throw new Usage("no agent name given (use --name <name>) and none in the tmux pane");
+  const name = p.name ?? (process.env.AGENT_NAME || paneName());
+  if (!name)
+    throw new Usage(
+      "no agent name given (use --name <name>), AGENT_NAME is not set, and none in the tmux pane",
+    );
   const bad = badName(name);
   if (bad) throw new Usage(bad);
   const old = readEntry(name);
@@ -819,7 +822,7 @@ keeps those whose project has that name, in any workspace. WORKSPACE is - when i
 export function primeCommand(): Command {
   return new Command("prime")
     .description("print the prime text flume agent would send")
-    .option("--name <name>", "the agent name (else the tmux pane's)")
+    .option("--name <name>", "the agent name (else AGENT_NAME, else the tmux pane's)")
     .option("--project <p>", "this project's text, from any folder")
     .addHelpText(
       "after",
