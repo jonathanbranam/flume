@@ -2437,4 +2437,76 @@ When the user runs "flume agent prune", flume SHALL remove the entry and handove
 - **WHEN** the user runs flume agent prune --all-projects in one, with --dry-run, and then with --json
 - **THEN** both name alpha only, skipped_unknown is empty, and only the entry of alpha is gone
 
+## Background work
 
+Task dmqu. Many daemons may run on one slow computer, so what flume does by itself is counted here: the processes it starts.
+
+### Requirement: Looking at agents costs the same for one as for many  {#r-420c}
+
+Each time flume looks at its agents by itself, lists them or prunes them, it SHALL start at most one process to learn which of them run, whatever their number. While no agent's transcript has anything new, reading the transcripts SHALL start no process; when it cannot be told whether an agent runs, flume SHALL look at its transcript again the next time. While flume waits for one agent (for its turn to end, its handover note, its session to end, its pane to be back at a prompt, or its launch), each pause between two looks SHALL be longer than the one before, from half a second up to 10 seconds, and never past the time the wait may last. To choose a pane for an agent, flume SHALL ask once what runs in all panes. A look at the tasks repo with nothing to push SHALL start at most 4 processes. Stopping the daemon SHALL leave no process of its own running, and no file but those its next start uses again.
+
+*Intent*: i-0c53
+
+#### Scenario: Nobody is using it  {#s-a120}
+
+*Verification*: **executable**
+
+- **GIVEN** a daemon's workspace with 1 agent, and one with 20, all running and with a session whose transcript was read
+- **WHEN** the transcripts are looked at 20 times with nothing new in them
+- **THEN** no process is started
+
+#### Scenario: Many agents  {#s-2b20}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace with 1 running agent, and one with 20, each with a session
+- **WHEN** every agent's transcript has a new figure each time the transcripts are looked at, 20 times
+- **THEN** one process is started each time, and every agent's context is its new figure
+
+#### Scenario: An agent launched again, and a check that fails  {#s-7a74}
+
+*Verification*: **executable**
+
+- **GIVEN** a running agent whose transcript has a new figure
+- **WHEN** the process check cannot run at one look and can at the next; and later an agent that had ended when its transcript was looked at is launched again with the same session
+- **THEN** the figure is taken at the second look, and after the launch
+
+#### Scenario: Listing and pruning  {#s-b21f}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace with 1 running agent, and one with 20
+- **WHEN** flume agent list and flume agent prune are run
+- **THEN** each starts one process to learn which agents run, for 1 and for 20
+
+#### Scenario: A long wait  {#s-8990}
+
+*Verification*: **executable**
+
+- **GIVEN** management on and a running agent whose turn lasts longer than flume waits for it
+- **WHEN** it is asked to stop
+- **THEN** flume looks at it at most 80 times until it gives up, and it gives up when the time is over
+
+#### Scenario: Choosing a pane  {#s-cdb9}
+
+*Verification*: **executable**
+
+- **GIVEN** management on, a window for agents with several panes in which something runs and one that is free, and an agent with no pane
+- **WHEN** the agent is started
+- **THEN** it starts in the free pane, and flume asked once what runs in the panes
+
+#### Scenario: Nothing to push  {#s-f1fc}
+
+*Verification*: **executable**
+
+- **GIVEN** a tasks repo with an origin that has all its commits, in a workspace with 1 agent and in one with 20
+- **WHEN** the daemon looks whether there is something to push
+- **THEN** it starts at most 4 processes, as many for 1 agent as for 20
+
+#### Scenario: Nothing is left behind  {#s-2055}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace
+- **WHEN** flume serve is started, a document, a folder, the list of files and what changed last are read, and it is stopped, 5 times, once while it still lists a repo
+- **THEN** the temporary folder holds nothing new, .flume holds the same files after the fifth time as after the first, and no process it started still runs

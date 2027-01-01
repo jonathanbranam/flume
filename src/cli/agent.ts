@@ -9,6 +9,7 @@ import {
   isRunning,
   type Liveness,
   liveness,
+  livenessOf,
   otherAgentIn,
   readEntry,
   setLauncher,
@@ -343,14 +344,11 @@ function badName(name: string): string | undefined {
   return `agent name '${name}' is not allowed; use lowercase letters, digits and dashes, starting with a letter or digit (pattern ${AGENT_NAME_RE.source})`;
 }
 
-type Live = Liveness;
-const liveText = (e: Entry): Live => liveness(e);
-
 /** An agent as list and show print it: its workspace is worked out (ascq), not the entry's field. */
-const withState = (e: Entry) => ({
+const withState = (e: Entry, live: Liveness) => ({
   ...withContext(e),
   workspace: workspaceOf(e) ?? null,
-  live: liveText(e),
+  live,
 });
 
 /**
@@ -374,12 +372,13 @@ function list(o: {
   try {
     files = readdirSync(dir).filter((f) => f.endsWith(".yaml"));
   } catch {}
-  const entries: ReturnType<typeof withState>[] = [];
+  const listed: Entry[] = [];
   for (const f of files.sort()) {
     const e = readEntry(f.slice(0, -5));
     if (!e || (ws && !isOwn(ws, e)) || (only && e.project !== only)) continue;
-    entries.push(withState(e));
+    listed.push(e);
   }
+  const entries = [...livenessOf(listed)].map(([e, live]) => withState(e, live));
   if (o.json) {
     process.stdout.write(`${JSON.stringify(entries)}\n`);
     return 0;
@@ -466,7 +465,7 @@ function show(name: string, json: boolean): number {
     process.stderr.write(`flume: no agent '${name}'\n`);
     return 1;
   }
-  const out = withState(e);
+  const out = withState(e, liveness(e));
   process.stdout.write(json ? `${JSON.stringify(out, null, 2)}\n` : stringify(out));
   return 0;
 }

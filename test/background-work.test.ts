@@ -1,0 +1,317 @@
+// What flume does by itself (dmqu): r-420c of design/specs/agent.md. Processes are counted, not timed.
+import { execFile, spawn, spawnSync } from "node:child_process";
+import { mkdirSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { delimiter, join } from "node:path";
+import { promisify } from "node:util";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stringify } from "yaml";
+import { livenessOf, processStart, readEntry } from "../src/core/agents.ts";
+import { createContext } from "../src/daemon/context.ts";
+import { type Daemon, startDaemon } from "../src/daemon/index.ts";
+import { startAgent, stopAgent } from "../src/daemon/sessions.ts";
+import { type Processes, standIns } from "./count-work.ts";
+import {
+  claudeScreen,
+  claudeState,
+  fakeLauncher,
+  fakeProcess,
+  gone,
+  killAllFakes,
+  killFake,
+} from "./fake-process.ts";
+import { installTmux, sentIn } from "./fake-tmux.ts";
+import { bin, documentedWorkspace, sandbox, write } from "./layout-fixture.ts";
+import { serveAddress } from "./serve-ready.ts";
+
+const NAMES = [
+  "PATH",
+  "HOME",
+  "CLAUDE_CONFIG_DIR",
+  "FLUME_SESSION_POLL_MS",
+  "FLUME_SESSION_IDLE_TIMEOUT_MS",
+];
+let saved: [string, string | undefined][] = [];
+let top: string;
+let ws: string;
+let processes: Processes;
+let d: Daemon | undefined;
+let context: ReturnType<typeof createContext> | undefined;
+
+beforeEach(() => {
+  saved = NAMES.map((n) => [n, process.env[n]]);
+  const made = sandbox("flume-background-");
+  top = made.top;
+  ws = documentedWorkspace(top, "ws");
+  write(ws, {
+    ".flume/config.yaml": "root: raft-flume\nagents: managed\npush_tasks_repo: false\n",
+  });
+  // The made-up tmux is found before the real one, and the stand-in for tmux becomes it.
+  mkdirSync(join(top, "fake"));
+  mkdirSync(join(top, "st"));
+  installTmux(join(top, "fake"), join(top, "st"));
+  process.env.PATH = `${join(top, "fake")}${delimiter}${process.env.PATH}`;
+  processes = standIns(join(top, "work"));
+  process.env.PATH = processes.path;
+  process.env.HOME = made.home;
+  process.env.CLAUDE_CONFIG_DIR = join(top, "claude");
+});
+afterEach(async () => {
+  context?.close();
+  context = undefined;
+  await d?.close();
+  d = undefined;
+  killAllFakes();
+  vi.restoreAllMocks();
+  for (const [name, value] of saved)
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  rmSync(top, { recursive: true, force: true });
+});
+
+const root = () => join(ws, "raft-flume");
+const entry = (name: string, more: Record<string, string> = {}) =>
+  write(process.env.HOME as string, {
+    [`.flume/agents/${name}.yaml`]: stringify({
+      name,
+      project: "",
+      role: "",
+      pane: "",
+      created: "x",
+      last_launch: "x",
+      ...more,
+    }),
+  });
+const launcher = (pid: number) => ({
+  launcher_pid: String(pid),
+  launcher_start: processStart(pid) as string,
+});
+/** The transcript of a session, with `tokens` in use, changed at the second `at`. */
+const transcript = (session: string, tokens: number, at: number) => {
+  const file = join(top, "claude/projects/p", `${session}.jsonl`);
+  const usage = { input_tokens: tokens };
+  write(top, {
+    [`claude/projects/p/${session}.jsonl`]: `${JSON.stringify({ message: { usage } })}\n`,
+  });
+  utimesSync(file, at, at);
+};
+/** So many running agents of the workspace, each with a session. */
+async function running(count: number): Promise<string[]> {
+  const names = Array.from({ length: count }, (_, i) => `agent${i}`);
+  for (const name of names) {
+    const own = launcher(await fakeProcess());
+    entry(name, { folder: ws, claude_session: `s-${name}`, ...own });
+  }
+  return names;
+}
+const tokens = (name: string) => readEntry(name)?.context_tokens;
+const now = () => Math.floor(Date.now() / 1000);
+
+describe("one process check for all agents", () => {
+  it("tells running, ended, reused and out-of-range process IDs apart", async () => {
+    const [a, b] = [await fakeProcess(), await fakeProcess()];
+    const was = launcher(b);
+    killFake(b);
+    await gone(b);
+    const e = (more: Record<string, string>) => ({
+      ...{ name: "x", project: "", role: "", pane: "", created: "", last_launch: "" },
+      ...more,
+    });
+    const entries = [
+      e(launcher(a)),
+      e(was),
+      e({ ...launcher(a), launcher_start: "Thu Jan  1 00:00:00 1970" }),
+      e({ launcher_pid: "99999999999", launcher_start: "x" }),
+      e({}),
+      undefined,
+    ];
+    processes.clear();
+    const live = livenessOf(entries);
+    expect(processes.calls()).toHaveLength(1);
+    expect(entries.map((x) => live.get(x))).toEqual(["yes", "no", "no", "unknown", "no", "no"]);
+    processes.clear();
+    expect([...livenessOf(entries.slice(3)).values()]).toEqual(["unknown", "no", "no"]);
+    expect(processes.calls()).toEqual([]);
+    writeFileSync(join(top, "fake/ps"), "#!/bin/sh\necho no >&2\nexit 1\n", { mode: 0o755 });
+    process.env.PATH = `${join(top, "fake")}${delimiter}${process.env.PATH}`;
+    const without = livenessOf(entries);
+    expect(entries.map((x) => without.get(x))).toEqual([
+      ...["unknown", "unknown", "unknown", "unknown"],
+      ...["no", "no"],
+    ]);
+  });
+});
+
+describe("reading the transcripts (r-420c)", () => {
+  it.each([1, 20])("s-a120: starts nothing when nothing is new, with %i agents", async (count) => {
+    const names = await running(count);
+    context = createContext(ws, root(), 3_600_000);
+    for (const name of names) transcript(`s-${name}`, 7, now());
+    context.poll();
+    expect(names.map(tokens)).toEqual(names.map(() => "7"));
+    processes.clear();
+    for (let i = 0; i < 20; i++) context.poll();
+    expect(processes.calls()).toEqual([]);
+  });
+
+  it.each([1, 20])("s-2b20: starts one process a look, with %i agents", async (count) => {
+    const names = await running(count);
+    context = createContext(ws, root(), 3_600_000);
+    processes.clear();
+    for (let i = 1; i <= 20; i++) {
+      for (const name of names) transcript(`s-${name}`, 100 + i, now() + i);
+      context.poll();
+      expect(names.map(tokens)).toEqual(names.map(() => String(100 + i)));
+    }
+    expect(processes.calls()).toHaveLength(20);
+    expect(processes.calls("ps")).toHaveLength(20);
+  });
+
+  it("s-7a74: looks again after a failed check, and when the agent is launched again", async () => {
+    const [name] = (await running(1)) as [string];
+    context = createContext(ws, root(), 3_600_000);
+    transcript(`s-${name}`, 5, now());
+    const path = process.env.PATH;
+    mkdirSync(join(top, "broken"));
+    writeFileSync(join(top, "broken/ps"), "#!/bin/sh\necho no >&2\nexit 1\n", { mode: 0o755 });
+    process.env.PATH = `${join(top, "broken")}${delimiter}${path}`;
+    context.poll();
+    expect(tokens(name)).toBeUndefined();
+    process.env.PATH = path;
+    context.poll();
+    expect(tokens(name)).toBe("5");
+
+    const pid = Number(readEntry(name)?.launcher_pid);
+    killFake(pid);
+    await gone(pid);
+    transcript(`s-${name}`, 6, now() + 5);
+    processes.clear();
+    context.poll();
+    context.poll();
+    expect([tokens(name), processes.calls().length]).toEqual(["5", 1]);
+    const again = { ...readEntry(name), ...launcher(await fakeProcess()) };
+    entry(name, again as Record<string, string>);
+    context.poll();
+    expect(tokens(name)).toBe("6");
+  });
+});
+
+describe("commands that look at all agents (r-420c)", () => {
+  it.each([1, 20])("s-b21f: list and prune start one ps, with %i agents", async (count) => {
+    const names = await running(count);
+    d = await startDaemon({ root: root(), workspace: ws });
+    const flume = async (...args: string[]) => {
+      processes.clear();
+      const env = { ...process.env, FLUME_URL: d?.url };
+      const all = [bin, "agent", ...args, "--all-projects", "--json"];
+      const { stdout } = await promisify(execFile)("node", all, { cwd: ws, env });
+      expect(processes.calls("ps")).toHaveLength(1);
+      return JSON.parse(stdout);
+    };
+    const listed = (await flume("list")) as { name: string; live: string }[];
+    expect(listed.map((e) => e.live)).toEqual(names.map(() => "yes"));
+    expect((await flume("prune")).names).toEqual([]);
+  });
+});
+
+const EMPTY = claudeScreen("empty");
+const st = (file: string, text: string) => writeFileSync(join(top, "st", file), text);
+
+describe("waiting for one agent (r-420c)", () => {
+  it("s-8990: looks less and less often during a long turn, and gives up in time", async () => {
+    // As in real use, the wait lasts 1200 times the first pause.
+    process.env.FLUME_SESSION_POLL_MS = "5";
+    process.env.FLUME_SESSION_IDLE_TIMEOUT_MS = "6000";
+    const fake = await fakeLauncher();
+    entry("alpha", { folder: ws, pane: "%1", ...launcher(fake.launcher) });
+    claudeState(join(top, "claude"), fake.claude, "busy");
+    st("panes", "%1 1 alpha\n");
+    st("screen", EMPTY);
+    const said: string[] = [];
+    vi.spyOn(process.stderr, "write").mockImplementation((x) => {
+      said.push(String(x));
+      return true;
+    });
+    const began = Date.now();
+    stopAgent("alpha", ws);
+    processes.clear();
+    while (said.length === 0) await new Promise((r) => setTimeout(r, 20));
+    expect(said).toEqual(["flume: alpha stayed busy; /exit not typed in pane %1\n"]);
+    const took = Date.now() - began;
+    expect(took).toBeGreaterThanOrEqual(6000);
+    expect(took).toBeLessThan(9000);
+    const looks = processes.calls("ps").length;
+    expect(looks).toBeGreaterThan(10);
+    expect(looks).toBeLessThanOrEqual(80);
+  });
+
+  it("s-cdb9: asks once what runs in the panes to choose one", async () => {
+    const lines: string[] = [];
+    for (let i = 1; i <= 5; i++)
+      lines.push(`%${i} ${await fakeProcess(i < 5 ? "parent" : "leaf")}  @1 $1 1  ${ws}\n`);
+    st("panes", lines.join(""));
+    st("screen", "user@host $ \n");
+    entry("alpha");
+    processes.clear();
+    expect(startAgent("alpha", ws, root()).pane).toBe("%5");
+    expect(sentIn(join(top, "st")).join()).toContain("flume agent --name alpha");
+    expect(processes.calls("ps").filter((c) => c.startsWith("ps -A"))).toHaveLength(1);
+  });
+});
+
+describe("nothing is left behind (r-420c)", () => {
+  /** The processes of the group that `pid` leads. */
+  const group = (pid: number) =>
+    spawnSync("ps", ["-A", "-o", "pid=", "-o", "pgid="], { encoding: "utf8" })
+      .stdout.split("\n")
+      .map((l) => l.trim().split(/\s+/))
+      .filter(([, leader]) => Number(leader) === pid);
+
+  it("s-2055: no file and no process, however often it is used", async () => {
+    const temporary = join(top, "tmp");
+    mkdirSync(temporary);
+    write(ws, { "proj/docs/one.md": "[two](two.md)\n" });
+    let first: string[] = [];
+    for (let time = 1; time <= 5; time++) {
+      const child = spawn("node", [bin, "serve"], {
+        cwd: ws,
+        env: { ...process.env, TMPDIR: temporary },
+        stdio: ["ignore", "pipe", "ignore"],
+        // It leads a group of its own, in which all it starts stays.
+        detached: true,
+      });
+      const pid = child.pid as number;
+      const exited = new Promise((r) => child.once("exit", r));
+      try {
+        const url = await serveAddress(child);
+        // The page itself is 503 where the UI is not built.
+        for (const path of [
+          "/docs/proj/docs/one.md",
+          "/api/documents/file?repo=proj&path=docs/one.md",
+          "/api/documents/lookup?repo=proj&path=docs/two.md&name=one",
+          "/api/documents/folder?repo=proj&path=docs",
+          "/api/documents/files",
+          "/api/documents/recent",
+        ])
+          expect([200, 503], path).toContain((await fetch(url + path)).status);
+        if (time === 3) {
+          processes.clear();
+          processes.hold("--exclude-standard");
+          void fetch(`${url}/api/documents/files`).catch(() => {});
+          while (processes.calls().length === 0) await new Promise((r) => setTimeout(r, 10));
+        }
+      } finally {
+        child.kill("SIGTERM");
+      }
+      await exited;
+      // The stand-in's own sleep of 20 ms may outlive it; flume's git may not.
+      for (let i = 0; i < 20 && group(pid).length > 0; i++)
+        await new Promise((r) => setTimeout(r, 25));
+      expect(group(pid)).toEqual([]);
+      processes.release();
+      expect(readdirSync(temporary)).toEqual([]);
+      const files = readdirSync(join(ws, ".flume"), { recursive: true }).map(String).sort();
+      if (time === 1) first = files;
+      expect(files).toEqual(first);
+    }
+  });
+});

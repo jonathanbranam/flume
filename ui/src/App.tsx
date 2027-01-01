@@ -150,11 +150,11 @@ export function App() {
         {page === undefined ? (
           <p className="muted">Loading...</p>
         ) : page.type === "repos" ? (
-          <ReposPage repos={repos ?? []} files={page.files} />
+          <ReposPage repos={repos ?? []} recent={page.recent} />
         ) : page.type === "folder" ? (
-          <FolderPage key={at.key} folder={page.folder} files={page.files} />
+          <FolderPage key={at.key} folder={page.folder} recent={page.recent} />
         ) : page.type === "doc" ? (
-          <DocPage key={at.key} doc={page.doc} files={page.files} />
+          <DocPage key={at.key} doc={page.doc} found={page.found} />
         ) : (
           <div role="alert">
             <h1 className="section">{page.status === 404 ? "Not found" : "Cannot show this"}</h1>

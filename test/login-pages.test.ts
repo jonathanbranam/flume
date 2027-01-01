@@ -107,6 +107,10 @@ const DATA = [
   "/ui/none.js",
   "/api/documents/repos",
   "/api/documents/files",
+  "/api/documents/recent",
+  "/api/documents/recent?repo=none",
+  "/api/documents/lookup?repo=proj&path=docs/one.md",
+  "/api/documents/lookup?repo=proj&path=none.md&name=one",
   "/api/documents/file?repo=proj&path=docs/one.md",
   "/api/documents/file?repo=proj&path=none.md",
 ];
@@ -131,6 +135,23 @@ describe("before logging in (r-4903)", () => {
     const name = [...(await loggedIn()).cookies.keys()][0];
     for (const cookie of [`${name}=`, `${name}=x`, "other=1", name as string])
       expect((await phone(DOC, { headers: { cookie } })).status).toBe(401);
+  });
+
+  it("s-9dc3: gives a device that is logged in every reading address", async () => {
+    const reads = [
+      "/api/documents/files",
+      "/api/documents/recent",
+      "/api/documents/lookup?repo=proj&path=docs/one.md&name=one",
+    ];
+    for (const path of reads) expect((await phone(path)).status, path).toBe(200);
+    dotEnv(lines());
+    const one = await loggedIn();
+    for (const method of ["GET", "HEAD"])
+      for (const path of reads) {
+        const a = await one.go(path, { method });
+        expect([path, a.status, a.headers["cache-control"]]).toEqual([path, 200, "no-store"]);
+      }
+    for (const path of reads) expect((await phone(path, { method: "POST" })).status).toBe(403);
   });
 
   it("s-761a: with no login set reads as before, and posts to nothing", async () => {

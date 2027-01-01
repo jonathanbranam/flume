@@ -58,9 +58,19 @@ export function tmuxPanes(): Map<string, Pane> | undefined {
   return panes;
 }
 
+/** The processes that have child processes, from one ps call; undefined when ps gives no answer. */
+export function parents(): Set<number> | undefined {
+  // The same on Linux and macOS.
+  const r = spawnSync("ps", ["-A", "-o", "pid=", "-o", "ppid="], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  if (r.status !== 0) return undefined;
+  return new Set(r.stdout.split("\n").map((l) => Number(l.trim().split(/\s+/)[1])));
+}
+
 /**
- * Whether process `pid` has child processes, from one ps call (`ps -A -o pid= -o ppid=`, the
- * same on Linux and macOS). A pane's shell with no children is at its prompt, whatever it is
+ * Whether process `pid` has child processes. A pane's shell with no children is at its prompt, whatever it is
  * called; with children it is running something (an agent, vim, a dev server).
  */
 export function hasChildren(pid: number): boolean {
@@ -69,12 +79,7 @@ export function hasChildren(pid: number): boolean {
 
 /** As hasChildren, but undefined when ps gives no answer. */
 export function childrenOf(pid: number): boolean | undefined {
-  const r = spawnSync("ps", ["-A", "-o", "pid=", "-o", "ppid="], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "ignore"],
-  });
-  if (r.status !== 0) return undefined;
-  return r.stdout.split("\n").some((l) => Number(l.trim().split(/\s+/)[1]) === pid);
+  return parents()?.has(pid);
 }
 
 /** Shell-quote one word so it pastes back exactly. */

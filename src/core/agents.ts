@@ -100,52 +100,70 @@ export function touchSeen(name: string, session?: string): void {
   writeEntry(next);
 }
 
-/** What the process check found: a start time, none (no such process), or unknown (it could not run). */
-export type Start = { start: string } | { none: true } | { unknown: true };
+/** The largest process ID: ps refuses a whole list that holds a larger one. */
+const MAX_PID = 2 ** 31 - 1;
 
-function psStart(pid: number): Start {
-  const r = spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], {
+/**
+ * When each of the processes `pids` started, as ps prints it (`ps -o lstart=`, which Linux and macOS
+ * share; C locale so the text is stable), from one ps call. One that does not exist is missing from
+ * the answer; undefined when ps cannot say.
+ */
+function startsOf(pids: number[]): Map<number, string> | undefined {
+  // Two -o: in one, a BSD ps reads what follows the first = as a heading.
+  const r = spawnSync("ps", ["-o", "pid=", "-o", "lstart=", "-p", pids.join(",")], {
     encoding: "utf8",
     env: { ...process.env, LC_ALL: "C" },
     stdio: ["ignore", "pipe", "pipe"],
   });
-  if (r.error || r.status === null) return { unknown: true };
-  const t = String(r.stdout).trim();
-  if (r.status === 0 && t !== "") return { start: t };
-  // ps exits 1 with no output for a process that does not exist; anything else is a failure to ask.
-  if (r.status === 1 && t === "" && String(r.stderr).trim() === "") return { none: true };
-  return { unknown: true };
+  // ps exits 1 and says nothing when a process does not exist; anything else is a failure to ask.
+  if (r.error || !(r.status === 0 || (r.status === 1 && String(r.stderr).trim() === "")))
+    return undefined;
+  const starts = new Map<number, string>();
+  for (const line of String(r.stdout).split("\n")) {
+    const [, pid, start] = /^\s*(\d+)\s+(\S.*?)\s*$/.exec(line) ?? [];
+    if (pid && start) starts.set(Number(pid), start);
+  }
+  // It found one and told of none: not an answer.
+  return r.status === 0 && starts.size === 0 ? undefined : starts;
 }
 
-/**
- * When process `pid` started, as ps prints it (`ps -o lstart=`, which Linux and macOS share;
- * C locale so the text is stable), or undefined when there is no such process or ps cannot say.
- */
-export function processStart(pid: number): string | undefined {
-  const r = psStart(pid);
-  return "start" in r ? r.start : undefined;
-}
+/** When process `pid` started, as ps prints it, or undefined when there is no such process or ps cannot say. */
+export const processStart = (pid: number): string | undefined => startsOf([pid])?.get(pid);
 
 /** Whether an agent is running: yes, no, or unknown when the process check could not run (fl-6wzr). */
 export type Liveness = "yes" | "no" | "unknown";
 
-/**
- * The agent's liveness (fl-jhcr, fl-6wzr): the launcher process it recorded is alive and started
- * when it recorded (a reused process ID has another start time). Nothing else counts: no process
- * names, no pane contents. When the check cannot run (ps fails, any error) the answer is
- * unknown, never no.
- */
-export function liveness(e: Entry | undefined): Liveness {
+/** The process the agent's entry records as its launcher, if any. */
+const launcherOf = (e: Entry | undefined): number | undefined => {
   const pid = Number(e?.launcher_pid);
-  if (!e || !Number.isInteger(pid) || pid <= 0 || !e.launcher_start) return "no";
+  return Number.isInteger(pid) && pid > 0 && e?.launcher_start ? pid : undefined;
+};
+
+/**
+ * Each agent's liveness (fl-jhcr, fl-6wzr), from one process check for all of them (dmqu): the
+ * launcher process it recorded is alive and started when it recorded (a reused process ID has
+ * another start time). Nothing else counts: no process names, no pane contents. When the check
+ * cannot run (ps fails, any error) the answer is unknown, never no. With no launcher on record
+ * nothing is checked.
+ */
+export function livenessOf<E extends Entry | undefined>(entries: E[]): Map<E, Liveness> {
+  const pids = new Set(entries.map(launcherOf).filter((p) => p !== undefined && p <= MAX_PID));
+  let starts: Map<number, string> | undefined;
   try {
-    const r = psStart(pid);
-    if ("unknown" in r) return "unknown";
-    return "start" in r && r.start === e.launcher_start ? "yes" : "no";
-  } catch {
-    return "unknown";
-  }
+    if (pids.size > 0) starts = startsOf([...pids] as number[]);
+  } catch {}
+  return new Map(
+    entries.map((e) => {
+      const pid = launcherOf(e);
+      if (pid === undefined) return [e, "no"];
+      if (!starts || !pids.has(pid)) return [e, "unknown"];
+      return [e, starts.get(pid) === e?.launcher_start ? "yes" : "no"];
+    }),
+  );
 }
+
+/** One agent's liveness; for several, livenessOf asks once. */
+export const liveness = (e: Entry | undefined): Liveness => livenessOf([e]).get(e) ?? "unknown";
 
 /** Whether the agent is surely running; unknown is not running here (see liveness). */
 export const isRunning = (e: Entry | undefined): boolean => liveness(e) === "yes";

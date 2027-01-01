@@ -13,6 +13,27 @@ export function git(cwd: string, args: string[], input?: string): string {
   });
 }
 
+/** As git(), without holding up this process; `stop` ends it, and `done` then fails. */
+export function gitInBackground(
+  cwd: string,
+  args: string[],
+): { done: Promise<string>; stop: () => void } {
+  const child = spawn("git", args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
+  const out: Buffer[] = [];
+  const err: Buffer[] = [];
+  child.stdout.on("data", (d: Buffer) => out.push(d));
+  child.stderr.on("data", (d: Buffer) => err.push(d));
+  const done = new Promise<string>((resolveDone, reject) => {
+    child.once("error", reject);
+    child.once("close", (code, signal) => {
+      if (code === 0) return resolveDone(Buffer.concat(out).toString("utf8"));
+      const said = Buffer.concat(err).toString("utf8").trim();
+      reject(new Error(said || `git ${args[0]} ended with ${signal ?? code}`));
+    });
+  });
+  return { done, stop: () => child.kill("SIGKILL") };
+}
+
 /** What git said when it failed (its standard error), else the error's message. */
 export const gitError = (e: unknown): string => {
   const x = e as { stderr?: string; message: string };

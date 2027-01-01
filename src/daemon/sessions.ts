@@ -16,7 +16,7 @@ import { readHandover } from "../core/handover.ts";
 import { BrokenLayers } from "../core/layers.ts";
 import { FLUME_YAML } from "../core/layout.ts";
 import { readProjects } from "../core/projects.ts";
-import { childrenOf, hasChildren, type Pane, shq, tmux, tmuxPanes } from "../core/tmux.ts";
+import { childrenOf, hasChildren, type Pane, parents, shq, tmux, tmuxPanes } from "../core/tmux.ts";
 import { NoRole, primeAnswer } from "./prime.ts";
 import { agentsManaged, foreignRefusal, isOwn, real, workspaceOf } from "./record.ts";
 
@@ -34,6 +34,27 @@ export class SessionError extends Error {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const idleLimitMs = () => Number(process.env.FLUME_SESSION_IDLE_TIMEOUT_MS) || 600_000;
 const pollMs = () => Number(process.env.FLUME_SESSION_POLL_MS) || 500;
+
+/**
+ * A pause between two looks at an agent (dmqu): the first is `pollMs`, each next one half as long
+ * again, at most 20 times the first, and none goes past `limit`.
+ */
+function pauses(limit: number): () => Promise<unknown> {
+  const first = pollMs();
+  let next = first;
+  return () => {
+    const ms = Math.min(next, Math.max(limit - Date.now(), 1));
+    next = Math.min(next * 1.5, 20 * first);
+    return sleep(ms);
+  };
+}
+
+/** Look until `seen` is true, for `polls` first pauses of time at most; whether it was. */
+async function seenWithin(polls: number, seen: () => boolean): Promise<boolean> {
+  const limit = Date.now() + polls * pollMs();
+  for (const pause = pauses(limit); !seen(); await pause()) if (Date.now() >= limit) return false;
+  return true;
+}
 
 /** Whether `params` of a styling sequence (ESC [ params m) leave text dim; `dim` is how it was before. */
 function dimAfter(params: string, dim: boolean): boolean {
@@ -223,9 +244,9 @@ const key = (ws: string, name: string) => `${real(ws)}\n${name}`;
  * just then being restarted in it, something runs in it, or its last line is not an empty prompt.
  * The label does not count.
  */
-function inUse(ws: string, name: string, id: string, pane: Pane): boolean {
+function inUse(ws: string, name: string, id: string, pane: Pane, busy = hasChildren): boolean {
   return (
-    hasChildren(pane.pid) ||
+    busy(pane.pid) ||
     typingRefusal(id, "shell") !== undefined ||
     otherAgentIn(name, id) !== undefined ||
     listEntries().some((e) => e.name !== name && e.pane === id && restarting.has(key(ws, e.name)))
@@ -308,9 +329,15 @@ function place(
 ): { pane: string; free: boolean } {
   const windows = windowsFor(ws, name, panes, where);
   const inWindow = (w: string) => [...panes].filter(([, p]) => p.window === w);
+  // Read once for all panes, and only when one has to be checked. Without an answer all are busy.
+  let read: { parents: Set<number> | undefined } | undefined;
+  const busy = (pid: number) => {
+    read ??= { parents: parents() };
+    return read.parents?.has(pid) ?? true;
+  };
   for (const w of windows)
     for (const [id, p] of inWindow(w))
-      if (id !== where.askPane && freeLabel(p.tag, id) && !inUse(ws, name, id, p))
+      if (id !== where.askPane && freeLabel(p.tag, id) && !inUse(ws, name, id, p, busy))
         return { pane: id, free: true };
   for (const w of windows) {
     const [first, ...rest] = inWindow(w);
@@ -464,6 +491,7 @@ async function turnOver(
   { text, auto, limit, check }: Message,
 ): Promise<void> {
   let status = statusNow(name, pane);
+  const pause = pauses(limit);
   while (status === "busy") {
     if (Date.now() > limit)
       throw new SessionError(
@@ -471,7 +499,7 @@ async function turnOver(
         `${name} stayed busy; ${text} not typed in pane ${pane}`,
         `it stayed busy; ${text} was not typed`,
       );
-    await sleep(pollMs());
+    await pause();
     status = statusNow(name, pane);
   }
   const why =
@@ -515,12 +543,17 @@ async function readyToSend(
   pane: string,
   { text, auto, limit, check }: Message,
 ): Promise<ClaudeStatus> {
+  const resting = (s: ClaudeStatus) => s === "idle" || s === "shell";
+  const pause = pauses(limit);
   for (;;) {
-    const shown = await within(1000, () => lineHolds(pane, text) === "only");
+    // While it works or asks, the line is left alone: it is looked at many times in a second.
+    const before = statusNow(name, pane);
+    const shown = resting(before) && (await within(1000, () => lineHolds(pane, text) === "only"));
     const status = statusNow(name, pane);
     if (status === "unknown")
       throw notTyping(name, pane, `flume cannot tell whether it is working; ${NOT_SENT}`);
-    if (status === "idle" || status === "shell") {
+    if (resting(status)) {
+      if (!resting(before)) continue;
       checkMayType(ws, name, pane, text, auto);
       const why = check?.();
       if (why) {
@@ -537,7 +570,7 @@ async function readyToSend(
         pane,
         `it ${status === "busy" ? "stayed busy" : "is waiting for an answer"}; ${NOT_SENT}`,
       );
-    await sleep(pollMs());
+    await pause();
   }
 }
 
@@ -761,11 +794,7 @@ export function doneAgent(
   }
   void (async () => {
     if (!(await endSession(ws, name, pane))) return;
-    for (let i = 0; i < 120; i++) {
-      await sleep(pollMs());
-      if (!isRunning(readEntry(name))) break;
-    }
-    if (isRunning(readEntry(name)))
+    if (!(await seenWithin(120, () => !isRunning(readEntry(name)))))
       process.stderr.write(`flume: ${name} did not exit; not marked done\n`);
     else finish();
   })();
@@ -851,12 +880,13 @@ async function restart(
     const asked = await exitWhenIdle(ws, name, pane, { text: HANDOVER_REQUEST, auto });
     if (asked.is !== "typed") return fail(asked.why, true);
     const limit = Date.now() + idleLimitMs();
+    const pause = pauses(limit);
     while (!hasUnreadNote(root, name)) {
       if (Date.now() > limit)
         return fail(
           `it wrote no handover note in time and ${liveness(readEntry(name)) === "no" ? "its session has ended" : "is still running"} (restart --no-handover skips the note)`,
         );
-      await sleep(pollMs());
+      await pause();
     }
   }
   const check = () => launchProblem(root, name);
@@ -871,10 +901,10 @@ async function restart(
     const exit = await exitWhenIdle(ws, name, pane, { auto, check, sending });
     if (exit.is !== "typed") return fail(exit.why, true);
     let live = liveness(readEntry(name));
-    for (let i = 0; i < 120 && live !== "no"; i++) {
-      await sleep(pollMs());
+    await seenWithin(120, () => {
       live = liveness(readEntry(name));
-    }
+      return live === "no";
+    });
     if (relaunched()) return;
     if (live !== "no")
       throw new SessionError(
@@ -887,10 +917,8 @@ async function restart(
     if (readEntry(name)?.done === "true") return;
     // The launcher is gone; the pane's shell may take a moment to be at its prompt.
     const shell = tmuxPanes()?.get(pane)?.pid;
-    for (let i = 0; i < 40 && shell !== undefined; i++) {
-      if (!hasChildren(shell) && typingRefusal(pane, "shell") === undefined) break;
-      await sleep(pollMs());
-    }
+    if (shell !== undefined)
+      await seenWithin(40, () => !hasChildren(shell) && typingRefusal(pane, "shell") === undefined);
     if (relaunched()) return;
     pane = launch(name, ws, { newWindow, auto });
   } catch (e) {
@@ -899,10 +927,7 @@ async function restart(
     // Another restart of it may be the one that is under way.
     if (marked) restarting.delete(id);
   }
-  for (let i = 0; i < 120; i++) {
-    await sleep(pollMs());
-    if (liveness(readEntry(name)) !== "no") return;
-  }
+  if (await seenWithin(120, () => liveness(readEntry(name)) !== "no")) return;
   fail(`the launch command was typed in pane ${pane}, but the agent did not start`);
 }
 

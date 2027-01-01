@@ -5,6 +5,7 @@ import { chmodSync, existsSync, readFileSync, renameSync, rmSync } from "node:fs
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { standIns } from "./count-work.ts";
 import { bin, currentForm, git, repo, run, sandbox, write } from "./layout-fixture.ts";
 import { serveAddress } from "./serve-ready.ts";
 
@@ -128,6 +129,26 @@ describe("the daemon pushes the tasks repo", () => {
     await until("the push", synced(w));
     expect(git(w.remote, "log", "--format=%s").match(/create/g)).toHaveLength(3);
     expect(readFileSync(log, "utf8")).toBe("push\n");
+  });
+
+  it("s-f1fc a look with nothing to push starts few processes", async () => {
+    for (const agents of [1, 20]) {
+      const w = workspace();
+      const home = join(w.ws, "..", "home");
+      const at = "2026-01-01T00:00:00.000Z";
+      for (let i = 0; i < agents; i++)
+        write(home, {
+          [`.flume/agents/a${i}.yaml`]: `name: a${i}\nproject: ""\nrole: ""\npane: ""\nfolder: ${w.ws}\ncreated: ${at}\nlast_launch: ${at}\n`,
+        });
+      const processes = standIns(join(w.ws, "..", "work"));
+      // The one look at the start.
+      await serve(w.ws, 3_600_000, { PATH: processes.path, HOME: home });
+      await until("the look", () => processes.calls().some((c) => c.includes("rev-list")));
+      await sleep(500);
+      // Serve's own start asks for the version and looks at the repo's form.
+      const look = processes.calls().filter((c) => !/ (rev-parse|status) /.test(c));
+      expect(look.length, look.join()).toBe(4);
+    }
   });
 
   it("s-e772 a setting flume cannot read pushes nothing", async () => {

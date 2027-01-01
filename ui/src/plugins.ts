@@ -1,4 +1,5 @@
 // Changes to the parsed document, made after the whole text is parsed (never before).
+import remarkGfm from "remark-gfm";
 import { slugify } from "./links.ts";
 
 type Node = {
@@ -60,6 +61,9 @@ export function remarkHtmlAsText() {
   };
   return walk;
 }
+
+/** What a document is parsed with, to show it and to find where its links lead. */
+export const remarkPlugins = [remarkGfm, remarkWikiLinks, remarkHtmlAsText];
 
 const textOf = (node: Node): string =>
   node.type === "text" ? (node.value ?? "") : (node.children ?? []).map(textOf).join("");

@@ -115,8 +115,7 @@ export function startPusher(ws: string, root: string, say: (line: string) => voi
   /** The problem the pane was last told of. */
   let told: PushFacts["state"] | undefined;
 
-  const tell = () => {
-    const f = pushFacts(ws, root);
+  const tell = (f: Pick<PushFacts, "state" | "reason">) => {
     const bad = ["flume_yaml", "branch", "conflict", "failed"].includes(f.state);
     if (bad && told !== f.state) {
       say(`the tasks repo is not being pushed: ${f.reason}`);
@@ -134,9 +133,9 @@ export function startPusher(ws: string, root: string, say: (line: string) => voi
     if (f.state === "off" || f.state === "no_remote" || f.state === "ok") {
       const { problem, ...rest } = load(ws);
       if (problem) save(ws, rest);
-      return tell();
+      return tell(f);
     }
-    if (f.state === "flume_yaml" || f.state === "branch") return tell();
+    if (f.state === "flume_yaml" || f.state === "branch") return tell(f);
     const branch = f.branch as string;
     const push = pushBranch(root, branch, timeout());
     running = push;
@@ -145,13 +144,15 @@ export function startPusher(ws: string, root: string, say: (line: string) => voi
     if (closed) return;
     const { problem, ...rest } = load(ws);
     const now = new Date().toISOString();
-    if (r.ok) save(ws, { ...rest, last_pushed: now });
-    else {
+    if (r.ok) {
+      save(ws, { ...rest, last_pushed: now });
+      tell({ state: "ok", reason: null });
+    } else {
       const since = problem?.branch === branch ? problem.since : now;
       const next = { branch, conflict: r.conflict === true, reason: r.reason as string, since };
       save(ws, { ...rest, problem: next });
+      tell({ state: r.conflict ? "conflict" : "failed", reason: next.reason });
     }
-    tell();
   };
 
   const safely = () =>

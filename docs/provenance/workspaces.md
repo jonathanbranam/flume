@@ -130,3 +130,16 @@ Rejected: `ui_url` and `daemon_port` in the flume root's `flume.yaml`, in git (t
 ## i-6093 What the work needs is configured in the flume root, in git
 
 Ticket fl-yatv. See i-48be above.
+
+## i-0c53 Any computer may run many flumes, so each one is sparing
+
+Task dmqu.
+
+- The human, 2026-12-31, on bnkg: "it needs to be efficient b/c many UIs will run on the same under-powered machine.", and: "I mean, many instances of 'flume serve' may be running on the same computer."
+- The human, 2026-12-31, on this task: "yes we want to be sure the flume ui is efficient, we should file a ticket to ensure that we are not abusing system calls like 'git ls-files' in loops or on page loads excessively."
+- The human, 2027-01-01 (to ui-advisor), asked whether this covers the whole daemon or only what the UI does, with the whole daemon recommended: "DMQU can probably go ahead. That seems fine as well".
+- The human, 2027-01-01 (to ui-advisor), on this item, before its present wording: "this is maybe just a general principle or an intent that any computer will be running many instances of flume serve, and so they should be efficient in what they do. I think that's just a general rule. If we need to specify it as an intent, that sounds good. Mostly, I'm just concerned about things that have the potential for looping issues and processes. We've run into a lot of these with bridle as well: running `ps` too much to look at processes has been a problem repeatedly. Watching files on disk has been a problem. Builds: building up temporary resources, node modules, or temporary builds, those have been a problem. Those aren't specifically flume problems, but they're related to how flume is used."
+- The tools are bridle and meta-notes-ui. What happened in meta-notes-ui was traced by its aide; the account is in this task's comments.
+- The human, 2027-01-01 (to ui-advisor), asked to approve the item in its present wording: "Yes, I approve all four of these, along with your notes here."
+- Rejected: covering only what the UI does, as the background work runs in every daemon, with or without a page open.
+- Rejected: a principle in docs/principles.md (the human named both). It says what must hold of flume as it runs, which is what intent is for; the principles are the few rules for every decision.

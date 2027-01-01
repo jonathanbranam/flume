@@ -68,14 +68,14 @@ export const fileLink = (file: { repo: string; path: string; kind: string }) => 
   "data-full": file.kind === "image" || undefined,
 });
 
+/** The files changed last, in the order the daemon gives them: newest first. */
 export function RecentlyChanged({ files, withRepo }: { files: FileEntry[]; withRepo: boolean }) {
-  const newest = [...files].sort((a, b) => b.changed.localeCompare(a.changed)).slice(0, 10);
-  if (newest.length === 0) return null;
+  if (files.length === 0) return null;
   return (
     <section aria-label="Recently changed">
       <h2 className="section">Recently changed</h2>
       <ul className="list">
-        {newest.map((file) => (
+        {files.map((file) => (
           <li key={`${file.repo}/${file.path}`}>
             <a {...fileLink(file)}>
               <FileName file={file} withRepo={withRepo} />

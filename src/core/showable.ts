@@ -62,10 +62,25 @@ export function listRepos(root: string, workspace: string | undefined): Repo[] {
   return repos;
 }
 
-/** The paths git does not ignore in `dir`: tracked files and new ones. Nothing under .git. */
-export function repoPaths(dir: string): Set<string> {
-  const out = git(dir, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]);
-  return new Set(out.split("\0").filter((p) => p !== ""));
+/** Lists the paths git does not ignore in a folder: tracked files and new ones. Nothing under .git. */
+export const LIST_ARGS = ["ls-files", "-z", "--cached", "--others", "--exclude-standard"];
+
+/** The paths in what git printed for LIST_ARGS. */
+export const pathsIn = (out: string) => new Set(out.split("\0").filter((p) => p !== ""));
+
+/** More than this of paths may not fit on a command line. */
+const PATHS_LIMIT = 100_000;
+
+/**
+ * The paths git does not ignore in `dir`. With `only`, git looks at those files and folders alone;
+ * with so many that they do not fit, at all of them: who asks decides by what the answer holds.
+ */
+export function repoPaths(dir: string, only?: string[]): Set<string> {
+  if (!only || only.reduce((sum, p) => sum + Buffer.byteLength(p) + 1, 0) > PATHS_LIMIT)
+    return pathsIn(git(dir, LIST_ARGS));
+  // With no path after the --, git would list everything.
+  if (only.length === 0) return new Set();
+  return pathsIn(git(dir, ["--literal-pathspecs", ...LIST_ARGS, "--", ...only]));
 }
 
 /** Whether the file starts like text: no NUL byte in its first 8 KB. */
@@ -98,21 +113,33 @@ function kindOf(file: string): Kind | undefined {
   return ext === ".md" ? "markdown" : "text";
 }
 
+/** The path in the repo of the real file `file`; undefined when it is outside. */
+const within = (dir: string, file: string): string | undefined =>
+  file.startsWith(`${dir}${sep}`) ? file.slice(dir.length + 1).replaceAll(sep, "/") : undefined;
+
 /**
  * The file at `path` of the repo, when it can be shown. `dir` is the repo's real folder and `paths`
  * its list. A symbolic link (the file or a folder above it) counts only when it leads to a file of
- * the same list, and the file is then shown as that one.
+ * the same list, and the file is then shown as that one. Files of the repo that links lead to and
+ * the list does not hold are added to `missing`.
  */
-export function shownFile(dir: string, paths: Set<string>, path: string): Shown | undefined {
+export function shownFile(
+  dir: string,
+  paths: Set<string>,
+  path: string,
+  missing?: Set<string>,
+): Shown | undefined {
   if (!paths.has(path) || path.includes("\\")) return undefined;
   try {
     const file = realpathSync(join(dir, path));
-    if (file !== join(dir, path)) {
-      if (!file.startsWith(`${dir}${sep}`)) return undefined;
-      if (!paths.has(file.slice(dir.length + 1).replaceAll(sep, "/"))) return undefined;
-    }
+    const real = within(dir, file);
+    if (real === undefined) return undefined;
     const stat = statSync(file);
     if (!stat.isFile()) return undefined;
+    if (real !== path && !paths.has(real)) {
+      missing?.add(real);
+      return undefined;
+    }
     const kind = kindOf(file);
     return kind && { path, kind, file, size: stat.size, changed: stat.mtime.toISOString() };
   } catch {
@@ -126,10 +153,13 @@ export const isHidden = (path: string) => path.split("/").some((name) => name.st
 
 const byName = (a: string, b: string) => a.localeCompare(b);
 
-/** Every file of the repo that can be shown, by path; hidden ones only when `withHidden` is true. */
-export function shownFiles(dir: string, withHidden = false, paths = repoPaths(dir)): Shown[] {
-  const listed = [...paths].filter((p) => withHidden || !isHidden(p));
-  return listed.sort(byName).flatMap((p) => shownFile(dir, paths, p) ?? []);
+/** The paths of the list that the lists of the web UI may hold, by name. */
+export const listedPaths = (paths: Set<string>): string[] =>
+  [...paths].filter((p) => !isHidden(p)).sort(byName);
+
+export interface ShownFolder {
+  folders: string[];
+  files: (Shown & { name: string })[];
 }
 
 /**
@@ -140,8 +170,9 @@ export function shownFiles(dir: string, withHidden = false, paths = repoPaths(di
 export function shownFolder(
   dir: string,
   folder: string,
-  paths = repoPaths(dir),
-): { folders: string[]; files: (Shown & { name: string })[] } | undefined {
+  paths: Set<string>,
+  missing?: Set<string>,
+): ShownFolder | undefined {
   const prefix = folder === "" ? "" : `${folder}/`;
   const files: (Shown & { name: string })[] = [];
   const folders = new Set<string>();
@@ -156,7 +187,7 @@ export function shownFolder(
     if (name === "" || (slash >= 0 && folders.has(name))) continue;
     const hidden = isHidden(rest);
     if (hidden && exists) continue;
-    const shown = shownFile(dir, paths, p);
+    const shown = shownFile(dir, paths, p, missing);
     if (!shown) continue;
     exists = true;
     if (hidden) continue;
@@ -168,6 +199,108 @@ export function shownFolder(
     folders: [...folders].sort(byName),
     files: files.sort((a, b) => byName(a.name, b.name)),
   };
+}
+
+/** Whether git can list `path` as it is written: names with / between them, none of them . or .. */
+const isPlain = (path: string) =>
+  !/[\\\0]/.test(path) && path.split("/").every((n) => n !== "" && n !== "." && n !== "..");
+
+/** What is on disk at `path`, and the path of the real file, when that is in the repo. */
+function onDisk(dir: string, path: string): { is: "file" | "folder"; asks: string[] } | undefined {
+  if (!isPlain(path)) return undefined;
+  try {
+    const file = realpathSync(join(dir, path));
+    const stat = statSync(file);
+    const real = within(dir, file);
+    if (stat.isDirectory()) return { is: "folder", asks: [path] };
+    if (!stat.isFile() || real === undefined) return undefined;
+    return { is: "file", asks: real === path ? [path] : [path, real] };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * What `look` finds in `paths`. When links led it to files that the list does not hold, git is asked
+ * about all of those at once, and it looks again.
+ */
+function following<T>(
+  dir: string,
+  paths: Set<string>,
+  look: (paths: Set<string>, missing?: Set<string>) => T,
+): T {
+  const missing = new Set<string>();
+  const found = look(paths, missing);
+  if (missing.size === 0) return found;
+  return look(new Set([...paths, ...repoPaths(dir, [...missing])]));
+}
+
+/** The file at `path`, when it can be shown. Git is asked about that path only. */
+export function fileAt(dir: string, path: string): Shown | undefined {
+  const at = onDisk(dir, path);
+  return at?.is === "file" ? shownFile(dir, repoPaths(dir, at.asks), path) : undefined;
+}
+
+/** What the folder at `path` ("" is the top) holds, as shownFolder. Git looks only under it. */
+export function folderAt(dir: string, path: string): ShownFolder | undefined {
+  // The whole list: a link to what it does not hold leads to nothing that can be shown.
+  if (path === "") return shownFolder(dir, path, repoPaths(dir));
+  if (onDisk(dir, path)?.is !== "folder") return undefined;
+  return following(dir, repoPaths(dir, [path]), (paths, missing) =>
+    shownFolder(dir, path, paths, missing),
+  );
+}
+
+const bareName = (path: string) => basename(path).toLowerCase().replace(/\.md$/, "");
+
+/** Git's pattern for a Markdown file of that name in any folder: it may find more, never less. */
+function namePattern(name: string): string {
+  // Git folds the case of English letters only.
+  const glob = bareName(name)
+    .replace(/[*?[\]]/g, "\\$&")
+    .replace(/\P{ASCII}+/gu, "*");
+  return `:(icase,glob)**/${glob}.md`;
+}
+
+export interface Lookup {
+  files: { path: string; kind: Kind }[];
+  folders: string[];
+}
+
+/**
+ * Which of `paths` can be shown, as a file or as a folder with something to show under it, and every
+ * Markdown file with one of `names`; hidden ones too. One call of git for all of them.
+ */
+export function lookup(dir: string, paths: string[], names: string[]): Lookup {
+  const asked = new Map(
+    [...new Set(paths)].flatMap((path) => {
+      const at = onDisk(dir, path);
+      return at ? [[path, at] as const] : [];
+    }),
+  );
+  const wanted = names.filter((n) => n !== "" && !/[/\\\0]/.test(n));
+  const specs = [
+    ...[...asked.values()].flatMap((at) => at.asks.map((p) => `:(literal)${p}`)),
+    ...wanted.map(namePattern),
+  ];
+  if (specs.length === 0) return { files: [], folders: [] };
+  const bare = new Set(wanted.map(bareName));
+  return following(dir, pathsIn(git(dir, [...LIST_ARGS, "--", ...specs])), (listed, missing) => {
+    const all = [...listed];
+    const named = all.filter((p) => /\.md$/i.test(p) && bare.has(bareName(p)));
+    const files = [...new Set([...asked.keys(), ...named])].flatMap((path) => {
+      const shown = shownFile(dir, listed, path, missing);
+      // A name.md that links to a file of another kind is no Markdown file.
+      if (!shown || (!asked.has(path) && shown.kind !== "markdown")) return [];
+      return [{ path, kind: shown.kind }];
+    });
+    const holds = (folder: string) =>
+      all.some((p) => p.startsWith(`${folder}/`) && shownFile(dir, listed, p, missing));
+    const folders = [...asked].flatMap(([path, at]) =>
+      at.is === "folder" && holds(path) ? [path] : [],
+    );
+    return { files, folders };
+  });
 }
 
 /** A text file's text, cut at TEXT_LIMIT bytes without splitting a character. */

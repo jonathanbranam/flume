@@ -2,7 +2,7 @@
 // is owed at the thresholds, and the restart after the final notice. Only for the agents of this
 // daemon's workspace (jvx5): the registry holds those of every workspace on the computer.
 import { statSync } from "node:fs";
-import { type Entry, isRunning, listEntries, readEntry, writeEntry } from "../core/agents.ts";
+import { type Entry, listEntries, livenessOf, readEntry, writeEntry } from "../core/agents.ts";
 import { findTranscript, transcriptTokens } from "../core/transcript.ts";
 import { agentsManaged, contextSettings, isOwn } from "./record.ts";
 import { restartAgent, restartFailed, typeWhenIdle } from "./sessions.ts";
@@ -89,29 +89,57 @@ export function createContext(workspace: string | undefined, root: string, pollM
     return "recorded";
   };
 
+  /** When the file changed last; undefined when it is gone. */
+  const changed = (path: string): Date | undefined =>
+    statSync(path, { throwIfNoEntry: false })?.mtime;
+
+  /** What the last poll knew of each agent: its transcript, and the time of it that is dealt with. */
+  let known = new Map<string, { session: string; of: string; path: string; done?: number }>();
+
   /**
    * Read the transcript of each of this workspace's running agents that has a session on record (fl-2b5x) and report
    * its figure. A figure no newer than the entry's own for the same session (a statusline report,
-   * or this figure read before) is left alone, so it repeats no notice and resets no timer.
+   * or this figure read before) is left alone, so it repeats no notice and resets no timer. Only for
+   * agents whose transcript has something new is it checked that they run, once for all (dmqu).
    */
   const poll = () => {
+    const now: typeof known = new Map();
+    const fresh: { e: Entry; session: string; path: string; at: Date }[] = [];
     for (const e of listEntries()) {
       try {
-        if (!isOwn(workspace, e)) continue;
         const session = e.claude_session;
-        if (!session || !isRunning(e)) continue;
-        const path = findTranscript(session);
-        if (!path) continue;
-        const at = statSync(path).mtime;
-        if (
+        if (!session || !e.launcher_pid || !isOwn(workspace, e)) continue;
+        const was = known.get(e.name);
+        let path = was?.session === session ? was.path : undefined;
+        let at = path && changed(path);
+        if (!at) {
+          path = findTranscript(session);
+          at = path && changed(path);
+        }
+        if (!path || !at) continue;
+        // An agent launched again with the same session is looked at again.
+        const of = `${session} ${e.launcher_pid} ${e.launcher_start}`;
+        const done = was?.of === of ? was.done : undefined;
+        now.set(e.name, { session, of, path, done });
+        const told =
           e.context_session === session &&
           e.context_updated &&
-          e.context_updated >= at.toISOString()
-        )
-          continue;
+          e.context_updated >= at.toISOString();
+        if (!told && done !== at.getTime()) fresh.push({ e, session, path, at });
+      } catch {}
+    }
+    known = now;
+    if (fresh.length === 0) return;
+    const live = livenessOf(fresh.map(({ e }) => e));
+    for (const { e, session, path, at } of fresh) {
+      const is = live.get(e);
+      if (is === "unknown") continue;
+      const its = known.get(e.name);
+      if (its) its.done = at.getTime();
+      if (is !== "yes") continue;
+      try {
         const tokens = transcriptTokens(path);
-        if (tokens === undefined) continue;
-        report(e.name, session, tokens, at);
+        if (tokens !== undefined) report(e.name, session, tokens, at);
       } catch {}
     }
   };

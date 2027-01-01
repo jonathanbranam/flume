@@ -20,6 +20,9 @@ export type Doc = {
   text?: string;
 };
 
+/** Which of the paths asked about can be shown, and every Markdown file with a name asked about. */
+export type Lookup = { files: { path: string; kind: Kind }[]; folders: string[] };
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -37,11 +40,8 @@ function startAgain(): Promise<never> {
   return new Promise(() => {});
 }
 
-async function get<T>(what: string, query: Record<string, string | undefined> = {}): Promise<T> {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(query)) {
-    if (value !== undefined) params.set(key, value);
-  }
+async function get<T>(what: string, query: Record<string, string> | URLSearchParams = {}) {
+  const params = new URLSearchParams(query);
   const suffix = params.size > 0 ? `?${params}` : "";
   const response = await fetch(`/api/${what}${suffix}`);
   if (response.status === 401) return startAgain();
@@ -56,12 +56,12 @@ export const getRepos = () => get<Repo[]>("documents/repos");
 export const getFolder = (repo: string, path: string) =>
   get<Folder>("documents/folder", { repo, path });
 export const getDoc = (repo: string, path: string) => get<Doc>("documents/file", { repo, path });
-/**
- * Every file that can be shown, of one repo, or of all when `repo` is undefined; those with a name
- * that starts with a dot, or in such a folder, only when `withHidden` is true.
- */
-export const getFiles = (repo?: string, withHidden = false) =>
-  get<FileEntry[]>("documents/files", { repo, with_hidden: withHidden ? "1" : undefined });
+export const getLookup = (query: URLSearchParams) => get<Lookup>("documents/lookup", query);
+/** The files changed last, newest first, of one repo, or of all when `repo` is undefined. */
+export const getRecent = (repo?: string) =>
+  get<FileEntry[]>("documents/recent", repo === undefined ? {} : { repo });
+/** Every file that can be shown and is not hidden, of all repos. It is long: for the search only. */
+export const getFiles = () => get<FileEntry[]>("documents/files");
 
 export const getLoggedIn = () => get<{ logged_in: boolean }>("login").then((l) => l.logged_in);
 /** However it ends, the page that loads next shows how it stands. */

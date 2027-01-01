@@ -2,7 +2,7 @@
 
 The daemon lets the human read the documents of the workspace's repositories, and lets the host of ui_url do that and nothing else, after a login when the workspace has one; the pages show them in a browser. Tickets: fl-vfyf and fl-hpcm (parts of fl-yatv), and htdj (the login).
 
-Words used here. The repos are the flume root and each project that the root's flume.yaml names and that is a git repository in the workspace folder; a repo's name is the root's folder name or the project's name. A local request is one whose Host header is 127.0.0.1 or localhost with the daemon's port and that carries no proxy header (Forwarded, or a name starting X-Forwarded- or Tailscale-). A UI-host request is one that is not local and whose Host header names the host of ui_url, with any port or none, where that host does not name this computer. The reading addresses are /, /docs and below, /ui and below, and /api/documents/repos, folder, file and files; the page addresses among them are / and /docs and below.
+Words used here. The repos are the flume root and each project that the root's flume.yaml names and that is a git repository in the workspace folder; a repo's name is the root's folder name or the project's name. A local request is one whose Host header is 127.0.0.1 or localhost with the daemon's port and that carries no proxy header (Forwarded, or a name starting X-Forwarded- or Tailscale-). A UI-host request is one that is not local and whose Host header names the host of ui_url, with any port or none, where that host does not name this computer. The reading addresses are /, /docs and below, /ui and below, and /api/documents/repos, folder, file, lookup, recent and files; the page addresses among them are / and /docs and below.
 
 The login is what the file .flume/.env of the workspace folder says of the web UI: FLUME_UI_USERNAME, a username, and FLUME_UI_PASSWORD_HASH, a hash that flume ui hash-password made. No login is set when there is no such file, or no name in it starts with FLUME_UI_. When a name is there more than once, its last line counts. It is set when both are there and can be read. Else it is wrong: one is missing or empty, another name starts with FLUME_UI_, the hash is not one, or the file cannot be read. A UI-host request is logged in when a login is set and the request carries the cookie of a session that counts (below). A request is from its own page when its Origin header names the same host and port as its Host header.
 
@@ -370,7 +370,7 @@ In each repo flume SHALL show the files git does not ignore (tracked, or new and
 
 ### Requirement: The documents API  {#r-4808}
 
-The daemon SHALL answer, with JSON and to GET and HEAD only: /api/documents/repos with a list of {name, kind: root or project}, the root first, only those on disk; /api/documents/folder?repo=R&path=P with {repo, path, folders: [{name}], files: [{name, path, kind, changed, size}]}, each by name, an empty path being the top, leaving out a folder with nothing to show under it, each file and folder in P whose own name starts with a dot, and a folder with only hidden files under it, while a P that itself has only hidden files under it answers with two empty lists; /api/documents/file?repo=R&path=P with {repo, path, kind, changed, size, truncated, text}, with no text for an image; and /api/documents/files, optionally ?repo=R, with a list of {repo, path, kind, changed} of every file that can be shown and is not hidden, and of the hidden ones too when the query has with_hidden=1. kind is markdown, text or image; path is relative to the repo with / separators; changed is ISO 8601 UTC. What cannot be shown answers 404 with {error}. A local request with another method answers 405.
+The daemon SHALL answer, with JSON and to GET and HEAD only: /api/documents/repos with a list of {name, kind: root or project}, the root first, only those on disk; /api/documents/folder?repo=R&path=P with {repo, path, folders: [{name}], files: [{name, path, kind, changed, size}]}, each by name, an empty path being the top, leaving out a folder with nothing to show under it, each file and folder in P whose own name starts with a dot, and a folder with only hidden files under it, while a P that itself has only hidden files under it answers with two empty lists; /api/documents/file?repo=R&path=P with {repo, path, kind, changed, size, truncated, text}, with no text for an image; /api/documents/lookup?repo=R with any number of path=P and name=N, with {files: [{path, kind}], folders: [path]}: each P that is a file that can be shown or a folder with something to show under it, and every Markdown file named N, with or without its .md and in any case of letters, hidden ones too, each once; /api/documents/recent, optionally ?repo=R, with a list of {repo, path, kind, changed} of the 10 files changed last that can be shown and are not hidden, newest first; and /api/documents/files, optionally ?repo=R, with such a list of every file that can be shown and is not hidden. kind is markdown, text or image; path is relative to the repo with / separators; changed is ISO 8601 UTC. What cannot be shown answers 404 with {error}. A local request with another method answers 405.
 
 *Intent*: i-5cc2
 
@@ -406,13 +406,21 @@ The daemon SHALL answer, with JSON and to GET and HEAD only: /api/documents/repo
 - **WHEN** the top folder and the first folder are requested
 - **THEN** the top folder lists only the second of them, and the first answers 200 with no folders and no files
 
-#### Scenario: The list of files with hidden ones  {#s-1c51}
+#### Scenario: Looking up where links lead  {#s-cc82}
 
 *Verification*: **executable**
 
-- **GIVEN** a repo with a file whose name starts with a dot and a file in a hidden folder
-- **WHEN** /api/documents/files is requested without and with with_hidden=1
-- **THEN** the first list has neither of them, and the second has both beside the files of the first
+- **GIVEN** a repo with Markdown files in folders, one of them hidden, two files with one name in different cases of letters, a name with letters that are not English, an ignored file, a folder with only ignored files, and a link to a file of the repo
+- **WHEN** /api/documents/lookup is requested with paths and names of these, with a path that is not there, one that leads out of the repo and an empty one, with neither path nor name, and for a repo that is not there
+- **THEN** the files and folders that can be shown are in the reply with the kind of each file, both files of the one name are, and nothing else is; with neither path nor name it is empty; and the repo that is not there answers 404
+
+#### Scenario: What changed last  {#s-9ae2}
+
+*Verification*: **executable**
+
+- **GIVEN** two repos with more than 10 files between them, each changed at a known time, among them hidden, ignored and binary files changed after all others
+- **WHEN** /api/documents/recent is requested for one repo, for all, and for a repo that is not there
+- **THEN** the first two list the 10 files of that repo, or of all, that changed last and can be shown, newest first, with no hidden one, and the last answers 404
 
 #### Scenario: A file's text  {#s-7f93}
 
@@ -437,6 +445,76 @@ The daemon SHALL answer, with JSON and to GET and HEAD only: /api/documents/repo
 - **GIVEN** a running daemon
 - **WHEN** POST /api/documents/repos is requested locally
 - **THEN** the status is 405
+
+### Requirement: What reading costs  {#r-dc0e}
+
+A request for a file, a folder or a lookup SHALL make flume look only at what was asked for: it starts one git process for a file, and one for a folder or a lookup, with one more for all symbolic links together that lead out of what was asked for, and none for a path that is not on disk. What it answers SHALL be the same as if the whole repo had been listed, as it is on disk at that time. The requests that list whole repos SHALL hold up no other request, and SHALL share their work: for each repo and kind of request, at most one run goes on and one waits, and a request that arrives during a run gets the one that starts after it. A document's page SHALL cause no work after it is shown.
+
+*Intent*: i-0c53, i-5cc2
+
+#### Scenario: The same files are shown  {#s-64e2}
+
+*Verification*: **executable**
+
+- **GIVEN** a repo with ignored files, files that are tracked and ignored, a repository inside it, symbolic links to files and folders in and out of it, files under .git, and names with *, [, a leading colon and letters that are not English
+- **WHEN** each path is asked for by itself, as a file, as a folder and in a lookup, and then one file is added to the ignored ones
+- **THEN** each answer is the one that the list of the whole repo gives, and the file that is now ignored answers 404 at once
+
+#### Scenario: Processes for a file and a folder  {#s-4a74}
+
+*Verification*: **executable**
+
+- **GIVEN** a repo with a file, a folder, and a folder with several links that lead out of it to files of the repo
+- **WHEN** each is requested from the API and under /docs, and a path that is not on disk
+- **THEN** git is started once for the file, once for the folder, twice for the folder with links, and not at all for the path that is not there
+
+#### Scenario: A large repository  {#s-fdd5}
+
+*Verification*: **executable**
+
+- **GIVEN** the same document, with links to files of its repo, in a repo of 100 files and in one of 10,000
+- **WHEN** its address is opened afresh in each
+- **THEN** flume starts the same number of processes for both, at most 3, and opens the same files
+
+#### Scenario: A page that is gone  {#s-b346}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon
+- **WHEN** the list of every file is requested 20 times at once and the connections are cut
+- **THEN** the repo is listed at most twice, and then nothing more is started
+
+#### Scenario: Answers during a long list  {#s-8734}
+
+*Verification*: **executable**
+
+- **GIVEN** a request for the list of every file that is still running
+- **WHEN** a file is requested
+- **THEN** it is answered before the list is
+
+#### Scenario: Only the newest are opened  {#s-52cc}
+
+*Verification*: **executable**
+
+- **GIVEN** a repo with 300 text files
+- **WHEN** what changed last is requested
+- **THEN** flume opens the 10 it lists, and no other file of the repo
+
+#### Scenario: Many files at once  {#s-403b}
+
+*Verification*: **executable**
+
+- **GIVEN** a document open in a browser
+- **WHEN** 1000 files are created in its repo and deleted again
+- **THEN** the page sends no request and flume starts no process
+
+#### Scenario: Nothing sets itself off  {#s-f5fe}
+
+*Verification*: **executable**
+
+- **GIVEN** a document open in a browser
+- **WHEN** one file of its repo is changed once
+- **THEN** the page sends no request and flume starts no process by itself
 
 ### Requirement: The pages  {#r-00b8}
 

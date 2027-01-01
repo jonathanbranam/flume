@@ -1,12 +1,12 @@
 import { useMemo, useRef } from "react";
-import type { Doc, FileEntry, Folder, Repo } from "./api.ts";
+import type { Doc, FileEntry, Folder, Lookup, Repo } from "./api.ts";
 import { Contents } from "./Contents.tsx";
 import { FrontMatter, splitFrontMatter } from "./frontmatter.tsx";
 import { Markdown } from "./Markdown.tsx";
 import { Changed, fileLink, PathLine, RecentlyChanged } from "./parts.tsx";
 import { fileAddress, folderAddress } from "./paths.ts";
 
-export function ReposPage({ repos, files }: { repos: Repo[]; files: FileEntry[] }) {
+export function ReposPage({ repos, recent }: { repos: Repo[]; recent: FileEntry[] }) {
   return (
     <>
       <h1 className="section">All projects</h1>
@@ -20,12 +20,12 @@ export function ReposPage({ repos, files }: { repos: Repo[]; files: FileEntry[] 
           </li>
         ))}
       </ul>
-      <RecentlyChanged files={files} withRepo />
+      <RecentlyChanged files={recent} withRepo />
     </>
   );
 }
 
-export function FolderPage({ folder, files }: { folder: Folder; files?: FileEntry[] }) {
+export function FolderPage({ folder, recent }: { folder: Folder; recent?: FileEntry[] }) {
   const { repo, path } = folder;
   const under = (name: string) => (path ? `${path}/${name}` : name);
   return (
@@ -49,7 +49,7 @@ export function FolderPage({ folder, files }: { folder: Folder; files?: FileEntr
         ))}
       </ul>
       {folder.folders.length + folder.files.length === 0 && <p>Nothing to show here.</p>}
-      {files && <RecentlyChanged files={files} withRepo={false} />}
+      {recent && <RecentlyChanged files={recent} withRepo={false} />}
     </>
   );
 }
@@ -59,10 +59,10 @@ const megabytes = (bytes: number) => `${(bytes / 1_048_576).toFixed(1)} MB`;
 /** Front matter is read in any text file but YAML, whose --- marks mean something else. */
 const hasFrontMatter = (doc: Doc) => doc.kind === "markdown" || !/\.ya?ml$/i.test(doc.path);
 
-export function DocPage({ doc, files }: { doc: Doc; files: FileEntry[] }) {
+export function DocPage({ doc, found }: { doc: Doc; found: Lookup }) {
   const { repo, path } = doc;
   const article = useRef<HTMLElement>(null);
-  const context = useMemo(() => ({ repo, path, files }), [repo, path, files]);
+  const context = useMemo(() => ({ repo, path, found }), [repo, path, found]);
   const text = doc.text ?? "";
   const { front, body } = hasFrontMatter(doc) ? splitFrontMatter(text) : { body: text };
   return (

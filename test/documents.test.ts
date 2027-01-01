@@ -476,14 +476,67 @@ describe("the documents API (r-4808)", () => {
     expect(await statusOf(ask("/docs/proj/bare/"))).toBe(200);
   });
 
-  it("s-1c51: lists hidden files too when asked with with_hidden=1", async () => {
-    write(proj, { ".notes/a.md": "a\n" });
-    const hidden = ["text .gitignore", "text .keep", "markdown .notes/a.md"];
-    const without = await listed();
-    expect(without).toContain("markdown docs/one.md");
-    for (const file of hidden) expect(without).not.toContain(file);
-    const all = await listed("?repo=proj&with_hidden=1");
-    expect([...all].sort()).toEqual([...without, ...hidden].sort());
+  it("s-cc82: looks up where links lead", async () => {
+    write(proj, {
+      ".notes/a.md": "a\n",
+      ".notes/ONE.md": "another one\n",
+      "docs/\u00c9tude.md": "e\n",
+    });
+    symlinkSync("docs/one.md", join(proj, "link.md"));
+    const find = async (paths: string[], names: string[], name = "proj") => {
+      const pairs = [
+        ["repo", name],
+        ...paths.map((p) => ["path", p]),
+        ...names.map((x) => ["name", x]),
+      ];
+      const a = await ask(`/api/documents/lookup?${new URLSearchParams(pairs)}`);
+      return a.status === 200 ? a.json : a.status;
+    };
+    const there = ["docs/one.md", "pic.png", ".notes/a.md", "link.md", "docs", ".notes"];
+    const not = ["secret.txt", "ignored", "none.md", "../raft-flume/README.md", "", ".git/config"];
+    expect(await find([...there, ...not], [])).toEqual({
+      files: [
+        { path: "docs/one.md", kind: "markdown" },
+        { path: "pic.png", kind: "image" },
+        { path: ".notes/a.md", kind: "markdown" },
+        { path: "link.md", kind: "markdown" },
+      ],
+      folders: ["docs", ".notes"],
+    });
+    const named = async (name: string) =>
+      (await find([], [name])).files.map((f: any) => f.path).sort();
+    expect(await named("one")).toEqual([".notes/ONE.md", "docs/one.md"]);
+    expect(await named("One.MD")).toEqual([".notes/ONE.md", "docs/one.md"]);
+    expect(await named("\u00e9TUDE")).toEqual(["docs/\u00c9tude.md"]);
+    expect(await named("deep")).toEqual([]);
+    expect((await find(["docs/one.md"], ["one"])).files).toHaveLength(2);
+    expect(await find([], [])).toEqual({ files: [], folders: [] });
+    expect(await find([""], [""])).toEqual({ files: [], folders: [] });
+    expect(await find(["docs/one.md"], [], "nope")).toBe(404);
+  });
+
+  it("s-9ae2: lists the 10 files changed last, of one repo or of all", async () => {
+    const other = join(ws, "other");
+    const day = (dir: string, path: string, at: number) => {
+      write(dir, { [path]: path.endsWith(".bin") ? "x\u0000y" : "x\n" });
+      const time = new Date(Date.UTC(2030, 0, at));
+      utimesSync(join(dir, path), time, time);
+    };
+    for (let i = 1; i <= 12; i++) day(i % 4 === 0 ? other : proj, `new/${i}.md`, i);
+    for (const path of [".hidden.md", ".notes/a.md", "secret.txt", "ignored/deep.md", "z.bin"])
+      day(proj, path, 20);
+    const recent = async (query: string) =>
+      (await ask(`/api/documents/recent${query}`)).json.map((f: any) => `${f.repo} ${f.path}`);
+    const all = Array.from({ length: 12 }, (_, i) => 12 - i);
+    const named = (i: number) => `${i % 4 === 0 ? "other" : "proj"} new/${i}.md`;
+    expect(await recent("")).toEqual(all.slice(0, 10).map(named));
+    const own = await recent("?repo=proj");
+    expect(own).toHaveLength(10);
+    expect(own.slice(0, 9)).toEqual(all.filter((i) => i % 4 !== 0).map(named));
+    const [first] = (await ask("/api/documents/recent?repo=proj")).json;
+    const changed = new Date(Date.UTC(2030, 0, 11)).toISOString();
+    expect(first).toEqual({ repo: "proj", path: "new/11.md", kind: "markdown", changed });
+    expect(await statusOf(ask("/api/documents/recent?repo=nope"))).toBe(404);
   });
 
   it("s-7f93: sends a file's text unchanged, and none for an image", async () => {

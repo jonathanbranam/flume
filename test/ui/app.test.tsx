@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 // The pages, driven in a simulated browser against a real daemon in a temporary workspace.
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
-import { rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../ui/src/App.tsx";
 import { browser } from "../../ui/src/api.ts";
+import { type Processes, standIns } from "../count-work.ts";
 import { register, repo, sandbox, write } from "../layout-fixture.ts";
 import { serveAddress } from "../serve-ready.ts";
 
@@ -71,6 +72,8 @@ const START = `import("${join(REPO, "src/migrations/format.ts")}").then((m) => p
 const { top, env } = sandbox("flume-ui-");
 const realFetch = globalThis.fetch;
 let daemon: ChildProcess;
+/** What the daemon starts. */
+let processes: Processes;
 let url: string;
 /** Requests the page is still waiting for. */
 let waiting = 0;
@@ -100,7 +103,8 @@ beforeAll(async () => {
   const keep = new Date(Date.UTC(2026, 0, 1));
   utimesSync(join(web, ".keep"), keep, keep);
   // A process of its own: the daemon cannot run inside the simulated browser.
-  daemon = spawn("node", [bin, "serve"], { cwd: top, env });
+  processes = standIns(join(top, "work"));
+  daemon = spawn("node", [bin, "serve"], { cwd: top, env: { ...env, PATH: processes.path } });
   url = await serveAddress(daemon);
 });
 afterAll(async () => {
@@ -412,6 +416,75 @@ describe("a document", () => {
     expect($<HTMLDialogElement>("dialog")?.open).toBe(false);
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
     expect(history.length).toBe(entries);
+  });
+});
+
+describe("what a page asks for (r-dc0e)", () => {
+  const documents = () => requests.filter((r) => r.startsWith("GET /api/documents/"));
+  const asked = (what: string) => documents().filter((r) => r.includes(`/documents/${what}`));
+
+  it("asks where the links of a document lead, and never for every file", async () => {
+    await open("/docs/web/docs/page.md");
+    expect(documents().map((r) => r.replace(/\?.*/, ""))).toEqual([
+      "GET /api/documents/repos",
+      "GET /api/documents/file",
+      "GET /api/documents/lookup",
+    ]);
+    await open("/docs/web/docs/other.md");
+    await open("/docs/web/config.yaml");
+    expect(asked("lookup")).toHaveLength(1);
+    await open("/docs/web/");
+    expect(asked("recent")).toEqual(["GET /api/documents/recent?repo=web"]);
+    expect(asked("files")).toEqual([]);
+  });
+
+  it("asks in several short requests when there are many links", async () => {
+    const lines = Array.from({ length: 400 }, (_, i) => `- [n${i}](gone/number-${i}.md)`);
+    const text = [...lines, "- [there](other.md)", `- [long](${"x".repeat(9000)})`, ""].join("\n");
+    writeFileSync(join(top, "web/many.md"), text);
+    writeFileSync(join(top, "web/docs/many.md"), text);
+    try {
+      await open("/docs/web/docs/many.md");
+      expect(asked("lookup").length).toBeGreaterThan(2);
+      for (const request of asked("lookup"))
+        expect(request.split("?")[1]?.length).toBeLessThanOrEqual(8192);
+      expect($$(".markdown a").map((a) => a.getAttribute("href"))).toEqual([
+        "/docs/web/docs/other.md",
+      ]);
+    } finally {
+      rmSync(join(top, "web/many.md"));
+      rmSync(join(top, "web/docs/many.md"));
+    }
+  });
+
+  /** What the page asks and the daemon starts from `change` on, until well after it. */
+  async function effectsOf(change: () => void) {
+    await open("/docs/web/docs/page.md");
+    requests = [];
+    processes.clear();
+    change();
+    await act(() => new Promise<void>((done) => setTimeout(done, 1000)));
+    await settle();
+    return { requests, calls: processes.calls() };
+  }
+  const nothing = { requests: [], calls: [] };
+
+  it("s-403b: does nothing when many files come and go", async () => {
+    const many = join(top, "web/burst");
+    const done = await effectsOf(() => {
+      mkdirSync(many);
+      for (let i = 0; i < 1000; i++) writeFileSync(join(many, `${i}.md`), "x\n");
+      rmSync(many, { recursive: true });
+    });
+    expect(done).toEqual(nothing);
+  });
+
+  it("s-f5fe: does nothing by itself when one file changes", async () => {
+    const file = join(top, "web/docs/other.md");
+    const day = new Date(Date.UTC(2026, 11, 13, 12));
+    const done = await effectsOf(() => writeFileSync(file, "# Other\n"));
+    utimesSync(file, day, day);
+    expect(done).toEqual(nothing);
   });
 });
 

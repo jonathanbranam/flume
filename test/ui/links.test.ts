@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { FileEntry, Kind } from "../../ui/src/api.ts";
+import type { FileEntry, Kind, Lookup } from "../../ui/src/api.ts";
 import { splitFrontMatter } from "../../ui/src/frontmatter.tsx";
 import { type Context, resolveLink, resolveWiki } from "../../ui/src/links.ts";
 import { parsePlace } from "../../ui/src/paths.ts";
 import { search, ticketFile } from "../../ui/src/search.ts";
+import { targets } from "../../ui/src/targets.ts";
 
 const file = (path: string, kind: Kind = "markdown"): FileEntry => ({
   repo: "web",
@@ -23,7 +24,11 @@ const files = [
   file("tasks/ui-picker-yatv/comments.md"),
   file("tickets/ui-documents-hpcm.md"),
 ];
-const context: Context = { repo: "web", path: "docs/design/daemon.md", files };
+const found: Lookup = {
+  files: files.map(({ path, kind }) => ({ path, kind })),
+  folders: ["docs", "docs/design", "docs/notes", "tasks", "tasks/ui-picker-yatv", "tickets"],
+};
+const context: Context = { repo: "web", path: "docs/design/daemon.md", found };
 
 describe("links of a document", () => {
   it("opens relative and repo-relative paths in the same repo", () => {
@@ -59,6 +64,44 @@ describe("links of a document", () => {
       href: "/docs/web/README.md#the-ask",
     });
     expect(resolveWiki("nothing", context).type).toBe("missing");
+    expect(resolveWiki("#The Ask", context)).toEqual({ type: "anchor", href: "#the-ask" });
+    expect(resolveWiki("../../../x#y", context).type).toBe("missing");
+  });
+});
+
+describe("what a document's links ask about", () => {
+  const ask = (text: string) => targets(text, "docs/design/daemon.md");
+
+  it("is every path a link, image, definition or wiki link may mean", () => {
+    const both = (path: string) => [`docs/design/${path}`, path];
+    expect(ask("[a](x.md#h) ![b](p.png?raw=1)").paths).toEqual([...both("x.md"), ...both("p.png")]);
+    expect(ask("[a][1]\n\n[1]: <a b.md>\n").paths).toEqual(both("a b.md"));
+    expect(ask("[a](../notes/a%20b.md)")).toEqual({ paths: ["docs/notes/a b.md"], names: [] });
+    expect(ask("[a](/docs/x.md)").paths).toEqual(["docs/x.md"]);
+    expect(ask("| a |\n|---|\n| [[cli\\|label]] [[cli]] |\n")).toMatchObject({ names: ["cli"] });
+    expect(ask("[[cli#Part|label]]")).toEqual({
+      paths: ["cli", "cli.md", "docs/design/cli", "docs/design/cli.md"],
+      names: ["cli"],
+    });
+    expect(ask("[[notes/cli]]").names).toEqual([]);
+  });
+
+  it("is nothing in code, and nothing for links that leave the repo or stay on the page", () => {
+    const none = { paths: [], names: [] };
+    expect(ask("`[a](x.md)` `[[b]]`\n\n```\n[a](x.md)\n[[b]]\n```\n")).toEqual(none);
+    expect(ask("[a](https://example.com/x.md) <https://example.com> [b](#part) [[#part]]")).toEqual(
+      none,
+    );
+    expect(ask("[a](../../../../x.md) plain text")).toEqual(none);
+    expect(ask("[top](/) and [[.]]").paths).not.toContain("");
+  });
+
+  it("asks for a name as the page reads it, however it is encoded", () => {
+    for (const href of ["<100% \u00e9.md>", "100%25%20%C3%A9.md", "<100%%20\u00e9.md>"])
+      expect(ask(`[a](${href})`).paths).toContain("100% \u00e9.md");
+    const files = [{ path: "100% \u00e9.md", kind: "markdown" as const }];
+    const at = { repo: "web", path: "README.md", found: { files, folders: [] } };
+    expect(resolveLink("100%25%20%C3%A9.md", at).type).toBe("page");
   });
 });
 

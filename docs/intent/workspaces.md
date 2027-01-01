@@ -124,3 +124,15 @@ goes in the root; if it could differ, it goes in `.flume/config.yaml` (i-48be).
 
 Why: the root is the record (P6) and rebuilds the workspace on a new computer (i-c81d), so what the work depends on
 must travel with it and keep its history.
+
+## i-0c53 Any computer may run many flumes, so each one is sparing
+
+Each workspace runs its own flume, and any computer, a slow one too, may run many of them at once. So flume is sparing in all
+it does, and above all in what it repeats. A flume that nobody is using does close to nothing. Looking at processes, watching
+files and reading a repository cost about the same for one agent, page or changed file as for many, and nothing flume does
+sets itself off again. Work stops when what it was for is gone. What flume makes for its own use, it removes when it is done
+with it.
+
+Why: the human runs many flumes at once, so a small cost in each adds up. In the tools they used before, the trouble came
+again and again from work that repeats or piles up: looking at processes too often, watching files, and temporary files and
+builds left behind.

@@ -4,16 +4,16 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  fileAt,
+  folderAt,
   IMAGE_TYPES,
   listRepos,
+  lookup,
   type Repo,
   readText,
-  repoPaths,
   type Shown,
-  shownFile,
-  shownFiles,
-  shownFolder,
 } from "../core/showable.ts";
+import type { WholeRepo } from "./whole-repo.ts";
 
 /** The UI's source folder in the flume repo; its build is in dist/ inside it. */
 export const UI_DIR = fileURLToPath(new URL("../../ui", import.meta.url));
@@ -44,9 +44,11 @@ export type ReadRoute =
   | { at: "home" }
   | { at: "docs"; rest: string[] }
   | { at: "ui"; rest: string[] }
-  | { at: "api"; what: "repos" | "folder" | "file" | "files" };
+  | { at: "api"; what: ApiRead };
 
-const API = /^\/api\/documents\/(repos|folder|file|files)$/;
+type ApiRead = "repos" | "folder" | "file" | "lookup" | "recent" | "files";
+
+const API = /^\/api\/documents\/(repos|folder|file|lookup|recent|files)$/;
 
 /**
  * The route of a request path, as sent: undefined when it is not one of the reading addresses.
@@ -55,7 +57,7 @@ const API = /^\/api\/documents\/(repos|folder|file|files)$/;
 export function readRoute(path: string): ReadRoute | undefined {
   if (path === "/") return { at: "home" };
   const api = API.exec(path);
-  if (api) return { at: "api", what: api[1] as "repos" | "folder" | "file" | "files" };
+  if (api) return { at: "api", what: api[1] as ApiRead };
   const [empty, first, ...rest] = path.split("/");
   if (empty !== "" || (first !== "docs" && first !== "ui")) return undefined;
   return { at: first, rest };
@@ -160,6 +162,7 @@ export interface Workspace {
   root: string;
   workspace?: string | undefined;
   uiDir: string;
+  wholeRepo: WholeRepo;
 }
 
 /** /docs and below: the UI's page, or an image itself. */
@@ -174,10 +177,10 @@ function document(ws: Workspace, segments: string[]): DocumentReply {
   if (!repo) return page(ws.uiDir, 404);
   if (rest.length === 0) return page(ws.uiDir, 200);
   const path = rest.join("/");
-  const paths = repoPaths(repo.dir);
-  const file = trailing ? undefined : shownFile(repo.dir, paths, path);
+  const file = trailing ? undefined : fileAt(repo.dir, path);
   if (file?.kind === "image") return image(file);
-  return page(ws.uiDir, file || shownFolder(repo.dir, path, paths) ? 200 : 404);
+  // On disk it is one or the other, so git is asked for only one of them.
+  return page(ws.uiDir, file || folderAt(repo.dir, path) ? 200 : 404);
 }
 
 function image(file: Shown): DocumentReply {
@@ -189,7 +192,11 @@ function image(file: Shown): DocumentReply {
 const facts = ({ path, kind, changed, size }: Shown) => ({ path, kind, changed, size });
 
 /** The read-only requests under /api/documents. */
-function api(ws: Workspace, what: string, query: URLSearchParams): DocumentReply {
+function api(
+  ws: Workspace,
+  what: ApiRead,
+  query: URLSearchParams,
+): DocumentReply | Promise<DocumentReply> {
   const repos = listRepos(ws.root, ws.workspace);
   if (what === "repos")
     return json(
@@ -198,25 +205,16 @@ function api(ws: Workspace, what: string, query: URLSearchParams): DocumentReply
     );
   const asked = query.get("repo");
   const repo: Repo | undefined = repos.find((r) => r.name === asked);
-  if (what === "files") {
+  if (what === "files" || what === "recent") {
     if (asked !== null && !repo) return gone();
-    const withHidden = query.get("with_hidden") === "1";
-    return json(
-      200,
-      (repo ? [repo] : repos).flatMap((r) =>
-        shownFiles(r.dir, withHidden).map(({ path, kind, changed }) => ({
-          repo: r.name,
-          path,
-          kind,
-          changed,
-        })),
-      ),
-    );
+    return ws.wholeRepo[what](repo ? [repo] : repos).then((list) => json(200, list));
   }
   if (!repo) return gone();
+  if (what === "lookup")
+    return json(200, lookup(repo.dir, query.getAll("path"), query.getAll("name")));
   const path = query.get("path") ?? "";
   if (what === "folder") {
-    const found = shownFolder(repo.dir, path);
+    const found = folderAt(repo.dir, path);
     if (!found) return gone();
     return json(200, {
       repo: repo.name,
@@ -225,14 +223,18 @@ function api(ws: Workspace, what: string, query: URLSearchParams): DocumentReply
       files: found.files.map((f) => ({ name: f.name, ...facts(f) })),
     });
   }
-  const file = shownFile(repo.dir, repoPaths(repo.dir), path);
+  const file = fileAt(repo.dir, path);
   if (!file) return gone();
   const content = file.kind === "image" ? { truncated: false } : readText(file);
   return json(200, { repo: repo.name, ...facts(file), ...content });
 }
 
-/** Answer one GET or HEAD of a reading address. */
-export function answerRead(ws: Workspace, route: ReadRoute, query: URLSearchParams): DocumentReply {
+/** Answer one GET or HEAD of a reading address: a promise where whole repos are looked at. */
+export function answerRead(
+  ws: Workspace,
+  route: ReadRoute,
+  query: URLSearchParams,
+): DocumentReply | Promise<DocumentReply> {
   if (route.at === "home")
     return reply(302, "text/plain; charset=utf-8", "", { location: "/docs" });
   if (route.at === "ui") return builtFile(ws.uiDir, route.rest);

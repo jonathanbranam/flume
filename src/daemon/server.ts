@@ -8,6 +8,7 @@ import {
   entryFile,
   listEntries,
   liveness,
+  livenessOf,
   readEntry,
   removeEntry,
   touchSeen,
@@ -79,6 +80,7 @@ import { NoRole, primeAnswer } from "./prime.ts";
 import { pushFacts, startPusher } from "./push.ts";
 import { agentsManaged, agentsMax, foreignRefusal, isOwn, real, uiHost } from "./record.ts";
 import { doneAgent, restartAgent, SessionError, startAgent, stopAgent } from "./sessions.ts";
+import { createWholeRepo } from "./whole-repo.ts";
 
 /**
  * Who made a request, for the task history: the X-Flume-Agent header every command sends from
@@ -389,10 +391,10 @@ export function startDaemon(opts: {
     const busy = busyNames();
     const names: string[] = [];
     const skipped: string[] = [];
-    for (const e of listEntries() as Entry[]) {
-      if (!isOwn(opts.workspace, e)) continue;
-      if (project && e.project !== project) continue;
-      const live = liveness(e);
+    const own = listEntries().filter(
+      (e) => isOwn(opts.workspace, e) && (!project || e.project === project),
+    );
+    for (const [e, live] of livenessOf(own)) {
       if (live === "yes" || busy.has(e.name)) continue;
       const seen = Date.parse(e.last_seen ?? e.last_launch);
       if (cutoff !== undefined && !(seen < cutoff)) continue;
@@ -1052,7 +1054,13 @@ export function startDaemon(opts: {
   };
 
   const say = (line: string) => process.stderr.write(`flume: ${line}\n`);
-  const documents = { root, workspace: opts.workspace, uiDir: opts.uiDir ?? UI_DIR };
+  const wholeRepo = createWholeRepo();
+  const documents = {
+    root,
+    workspace: opts.workspace,
+    uiDir: opts.uiDir ?? UI_DIR,
+    wholeRepo,
+  };
   const login = createLogin(opts.workspace, say, opts.wrongPasswordWaitMs);
 
   const sendReply = (res: ServerResponse, r: DocumentReply, more: Record<string, string> = {}) => {
@@ -1066,7 +1074,8 @@ export function startDaemon(opts: {
 
   /**
    * Answer a request that has arrived whole. Everything is done before it returns, so writes stay
-   * serialized, but for a login: checking a password takes a while, and gives a promise.
+   * serialized, but for a login (checking a password takes a while) and a read of whole repos: these
+   * give a promise.
    */
   const answer = (
     req: IncomingMessage,
@@ -1126,7 +1135,9 @@ export function startDaemon(opts: {
       if (!reading) throw new HttpError(405, `${method} not allowed here`);
       const query = new URLSearchParams(cut < 0 ? "" : target.slice(cut + 1));
       const r = answerRead(documents, route, query);
-      sendReply(res, r, { ...more, "x-flume-version": startVersion });
+      const headers = { ...more, "x-flume-version": startVersion };
+      if (r instanceof Promise) return r.then((late) => sendReply(res, late, headers));
+      sendReply(res, r, headers);
       return;
     }
     const url = new URL(target, "http://127.0.0.1");
@@ -1209,6 +1220,7 @@ export function startDaemon(opts: {
           new Promise<void>((done) => {
             context.close();
             pusher?.close();
+            wholeRepo.close();
             server.close(() => done());
             server.closeAllConnections();
           }),

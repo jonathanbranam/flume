@@ -1,8 +1,7 @@
 import { type ComponentProps, memo } from "react";
 import ReactMarkdown, { type Components, type ExtraProps } from "react-markdown";
-import remarkGfm from "remark-gfm";
 import { type Context, resolveLink, resolveWiki, type Target } from "./links.ts";
-import { rehypeHeadingIds, remarkHtmlAsText, remarkWikiLinks } from "./plugins.ts";
+import { rehypeHeadingIds, remarkPlugins } from "./plugins.ts";
 
 type AnchorProps = ComponentProps<"a"> & ExtraProps & { "data-wiki"?: string };
 
@@ -58,7 +57,7 @@ export const Markdown = memo(function Markdown({
 }) {
   return (
     <ReactMarkdown
-      remarkPlugins={[remarkGfm, remarkWikiLinks, remarkHtmlAsText]}
+      remarkPlugins={remarkPlugins}
       rehypePlugins={[rehypeHeadingIds]}
       components={components(context)}
     >
