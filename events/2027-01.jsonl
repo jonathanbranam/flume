@@ -2,3 +2,5 @@
 {"actor":"external:advisor/dog-fooding","at":"2027-01-01T16:18:52.086130190Z","from":"pending","task":"fl-dw44","to":"open"}
 {"actor":"agent:manager-17","at":"2027-01-01T16:24:09.039537576Z","from":"open","task":"fl-dw44","to":"planned"}
 {"actor":"agent:manager-17","at":"2027-01-01T16:27:01.095148317Z","from":"planned","task":"fl-dw44","to":"integrated"}
+{"actor":"human","at":"2027-01-01T18:22:50.842Z","from":"","task":"fl-n7d3","to":"pending"}
+{"actor":"external:advisor/dog-fooding","at":"2027-01-01T18:23:01.430509838Z","from":"pending","task":"fl-n7d3","to":"open"}
