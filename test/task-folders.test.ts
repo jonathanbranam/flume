@@ -54,7 +54,8 @@ const mk = (t: Partial<NewTask>) =>
   });
 const set = (e: TaskEntry, patch: TaskPatch) => updateTask(root, e.nameId, patch);
 const now = (e: TaskEntry) => listTaskFiles(root).find((x) => x.nameId === e.nameId) as TaskEntry;
-const yaml = (e: TaskEntry) => parse(now(e).yaml as string);
+/** A task's task.yaml with every value as text, as flume reads it: an ID such as 4e44 stays one. */
+const yaml = (e: TaskEntry) => parse(now(e).yaml as string, { schema: "failsafe" });
 const read = (path: string) => readFileSync(join(root, path), "latin1");
 /** Every file in the flume root, by path. */
 const files = () =>

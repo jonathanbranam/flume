@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Internal
+
+- Internal: two tests no longer fail at random when a task's ID looks like a number, such as 6646 (3cdn)
+
 ## 0.41.0 - 2027-01-01
 
 - Added: flume workflow show NAME prints a workflow's text and the file each part came from, for writing and checking workflows; --step and --template show only one step's instructions or one template (f53y)

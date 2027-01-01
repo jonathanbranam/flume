@@ -141,14 +141,19 @@ describe("task files", () => {
   });
 
   it("s-9e99 IDs in task.yaml are bare", () => {
-    const epic = createTask(root, { area: "misc", title: "Big", kind: "epic" });
-    const e = createTask(root, {
-      area: "misc",
-      title: "Part",
-      kind: "feature",
-      parent: `[[${epic.stem}]]`,
-    });
-    expect(read(e, "task.yaml")).toContain(`\nparent: ${epic.nameId}\n`);
+    // Fixed IDs: a random ID is sometimes all digits, as 6646 is, and flume then quotes it.
+    for (const [id, line] of [
+      ["q3rp", "parent: q3rp"],
+      ["6646", 'parent: "6646"'],
+    ] as const) {
+      put("open", `a-a-_epic-${id}`, fm(id, "", "epic"));
+      const e = createTask(root, {
+        title: "Part",
+        kind: "feature",
+        parent: `[[a-a-_epic-${id}]]`,
+      });
+      expect(read(e, "task.yaml").split("\n")).toContain(line);
+    }
   });
 
   it("s-ad67 an unknown kind is refused", () => {
