@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Internal
+
+- Internal: the architecture page now describes the web UI as showing documents, not tasks (r236)
+
 ## 0.44.0 - 2027-01-01
 
 - Added: workflows.kinds in flume.yaml names a workflow for a kind of task, such as bug: light, for the workspace or a project; flume workflow and flume check cover it (h8ty)
