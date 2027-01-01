@@ -10,7 +10,7 @@ Updates reach the work machine by `git clone` / `git pull` from the public GitHu
 Each change that lands on `main` carries a version bump, in the same commit as the change. The agent
 at the land step picks the bump and makes it on the branch, next to the CHANGELOG line, after merging
 `origin/main`, because landing squashes the branch into one commit on `main`. The human sees the version
-when approving the landing. Flume uses semver:
+in `CHANGELOG.md` and in the comment that closes the task. Flume uses semver:
 
 - **PATCH**: a fix, with no change to commands, options or behaviour a user relies on.
 - **MINOR**: new commands, options or behaviour that are backward compatible.
@@ -76,7 +76,9 @@ whoever comes with older files.
 
 ## Landing and releasing
 
-The agent at a task's land step puts the change on `main`, once the human has approved that landing.
+The agent at a task's land step puts the change on `main`, once it has followed the process: the human
+approved its proposal, and its intent and architecture text where those changed; its review found nothing
+that must change; and the full check passes. The human is not asked about the landing itself.
 Nobody else writes to `main`. Each landing is two commits, pushed together and never with force:
 
 1. **The change**: the whole branch as one commit, with its version and its changelog lines.
