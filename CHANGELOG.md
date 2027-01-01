@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Internal
+## 0.41.1 - 2027-01-01
 
 - Internal: two tests no longer fail at random when a task's ID looks like a number, such as 6646 (3cdn)
 
