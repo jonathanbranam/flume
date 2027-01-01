@@ -100,7 +100,7 @@ Intent is the same everywhere; these limits decide how it is met.
 | Daemon on localhost | yes, started by the human outside the sandbox | yes, started by the human |
 | Flume starts agents in tmux | only if the human switches it on | only if the human switches it on |
 | Getting flume | `git pull` from public GitHub; packages from a mirror | `git pull` |
-| Pushing | the tasks repo, by the daemon, where the remote allows it | the tasks repo by the daemon; the rest by the human |
+| Pushing | the tasks repo, by the daemon, where the remote allows it | the tasks repo by the daemon; a project's code by the human or its agents with git, never by flume |
 
 So everywhere: no hooks, one build step, for the web UI, few dependencies, and nothing that only works with the daemon
 managing agents.

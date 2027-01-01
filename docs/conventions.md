@@ -1,8 +1,8 @@
 # Flume project conventions
 
-The human's conventions for this project, recorded as they are given. The ones agents must follow
-are also bridle rules in `.bridle/rules/`, which every agent gets at startup; this page is the
-human-readable record.
+The human's conventions for this project, recorded as they are given. This page is the human-readable
+record. Flume's agents get the rules they must follow from the workspace's instructions when they
+start; `.bridle/rules/` is for the bridle sessions that remain.
 
 ## Specs and tests
 

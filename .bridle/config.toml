@@ -33,3 +33,8 @@ check = "just check"
 [tasks]
 # The human, 2026-11-17 via aide: "how long is our project ticket delay? I want it to be 5 minutes, not 10".
 settle = "5m"
+
+[migrations]
+# Off: bridle commits its own migrations on main when its daemon starts, and only flume-dev writes to
+# flume's main now (rule no-writes-to-main).
+auto = false
