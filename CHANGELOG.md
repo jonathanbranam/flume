@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Changed
+## 0.54.0 - 2027-01-02
 
 - Changed: in the web UI, a page's title starts with what sets it apart: a task's page has the part and the task's title, any other page its own name and its folder's or project's (pfcg)
 
