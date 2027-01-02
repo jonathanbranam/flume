@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Added
+## 0.52.0 - 2027-01-02
 
 - Added: in the web UI, a line that stays at the top of a task's pages links to each of its parts (yqzt)
 - Added: in the web UI, Prev and Next above and below a file lead to the files before and after it in its folder (yqzt)
