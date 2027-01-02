@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Fixed
+## 0.62.1 - 2027-01-02
 
 - Fixed: a change to a task that git refuses to commit is put back, nobody is notified, and the command can be given again; flume first waits about a second for other git commands. Restart each workspace's flume serve after updating (m2fg)
 
