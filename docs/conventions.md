@@ -12,7 +12,10 @@ start; `.bridle/rules/` is for the bridle sessions that remain.
   The human, 2026-11-16: "I DO want clear specs written for every CLI command and the API and UI -
   use bridle specs and write tests for them".
 - Specs are bridle capability specs in `design/specs/<capability>.md`, checked with
-  `bridle spec check --require-ids` and `bridle spec coverage`.
+  `bridle spec check --require-ids` and `bridle spec coverage --require-all`. Where bridle is
+  installed, a scenario without a test fails `just check`.
+- An ID counts as tested only when it is the first on its line. When one test covers several
+  scenarios, give each further ID a comment line of its own beside the test (`// s-1ab6`).
 - Style: each requirement one EARS sentence ("When <trigger>, flume SHALL <response>"), with
   Given/When/Then scenarios under it. The human: "yes, that's it". Bridle's parser accepts EARS
   requirements; scenario steps must be plain text (no backticks).
@@ -23,7 +26,7 @@ start; `.bridle/rules/` is for the bridle sessions that remain.
   The human: "we should be writing language-agnostic specs for this anyway!!" and "The specs
   should be clear and as language and implementation-agnostic as possible."
 - Where and how (fl-47b8): one file per capability in `design/specs/` (`task-files.md`, `cli.md`,
-  `api.md`; the UI spec follows in fl-8g3q as `ui.md`). Heading shape: `### Requirement: <name>`
+  `api.md`; the UI's is `documents.md`). Heading shape: `### Requirement: <name>`
   with the EARS sentence as the paragraph below, then `#### Scenario: <name>` with a
   `*Verification*: **executable**` line and GIVEN/WHEN/THEN bullets. Run `bridle spec id` to assign
   IDs, then `bridle spec check --require-ids`. Each file opens with its recorded assumptions and

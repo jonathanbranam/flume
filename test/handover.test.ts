@@ -132,6 +132,8 @@ describe("handover notes", () => {
   }, 15000);
 
   // s-5987
+  // s-b9ec
+  // s-5809
   it("s-5987 show does not mark the note read", async () => {
     const { repo } = await project();
     const none = cmd(repo, ["show"]);

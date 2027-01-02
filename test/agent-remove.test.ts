@@ -117,7 +117,10 @@ describe("agent remove and prune", () => {
     expect(git(repo, "status", "--porcelain")).toBe("");
   }, 20000);
 
-  it("s-c0c6 s-1ab6 s-c065 s-6857 refusals, force, unknown", async () => {
+  // s-1ab6
+  // s-c065
+  // s-6857
+  it("s-c0c6 refusals, force, unknown", async () => {
     const repo = await project();
     entry("alpha", { live: true });
     const live = flume(repo, ["agent", "remove", "alpha"]);
@@ -142,7 +145,9 @@ describe("agent remove and prune", () => {
     expect([g.status, g.stderr]).toEqual([1, "flume: no agent 'ghost'\n"]);
   }, 30000);
 
-  it("s-97d2 s-ff23 s-b851 prune default, dry run, json", async () => {
+  // s-ff23
+  // s-b851
+  it("s-97d2 prune default, dry run, json", async () => {
     const repo = await project();
     entry("old");
     note(repo, "old");

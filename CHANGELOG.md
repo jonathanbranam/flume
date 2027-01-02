@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Internal
+
+- Internal: the check fails when an acceptance scenario has no test (szbs)
+
 ## 0.52.1 - 2027-01-02
 
 - Fixed: flume help install no longer tells users to check out release tags, which do not exist, or says that an update builds and pushes nothing (eb3w)

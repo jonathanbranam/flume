@@ -98,7 +98,8 @@ const rcArgs = () => {
 };
 
 describe("flume agent specs", () => {
-  it("s-d24e s-a505 remote control defaulted with management", () => {
+  // s-a505
+  it("s-d24e remote control defaulted with management", () => {
     config("agents: managed\n");
     flume(["agent", "--name", "alpha", "--project", "web"]);
     expect(rcArgs()).toEqual(["alpha-web"]);
