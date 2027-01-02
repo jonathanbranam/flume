@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Internal
+## 0.52.2 - 2027-01-02
 
 - Internal: the check fails when an acceptance scenario has no test (szbs)
 
