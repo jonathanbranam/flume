@@ -2,13 +2,10 @@
 
 ## Unreleased
 
-### Added
+## 0.59.0 - 2027-01-02
 
 - Added: in the web UI, the page Waiting on you shows every request that waits on you, in all projects, with the text it is about; an answered one goes away by itself (umn9)
 - Added: in the web UI, every page has the link Waiting at the top, with the number of requests that wait on you (umn9)
-
-### Fixed
-
 - Fixed: in the web UI, a file or folder that you reach by back after loading the page again follows changes too (umn9)
 
 ## 0.58.4 - 2027-01-02
