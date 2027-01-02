@@ -47,8 +47,8 @@ Flume's intent and provenance are captured as flume is built. This rule says how
 - **No backfilling**: write only what this ticket decides or touches.
 - **Form**: as in docs/intent/workspaces.md and docs/provenance/workspaces.md. `## i-XXXX Title`, a
   short statement, then "Why:". Plain words, no CLI syntax or file formats. The ID is `i-` and four
-  random hex digits not in docs/intent/.ids, chosen when the ticket is written; the worker appends
-  it there with the copy. IDs are never reused.
+  random hex digits, made when the ticket is written with the command in the flume workflow's
+  instructions for the intent step. There is no list of IDs to add it to. IDs are never reused.
 
 Tickets readied before this rule landed need no `## Intent` section.
 
