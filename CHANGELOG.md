@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Changed: in the web UI, a page's title starts with what sets it apart: a task's page has the part and the task's title, any other page its own name and its folder's or project's (pfcg)
+
 ## 0.53.0 - 2027-01-02
 
 - Changed: an agent that asks the human (flume task ask ID human) gives a question and --document NAME, with --heading TEXT for the part to look at, or --standalone; a workspace's own texts that show the old form have to be changed by hand (64pz)

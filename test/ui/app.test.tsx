@@ -663,6 +663,179 @@ describe("the previous and next file (r-5d08)", () => {
   });
 });
 
+describe("the title of a page (r-6a7f)", () => {
+  const NAMED = "flume/tasks/named-ijkl";
+  const TITLE = "Kinds: a default workflow, overridden per kind";
+  /** Tasks without a title that can be read, and what their task.yaml holds. */
+  const UNNAMED: [string, string][] = [
+    ["flume/tasks/broken-mnop", 'title: "never closed\n'],
+    ["flume/tasks/without-qrst", "kind: feature\n"],
+    ["flume/tasks/empty-uvwx", 'title: ""\n'],
+    ["flume/tasks/number-yzab", "title: 12\n"],
+  ];
+  const page = (task: string, name = "") => `/docs/root/${task}/${name}`;
+  const file = (path: string, repo = "root") =>
+    `GET /api/documents/file?${new URLSearchParams({ repo, path })}`;
+  const toPart = (name: string) => $$(".parts a").find((a) => a.textContent === name);
+
+  let release = () => {};
+  /** Keeps a request waiting until the function it returns gives the answer. */
+  function hold(request: string) {
+    let answer = (_: Response) => {};
+    const held = new Promise<Response>((done) => {
+      answer = done;
+    });
+    elsewhere.set(request, () => held);
+    release = () => answer(Response.json({}));
+    return (body: unknown) => answer(Response.json(body));
+  }
+  // A test that fails before it answers would leave the next ones waiting for ever.
+  afterEach(() => release());
+
+  /** Opens an address while a request is held, where `open` would wait for its answer. */
+  async function openWaiting(address: string, shown: string) {
+    close();
+    history.pushState(null, "", address);
+    const tab = createRoot(document.body.appendChild(document.createElement("div")));
+    root = tab;
+    await act(async () => tab.render(<App />));
+    await until(() => expect($(".markdown h1")?.textContent).toBe(shown));
+  }
+  const until = (look: () => void) =>
+    vi.waitFor(async () => {
+      await act(() => new Promise<void>((done) => setTimeout(done, 5)));
+      look();
+    });
+
+  beforeAll(() => {
+    const wrapped = 'title: "Kinds: a default workflow,\n  overridden per kind"\n';
+    for (const [task, yaml] of [[NAMED, wrapped] as const, ...UNNAMED]) {
+      write(join(top, "root"), {
+        [`${task}/task.yaml`]: yaml,
+        [`${task}/body.md`]: "# The body\n",
+        [`${task}/intent.md`]: "# The intent\n",
+        [`${task}/plan.md`]: "# The plan\n",
+      });
+    }
+    write(join(top, "web"), {
+      "other-tool/task.yaml": "title: x\n",
+      "other-tool/readme.md": "# R\n",
+    });
+  });
+  afterAll(() => {
+    for (const [task] of [[NAMED], ...UNNAMED]) {
+      rmSync(join(top, "root", task as string), { recursive: true });
+    }
+    rmSync(join(top, "web/other-tool"), { recursive: true });
+  });
+
+  it("s-7976: names other files and folders by their own name first", async () => {
+    const titles = [
+      ["/docs/web/docs/other.md", "other.md - docs - flume"],
+      ["/docs/web/config.yaml", "config.yaml - web - flume"],
+      ["/docs/web/docs/", "docs/ - web - flume"],
+      ["/docs/web/docs", "docs/ - web - flume"],
+      ["/docs/web/", "web - flume"],
+    ];
+    for (const [address, title] of titles) {
+      await open(address as string);
+      expect(document.title).toBe(title);
+    }
+    await choose("Project", "*");
+    expect(location.pathname).toBe("/docs");
+    expect(document.title).toBe("flume");
+  });
+
+  it("has the title its address gives where there is nothing to show", async () => {
+    await open("/docs/web/docs/nowhere.md");
+    expect($('[role="alert"]')).not.toBeNull();
+    expect(document.title).toBe("nowhere.md - docs - flume");
+  });
+
+  it("s-13ab: names a task's pages by the part and the task's title", async () => {
+    const titles = [
+      [page(NAMED, "intent.md"), `intent - ${TITLE} - flume`],
+      [page(NAMED, "task.yaml"), `task.yaml - ${TITLE} - flume`],
+      [page(NAMED), `${TITLE} - flume`],
+      [page(NAMED).slice(0, -1), `${TITLE} - flume`],
+    ];
+    for (const [address, title] of titles) {
+      await open(address as string);
+      expect(document.title).toBe(title);
+    }
+  });
+
+  it("s-0a6a: has the folder's name where the task's title cannot be read", async () => {
+    for (const [task] of UNNAMED) {
+      await open(page(task, "intent.md"));
+      expect($(".markdown h1")?.textContent).toBe("The intent");
+      expect(document.title).toBe(`intent - ${task.split("/").at(-1)} - flume`);
+    }
+    elsewhere.set(file(`${NAMED}/task.yaml`), () => Response.json({}, { status: 500 }));
+    await open(page(NAMED, "intent.md"));
+    expect($(".markdown h1")?.textContent).toBe("The intent");
+    expect(document.title).toBe("intent - named-ijkl - flume");
+  });
+
+  it("s-4e2c: gives each part its own title at once, also back and forward", async () => {
+    await open(page(NAMED, "intent.md"));
+    const answer = hold(file(`${NAMED}/plan.md`));
+    await act(async () => toPart("plan")?.click());
+    expect($("main")?.textContent).toContain("Loading...");
+    expect(document.title).toBe(`plan - ${TITLE} - flume`);
+    answer({ repo: "root", path: `${NAMED}/plan.md`, kind: "text", text: "x", size: 1 });
+    await settle();
+    expect(document.title).toBe(`plan - ${TITLE} - flume`);
+    await move("back");
+    expect(document.title).toBe(`intent - ${TITLE} - flume`);
+    await move("forward");
+    expect(document.title).toBe(`plan - ${TITLE} - flume`);
+  });
+
+  it("s-08c3: asks for a task's title once on coming to it, and nowhere else", async () => {
+    const asked = () => requests.filter((request) => request === file(`${NAMED}/task.yaml`));
+    await open(page(NAMED, "body.md"));
+    expect(asked()).toHaveLength(1);
+    await click(toPart("intent"));
+    await click(toPart("plan"));
+    await move("back");
+    expect($(".markdown h1")?.textContent).toBe("The intent");
+    expect(asked()).toHaveLength(1);
+    await click($('nav.path a[href="/docs/root/flume/"]'));
+    expect(location.pathname).toBe("/docs/root/flume/");
+    expect(asked()).toHaveLength(1);
+    await move("back");
+    expect(document.title).toBe(`intent - ${TITLE} - flume`);
+    expect(asked()).toHaveLength(2);
+    requests = [];
+    for (const path of ["docs/", "docs/other.md", "other-tool/", "other-tool/readme.md"]) {
+      await open(`/docs/web/${path}`);
+    }
+    expect(requests.filter((request) => request.includes("task.yaml"))).toEqual([]);
+  });
+
+  it("shows the part while the task's title is on its way", async () => {
+    const answer = hold(file(`${NAMED}/task.yaml`));
+    await openWaiting(page(NAMED, "intent.md"), "The intent");
+    expect(requests).toContain(file(`${NAMED}/task.yaml`));
+    expect(document.title).toBe("intent - named-ijkl - flume");
+    answer({ text: "title: Late\n" });
+    await settle();
+    expect(document.title).toBe("intent - Late - flume");
+  });
+
+  it("drops a task's title that comes after the reader has left", async () => {
+    const answer = hold(file(`${NAMED}/task.yaml`));
+    await openWaiting(page(NAMED, "intent.md"), "The intent");
+    await act(async () => $('nav.path a[href="/docs/root/flume/"]')?.click());
+    await until(() => expect($(".list")).not.toBeNull());
+    expect(document.title).toBe("flume/ - root - flume");
+    answer({ text: "title: Late\n" });
+    await settle();
+    expect(document.title).toBe("flume/ - root - flume");
+  });
+});
+
 describe("a task's parts (r-4435)", () => {
   const TASKS = ["flume/tasks/open-abcd", "flume/archive/tasks/done-efgh"];
   const PARTS = ["body", "design", "notes on tests", "plan", "comments"];

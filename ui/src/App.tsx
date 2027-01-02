@@ -8,6 +8,7 @@ import { dirName, folderAddress, homeAddress, type Place, parsePlace } from "./p
 import { type Location, savedPosition, useRouter } from "./router.ts";
 import { Search } from "./Search.tsx";
 import { ALL, addRecent, readChoice, writeChoice } from "./storage.ts";
+import { useTitle } from "./title.ts";
 
 /** The picked project. A page of a project picks it, unless "All projects" was chosen here. */
 function useChoice(repos: Repo[] | undefined, at: Location) {
@@ -122,10 +123,7 @@ export function App() {
   const folder = useFolder(place, page);
   useScroll(at, page !== undefined);
 
-  const title = place.path || place.repo;
-  useEffect(() => {
-    document.title = title ? `${title} - flume` : "flume";
-  }, [title]);
+  useTitle(place, page, folder);
 
   const pick = useCallback(
     (next: string) => {

@@ -448,7 +448,7 @@ The daemon SHALL answer, with JSON and to GET and HEAD only: /api/documents/repo
 
 ### Requirement: What reading costs  {#r-dc0e}
 
-A request for a file, a folder or a lookup SHALL make flume look only at what was asked for: it starts one git process for a file, and one for a folder or a lookup, with one more for all symbolic links together that lead out of what was asked for, and none for a path that is not on disk. The top folder of a repo is the exception: it holds the whole repo, so flume looks at all of it, with one git process, and so does the page of a file at the top, which asks for that folder too. What it answers SHALL be the same as if the whole repo had been listed, as it is on disk at that time. The requests that list whole repos SHALL hold up no other request, and SHALL share their work: for each repo and kind of request, at most one run goes on and one waits, and a request that arrives during a run gets the one that starts after it. A document's page SHALL cause no work after it is shown.
+A request for a file, a folder or a lookup SHALL make flume look only at what was asked for: it starts one git process for a file, and one for a folder or a lookup, with one more for all symbolic links together that lead out of what was asked for, and none for a path that is not on disk. The top folder of a repo is the exception: it holds the whole repo, so flume looks at all of it, with one git process, and so does the page of a file at the top, which asks for that folder too. What it answers SHALL be the same as if the whole repo had been listed, as it is on disk at that time. The requests that list whole repos SHALL hold up no other request, and SHALL share their work: for each repo and kind of request, at most one run goes on and one waits, and a request that arrives during a run gets the one that starts after it. A document's page SHALL cause no work after it is shown, except the one request for a task's title on coming to a task (The title of a page).
 
 *Intent*: i-0c53, i-5cc2
 
@@ -691,6 +691,64 @@ A file's page SHALL link to the file before and the file after it in its folder,
 - **GIVEN** a file that was scrolled down and left by Next
 - **WHEN** back is pressed
 - **THEN** the file is shown again where it was left
+
+### Requirement: The title of a page  {#r-6a7f}
+
+A page's title SHALL be short, and SHALL begin with what sets the page apart, as a browser tab cuts off the end. It SHALL be:
+
+| Page | Title |
+|---|---|
+| A file in a task's folder | its name, without `.md`, and the task's title: `intent - Show the title - flume` |
+| A task's folder | the task's title: `Show the title - flume` |
+| Any other file | its name and its folder's: `documents.md - specs - flume` |
+| A file at the top of a project | its name and the project's: `README.md - web - flume` |
+| Any other folder | its name and the project's: `specs/ - web - flume` |
+| The top of a project | `web - flume` |
+| All projects | `flume` |
+
+A page that cannot be shown SHALL have the title its address gives. The task's title is the one in its `task.yaml`. Until it is there, and where it cannot be read, the name of the task's folder SHALL stand in its place. The page SHALL NOT wait for it. It SHALL be asked for once on coming to a task, and not again until the reader has left the task.
+
+*Intent*: i-68ce, i-0c6d, i-0c53
+
+#### Scenario: A task's pages  {#s-13ab}
+
+*Verification*: **executable**
+
+- **GIVEN** a task whose title has a colon and is quoted and wrapped over two lines in task.yaml
+- **WHEN** a part, task.yaml and the task's folder are opened, the folder also without its last slash
+- **THEN** the titles are the part's name without .md and the task's title, task.yaml and the task's title, and the task's title alone, each followed by flume
+
+#### Scenario: A task whose title cannot be read  {#s-0a6a}
+
+*Verification*: **executable**
+
+- **GIVEN** tasks whose task.yaml cannot be fetched, is not valid YAML, or has no title, an empty one or a number for one
+- **WHEN** a part of each is opened
+- **THEN** the part is shown, and its title has the name of the task's folder in place of the task's title
+
+#### Scenario: The titles of other files and folders  {#s-7976}
+
+*Verification*: **executable**
+
+- **GIVEN** a project with a file in a folder and a file at its top
+- **WHEN** each file, the folder with and without its last slash, the top of the project and All projects are opened
+- **THEN** each has the title of the table, and the folder has the same one both times
+
+#### Scenario: Moving between the parts of a task  {#s-4e2c}
+
+*Verification*: **executable**
+
+- **GIVEN** a part of a task, open with its title
+- **WHEN** another part is opened from the header, and then back and forward are pressed
+- **THEN** each part has its own title with the task's, at once, before the part's text has arrived
+
+#### Scenario: What a title costs  {#s-08c3}
+
+*Verification*: **executable**
+
+- **GIVEN** a task with several parts, and a folder with a task.yaml that is not a task's
+- **WHEN** a part is opened, then others and back, then a page outside the task, then the task again, then files and folders outside any task
+- **THEN** the task's task.yaml is asked for once on coming to the task and once more on coming back to it, and nothing is asked for a title anywhere else
 
 ### Requirement: Markdown is rendered  {#r-6e57}
 
