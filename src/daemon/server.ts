@@ -278,7 +278,7 @@ export function startDaemon(opts: {
         }
         return [200, started];
       }
-      if (what === "stop") return [200, stopAgent(name, ws)];
+      if (what === "stop") return [200, stopAgent(name, ws, root)];
       if (what === "done") {
         const { handover = false } = body;
         if (typeof handover !== "boolean") throw new HttpError(400, "handover must be a boolean");

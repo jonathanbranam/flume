@@ -124,6 +124,10 @@ async function run(
       process.stdout.write(
         `${name}: ${what} scheduled in pane ${r.body.pane}; it happens after the agent's current turn ends (an agent doing this to itself should end its turn now)\n`,
       );
+    else if (what === "stop")
+      process.stdout.write(
+        `${name}: its restart was stopped; it is not running and will not come back\n`,
+      );
     else if (what === "done" && !r.body.scheduled)
       process.stdout.write(`${name}: marked done; its pane ${r.body.pane || "-"} stays open\n`);
     else process.stdout.write(`${name}: ${what} in pane ${r.body.pane}\n`);
@@ -144,7 +148,7 @@ async function run(
 const TEXT: Record<What, string> = {
   start:
     "launch the agent in its own pane, whatever its label says; when that is gone or in use, or the agent has none, flume picks another pane (needs agents: managed in .flume/config.yaml)",
-  stop: "type /exit into the agent's pane once its current turn ends (needs agents: managed)",
+  stop: "end the agent's session: type /exit into its pane once its current turn ends. An agent that is being restarted does not come back. An agent that could not be ended goes on, and flume agent list says why in NOTE (needs agents: managed)",
   done: "end the agent, whose work is over or may come back to it later (--handover): once its current turn ends (an agent doing this to itself should end its turn now) flume ends its session as stop does, frees its pane, which stays open at its shell, and marks the agent done. It then holds no place any more (needs agents: managed). Defaults to the calling agent",
   restart:
     "with no fresh handover note (unread, and written since its last launch), ask the agent to write one first (--no-handover skips this); once its turn ends (an agent restarting itself should end its turn now) type /exit, then launch again as start does, which picks up the note. Refused, with the agent left running, when it is known that it could not start again; flume agent list shows a restart that failed later (needs agents: managed)",

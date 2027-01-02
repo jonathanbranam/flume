@@ -92,13 +92,24 @@ Changed on task ypqk, title too.
 - General-advisor's reading: this holds for a flexible agent of an epic too, so a full epic opens no new window while another
   window that holds agents has an empty pane or room. On jbzp it does.
 
-## i-2d82 An agent that failed to come back is visible
+## i-2d82 An agent that failed to come back or to end is visible
 
 Task jbzp.
 
 - The human, 2026-12-31 (to general-advisor), verbatim, approving the proposal: "Approve 8ess, jbzp, e2ej; I am not sure about dxsa exactly."
 - What happened, 2026-12-31: the reason f53y-code did not come back went only to the output of `flume serve`.
 - The rule is general-advisor's, from the approved proposal, not the human's words.
+- Rejected for now: a message to whoever asked. Flume has no notifications yet; 25q3 can add it.
+
+Task k8yw.
+
+- The human, 2027-01-01 (to general-advisor), approving the proposal of k8yw, verbatim: "I approve: rxtd, k8yw, eb3w, r236". The
+  question said that `flume agent list` shows that an agent could not be ended and why, and that the item is widened.
+- The human, 2027-01-01 (to general-advisor), shown the full text of the item and asked to approve it, verbatim: "yes approve
+  i-2d82".
+- What happened: jbzp-design found, 2027-01-01, that a stop that fails is told only to the output of `flume serve`.
+- The words are general-advisor's.
+- Rejected: that `flume agent stop` waits for the result. ypqk adds that to done, where the next command needs the place.
 - Rejected for now: a message to whoever asked. Flume has no notifications yet; 25q3 can add it.
 
 ## i-6748 Agents that only wait never hold up other work

@@ -50,11 +50,14 @@ them are full, and does not suggest one while another way is open.
 Why: the human arranges the agents' windows, and finds the agents they talk with by their place. Where a worker runs does not
 matter to them, but a window nobody asked for does: it has to be cleaned up by hand, while panes of ended agents stand empty.
 
-## i-2d82 An agent that failed to come back is visible
+## i-2d82 An agent that failed to come back or to end is visible
 
-When an agent's session was ended to restart it and it did not start again, the list of agents shows that and why, until the agent runs again. This holds whoever or whatever asked for the restart.
+When flume has accepted a request to restart or end an agent and it then fails, the list of agents shows that and why. An agent
+that did not start again shows it until it runs again. An agent that could not be ended shows it until it has ended, or until
+flume accepts a new request to end or restart it. This holds whoever or whatever asked.
 
-Why: the failure comes after the command has answered, so nobody is waiting for it. An agent working alone would otherwise just be gone.
+Why: the failure comes after the command has answered, so nobody is waiting for it. An agent working alone would otherwise just
+be gone, and one that was to end would go on unnoticed and keep its place.
 
 ## i-6748 Agents that only wait never hold up other work
 

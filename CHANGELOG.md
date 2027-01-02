@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed: when flume agent stop could not end an agent, flume agent list says so and why in NOTE, until the agent has ended; the reason is no longer shown for an agent that has ended (k8yw)
+- Fixed: flume agent stop during a restart ends the restart too, so the agent does not come back, and flume agent restart right after a stop brings the agent back (k8yw)
+
 ## 0.58.0 - 2027-01-02
 
 - Added: in the web UI, an open file or folder shows changes by itself within a few seconds, and what you are reading stays in place (bnkg)

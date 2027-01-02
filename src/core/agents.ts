@@ -44,7 +44,10 @@ export interface Entry {
   done?: string;
   /** Why the agent's last restart did not bring it back (jbzp), on one line; removed once it runs. */
   restart_failed?: string;
-  /** Why the last `flume agent done` did not end the agent (ypqk), on one line; removed by the next launch. */
+  /**
+   * Why the last `flume agent done` (ypqk) or `flume agent stop` (k8yw) did not end the agent, on one
+   * line; removed by the next launch or command. It means nothing once the agent has ended.
+   */
   end_failed?: string;
 }
 

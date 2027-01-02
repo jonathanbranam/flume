@@ -232,7 +232,7 @@ describe("waiting for one agent (r-420c)", () => {
       return true;
     });
     const began = Date.now();
-    stopAgent("alpha", ws);
+    stopAgent("alpha", ws, ws);
     processes.clear();
     while (said.length === 0) await new Promise((r) => setTimeout(r, 20));
     expect(said).toEqual(["flume: alpha stayed busy; /exit not typed in pane %1\n"]);

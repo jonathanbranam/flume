@@ -353,9 +353,13 @@ function badName(name: string): string | undefined {
   return `agent name '${name}' is not allowed; use lowercase letters, digits and dashes, starting with a letter or digit (pattern ${AGENT_NAME_RE.source})`;
 }
 
-/** An agent as list and show print it: its workspace is worked out (ascq), not the entry's field. */
+/**
+ * An agent as list and show print it: its workspace is worked out (ascq), not the entry's field, and
+ * one that has ended is no longer said not to have been ended (k8yw).
+ */
 const withState = (e: Entry, live: Liveness) => ({
   ...withContext(e),
+  ...(live === "no" ? { end_failed: null } : {}),
   workspace: workspaceOf(e) ?? null,
   live,
 });

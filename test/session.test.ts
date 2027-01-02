@@ -387,6 +387,16 @@ describe("agent session management specs", () => {
     expect(keys()).toEqual([]);
   });
 
+  it("s-fdbb a stop when the process check gives no answer", async () => {
+    await alphaRuns();
+    noPs();
+    const r = await flume(["agent", "stop", "--name", "alpha"]);
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("flume cannot tell whether agent 'alpha' is running");
+    await nap(150);
+    expect(keys()).toEqual([]);
+  });
+
   it("s-02d5 a second start right after the first", async () => {
     managed(true);
     await start();
@@ -1132,6 +1142,161 @@ describe("agent session management specs", () => {
         expect(readE("alpha").end_failed).toBeUndefined();
         await settle(launcher);
       });
+
+    const stop = (...args: string[]) => flume(["agent", "stop", "--name", "alpha", ...args]);
+    /** Wait until the entry holds why alpha was not ended, and give what list and show say. */
+    const notEnded = async () => {
+      await until(() => readE("alpha").end_failed !== undefined, 5000);
+      expect(readE("alpha").end_failed).toBeDefined();
+      return note();
+    };
+
+    it("s-94a6 a failed stop shows in the list: text in the input line", async () => {
+      await alphaRuns();
+      screen(claudeScreen("half-a-sentence"));
+      expect((await stop()).code).toBe(0);
+      expect(await notEnded()).toBe("its input line has text in it");
+      expect(readE("alpha").done).toBeUndefined();
+      expect(typed()).toEqual([]);
+    });
+
+    it("s-94a6 a failed stop shows in the list: the agent does not exit", async () => {
+      process.env.FLUME_SESSION_POLL_MS = "5";
+      await alphaRuns();
+      expect((await stop()).code).toBe(0);
+      await exits();
+      expect(await notEnded()).toBe("the agent did not exit");
+      expect(readE("alpha").done).toBeUndefined();
+      expect(typed()).toEqual([EXIT]);
+    });
+
+    it("s-f48b the reason is not shown once the agent has ended", async () => {
+      const { launcher } = await alphaRuns();
+      screen(claudeScreen("half-a-sentence"));
+      expect((await stop()).code).toBe(0);
+      expect(await notEnded()).toBe("its input line has text in it");
+      await sessionEnds(launcher);
+      expect(await note()).toBe(null);
+    });
+
+    it("s-247c a new stop that fails shows its own reason", async () => {
+      const { claude } = await alphaRuns();
+      screen(claudeScreen("half-a-sentence"));
+      expect((await stop()).code).toBe(0);
+      expect(await notEnded()).toBe("its input line has text in it");
+      screen(EMPTY);
+      state(claude, "waiting");
+      expect((await stop()).code).toBe(0);
+      expect(await notEnded()).toBe("it is waiting for an answer");
+    });
+
+    for (const when of ["in its turn", "told to exit"])
+      it(`s-5200 stop while a restart waits or its session is ending: ${when}`, async () => {
+        const alpha = await alphaRuns();
+        const err = stderr();
+        if (when === "in its turn") state(alpha.claude, "busy");
+        await restartNow();
+        if (when === "told to exit") {
+          await exits();
+          // Claude Code is ending: its input line is no longer there.
+          state(alpha.claude, "busy");
+          screen("logout\n");
+        }
+        const r = await stop();
+        expect([r.code, r.err]).toEqual([0, ""]);
+        expect(r.out).toContain("alpha: stop scheduled in pane %1");
+        await nap(150);
+        if (when === "in its turn") {
+          expect(typed()).toEqual([]);
+          state(alpha.claude, "idle");
+          await exits();
+        }
+        await sessionEnds(alpha.launcher);
+        // Flume looks at least every 20 * POLL_MS.
+        await nap(1000);
+        expect(typed()).toEqual([EXIT]);
+        expect(readE("alpha").done).toBeUndefined();
+        expect(err).toEqual([]);
+        expect(await note()).toBe(null);
+      });
+
+    for (const json of [false, true])
+      it(`s-ec6a stop when the old session of a restart has ended${json ? ", --json" : ""}`, async () => {
+        const { launcher } = await alphaRuns();
+        // Flume waits 40 times as long for the prompt.
+        process.env.FLUME_SESSION_POLL_MS = "100";
+        await restartNow();
+        await exits();
+        screen("logout\n");
+        killFake(launcher);
+        await gone(launcher);
+        const r = await stop(...(json ? ["--json"] : []));
+        expect([r.code, r.err]).toEqual([0, ""]);
+        if (json)
+          expect(JSON.parse(r.out)).toEqual({ name: "alpha", pane: "%1", scheduled: false });
+        else
+          expect(r.out).toBe(
+            "alpha: its restart was stopped; it is not running and will not come back\n",
+          );
+        screen(SHELL);
+        // No pause is longer than 20 times the first.
+        await nap(2200);
+        expect(typed()).toEqual([EXIT]);
+        expect(await note()).toBe(null);
+      });
+
+    it("s-40c1 stop when a restart has just launched the agent", async () => {
+      const { launcher } = await alphaRuns();
+      await restartNow();
+      await exits();
+      await sessionEnds(launcher);
+      await until(() => launches().length > 0);
+      panes(`%1 ${await fakeProcess("parent")} alpha`);
+      const r = await stop();
+      expect([r.code, r.err]).toEqual([
+        1,
+        "flume: agent 'alpha' is just being started in pane %1. Nothing was stopped; try again once it runs\n",
+      ]);
+      screen(EMPTY);
+      const again = await running("alpha", "%1", ws);
+      expect((await stop()).code).toBe(0);
+      await until(() => typed().length > 2, 5000);
+      expect(typed()).toEqual([EXIT, LAUNCH, EXIT]);
+      await sessionEnds(again.launcher);
+      expect(await note()).toBe(null);
+    });
+
+    it("s-3e86 a stop during a restart that fails", async () => {
+      const { claude } = await alphaRuns();
+      state(claude, "busy");
+      await restartNow();
+      expect((await stop()).code).toBe(0);
+      screen(claudeScreen("half-a-sentence"));
+      state(claude, "idle");
+      expect(await notEnded()).toBe("its input line has text in it");
+      await nap(500);
+      expect(typed()).toEqual([]);
+      expect((await flume(["agent", "list"])).out).toMatch(/alpha .* yes /);
+    });
+
+    it("s-ab75 a restart right after a stop", async () => {
+      const { launcher, claude } = await alphaRuns();
+      // Flume gives the launcher ten times as long.
+      process.env.FLUME_SESSION_POLL_MS = "100";
+      expect((await stop()).code).toBe(0);
+      await exits();
+      // Claude Code has ended: it has taken its state away.
+      rmSync(join(dir, "home", ".claude", "sessions", `${claude}.json`));
+      screen("logout\n");
+      await restartNow();
+      await nap(300);
+      expect(launches()).toEqual([]);
+      await sessionEnds(launcher);
+      await until(() => launches().length > 0, 5000);
+      await runsAgain();
+      expect(typed()).toEqual([EXIT, LAUNCH]);
+      expect(await note()).toBe(null);
+    });
 
     it("s-c83c wait until the agent has ended", async () => {
       const { launcher } = await alphaRuns();
