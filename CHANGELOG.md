@@ -2,12 +2,9 @@
 
 ## Unreleased
 
-### Changed
+## 0.61.0 - 2027-01-02
 
 - Changed: with agents: managed, flume ends an agent (stop, done, restart) by telling its Claude Code to end and types nothing into its pane for it, so the size of the pane and vim's modes no longer matter; where the pane is too small to show the whole input line, a flexible agent is ended, and one that keeps its place only once flume can see the line (flume agent list says "not ended yet" and why in NOTE); flume's own restart at a high context leaves an agent alone that has ended meanwhile, and is given up when its context starts anew. Restart each workspace's flume serve after updating (x8xw)
-
-### Fixed
-
 - Fixed: stop, done and restart no longer hang at "Background work is running" when an agent keeps a wait running in the background, so notify_through_inbox is no longer needed for them; and an agent that was ended and launched again by hand at once can be ended again right away (x8xw)
 
 ## 0.60.0 - 2027-01-02
