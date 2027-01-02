@@ -9,6 +9,7 @@ Needs Node 22.18 or later, and git. First steps (at work, outside the sandbox):
 ```sh
 git clone https://github.com/jonathanbranam/flume.git
 cd flume && npm ci --omit=dev
+npm run build
 ln -s "$(pwd)/bin/flume.js" ~/bin/flume    # a folder on your PATH
 flume --version
 ```

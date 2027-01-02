@@ -13,11 +13,7 @@ git clone https://github.com/jonathanbranam/flume.git
 cd flume
 ```
 
-Optionally check out a release tag instead of staying on `main` (`git tag` lists them):
-
-```sh
-git checkout v<version>
-```
+Stay on `main`: it is the released flume, and updates come to it.
 
 ## 2. Install the runtime dependencies and build the web UI
 
@@ -28,7 +24,7 @@ npm run build
 
 This installs `commander`, `@commander-js/extra-typings` and `yaml`, which flume runs on, and `vite`,
 `react`, `react-dom`, `react-markdown` and `remark-gfm`, which the web UI is built from. The build
-writes `ui/dist/`. Run both again after every clone, checkout or update.
+writes `ui/dist/`. Run both again after every clone or update.
 
 ## 3. Put flume on your PATH
 
@@ -54,12 +50,12 @@ Flume keeps a cache in `~/.cache/flume` that makes it start faster; you can dele
 
 ## Updating
 
-Updates arrive only by `git pull` from the public repo; nothing is built or pushed. From the
+Updates arrive only by `git pull` from the public repo. From the
 checkout (first: `flume serve` now pushes the tasks repo; in a one-repo workspace add
 `push_tasks_repo: false` to `.flume/config.yaml` before you pull, see `flume help workspace`):
 
 ```sh
-git pull                          # or: git fetch --tags && git checkout v<version>
+git pull
 npm ci --omit=dev
 npm run build
 ```
