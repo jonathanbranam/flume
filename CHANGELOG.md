@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Changed
+## 0.51.0 - 2027-01-02
 
 - Changed: an agent that sends back a task another agent holds has it from then on and assigns it on without --force; a task that is the human's stays theirs, and a question to the human stays open (e2ej)
 - Changed: an agent of another project can no longer send a task back when that would make it the task's holder or owner (e2ej)
