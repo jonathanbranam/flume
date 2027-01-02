@@ -172,3 +172,19 @@ Where each intent item in [workflows](../intent/workflows.md) came from. For ref
 - Accepted with it: an agent could misquote the human. The question, the words and the agent's name are on the task.
 - The human, 2027-01-01 (to general-advisor), asked to approve i-1453 on rm5v and one item on another task, verbatim: "Yes, I approve
   both of those intents, and please commit the edited files to Flume Yard."
+
+## i-3abe Whoever sends a task back holds it until it is passed on
+
+- The human, 2026-12-31 (to general-advisor), approving the proposal: "Approve 8ess, jbzp, e2ej; I am not sure about dxsa
+  exactly." The proposal says that the agent that sent the task back holds it from then on.
+- General-advisor's proposals, named in the question and approved with it: that the task stays with its holder when the human sends it back, and
+  that an open question to the human stays open.
+- The sentence "A task that the human holds stays with the human.": the human, 2027-01-01 (to general-advisor), verbatim: "ok,
+  approve B". The choice was who has a task that the human holds, not lent, after an agent sends it back: A, the agent, without
+  force; or B, the human, with this sentence added. General-advisor recommended B: an agent should not take a task from the human
+  as a side effect.
+- Rejected: A, which the first design had.
+- Rejected: waiting for 25q3, where flume brings in the next agent by itself. This is small, and 25q3 waits for other parts.
+- Seen on f53y, 2026-12-31: sent back by flume-dispatcher, still held by f53y-code, and the design worker was refused.
+- The human, 2027-01-01 (to general-advisor), asked to approve i-3abe on e2ej and one item on another task, verbatim: "Yes, I approve
+  both of those intents, and please commit the edited files to Flume Yard."

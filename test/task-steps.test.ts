@@ -150,6 +150,45 @@ const complete = (id: string, ...more: string[]) =>
   ok(["task", "step", "complete", id, "--comment", "did it", ...more], scout);
 const back = (id: string, to: string, extra: NodeJS.ProcessEnv = scout) =>
   ok(["task", "step", "back", id, to, "--comment", "again"], extra);
+/** A new task held by scout at ship, with draft complete, so it can be sent back to draft. */
+const atShip = () => {
+  const id = claimed("line");
+  complete(id);
+  return id;
+};
+/** Who has the task: owner, assignee, agent and what it is lent for. */
+const holder = (id: string) => {
+  const t = show(id);
+  return [t.owner, t.assignee, t.agent, t.asked_for];
+};
+/** Take fields out of a task's task.yaml, as a task whose file never had them. */
+const without = (id: string, ...keys: string[]) => {
+  const path = join(repo, show(id).path, "task.yaml");
+  const lines = readFileSync(path, "utf8").split("\n");
+  writeFileSync(path, lines.filter((l) => !keys.some((k) => l.startsWith(`${k}:`))).join("\n"));
+};
+/** As atShip, and then lent by scout to `to` for `what`. */
+const lentAtShip = (to: string, what: string) => {
+  const id = atShip();
+  ok(["task", "ask", id, to, "--for", what], scout);
+  return id;
+};
+/** An agent entry of project `of` in the temporary home. */
+const agentOf = (name: string, of: string) => {
+  mkdirSync(join(home, ".flume", "agents"), { recursive: true });
+  writeFileSync(join(home, ".flume", "agents", `${name}.yaml`), `name: ${name}\nproject: ${of}\n`);
+};
+/** The history entries the last step back added. */
+const lastBack = (id: string) => {
+  const all = history(id);
+  return all.slice(all.findLastIndex((h) => h.action === "step_back"));
+};
+/** Flume's line in the last comment. */
+const headline = (id: string) =>
+  comments(id)
+    .split(/^## .*\n\n/m)
+    .at(-1)
+    ?.split("\n")[0];
 const commits = () =>
   Number(execFileSync("git", ["rev-list", "--count", "HEAD"], { cwd: repo, env }).toString());
 /** The ways to leave out the human's words. */
@@ -760,6 +799,228 @@ describe("a task's step", () => {
     const said = no(["task", "step", "reject", claimed("line")], scout, 2);
     expect(said).toContain("flume task step complete");
     expect(said).toContain("flume task step back");
+  });
+
+  it("s-191e the sender holds it", () => {
+    const id = atShip();
+    const before = commits();
+    back(id, "draft", rook);
+    expect(commits()).toBe(before + 1);
+    expect(holder(id)).toEqual(["rook", "rook", "rook", ""]);
+    expect(lastBack(id)).toMatchObject([
+      { action: "step_back", by: "rook" },
+      { action: "assign", by: "rook", field: "assignee", from: "scout", to: "rook" },
+      { action: "comment", by: "rook" },
+    ]);
+    ok(["task", "assign", id, "heron"], rook);
+    expect(holder(id)).toEqual(["heron", "heron", "heron", ""]);
+  });
+
+  it("s-9b43 sending back one's own task", () => {
+    const id = atShip();
+    back(id, "draft");
+    expect(holder(id)).toEqual(["scout", "scout", "scout", ""]);
+    expect(lastBack(id).map((h) => h.action)).toEqual(["step_back", "comment"]);
+  });
+
+  it("s-a173 the human sends it back", () => {
+    const id = atShip();
+    back(id, "draft", {});
+    expect(holder(id)).toEqual(["scout", "scout", "scout", ""]);
+    expect(lastBack(id).map((h) => h.action)).toEqual(["step_back", "comment"]);
+  });
+
+  it("s-5a61 a task nobody holds stays so", () => {
+    const id = atShip();
+    without(id, "owner", "assignee");
+    back(id, "draft", rook);
+    expect(holder(id)).toEqual(["", "", "scout", ""]);
+    expect(lastBack(id).map((h) => h.action)).toEqual(["step_back", "comment"]);
+  });
+
+  it("s-3c5b an open question stays", () => {
+    const id = lentAtShip("human", "decision");
+    back(id, "draft", rook);
+    expect(holder(id)).toEqual(["rook", "human", "rook", "decision"]);
+    expect(lastBack(id)).toMatchObject([
+      { action: "step_back" },
+      { action: "assign", by: "rook", field: "owner", from: "scout", to: "rook" },
+      { action: "comment" },
+    ]);
+    expect(headline(id)).toBe(
+      "Step ship: sent back. Next: draft. Owned by rook, no longer by scout; still lent to human for decision.",
+    );
+    ok(["task", "return", id, "go"]);
+    expect(holder(id)).toEqual(["rook", "rook", "rook", ""]);
+  });
+
+  it("s-6357 an open question on a task with no owner", () => {
+    const id = lentAtShip("human", "decision");
+    without(id, "owner");
+    back(id, "draft", rook);
+    expect(holder(id)).toEqual(["rook", "human", "rook", "decision"]);
+    expect(lastBack(id)[1]).toMatchObject({
+      action: "assign",
+      field: "owner",
+      from: "",
+      to: "rook",
+    });
+    expect(headline(id)).toBe(
+      "Step ship: sent back. Next: draft. Owned by rook; still lent to human for decision.",
+    );
+  });
+
+  it("s-74df the owner sends back its task with an open question", () => {
+    const id = lentAtShip("human", "decision");
+    back(id, "draft");
+    expect(holder(id)).toEqual(["scout", "human", "scout", "decision"]);
+    expect(lastBack(id).map((h) => h.action)).toEqual(["step_back", "comment"]);
+    expect(headline(id)).toBe("Step ship: sent back. Next: draft.");
+  });
+
+  it("s-339c a third agent ends a loan to an agent", () => {
+    const id = lentAtShip("heron", "review");
+    back(id, "draft", rook);
+    expect(holder(id)).toEqual(["rook", "rook", "rook", ""]);
+    expect(lastBack(id)[1]).toMatchObject({
+      action: "assign",
+      field: "assignee",
+      from: "heron",
+      to: "rook",
+    });
+  });
+
+  it("s-487a the owner ends its loan to an agent", () => {
+    const id = lentAtShip("heron", "review");
+    back(id, "draft");
+    expect(holder(id)).toEqual(["scout", "scout", "scout", ""]);
+    expect(lastBack(id)[1]).toMatchObject({
+      action: "assign",
+      field: "assignee",
+      from: "heron",
+      to: "scout",
+    });
+  });
+
+  it("s-f153 the agent a task is lent to sends it back", () => {
+    const id = lentAtShip("rook", "review");
+    const before = holder(id);
+    back(id, "draft", rook);
+    expect(holder(id)).toEqual(before);
+    expect(before).toEqual(["scout", "rook", "scout", "review"]);
+    expect(lastBack(id).map((h) => h.action)).toEqual(["step_back", "comment"]);
+    ok(["task", "return", id, "two findings"], rook);
+    expect(holder(id)).toEqual(["scout", "scout", "scout", ""]);
+  });
+
+  it("s-6147 the human sends back a lent task", () => {
+    for (const id of [lentAtShip("rook", "review"), lentAtShip("human", "decision")]) {
+      const before = holder(id);
+      back(id, "draft", {});
+      expect(show(id).step).toBe("draft");
+      expect(holder(id)).toEqual(before);
+      expect(lastBack(id).map((h) => h.action)).toEqual(["step_back", "comment"]);
+    }
+  });
+
+  it("s-bd3f a task that the human holds", () => {
+    const id = atShip();
+    ok(["task", "assign", id, "human"]);
+    const before = holder(id);
+    const json = ok(["task", "step", "back", id, "draft", "--comment", "x", "--json"], rook);
+    expect(JSON.parse(json)).toMatchObject({ step: "draft", holder: "" });
+    expect(holder(id)).toEqual(before);
+    expect(before.slice(0, 2)).toEqual(["human", "human"]);
+    expect(lastBack(id).map((h) => h.action)).toEqual(["step_back", "comment"]);
+    expect(headline(id)).toBe("Step ship: sent back. Next: draft.");
+  });
+
+  /** The human's own task, lent to `to`: rook sends it back, nothing about who has it changes, and `to` returns it. */
+  const staysTheHumans = (to: string, as: NodeJS.ProcessEnv) => {
+    const id = atShip();
+    ok(["task", "assign", id, "human"]);
+    ok(["task", "ask", id, to, "--for", "review"]);
+    const before = holder(id);
+    expect([before[0], before[1], before[3]]).toEqual(["human", to, "review"]);
+    const json = ok(["task", "step", "back", id, "draft", "--comment", "x", "--json"], rook);
+    expect(JSON.parse(json)).toMatchObject({ step: "draft", holder: "" });
+    expect(holder(id)).toEqual(before);
+    expect(lastBack(id).map((h) => h.action)).toEqual(["step_back", "comment"]);
+    expect(headline(id)).toBe("Step ship: sent back. Next: draft.");
+    ok(["task", "return", id, "two findings"], as);
+    const after = holder(id);
+    expect([after[0], after[1], after[3]]).toEqual(["human", "human", ""]);
+  };
+
+  it("s-2ff7 a task that the human has lent to an agent", () => {
+    staysTheHumans("heron", { AGENT_NAME: "heron" });
+  });
+
+  it("s-f6eb a task that the human has lent to themselves", () => {
+    staysTheHumans("human", {});
+  });
+
+  it("s-2945 sending back across projects is refused", () => {
+    agentOf("stray", "web");
+    for (const id of [atShip(), lentAtShip("human", "decision")]) {
+      const files = () => ["task.yaml", "comments.md", "history.jsonl"].map((f) => read(id, f));
+      const before = [files(), commits()];
+      const args = ["task", "step", "back", id, "draft", "--comment", "x"];
+      const said = no(args, { AGENT_NAME: "stray" });
+      for (const text of ["in project line", "in project web", "flume agent --project line"])
+        expect(said).toContain(text);
+      expect([files(), commits()]).toEqual(before);
+    }
+  });
+
+  it("s-0c52 an agent of another project sends back a task nobody holds", () => {
+    agentOf("stray", "web");
+    const id = atShip();
+    without(id, "owner", "assignee");
+    back(id, "draft", { AGENT_NAME: "stray" });
+    expect(show(id).step).toBe("draft");
+    expect(holder(id)).toEqual(["", "", "scout", ""]);
+  });
+
+  it("s-4731 an agent of another project sends back a task that the human has lent", () => {
+    agentOf("stray", "web");
+    const id = atShip();
+    ok(["task", "assign", id, "human"]);
+    ok(["task", "ask", id, "heron", "--for", "review"]);
+    const before = holder(id);
+    back(id, "draft", { AGENT_NAME: "stray" });
+    expect(show(id).step).toBe("draft");
+    expect(holder(id)).toEqual(before);
+  });
+
+  it("s-fd7a the comment names the new holder", () => {
+    const [other, own] = [atShip(), atShip()];
+    const sentence = "Held by rook, no longer by scout.";
+    expect(back(other, "draft", rook).trimEnd().split("\n").at(-1)).toBe(sentence);
+    expect(headline(other)).toBe(`Step ship: sent back. Next: draft. ${sentence}`);
+    expect(back(own, "draft")).not.toContain("Held by");
+    expect(headline(own)).toBe("Step ship: sent back. Next: draft.");
+  });
+
+  it("s-1cca the reply names the new holder", async () => {
+    const post = async (id: string, what: string, body: unknown, by: string) => {
+      const r = await fetch(`${url}/api/tasks/${id}/step/${what}`, {
+        method: "POST",
+        // Not kept open: the commands of later tests block this process until the daemon has closed it.
+        headers: { "content-type": "application/json", "x-flume-agent": by, connection: "close" },
+        body: JSON.stringify(body),
+      });
+      return r.json();
+    };
+    const [other, own] = [atShip(), atShip()];
+    const to = { step: "draft", comment: "again" };
+    expect(await post(other, "back", to, "rook")).toMatchObject({
+      holder: "Held by rook, no longer by scout.",
+    });
+    expect(await post(own, "back", to, "scout")).toMatchObject({ holder: "" });
+    expect(await post(other, "complete", { comment: "x" }, "rook")).not.toHaveProperty("holder");
+    const json = ok(["task", "step", "back", other, "draft", "--comment", "x", "--json"], scout);
+    expect(JSON.parse(json).holder).toBe("Held by scout, no longer by rook.");
   });
 
   it("s-ce29 the human skips ahead", () => {

@@ -284,7 +284,8 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
         ...(o.consent !== undefined ? { consent: o.consent } : {}),
       });
       if (r.blocks.length > 0) err(dependentsText(r.id, r.blocks));
-      show(r, r.state === "resolved" ? `task ${r.id} is done` : stepText(r));
+      const text = r.state === "resolved" ? `task ${r.id} is done` : stepText(r);
+      show(r, r.holder ? `${text}\n\n${r.holder}` : text);
     } else if (sub === "ask") {
       const t = await call("POST", `/api/tasks/${enc(pos[0] as string)}/ask`, {
         assignee: pos[1],
@@ -480,6 +481,10 @@ function stepCommand() {
   end("back", "send the task back to a complete step")
     .argument("<step>")
     .option("--comment <text>", "why it goes back (an agent must give it)")
+    .addHelpText(
+      "after",
+      "\nAn agent that sends back a task another agent holds has it from then on, and assigns it on with\nflume task assign ID NAME, without --force. A task that is the human's stays as it is,\nalso when they have lent it.",
+    )
     .action(function (id, to) {
       return run(this as unknown as Command, "back", [id, to]);
     });

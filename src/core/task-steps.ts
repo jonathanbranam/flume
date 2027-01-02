@@ -1,6 +1,7 @@
 // A task's step (fl-whhc): showing it, completing it, sending it back, and the human's move.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { type HolderChange, holdSentBack } from "./assignee.ts";
 import { documentText } from "./documents.ts";
 import { templateFor } from "./parts.ts";
 import {
@@ -61,6 +62,8 @@ export interface StepMove {
   /** The step it is at now; "" when the task is done. */
   to: string;
   commented: boolean;
+  /** Who has the task now, when sending it back changed that. */
+  holder?: HolderChange;
 }
 
 const listed = (names: string[]) => (names.length === 0 ? "none" : names.join(", "));
@@ -361,10 +364,12 @@ export function sendBack(
   const again = dependents(t.steps, to.name);
   const complete = t.complete.filter((n) => !again.has(n));
   view(root, t, to, complete);
+  const holder = holdSentBack(t.file, o.actor, `task ${t.id}`);
   const ended = from === "" ? "Task reopened" : `Step ${from}`;
-  note(root, t.id, `${ended}: sent back. Next: ${to.name}.`, text, o.author);
+  const line = `${ended}: sent back. Next: ${to.name}.${holder ? ` ${holder.text}` : ""}`;
+  note(root, t.id, line, text, o.author);
   save(root, t, to.name, complete);
-  return { entry: reload(root, t.id), from, to: to.name, commented: true };
+  return { entry: reload(root, t.id), from, to: to.name, commented: true, holder };
 }
 
 /**

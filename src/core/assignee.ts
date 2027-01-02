@@ -22,6 +22,45 @@ export function holdTask(file: TaskFile, assignee: string): void {
   if (assignee !== "human") setField(file, "agent", assignee);
 }
 
+/** A change of who has a task, and the sentence that says it. */
+export interface HolderChange {
+  field: "assignee" | "owner";
+  from: string;
+  to: string;
+  text: string;
+}
+
+/**
+ * i-3abe: an agent (`sender`, undefined for the human) that sends back a task another agent has
+ * holds it from then on, also when that agent had it on loan. A task the human owns stays as it
+ * is, lent or not; an agent's task lent to the human only gets the sender as its owner. Changes the
+ * file and returns what changed, or undefined when nothing did; throws, with the file as it was,
+ * for a task of another project.
+ */
+export function holdSentBack(
+  file: TaskFile,
+  sender: string | undefined,
+  label: string,
+): HolderChange | undefined {
+  const f = fields(file);
+  const has = typeof f.assignee === "string" ? f.assignee : "";
+  if (sender === undefined || has === "" || has === sender) return undefined;
+  const from = ownerOf(f);
+  if (from === "human") return undefined;
+  const lentFor = askedForOf(f);
+  if (has === "human" && (lentFor === "" || from === sender)) return undefined;
+  refuseOtherProject(typeof f.project === "string" ? f.project : "", label, sender);
+  if (has !== "human") {
+    holdTask(file, sender);
+    const text = `Held by ${sender}, no longer by ${has}.`;
+    return { field: "assignee", from: has, to: sender, text };
+  }
+  setField(file, "owner", sender);
+  setField(file, "agent", sender);
+  const text = `Owned by ${sender}${from === "" ? "" : `, no longer by ${from}`}; still lent to human for ${lentFor}.`;
+  return { field: "owner", from, to: sender, text };
+}
+
 /**
  * fl-k52d: an agent with a registered entry takes only its own project's tasks (and workspace
  * tasks); an agent with no project takes only workspace tasks. An actor with no entry (an unnamed

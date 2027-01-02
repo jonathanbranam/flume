@@ -535,15 +535,21 @@ The daemon SHALL send the header x-flume-version on every reply, holding "<versi
 - **THEN** the reply has an x-flume-version header equal to the body's version followed by the commit in parentheses
 
 ### Requirement: Step endpoints  {#r-2c19}
-When GET /api/tasks/{id}/step, or POST /api/tasks/{id}/step/complete (JSON optional comment and next), /step/back (JSON step and optional comment) or /step/go (JSON step and optional consent, a string) is requested, the daemon SHALL do as flume task step does for the actor of the X-Flume-Agent header (human without it), commit each change as one commit naming the task, and answer 200 with id, state, workflow, step, complete, instructions and documents (each part and template), the GET also with workflow_text (the workflow's merged text for the task's project) and, when the task has no current step or is at one its workflow no longer has, problem (the message; step, instructions and documents are then empty), a POST with neither of these but with ended (the step left) and blocks (the open tasks that list a task it closed in blocked_by); a refused request, also a /step/go by an actor other than human with no consent or a blank one, SHALL answer 400 and change nothing, an unknown task 404, and POST /api/tasks/{id}/close with no dropped and no consent, or a blank one, by an actor other than human on a task with a step left to do 409.
+When GET /api/tasks/{id}/step, or POST /api/tasks/{id}/step/complete (JSON optional comment and next), /step/back (JSON step and optional comment) or /step/go (JSON step and optional consent, a string) is requested, the daemon SHALL do as flume task step does for the actor of the X-Flume-Agent header (human without it), commit each change as one commit naming the task, and answer 200 with id, state, workflow, step, complete, instructions and documents (each part and template), the GET also with workflow_text (the workflow's merged text for the task's project) and, when the task has no current step or is at one its workflow no longer has, problem (the message; step, instructions and documents are then empty), a POST with neither of these but with ended (the step left) and blocks (the open tasks that list a task it closed in blocked_by), /step/back also with holder (the sentence on who has the task now that the comment holds, empty when that did not change); a refused request, also a /step/go by an actor other than human with no consent or a blank one, SHALL answer 400 and change nothing, an unknown task 404, and POST /api/tasks/{id}/close with no dropped and no consent, or a blank one, by an actor other than human on a task with a step left to do 409.
 
-*Intent*: i-891f, i-2d0b, i-b805, i-4223, i-1453
+*Intent*: i-891f, i-2d0b, i-b805, i-4223, i-1453, i-3abe
 
 #### Scenario: Steps over HTTP  {#s-9ec0}
 *Verification*: **executable**
 - **GIVEN** a running daemon and a task assigned over the API with a workflow that has steps
 - **WHEN** the step is read, completed by scout with no comment and then with one, sent back, moved by scout and then with no actor header, and the task closed by scout, and the step of a task reopened after its last step is read
 - **THEN** the read answers 200 with the instructions and the workflow's text, which no POST reply holds, the completion with no comment answers 400, with one 200 with ended and the next step in one commit, the move answers 400 for scout and 200 without the header, the close answers 409, and the last read answers 200 with the workflow's text and the problem
+
+#### Scenario: The reply names the new holder  {#s-1cca}
+*Verification*: **executable**
+- **GIVEN** a running daemon and two tasks held by scout, each with a complete step
+- **WHEN** POST /api/tasks/{id}/step/back is requested for one by rook and for the other by scout, and rook then completes the step of the first and scout sends it back with flume task step back --json
+- **THEN** holder is Held by rook, no longer by scout. for the first, empty for the second, and Held by scout, no longer by rook. in the JSON the command prints; and the reply to the completion has no holder
 
 #### Scenario: A move with consent over HTTP  {#s-05d6}
 *Verification*: **executable**

@@ -773,6 +773,10 @@ export function startDaemon(opts: {
       const u = move.entry;
       const done = u.state === "resolved";
       log(u, `step_${what}`, { field: "step", from: move.from, to: move.to });
+      if (move.holder) {
+        const { field, from, to } = move.holder;
+        log(u, "assign", { field, from, to });
+      }
       if (move.commented) log(u, "comment");
       if (done) log(u, "close", { resolution: "done" });
       commit(
@@ -793,7 +797,8 @@ export function startDaemon(opts: {
             documents: [],
           }
         : bad(() => stepNow(root, u.nameId));
-      return [200, { ...reply, ended: move.from, blocks }];
+      const holder = what === "back" ? { holder: move.holder?.text ?? "" } : {};
+      return [200, { ...reply, ended: move.from, blocks, ...holder }];
     }
     if (parts.length === 5 && c === "plan") {
       const e = find(id as string);

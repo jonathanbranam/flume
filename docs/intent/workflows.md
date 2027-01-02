@@ -128,3 +128,13 @@ approved has changed since, the human is asked again.
 
 Why: what matters is the human's decision, and that it is on record, not which agent heard it or who types the command. A human
 who has to find the one agent that waits, and say it again there, does the agents' work for them.
+
+## i-3abe Whoever sends a task back holds it until it is passed on
+
+An agent that sends back a task held by someone else holds it from then on, and can pass it on to whoever does the step,
+without force. A task that the human holds stays with the human. When the human sends a task back, it stays with the one who
+held it, as the human can pass it on at any time.
+A question to the human that is still open on the task stays open: sending back does not answer it.
+
+Why: the agent whose step was sent back is often finished or gone, and the one who sent the task back is there and knows
+what it needs next. If a normal move needed force, force would no longer stand out where it matters.

@@ -212,6 +212,9 @@ assigned, and keeps them when its kind or `flume.yaml` changes. `flume task clai
 to end it. `flume task step ID` prints the same at any time, as for an agent that was assigned the
 task or restarted. Completing a step or sending it back prints only the step that comes next. So
 instructions say only what to do in the step; they name no next step, as flume works that out.
+An agent that sends back a task another agent holds has it from then on, which is printed after the
+step, and assigns it on with `flume task assign ID NAME`, without `--force`. A task that is the
+human's stays as it is, also when they have lent it, and a question to the human stays open.
 A template not in the workflow's folder is taken from the shared `templates/<part>.md`.
 
 To change one part, put only that file in the folder of a higher layer. Instructions and templates

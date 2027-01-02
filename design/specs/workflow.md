@@ -115,7 +115,7 @@ When flume task claim or flume task assign succeeds on a task whose blocked_by l
 - **THEN** standard output is only the JSON object that flume task show --json then prints for B, and the warning is on standard error
 
 ### Requirement: A task has an owner and can be lent  {#r-7af4}
-A task SHALL have an owner (who is responsible for it) and an assignee (who has it now), usually the same name: assign, claim, task new --assignee and agent start --task SHALL make the name both and clear asked_for; ask SHALL lend the task, so that the assignee is the one asked and the owner stays, and asked_for (what the assignee is asked to give) is set; a task is lent exactly when asked_for is set; owner SHALL be only what the owner field says (an assignee with no owner and no asked_for is an older form, which the migration task-owner brings up to date); and a task lent while it has no owner SHALL stay without one. Ticket: fl-jde4.
+A task SHALL have an owner (who is responsible for it) and an assignee (who has it now), usually the same name: assign, claim, task new --assignee and agent start --task SHALL make the name both and clear asked_for; ask SHALL lend the task, so that the assignee is the one asked and the owner stays, and asked_for (what the assignee is asked to give) is set; a task is lent exactly when asked_for is set; owner SHALL be only what the owner field says (an assignee with no owner and no asked_for is an older form, which the migration task-owner brings up to date); and a task lent while it has no owner SHALL stay without one until an agent sends it back. Sending a task back can also set the owner, or the owner and the assignee (r-895f). Ticket: fl-jde4.
 
 #### Scenario: Assign and claim make the name owner and assignee  {#s-d99e}
 *Verification*: **executable**
@@ -399,7 +399,7 @@ The text of the built-in workflow standard SHALL say that the human is in contro
 - **THEN** the workflow element printed holds each of the commands above and the five common words, and a heading for each of the five phases, and it holds none of flume task instructions, flume task phase, flume task guide and the file names body.md, design.md, spec.md, plan.md, task.yaml
 
 ### Requirement: Every change to a task is appended to its history  {#r-1a7e}
-When a command changes a task (create, update of a field, assign or claim, ask or return, comment, plan done or skip, close, reopen, write or remove of a part, rename), flume SHALL append one line to the file history.jsonl in the task's folder and never rewrite an earlier line; each line is a JSON object with time (UTC, ISO 8601 ending in Z), by (the actor of the command per the actor requirement: the name in AGENT_NAME, else agent-<first 8 characters of CLAUDE_CODE_SESSION_ID> (agent-unknown without it) when CLAUDECODE is set, else human) and action, plus field, from and to for a field change (update, and assign, ask and return with field assignee, ask also with asked_for, which a create that holds the task also appends after its create line with from empty), part (the name only, not the text) for write and remove, items (and reason for a skip) for plan_done and plan_skip, title and kind for create, resolution (done or dropped) for close, and from and to (the old and new folder name) for rename, which each renamed folder gets, also those of an epic's tasks, after any update line; a command that changes nothing or is refused SHALL append nothing; and the file SHALL move with the folder on close and reopen.
+When a command changes a task (create, update of a field, assign or claim, ask or return, comment, plan done or skip, close, reopen, write or remove of a part, rename), flume SHALL append one line to the file history.jsonl in the task's folder and never rewrite an earlier line; each line is a JSON object with time (UTC, ISO 8601 ending in Z), by (the actor of the command per the actor requirement: the name in AGENT_NAME, else agent-<first 8 characters of CLAUDE_CODE_SESSION_ID> (agent-unknown without it) when CLAUDECODE is set, else human) and action, plus field, from and to for a field change (update, and assign, ask and return with field assignee, or owner for the assign of a task lent to the human that is sent back (r-895f), ask also with asked_for, which a create that holds the task also appends after its create line with from empty), part (the name only, not the text) for write and remove, items (and reason for a skip) for plan_done and plan_skip, title and kind for create, resolution (done or dropped) for close, and from and to (the old and new folder name) for rename, which each renamed folder gets, also those of an epic's tasks, after any update line; a command that changes nothing or is refused SHALL append nothing; and the file SHALL move with the folder on close and reopen.
 
 #### Scenario: Each change is recorded with who and what  {#s-054e}
 *Verification*: **executable**
@@ -435,7 +435,7 @@ When flume task history ID is run, flume SHALL print the task's history oldest f
 - **THEN** the first task prints the header line TIME, BY, ACTION, DETAILS and one line, or that line alone with --no-header, the second prints the header line alone, or nothing, and every exit code is 0
 
 ### Requirement: An agent takes only its own project's tasks  {#r-ee06}
-When an agent (AGENT_NAME set, with an agent entry) runs flume task claim, or flume task assign with itself as the assignee, or flume task new with --assignee itself, on a task whose project is not the agent's registered project, flume SHALL refuse with exit code 1 and change nothing (a new task is not created); the message on standard error SHALL name the task's project and the agent's project (or say it has none) and say to start an agent in the task's project with flume agent --project. A task with no project SHALL be claimable by any agent, an agent with no project SHALL be able to claim only tasks with no project, --force SHALL NOT bypass the refusal, and a run without AGENT_NAME (the human) SHALL never be refused. The daemon applies the same rule to POST /api/tasks/{id}/assign with an actor equal to the assignee, answering 400, and to POST /api/tasks with an actor equal to the assignee, answering 400 and creating nothing. flume task claim --help and flume task assign --help SHALL state the rule.
+When an agent (AGENT_NAME set, with an agent entry) runs flume task claim, or flume task assign with itself as the assignee, or flume task new with --assignee itself, on a task whose project is not the agent's registered project, flume SHALL refuse with exit code 1 and change nothing (a new task is not created); the message on standard error SHALL name the task's project and the agent's project (or say it has none) and say to start an agent in the task's project with flume agent --project. A task with no project SHALL be claimable by any agent, an agent with no project SHALL be able to claim only tasks with no project, --force SHALL NOT bypass the refusal, and a run without AGENT_NAME (the human) SHALL never be refused. When flume task step back would make such an agent the holder or the owner of the task (r-895f), flume SHALL refuse it with the same message, exit code 1 and no change; where it would not, the agent can send the task back. The daemon applies the same rule to POST /api/tasks/{id}/assign with an actor equal to the assignee, answering 400, and to POST /api/tasks with an actor equal to the assignee, answering 400 and creating nothing. flume task claim --help and flume task assign --help SHALL state the rule.
 
 #### Scenario: A cross-project claim is refused  {#s-a90c}
 *Verification*: **executable**
@@ -466,6 +466,18 @@ When an agent (AGENT_NAME set, with an agent entry) runs flume task claim, or fl
 - **GIVEN** an open task in project web and an agent scout registered in project api
 - **WHEN** the human, with no AGENT_NAME, runs flume task assign with the task ID and the name scout
 - **THEN** it exits with code 0 and the task is assigned to scout
+
+#### Scenario: Sending back across projects is refused  {#s-2945}
+*Verification*: **executable**
+- **GIVEN** an agent stray registered in another project, a task held by the agent scout and one that scout lent to the human, each with a complete step
+- **WHEN** stray sends each back to that step
+- **THEN** both exit with code 1, standard error names both projects and says flume agent --project, and the tasks' files and the number of commits are the same
+
+#### Scenario: An agent of another project sends back a task nobody holds  {#s-0c52}
+*Verification*: **executable**
+- **GIVEN** an agent stray registered in another project, and a task with a complete step whose task.yaml has no owner and no assignee
+- **WHEN** stray sends it back to that step
+- **THEN** it exits with code 0, the task is at that step and nobody holds it
 
 ### Requirement: A task records its workflow and step when it is first held  {#r-fbea}
 When a task that is not an epic and records no workflow is claimed or assigned (also by the name that holds it already, also with flume task new --assignee), flume SHALL record in task.yaml the workflow chosen for the task, else the one for its kind and project (layers spec, r-13ce), workflow_from with the value task when it was chosen for the task or kind when kinds of flume.yaml gave it (no such field when it is the default) and, when that workflow has steps, as its step the first step in the file that needs none, with a step_start entry in the history; with no steps it SHALL record no step and add no step_start. The task has then started. Flume SHALL record none of these for an epic, neither a later change of the task's kind or project nor one of flume.yaml SHALL change the recorded workflow or step, flume task claim (and assign with no name) SHALL print what flume task step prints for a task that records a workflow, and flume task show and flume task list SHALL show the step.
@@ -721,9 +733,9 @@ When flume task step complete ID is run, flume SHALL end the current step as com
 - **THEN** each exits with code 1 naming flume task close and the task, and the task is unchanged
 
 ### Requirement: Ending a step takes a comment, and flume heads it  {#r-2dd3}
-When a step is completed or sent back, flume SHALL add one comment to the task by the actor, whose first line is Step NAME: complete or sent back (Task reopened in place of Step NAME when it had none), followed by Next: NAME, or The task is done, and then the text of --comment; and if an agent gives no --comment or an empty one, then flume SHALL exit with code 1 and change nothing, while the human MAY leave it out.
+When a step is completed or sent back, flume SHALL add one comment to the task by the actor, whose first line is Step NAME: complete or sent back (Task reopened in place of Step NAME when it had none), followed by Next: NAME, or The task is done, and, when sending it back changed who has the task, by a sentence on that: Held by NEW, no longer by OLD. or, for a task lent to the human, Owned by NEW, no longer by OLD; still lent to human for WHAT. (without , no longer by OLD when it had no owner; with no such sentence when it did not change), and then the text of --comment; flume task step back SHALL print the same sentence after the step; and if an agent gives no --comment or an empty one, then flume SHALL exit with code 1 and change nothing, while the human MAY leave it out.
 
-*Intent*: i-b805
+*Intent*: i-b805, i-3abe
 
 #### Scenario: The step comment  {#s-69ca}
 *Verification*: **executable**
@@ -743,10 +755,16 @@ When a step is completed or sent back, flume SHALL add one comment to the task b
 - **WHEN** flume task step is run
 - **THEN** it says to say in the comment that the document is written and not to repeat it
 
-### Requirement: A step can be sent back to any complete step  {#r-895f}
-When flume task step back ID STEP is run and STEP is complete, flume SHALL put the task at STEP, count STEP and every step that needs it, directly or not, as not complete, leave the other complete steps as they are, print the step as flume task step complete does, and add to the history a step_back entry, also for a reopened task with no current step; and if STEP is not complete or is not a step of the workflow, then flume SHALL exit with code 1, list the steps that can be chosen and change nothing; and flume task step with further words SHALL exit with code 2 naming complete and back as the two ways a step ends.
+#### Scenario: The comment names the new holder  {#s-fd7a}
+*Verification*: **executable**
+- **GIVEN** two tasks at ship, held by the agent scout, with draft complete
+- **WHEN** the agent rook sends one back to draft, and scout the other
+- **THEN** the first line of the comment is Step ship: sent back. Next: draft. Held by rook, no longer by scout. for the first and Step ship: sent back. Next: draft. for the second, and the command prints the sentence on the holder after the step for the first and prints none for the second
 
-*Intent*: i-bab1, i-2d0b
+### Requirement: A step can be sent back to any complete step  {#r-895f}
+When flume task step back ID STEP is run and STEP is complete, flume SHALL put the task at STEP, count STEP and every step that needs it, directly or not, as not complete, leave the other complete steps as they are, print the step as flume task step complete does, and add to the history a step_back entry, also for a reopened task with no current step; when an agent sends back a task that is not lent and that another agent holds, flume SHALL in the same commit make the sender its holder as flume task assign does (owner, assignee and agent), and add to the history, between the step_back and the comment entry, an assign entry by the sender with field assignee, from the old holder and to the sender; when an agent sends back a task lent to the human, it SHALL become the owner and agent unless it is the owner already, with the assign entry having field owner, from the old owner (empty when there was none), while the assignee and asked_for stay, so that flume task return gives the task to it; when an agent sends back a task lent to another agent, also as the owner that lent it, the loan SHALL end and the sender hold the task, with the assign entry from the agent it was lent to; a task that the human owns SHALL stay as it is whatever the clauses before this one say, whether the human holds it or has lent it to an agent or to themselves, so that its owner, assignee, agent and asked_for do not change; when the holder, the agent a task is lent to, or the human sends a task back, or nobody holds it, who has it SHALL NOT change; and when that does not change, no assign entry SHALL be added; and if STEP is not complete or is not a step of the workflow, then flume SHALL exit with code 1, list the steps that can be chosen and change nothing; and flume task step with further words SHALL exit with code 2 naming complete and back as the two ways a step ends.
+
+*Intent*: i-bab1, i-2d0b, i-3abe
 
 #### Scenario: Sent back  {#s-3dea}
 *Verification*: **executable**
@@ -783,6 +801,96 @@ When flume task step back ID STEP is run and STEP is complete, flume SHALL put t
 - **GIVEN** a task at a step
 - **WHEN** flume task step reject ID is run
 - **THEN** it exits with code 2 and names flume task step complete and flume task step back
+
+#### Scenario: The sender holds it  {#s-191e}
+*Verification*: **executable**
+- **GIVEN** a task held by the agent scout, with a complete step
+- **WHEN** the agent rook sends it back to that step, and then assigns it to the agent heron without --force
+- **THEN** after the first, owner, assignee and agent are rook, the history ends with step_back, assign (field assignee, from scout, to rook) and comment, all by rook, and the git history gained one commit; and after the second heron holds it
+
+#### Scenario: Sending back one's own task  {#s-9b43}
+*Verification*: **executable**
+- **GIVEN** a task held by the agent scout, with a complete step
+- **WHEN** scout sends it back to that step
+- **THEN** owner, assignee and agent are still scout, and the history ends with step_back and comment, with no assign between them
+
+#### Scenario: The human sends it back  {#s-a173}
+*Verification*: **executable**
+- **GIVEN** a task held by the agent scout, with a complete step
+- **WHEN** the human sends it back to that step
+- **THEN** owner, assignee and agent are still scout, and the history ends with step_back and comment, with no assign between them
+
+#### Scenario: A task nobody holds stays so  {#s-5a61}
+*Verification*: **executable**
+- **GIVEN** a task with a complete step whose task.yaml has no owner and no assignee
+- **WHEN** the agent rook sends it back to that step
+- **THEN** it has no owner and no assignee, and the history ends with step_back and comment, with no assign between them
+
+#### Scenario: An open question stays  {#s-3c5b}
+*Verification*: **executable**
+- **GIVEN** a task at ship with draft complete, that its owner scout lent to the human for decision
+- **WHEN** the agent rook sends it back to draft, and the human then returns it
+- **THEN** after the first, the assignee is human, it is lent for decision, owner and agent are rook, the history ends with step_back, assign (field owner, from scout, to rook) and comment, and the comment starts with Step ship: sent back. Next: draft. Owned by rook, no longer by scout; still lent to human for decision.; and after the second rook holds it
+
+#### Scenario: An open question on a task with no owner  {#s-6357}
+*Verification*: **executable**
+- **GIVEN** a task with a complete step, lent to the human for decision, with no owner
+- **WHEN** the agent rook sends it back
+- **THEN** rook is the owner, the task is still lent to the human, the assign entry is from empty to rook, and the sentence on the holder is Owned by rook; still lent to human for decision.
+
+#### Scenario: The owner sends back its task with an open question  {#s-74df}
+*Verification*: **executable**
+- **GIVEN** a task with a complete step that its owner scout lent to the human for decision
+- **WHEN** scout sends it back
+- **THEN** owner, assignee, agent and what it is lent for are the same, there is no assign entry, and the comment has no sentence on the holder
+
+#### Scenario: A third agent ends a loan to an agent  {#s-339c}
+*Verification*: **executable**
+- **GIVEN** a task with a complete step that scout lent to the agent heron for review
+- **WHEN** the agent rook sends it back
+- **THEN** rook is owner, assignee and agent, the task is not lent, and the assign entry has field assignee, from heron, to rook
+
+#### Scenario: The owner ends its loan to an agent  {#s-487a}
+*Verification*: **executable**
+- **GIVEN** a task with a complete step that scout lent to the agent heron for review
+- **WHEN** scout sends it back
+- **THEN** scout is owner, assignee and agent, the task is not lent, and the assign entry has field assignee, from heron, to scout
+
+#### Scenario: The agent a task is lent to sends it back  {#s-f153}
+*Verification*: **executable**
+- **GIVEN** a task with a complete step that scout lent to the agent rook for review
+- **WHEN** rook sends it back, and then returns it
+- **THEN** after the first, the task is still lent by scout to rook for review, with no assign entry, and after the second scout holds it
+
+#### Scenario: The human sends back a lent task  {#s-6147}
+*Verification*: **executable**
+- **GIVEN** a task with a complete step that scout lent to the agent rook for review, and one that scout lent to the human for decision
+- **WHEN** the human sends each back
+- **THEN** owner, assignee, agent and what each is lent for are the same, and there is no assign entry
+
+#### Scenario: A task that the human holds  {#s-bd3f}
+*Verification*: **executable**
+- **GIVEN** a task with a complete step that the human holds and that is not lent
+- **WHEN** the agent rook sends it back
+- **THEN** the task is at that step, owner and assignee are still human, there is no assign entry, the comment has no sentence on the holder, and holder in the JSON is empty
+
+#### Scenario: A task that the human has lent to an agent  {#s-2ff7}
+*Verification*: **executable**
+- **GIVEN** a task with a complete step that the human owns and has lent to the agent heron for review
+- **WHEN** the agent rook sends it back, and heron then returns it
+- **THEN** after the first, the task is at that step, owner, assignee, agent and what it is lent for are the same, there is no assign entry, the comment has no sentence on the holder, and holder in the JSON is empty; and after the second the human holds it
+
+#### Scenario: A task that the human has lent to themselves  {#s-f6eb}
+*Verification*: **executable**
+- **GIVEN** a task with a complete step that the human owns and has lent to the human for review
+- **WHEN** the agent rook sends it back, and the human then returns it
+- **THEN** after the first, the task is at that step, owner, assignee, agent and what it is lent for are the same, there is no assign entry, the comment has no sentence on the holder, and holder in the JSON is empty; and after the second the human holds it
+
+#### Scenario: An agent of another project sends back a task that the human has lent  {#s-4731}
+*Verification*: **executable**
+- **GIVEN** an agent stray registered in another project, and a task with a complete step that the human owns and has lent to the agent heron for review
+- **WHEN** stray sends it back to that step
+- **THEN** it exits with code 0, the task is at that step, and owner, assignee, agent and what it is lent for are the same
 
 ### Requirement: A task is put at any step with the human's approval  {#r-51ae}
 When flume task step go ID STEP is run by the human, or by an agent, named or not, with --consent TEXT holding the human's words, flume SHALL put the task at STEP, count STEP and every step that needs it as not complete and every step STEP needs, directly or not, as complete, leave its owner, its assignee and what it is lent for as they are, and add to the history a step_go entry; when TEXT is given and not blank, flume SHALL also add, in the same commit, one comment by whoever ran the command, which holds the line "Step changed from STEP (complete: STEPS) to STEP, with the human's consent." (none for a task at no step, and no brackets when no step was complete) and then TEXT, and a comment entry in the history after the step_go entry; without TEXT, or with a blank one, the human's move SHALL add no comment; and if an agent gives no TEXT or a blank one, then flume SHALL exit with code 1, change nothing and show the command with --consent, the task's ID and the step; while an unknown step or a resolved task SHALL be refused first, with the message the human gets.
