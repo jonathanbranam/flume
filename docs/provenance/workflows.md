@@ -210,3 +210,14 @@ Where each intent item in [workflows](../intent/workflows.md) came from. For ref
 - Seen on three plans in a row (f53y, h8ty, jvx5): each had to put the governing intent
   items into item 1.1, as the template was refused.
 - The human, 2027-01-01 (to general-advisor), asked to approve i-9791, verbatim: "Yes, approve intent 9791."
+
+## i-87c8 An answer says whether it approves, and counts the same wherever it was given
+
+Task ze2a.
+
+- The human, 2027-01-01 (to ui-advisor): "Everything needs to be tracked through flume and tracked in such a way that if I approve it with an agent, if I approve it through the UI, both get updated, and there's nothing left."
+- The human, 2027-01-01 (to ui-advisor), when approving 64pz: "There should be several buttons: 'approve', 'approve with these comments', and then a button for 'submit comments' that is not an approval."
+- The human, 2027-01-01 (to ui-advisor), asked to approve the proposal: "yes".
+- From the approved proposal, written by ui-advisor: what each of the three means for the agent; an answer is not taken when the text changed; the agent is told, or the human is shown that it was not.
+- The human, 2027-01-01 (to ui-advisor), shown the full text of the item and asked to approve it: "Yes approved intents".
+- Rejected: telling the agent only once 25q3 is built. An answer in the UI would then leave the agent waiting.

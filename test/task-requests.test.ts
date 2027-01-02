@@ -254,7 +254,7 @@ describe("asking", () => {
   it("s-d766 the fields of a request go when the loan ends", async () => {
     const about = { document: "design", headings: ["Risks"] };
     const ends: [string, string[]][] = [
-      ["scout", ["return", "ID", "--consent", "yes"]],
+      ["scout", ["return", "ID", "--answer", "approved", "--consent", "yes"]],
       ["", ["assign", "ID", "rook"]],
       ["scout", ["claim", "ID", "--force"]],
       ["", ["close", "ID"]],
@@ -361,6 +361,7 @@ describe("the request of a task", () => {
     const t = await get(await older());
     expect(t.request).toEqual({
       asked_for: "decision",
+      approval: true,
       by: "",
       since: "",
       question: "",
@@ -370,6 +371,17 @@ describe("the request of a task", () => {
       missing_headings: [],
       url: `${url}${pathOf(t)}/`,
     });
+  });
+
+  it("s-b077 which requests ask for approval", async () => {
+    const approval = async (what: string) => {
+      const t = await ask(await task(), { standalone: true }, "human", what);
+      return t.request.approval;
+    };
+    for (const what of ["decision", "review", "validation", "security-review"])
+      expect(await approval(what), what).toBe(true);
+    for (const what of ["input", "action", "Input"]) expect(await approval(what), what).toBe(false);
+    expect((await get(await older())).request.approval).toBe(true);
   });
 
   it("s-889c the address opens the document at the heading", async () => {
@@ -526,22 +538,48 @@ describe("the recorded answer", () => {
       await ask(id, about);
       expect(ok("", "task", "requests")).toContain(id);
       if (change) await design(id, `${DESIGN}more\n`);
-      ok(who, "task", "return", id, ...args);
+      ok(who, "task", "return", id, "--answer", "approved", ...args);
       expect((await get(id)).request).toBeNull();
       expect(ok("", "task", "requests")).not.toContain(id);
       return (await comments(id)).at(-1);
     };
     const consent = ["--consent", "yes"];
     expect(await answered("scout", "scout", consent)).toBe(
-      `Returned to scout, with the human's consent. ${was}\n\nyes`,
+      `Approved. Returned to scout, with the human's consent. ${was}\n\nyes`,
     );
-    expect(await answered("scout", "", ["go"])).toBe(`Returned to scout. ${was}\n\ngo`);
+    expect(await answered("scout", "", ["go"])).toBe(`Approved. Returned to scout. ${was}\n\ngo`);
     expect(await answered("", "scout", consent)).toBe(
-      `Returned, with the human's consent. ${was}\n\nyes`,
+      `Approved. Returned, with the human's consent. ${was}\n\nyes`,
     );
     expect(await answered("scout", "scout", consent, true)).toBe(
-      `Returned to scout, with the human's consent. ${was} The document had changed since it was asked.\n\nyes`,
+      `Approved. Returned to scout, with the human's consent. ${was} The document had changed since it was asked.\n\nyes`,
     );
+  });
+
+  it("s-3d32 the same through an agent", async () => {
+    const about = { document: "design", headings: ["Decisions"] };
+    const was =
+      'Returned to scout, with the human\'s consent. It was lent to the human for decision, about design: "Decisions".';
+    for (const [answer, first] of [
+      ["approved", "Approved."],
+      ["approved-with-comments", "Approved with comments."],
+      ["comments", "Not approved, comments only."],
+    ] as const) {
+      const id = await task();
+      await ask(id, about);
+      ok("scout", "task", "return", id, "--answer", answer, "--consent", "their words");
+      expect((await comments(id)).at(-1)).toBe(`${first} ${was}\n\ntheir words`);
+      expect((await history(id)).at(-2)).toMatchObject({ action: "return", answer, ...about });
+      expect((await history(id)).at(-2)).not.toHaveProperty("via");
+    }
+    const id = await task();
+    await ask(id, about);
+    const before = await snap(id);
+    const r = flume("scout", "task", "return", id, "--consent", "their words");
+    expect(r.status).toBe(1);
+    for (const answer of ["approved", "approved-with-comments", "comments"])
+      expect(r.stderr).toContain(`flume task return ${id} --answer ${answer} --consent "TEXT"`);
+    expect(await snap(id)).toBe(before);
   });
 
   it("s-e5fc closing a lent task says what the answer was about", async () => {
@@ -583,21 +621,46 @@ describe("the recorded answer", () => {
 
   it("s-8a44 a request from before is answered", async () => {
     const id = await older();
-    ok("scout", "task", "return", id, "--consent", "yes");
+    ok("scout", "task", "return", id, "--answer", "approved", "--consent", "yes");
     expect((await get(id)).assignee).toBe("scout");
     expect((await comments(id)).at(-1)).toBe(
-      "Returned to scout, with the human's consent. It was lent to the human for decision.\n\nyes",
+      "Approved. Returned to scout, with the human's consent. It was lent to the human for decision.\n\nyes",
     );
   });
 });
 
 describe("the texts flume ships", () => {
+  const files = ["base", "packs", "docs/help"].flatMap((d) =>
+    readdirSync(join(checkout, d), { recursive: true })
+      .map((f) => join(d, String(f)))
+      .filter((f) => f.endsWith(".md")),
+  );
+
+  it("s-5df8 every example of an answer of the human", () => {
+    const found = new Set<string>();
+    for (const f of files) {
+      const text = readFileSync(join(checkout, f), "utf8").replace(/\s+/g, " ");
+      for (const [command] of text.matchAll(/flume task return (?:ID|<id>)[^`]* --consent[^`]*/g)) {
+        found.add(f);
+        expect(command, f).toMatch(/ --answer ANSWER --consent "[^"]+"$/);
+      }
+    }
+    const texts = [
+      "base/orientation.md",
+      "base/workflows/light/workflow.md",
+      "base/workflows/standard/workflow.md",
+      "packs/coordinator/roles/coordinator.md",
+      "packs/coordinator/roles/worker.md",
+    ];
+    expect([...found].sort()).toEqual(texts.sort());
+    for (const f of [...texts, "docs/help/tasks.md"])
+      for (const answer of ["approved", "approved-with-comments", "comments"])
+        expect(readFileSync(join(checkout, f), "utf8"), f).toMatch(
+          new RegExp(`\`(--answer )?${answer}\``),
+        );
+  });
+
   it("s-235b every example of an ask of the human", () => {
-    const files = ["base", "packs", "docs/help"].flatMap((d) =>
-      readdirSync(join(checkout, d), { recursive: true })
-        .map((f) => join(d, String(f)))
-        .filter((f) => f.endsWith(".md")),
-    );
     const found: string[] = [];
     for (const f of files) {
       const text = readFileSync(join(checkout, f), "utf8").replace(/\s+/g, " ");

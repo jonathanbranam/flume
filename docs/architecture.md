@@ -31,8 +31,8 @@ The files are the record. Everything else reads and writes them, and can be repl
 |---|---|---|
 | **The files** | hold the tasks, their history and the agents' instructions, as Markdown and YAML in git | need flume to be read |
 | **The CLI** | the only way agents use flume, and the human's main way; sets up the workspace, launches agents, prints their instructions | change a task itself, or start the daemon |
-| **The daemon** | makes every change to a task, commits it, pushes the tasks repo, and serves the API to the CLI and the web UI; keeps notifications for the agents and wakes them; optionally manages agents' sessions | keep a record of its own, push anything but the tasks repo, pull, merge or force, listen beyond this computer, or answer another host name than localhost, except the UI's address in the workspace's settings, and then only for the read-only pages, after a login when one is set |
-| **The web UI** | shows the workspace's documents, a task's files among them, read-only | read or write the files except through the daemon |
+| **The daemon** | makes every change to a task, commits it, pushes the tasks repo, and serves the API to the CLI and the web UI; keeps notifications for the agents and wakes them; optionally manages agents' sessions | keep a record of its own, push anything but the tasks repo, pull, merge or force, listen beyond this computer, or answer another host name than localhost, except the UI's address in the workspace's settings, and then only for the read-only pages, after a login when one is set, and for the human's answer to a request, only after a login |
+| **The web UI** | shows the workspace's documents, a task's files among them, read-only, and what waits on the human, who can answer it there | read or write the files except through the daemon |
 | **Documents** | what agents are told: the base ones flume ships, packs, the workspace's, the project's | run code |
 | **Migrations** | bring older files to the current form, once, when the daemon starts | leave code for the old form elsewhere |
 
@@ -66,7 +66,7 @@ Exceptions, as built:
 
 - **CLI to daemon**: HTTP with JSON on 127.0.0.1. One request is one complete change and, when it
   changes the tasks repo, one commit.
-- **Browser to daemon**: the web UI's built files and the API, on the same address. From a host name the workspace allows (the human's Tailscale), only what the read-only pages need; and when the workspace has a login, nothing but the login page until the human has logged in on that device. A login that is partly set or unreadable lets no one in from there. On this computer there is no login.
+- **Browser to daemon**: the web UI's built files and the API, on the same address. From a host name the workspace allows (the human's Tailscale), only what the read-only pages need; and when the workspace has a login, nothing but the login page until the human has logged in on that device. The one change the web UI can make is to answer a request that waits on the human. From such a host name that needs a login: when none is set, those pages only read. The daemon takes an answer only from its own pages. A login that is partly set or unreadable lets no one in from there. On this computer there is no login.
 - **Agent to flume**: only by running the CLI. Flume's text reaches an agent in its prompt at launch
   and in command output, never through Claude Code hooks.
 - **Daemon to agent**: the daemon keeps a notification until the agent has read it with a flume command. To wake an idle agent it ends a

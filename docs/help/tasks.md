@@ -85,15 +85,16 @@ shows every task from anywhere, and `--project <p>` one project's.
 - An agent needs `--force` to take a task held by another, or a lent one, even to itself.
 - A task has an owner (responsible for it) and an assignee (who has it now), usually the same.
   `flume task ask <id> <name> --for <what> ["details"]` lends it: the assignee becomes NAME, the
-  owner stays, details become a comment. `<what>` is at most 40 characters: `input`, `decision`,
-  `review`, `validation`, `action` or other short text (`flume task ask --help`).
-- An agent asking the human names one document of the task, or says that nothing has to be read:
-  `flume task ask <id> human --for decision --document design --heading "Risks" "Do you agree?"`, or
-  `--standalone "question"`. `flume task requests` lists what waits on the human, with addresses.
+  owner stays. `<what>` is `input`, `decision`, `review`, `validation`, `action` or other short text.
+- An agent asking the human names one document of the task, or `--standalone` for none:
+  `flume task ask <id> human --for decision --document design --heading "Risks" "Do you agree?"`.
+  `flume task requests` lists what waits on the human.
 - `flume task return <id> "result"` gives a lent task back to its owner, with a comment. Only who
   has it, the human, or an agent with `--consent` does this, before it edits the document. A lent
-  task is not lent on. One with no owner can be lent; returned, it has no holder. Closing ends the
-  loan.
+  task is not lent on. Closing ends the loan.
+- The human's answer needs `--answer`, but for `input` and `action`: `approved` (go on),
+  `approved-with-comments` (heed them and go on) or `comments` (not approved: ask again after them).
+  Only the human answers in the web UI.
 - `flume task list` shows "human, for decision" in ASSIGNEE for a lent task, and an OWNER column;
   `--assignee NAME` lists what one holder has.
 

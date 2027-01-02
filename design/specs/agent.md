@@ -488,7 +488,7 @@ flume SHALL tell every agent, in the orientation part of its prime text and what
 *Verification*: **executable**
 - **GIVEN** a running daemon with no layered files
 - **WHEN** the user runs flume prime --name a
-- **THEN** the flume_orientation element says to ask once on the task, naming flume task ask ID human --for, to record the answer, naming flume task return ID --consent, that a recorded answer counts for every agent, and to give the words with --consent but leave a permission prompt of Claude Code to the human
+- **THEN** the flume_orientation element says to ask once on the task, naming flume task ask ID human --for, to record the answer, naming flume task return ID --answer ANSWER --consent and the three answers, that a recorded answer counts for every agent, and to give the words with --consent but leave a permission prompt of Claude Code to the human
 
 #### Scenario: The waiting agent goes on (a written check)  {#s-a9ab}
 *Verification*: **non-executable**
@@ -2972,7 +2972,7 @@ flume agent list --json and flume agent show --json SHALL have unread_notificati
 
 ### Requirement: An agent is told what happens to its tasks  {#r-992e}
 
-After a change to a task is made, the daemon SHALL notify, each at most once for one request and with the first of these that fits: the new assignee, when the assignee changed (kind assigned; asked, when the task is lent to it; returned, when a loan ended); then whoever owned or held the task before the change, or does after it, when a comment was added (kind comment), also one of a step that was completed or sent back, of closing, or of a change of the workflow; then whoever owns or holds an open task of which the last open blocker was resolved or taken out of blocked_by (kind unblocked). The text SHALL name the task by ID and title, say what happened and who did it, and end with the command that shows more; it SHALL NOT hold the words of a comment or a question. That of a comment SHALL say so when the task is no longer the agent's, or when another has it in hand now. That of unblocked SHALL name both tasks.
+After a change to a task is made, the daemon SHALL notify, each at most once for one request and with the first of these that fits: the new assignee, when the assignee changed (kind assigned; asked, when the task is lent to it; answered, when a loan to the human ended by a return, whoever recorded it; returned, when any other loan did); then whoever owned or held the task before the change, or does after it, when a comment was added (kind comment), also one of a step that was completed or sent back, of closing, or of a change of the workflow; then whoever owns or holds an open task of which the last open blocker was resolved or taken out of blocked_by (kind unblocked). The text SHALL name the task by ID and title, say what happened and who did it, and end with the command that shows more; it SHALL NOT hold the words of a comment or a question. That of answered SHALL be "human answered", or "NAME recorded the human's answer" when an agent did, and then, when approval was asked (workflow spec, r-da49), which answer it was: ": approved", ": approved with comments" or ": not approved, comments only". That of a comment SHALL say so when the task is no longer the agent's, or when another has it in hand now. That of unblocked SHALL name both tasks.
 
 *Intent*: i-801f, i-dbb9, i-fce7
 
@@ -2982,7 +2982,7 @@ After a change to a task is made, the daemon SHALL notify, each at most once for
 
 - **GIVEN** an agent alpha that owns a task
 - **WHEN** it lends the task to the human with a question and the human returns it with an answer; it lends the task to the agent beta, which returns it; and another task is assigned to it by the human
-- **THEN** alpha has a notification for each of the three, each naming the task and who did it; the first two are of the kind returned and the third of assigned; none holds the words of the question or the answer
+- **THEN** alpha has a notification for each of the three, each naming the task and who did it; the first is of the kind answered, the second of returned and the third of assigned; none holds the words of the question or the answer
 
 #### Scenario: Returned with the human's words  {#s-85ee}
 
@@ -2990,7 +2990,15 @@ After a change to a task is made, the daemon SHALL notify, each at most once for
 
 - **GIVEN** two tasks owned by alpha and lent to the human
 - **WHEN** beta returns the first with --consent, and alpha itself the second
-- **THEN** alpha has one notification, about the first
+- **THEN** alpha has one notification, of the kind answered, about the first
+
+#### Scenario: The agent is told  {#s-cbe1}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent alpha that owns tasks lent to the human, four for decision and one for input
+- **WHEN** the human returns one with each of the three answers and the one for input without, and the agent beta one for them with approved
+- **THEN** alpha has one notification of the kind answered for each; they say "human answered: approved", "human answered: approved with comments", "human answered: not approved, comments only", "human answered" and "beta recorded the human's answer: approved"; and none holds the human's words
 
 #### Scenario: A comment by someone else  {#s-2656}
 
@@ -3236,6 +3244,19 @@ When an agent gets a notification and no wake is due for it, the daemon SHALL wa
 - **GIVEN** an agent with an unread notification for which it was woken, and a wait started since
 - **WHEN** the daemon is stopped and started again
 - **THEN** the agent is woken once more
+
+### Requirement: It is known how it stands with telling an agent of an answer  {#r-ae4b}
+When the human's answer to a request was recorded, the daemon SHALL say in the reply of POST /api/tasks/{id}/return, under told, who hears of it (agent, the task's owner) and how it stands with that agent (state): "itself" when it recorded the answer; "nobody", with an empty agent, when the task has no owner or the human owns it; "no agent" when there is no agent of that name; "not notified" when no notification could be kept; "not running" when its launcher is not there; "can be woken" when flume tried to wake it and it has not read since, or it has a wait open, or its inbox may be used and the last line to it could be sent, or none was sent yet; and else "no way". Other returns SHALL have no told. Looking SHALL start no process. That an agent can be woken SHALL never count as its having been told.
+
+*Intent*: i-87c8, i-ee3f, i-0c53
+
+#### Scenario: How it stands with an agent  {#s-ba3c}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent alpha with tasks that are lent to the human
+- **WHEN** the human answers, one at a time, while alpha does not run; while it runs with no wait and no inbox; with an open wait; just after the wake ended that wait; after it has read, with an inbox that is on; after a line to that inbox could not be sent; and after one could again; and also where the task has no owner, its owner is no agent, and alpha's notifications cannot be written, and where alpha records the answer itself
+- **THEN** state is not running, no way, can be woken, can be woken, can be woken, no way and can be woken; and nobody, no agent, not notified and itself; and no process was started to find out
 
 ### Requirement: A waiting command wakes an idle agent  {#r-6dab}
 

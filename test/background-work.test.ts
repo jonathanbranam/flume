@@ -118,6 +118,21 @@ const tokens = (name: string) => readEntry(name)?.context_tokens;
 const now = () => Math.floor(Date.now() / 1000);
 
 describe("one process check for all agents", () => {
+  it("says how it stands with agents, and starts none (ze2a)", async () => {
+    const pid = await fakeProcess();
+    entry("runs", { folder: ws, ...launcher(pid) });
+    entry("ended", { folder: ws });
+    entry("other", { folder: top, ...launcher(pid) });
+    notify = createNotify(ws);
+    processes.clear();
+    const names = ["runs", "ended", "other", "missing", "../x"];
+    expect(names.map((n) => notify?.stateOf(n))).toEqual([
+      ...["no way", "not running"],
+      ...[undefined, undefined, undefined],
+    ]);
+    expect(processes.calls()).toEqual([]);
+  });
+
   it("tells running, ended, reused and out-of-range process IDs apart", async () => {
     const [a, b] = [await fakeProcess(), await fakeProcess()];
     const was = launcher(b);

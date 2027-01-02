@@ -851,7 +851,7 @@ describe("a task's step", () => {
     expect(headline(id)).toBe(
       "Step ship: sent back. Next: draft. Owned by rook, no longer by scout; still lent to human for decision.",
     );
-    ok(["task", "return", id, "go"]);
+    ok(["task", "return", id, "--answer", "approved", "go"]);
     expect(holder(id)).toEqual(["rook", "rook", "rook", ""]);
   });
 
@@ -948,7 +948,8 @@ describe("a task's step", () => {
     expect(holder(id)).toEqual(before);
     expect(lastBack(id).map((h) => h.action)).toEqual(["step_back", "comment"]);
     expect(headline(id)).toBe("Step ship: sent back. Next: draft.");
-    ok(["task", "return", id, "two findings"], as);
+    const answer = to === "human" ? ["--answer", "approved"] : [];
+    ok(["task", "return", id, ...answer, "two findings"], as);
     const after = holder(id);
     expect([after[0], after[1], after[3]]).toEqual(["human", "human", ""]);
   };

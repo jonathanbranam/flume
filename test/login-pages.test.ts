@@ -100,6 +100,26 @@ async function loggedIn() {
   return one;
 }
 
+/** A request that waits on the human, as the page has it. */
+async function waitingRequest() {
+  const post = async (path: string, body: object) => {
+    const a = await ask(path, { method: "POST", body: JSON.stringify(body) });
+    expect(a.status, a.text).toBeLessThan(300);
+    return a.json;
+  };
+  const { id } = await post("/api/tasks", { title: "One", area: "misc", assignee: "a" });
+  const asked = { actor: "a", assignee: "human", for: "decision", standalone: true };
+  await post(`/api/tasks/${id}/ask`, { ...asked, details: "Go?" });
+  return (await ask("/api/waiting")).json.requests[0];
+}
+const answerPath = (id: string) => `/api/waiting/${id}/answer`;
+/** The answer that the page sends for it. */
+const sent = (r: any, answer: string, comments = "", headers: Record<string, string> = {}) => ({
+  method: "POST",
+  headers: { origin: ORIGIN, "content-type": "application/json", ...headers },
+  body: JSON.stringify({ answer, comments, key: r.key, sha256: r.sha256 }),
+});
+
 const LOGIN_PAGE = /<form method="post">/;
 const READING = [
   ...["/docs", DOC, "/docs/proj/docs/", "/docs/proj/pic.svg", "/docs/proj/none.md"],
@@ -253,6 +273,22 @@ describe("what another device may do with a login set (r-64d1)", () => {
           const a = await one.go(path, { method, headers: agent });
           expect([method, path, a.status]).toEqual([method, path, 403]);
         }
+      // Nor near the address of an answer.
+      const own = { origin: ORIGIN, "content-type": "application/json" };
+      for (const [method, path] of [
+        ...["GET", "HEAD", "PUT", "PATCH", "DELETE", "OPTIONS"].map((m) => [m, answerPath(id)]),
+        ["POST", `${answerPath(id)}/`],
+        ["POST", `${answerPath(id)}?x=1`],
+        ["POST", `${answerPath(id)}/x`],
+        ["POST", `/api/waiting/${id}`],
+        ["POST", "/api/waiting"],
+        ["POST", "/api/waiting//answer"],
+        ["POST", `/api/waiting/../tasks/${id}/answer`],
+        ["POST", `/api/tasks/${id}/return`],
+      ] as [string, string][]) {
+        const a = await one.go(path, { method, headers: { ...own, ...agent }, body: "{}" });
+        expect([method, path, a.status]).toEqual([method, path, 403]);
+      }
       // Nor with the page's own Origin, where the login is not posted.
       for (const path of ["/ui/x", "/api/documents/repos", "/api/tasks", `/api/tasks/${id}/close`])
         expect((await one.logIn(USER, PASSWORD, path)).status).toBe(403);
@@ -261,6 +297,53 @@ describe("what another device may do with a login set (r-64d1)", () => {
     expect(git(root, "rev-parse", "HEAD")).toBe(head);
     expect(git(root, "status", "--porcelain")).toBe("");
     expect(await stillUnread()).toBe(true);
+  });
+});
+
+describe("an answer from another device (r-193e)", () => {
+  const agent = { "x-flume-agent": "a", "x-flume-session": "s2" };
+  const register = () => {
+    const at = "2026-01-01T00:00:00.000Z";
+    const where = { pane: "", folder: ws };
+    writeEntry({ name: "a", ...where, project: "", role: "", created: at, last_launch: at });
+  };
+
+  it("s-80ba: needs a login", async () => {
+    register();
+    const entry = readFileSync(entryFile("a"), "utf8");
+    const r = await waitingRequest();
+    const one = device();
+    const answer = async () =>
+      (await one.go(answerPath(r.id), sent(r, "approved", "", agent))).status;
+    const can = async () => (await one.go("/api/waiting")).json?.can_answer;
+    expect([await answer(), await can()]).toEqual([403, false]);
+    dotEnv("FLUME_UI_USERNAME=x\n");
+    expect(await answer()).toBe(503);
+    dotEnv(lines());
+    expect([await answer(), await can()]).toEqual([401, undefined]);
+    expect((await ask("/api/waiting")).json.requests[0].key).toBe(r.key);
+    await one.logIn();
+    expect([await can(), await answer()]).toEqual([true, 200]);
+    const t = (await ask(`/api/tasks/${r.id}`)).json;
+    expect([t.assignee, t.comments.includes("by the human in the web UI")]).toEqual(["a", true]);
+    const history = (await ask(`/api/tasks/${r.id}/history`)).json;
+    expect(history.at(-2)).toMatchObject({ action: "return", by: "human", via: "ui" });
+    expect(readFileSync(entryFile("a"), "utf8")).toBe(entry);
+  });
+
+  it("s-4874: from another web site", async () => {
+    dotEnv(lines());
+    const r = await waitingRequest();
+    const one = await loggedIn();
+    for (const origin of ["https://evil.example", `${ORIGIN}:4518`, "null", "", d.url]) {
+      const a = await one.go(answerPath(r.id), sent(r, "approved", "", { origin }));
+      expect([origin, a.status]).toEqual([origin, 403]);
+    }
+    for (const type of ["text/plain", "application/x-www-form-urlencoded"]) {
+      const a = await one.go(answerPath(r.id), sent(r, "approved", "", { "content-type": type }));
+      expect([type, a.status]).toEqual([type, 415]);
+    }
+    expect((await ask("/api/waiting")).json.requests[0].key).toBe(r.key);
   });
 });
 
@@ -625,6 +708,18 @@ describe("the size of a request (r-90ed)", () => {
     // 8 KB itself is read: it is no login.
     const whole = { ...post, unfinished: false, body: body.slice(1) };
     expect((await phone(DOC, whole)).status).toBe(401);
+  });
+
+  it("s-2144: takes an answer of 64 KB from elsewhere, and no more", async () => {
+    dotEnv(lines());
+    const one = await loggedIn();
+    const r = await waitingRequest();
+    const answer = (comments: string) => one.go(answerPath(r.id), sent(r, "comments", comments));
+    expect((await answer("x".repeat(64 * 1024))).status).toBe(413);
+    expect((await ask("/api/waiting")).json.requests).toHaveLength(1);
+    const text = "long ".repeat(12 * 1024).trim();
+    expect((await answer(text)).status).toBe(200);
+    expect((await ask(`/api/tasks/${r.id}`)).json.comments).toContain(text);
   });
 
   it("s-ae1c: takes a long comment on this computer", async () => {

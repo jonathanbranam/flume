@@ -15,26 +15,31 @@ import {
   writeEntry,
 } from "../core/agents.ts";
 import { cleanResult, saveResult } from "../core/doctor.ts";
-import { commitPaths, gitError, inRepo, rewritable } from "../core/git.ts";
+import { commitPaths, git, gitError, inRepo, rewritable } from "../core/git.ts";
 import {
   type About,
   AGENT_NAME_RE,
+  ANSWERS,
   addComment,
   appendHistory,
   askTask,
   assignTask,
   BrokenLayers,
+  COMMENTS_MD,
   checkProject,
   closeComment,
   completeStep,
   createTask,
   formatGroup,
+  type Given,
   goStep,
   groupGuides,
   type Handover,
+  HISTORY_JSONL,
   type HistoryData,
   handoverPath,
   historyIn,
+  isAnswer,
   isCurrent,
   listTaskFiles,
   markPlan,
@@ -65,6 +70,7 @@ import {
   sendBack,
   setWorkflow,
   stepNow,
+  TASK_YAML,
   type TaskEntry,
   taskFollows,
   taskObject,
@@ -76,16 +82,19 @@ import {
   writeHandover,
   writePart,
 } from "../core/index.ts";
+import { listRepos, type Repo } from "../core/showable.ts";
 import { gitCommit, packageVersion, version } from "../core/version.ts";
 import { requireCurrentForm } from "../migrations/format.ts";
-import type { Clock } from "./clock.ts";
+import { answeredTask, takeAnswer } from "./answer.ts";
+import { type Clock, realClock } from "./clock.ts";
 import { createContext } from "./context.ts";
 import { answerRead, type DocumentReply, readRoute, UI_DIR } from "./documents.ts";
 import { type Caller, callerOf } from "./host.ts";
-import { createLogin } from "./login.ts";
-import { createNotify } from "./notify.ts";
+import { createLogin, fromOwnPage } from "./login.ts";
+import { type AgentState, createNotify } from "./notify.ts";
 import { NoRole, primeAnswer } from "./prime.ts";
 import { pushFacts, startPusher } from "./push.ts";
+import { NotPutBack, orPutBack } from "./put-back.ts";
 import {
   agentsManaged,
   agentsMax,
@@ -134,6 +143,13 @@ export interface Daemon {
 
 type Json = Record<string, unknown>;
 
+/** Who hears of an answer of the human: the task's owner, and how it stands with telling it. */
+export interface Told {
+  /** "" for nobody. */
+  agent: string;
+  state: AgentState | "itself" | "nobody" | "not notified" | "no agent";
+}
+
 /** The inbox and the process of the caller's Claude Code (4e5c), as its entry keeps them; only what can be one. */
 function sessionOf(req: IncomingMessage): Pick<Entry, "claude_inbox" | "claude_pid"> {
   const of = (header: string) => {
@@ -154,6 +170,8 @@ function sessionOf(req: IncomingMessage): Pick<Entry, "claude_inbox" | "claude_p
 
 /** The most that a request from the host of ui_url may send: a login is far smaller. */
 const ELSEWHERE_BODY_BYTES = 8 * 1024;
+/** And an answer to a request, which has the human's comments. */
+const ANSWER_BODY_BYTES = 64 * 1024;
 
 /**
  * Start the daemon for the task root `root` on 127.0.0.1. Every handler that writes is
@@ -216,8 +234,11 @@ export function startDaemon(opts: {
   const watch = createWatch(opts.workspace, root, notify, opts.clock, opts.contextPollMs);
 
   /** Notify the agents that a change to a task concerns (4e5c); after its commit. */
-  const tell = (c: Change) => {
-    for (const { to, ...note } of taskEvents(c)) notify.notify(to, note);
+  const tell = (c: Change): Set<string> => {
+    const kept = new Set<string>();
+    for (const { to, ...note } of taskEvents(c))
+      if (notify.notify(to, note) !== undefined) kept.add(to);
+    return kept;
   };
   /** The open blockers of an open task, by the files as they are now. */
   const openBlockers = (entries: TaskEntry[], e: TaskEntry): TaskEntry[] =>
@@ -618,6 +639,74 @@ export function startDaemon(opts: {
       if (e instanceof BrokenLayers) throw new HttpError(422, e.message);
       throw new HttpError(400, (e as Error).message);
     }
+  };
+
+  /** Whether the owner hears of an answer of the human (ze2a), just after it was notified. */
+  const toldOf = (agent: string, by: string, notified: Set<string>): Told => {
+    if (agent === "" || agent === "human") return { agent: "", state: "nobody" };
+    if (agent === by) return { agent, state: "itself" };
+    if (!readEntry(agent)) return { agent, state: "no agent" };
+    const state = notified.has(agent) ? notify.stateOf(agent) : undefined;
+    return { agent, state: state ?? "not notified" };
+  };
+
+  /**
+   * Return a lent task: every file, one commit, and then the owner is told. What was asked of the
+   * human is taken whole or not at all: when it cannot be written or committed, nothing of it is
+   * left. `who` is the agent that returns it, undefined for the human.
+   */
+  const giveBack = (e: TaskEntry, given: Given, who: string | undefined, by: string) => {
+    const was = taskObject(e);
+    const give = (save: (change: string, paths: string[]) => void) => {
+      const r = returnTask(root, e.nameId, given, who);
+      const { path } = r.entry;
+      appendHistory(root, path, by, "return", {
+        field: "assignee",
+        from: r.from,
+        to: r.to,
+        ...(r.answer ? { answer: r.answer } : {}),
+        ...(given.via ? { via: given.via } : {}),
+        ...(r.document !== "" ? { document: r.document } : {}),
+        ...(r.headings.length > 0 ? { headings: r.headings } : {}),
+      });
+      const entry = addComment(root, e.nameId, r.comment, who ?? userInfo().username);
+      appendHistory(root, path, by, "comment");
+      save(`return to ${r.to === "" ? "nobody" : r.to}`, [path]);
+      return { ...r, entry };
+    };
+    const whole = () => {
+      const files = [TASK_YAML, COMMENTS_MD, HISTORY_JSONL].map((f) => `${e.path}/${f}`);
+      try {
+        return orPutBack(root, files, () =>
+          give((change, paths) => {
+            if (commits) commitPaths(root, paths, `task ${e.nameId}: ${change}`);
+          }),
+        );
+      } catch (err) {
+        const why = err instanceof NotPutBack ? err.cause : err;
+        // A refusal is a plain error; one of the file system or of git has more to it.
+        if (why === err && !("code" in (why as object)) && !("status" in (why as object)))
+          throw new HttpError(400, (why as Error).message);
+        const left =
+          err instanceof NotPutBack
+            ? `, and these files could not be put back. Mend them by hand:\n  ${err.files.join("\n  ")}\nThe reason`
+            : ", nothing was changed";
+        throw new HttpError(500, `the answer was not recorded${left}: ${gitError(why)}`);
+      }
+    };
+    const r =
+      was.assignee === "human"
+        ? whole()
+        : bad(() => give((change, paths) => commit(e.nameId, change, paths)));
+    const notified = tell({
+      before: was,
+      after: taskObject(r.entry),
+      by,
+      how: was.assignee === "human" ? "answered" : "returned",
+      answer: r.answer,
+      commented: "returned it, with a comment",
+    });
+    return { ...r, told: was.assignee === "human" ? toldOf(r.to, by, notified) : undefined };
   };
 
   /** The handover note requests: GET and PUT the note, POST .../read and POST .../mark. */
@@ -1143,15 +1232,12 @@ export function startDaemon(opts: {
       if (c === "ask" || c === "return") {
         allow("POST");
         const e = find(ref);
-        const { actor, details, result, consent } = body;
+        const { actor, details, result, consent, answer: given } = body;
         if (actor !== undefined && typeof actor !== "string")
           throw new HttpError(400, "actor must be a string");
         const who = actor === undefined ? undefined : (actor as string);
         const author = who ?? userInfo().username;
         const was = taskObject(e);
-        let text: string | undefined;
-        let change: string;
-        let u: TaskEntry;
         if (c === "ask") {
           const { assignee, for: forWhat, document, headings, standalone } = body;
           if (typeof assignee !== "string") throw new HttpError(400, "assignee is required");
@@ -1169,8 +1255,8 @@ export function startDaemon(opts: {
             throw new HttpError(400, "standalone must be true or false");
           const about = { question: details, document, headings, standalone } as About;
           const r = bad(() => askTask(root, ref, assignee, forWhat, who, about));
-          u = r.entry;
-          text = r.comment === "" ? undefined : r.comment;
+          let u = r.entry;
+          const text = r.comment === "" ? undefined : r.comment;
           log(u, "ask", {
             field: "assignee",
             from: was.assignee,
@@ -1179,39 +1265,28 @@ export function startDaemon(opts: {
             ...(r.document !== "" ? { document: r.document } : {}),
             ...(r.headings.length > 0 ? { headings: r.headings } : {}),
           });
-          change = `ask ${assignee} for ${r.askedFor}`;
-        } else {
-          if ((result === undefined) === (consent === undefined))
-            throw new HttpError(400, "give either result or consent");
-          if (result !== undefined && typeof result !== "string")
-            throw new HttpError(400, "result must be a string");
-          if (consent !== undefined && typeof consent !== "string")
-            throw new HttpError(400, "consent must be a string");
-          const given = consent === undefined ? { result: result as string } : { consent };
-          const r = bad(() => returnTask(root, ref, given, who));
-          u = r.entry;
-          text = r.comment;
-          log(u, "return", { field: "assignee", from: r.from, to: r.to });
-          change = `return to ${r.to === "" ? "nobody" : r.to}`;
+          if (text !== undefined) {
+            u = bad(() => addComment(root, ref, text, author));
+            log(u, "comment");
+          }
+          commit(e.nameId, `ask ${assignee} for ${r.askedFor}`, [u.path]);
+          const commented =
+            text === undefined ? undefined : `lent it to ${assignee}, with a question`;
+          tell({ before: was, after: taskObject(u), by, how: "asked", commented });
+          return [200, view(u)];
         }
-        if (text !== undefined) {
-          u = bad(() => addComment(root, ref, text as string, author));
-          log(u, "comment");
-        }
-        commit(e.nameId, change, [u.path]);
-        tell({
-          before: was,
-          after: taskObject(u),
-          by,
-          how: c === "ask" ? "asked" : "returned",
-          commented:
-            text === undefined
-              ? undefined
-              : c === "ask"
-                ? `lent it to ${taskObject(u).assignee}, with a question`
-                : "returned it, with a comment",
-        });
-        return [200, view(u)];
+        if (given !== undefined && !isAnswer(given))
+          throw new HttpError(400, `answer must be one of ${Object.keys(ANSWERS).join(", ")}`);
+        // The human may approve without a word; returnTask refuses an agent that gives none.
+        const alone = given === "approved" && result === undefined && consent === undefined;
+        if (!alone && (result === undefined) === (consent === undefined))
+          throw new HttpError(400, "give either result or consent");
+        if (result !== undefined && typeof result !== "string")
+          throw new HttpError(400, "result must be a string");
+        if (consent !== undefined && typeof consent !== "string")
+          throw new HttpError(400, "consent must be a string");
+        const r = giveBack(e, { result, consent, answer: given }, who, by);
+        return [200, { ...view(r.entry), ...(r.told ? { told: r.told } : {}) }];
       }
       if (c === "close" || c === "reopen") {
         allow("POST");
@@ -1349,7 +1424,7 @@ export function startDaemon(opts: {
     workspace: opts.workspace,
     uiDir: opts.uiDir ?? UI_DIR,
     wholeRepo,
-    waiting: createWaiting(root),
+    waiting: createWaiting(root, opts.workspace, notify.stateOf, (opts.clock ?? realClock).now),
   };
   const login = createLogin(opts.workspace, say, opts.wrongPasswordWaitMs);
 
@@ -1360,6 +1435,49 @@ export function startDaemon(opts: {
       "content-length": Buffer.byteLength(r.body),
     });
     res.end(r.body);
+  };
+
+  /**
+   * POST /api/waiting/{id}/answer (ze2a): the one change that a page can make, for the task `id`. Who
+   * asks is settled before anything of the tasks is read; what an agent's headers say counts for nothing.
+   */
+  const answerRequest = (
+    req: IncomingMessage,
+    res: ServerResponse,
+    caller: Caller,
+    id: string,
+    raw: string,
+  ) => {
+    if (!fromOwnPage(req))
+      throw new HttpError(403, "an answer is taken only from flume's own page");
+    if (!/^application\/json\s*(;|$)/i.test(req.headers["content-type"] ?? ""))
+      throw new HttpError(415, "the answer must be application/json");
+    const gate = caller === "local" ? { headers: {} } : login.answer(req);
+    if ("reply" in gate) {
+      sendReply(res, gate.reply);
+      return;
+    }
+    const repo = listRepos(root, undefined)[0] as Repo;
+    const on = { root, repo, waiting: documents.waiting };
+    try {
+      const r = takeAnswer(on, id, raw, (given) => ({
+        told: giveBack(find(id), given, undefined, "human").told,
+      }));
+      send(res, r.status, r.body, gate.headers);
+    } catch (e) {
+      if (!(e instanceof HttpError)) throw e;
+      send(res, e.status, { error: withoutFolder(e.message) }, gate.headers);
+    }
+  };
+  /** A reason for another device: it names no folder of this computer above the tasks repo. */
+  const withoutFolder = (text: string) => {
+    let top = root;
+    try {
+      top = git(root, ["rev-parse", "--show-toplevel"]).trim();
+    } catch {}
+    return [root, real(root), top]
+      .sort((a, b) => b.length - a.length)
+      .reduce((t, dir) => t.replaceAll(`${dir}/`, "").replaceAll(dir, "the tasks repo"), text);
   };
 
   /**
@@ -1380,6 +1498,11 @@ export function startDaemon(opts: {
     const path = cut < 0 ? target : target.slice(0, cut);
     const route = readRoute(path);
     const reading = method === "GET" || method === "HEAD";
+    const answered = answeredTask(method, target);
+    if (answered !== undefined) {
+      answerRequest(req, res, caller, answered, raw);
+      return;
+    }
     let more: Record<string, string> = {};
     // The host of ui_url gets the reading addresses, after the login if there is one, and nothing
     // else; it never reaches handle.
@@ -1428,7 +1551,8 @@ export function startDaemon(opts: {
     if (route) {
       if (!reading) throw new HttpError(405, `${method} not allowed here`);
       const query = new URLSearchParams(cut < 0 ? "" : target.slice(cut + 1));
-      const r = answerRead(documents, route, query);
+      const canAnswer = () => caller === "local" || !("reply" in login.answer(req));
+      const r = answerRead(documents, route, query, canAnswer);
       const headers = { ...more, "x-flume-version": startVersion };
       if (r instanceof Promise) return r.then((late) => sendReply(res, late, headers));
       sendReply(res, r, headers);
@@ -1473,7 +1597,11 @@ export function startDaemon(opts: {
       return;
     }
     const from = caller;
-    const most = from === "local" ? Number.POSITIVE_INFINITY : ELSEWHERE_BODY_BYTES;
+    const elsewhere =
+      answeredTask(req.method, req.url ?? "") === undefined
+        ? ELSEWHERE_BODY_BYTES
+        : ANSWER_BODY_BYTES;
+    const most = from === "local" ? Number.POSITIVE_INFINITY : elsewhere;
     const tooLarge = () =>
       send(res, 413, { error: "the request is too large" }, { connection: "close" });
     if (Number(req.headers["content-length"] ?? 0) > most) {

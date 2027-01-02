@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
 // Where what the reader is reading went, from the page's texts before and after a change.
-import { describe, expect, it } from "vitest";
-import { whereIs } from "../../ui/src/place.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { keepingPlace, whereIs } from "../../ui/src/place.ts";
 
 /** The text at the place marked with * before, and the one it leads to after. */
 function went(before: string, after: string) {
@@ -51,5 +52,58 @@ describe("where the text in view went", () => {
 
   it("has nothing to find in an empty page", () => {
     expect(whereIs([], -1, ["a"])).toBeUndefined();
+  });
+});
+
+describe("what stays in place while the human answers", () => {
+  const request = (key: string, answer: string, lines = 3) =>
+    `<article class="request" data-key="${key}"><h2>T</h2>${"<p>line</p>".repeat(lines)}${answer}</article>`;
+  const BOX =
+    '<div data-unit="box"><textarea></textarea></div><div data-unit="answer">buttons</div>';
+  const DONE = '<div data-unit="answer">Approved.</div>';
+  /** Each unit is a row of 20 under the scroll position. */
+  const layOut = (html: string) => {
+    document.body.innerHTML = `<main>${html}</main>`;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      const rows = [...document.querySelectorAll("h2, p, [data-unit]")];
+      return new DOMRect(0, rows.indexOf(this) * 20 - window.scrollY, 100, 20);
+    });
+    window.scrollTo = ((_: number, y: number) => {
+      Object.assign(window, { scrollY: y });
+    }) as typeof window.scrollTo;
+  };
+  const top = (key: string, unit: string) =>
+    document.querySelector(`[data-key=${key}] [data-unit=${unit}]`)?.getBoundingClientRect().top;
+  const main = () => document.querySelector("main") as HTMLElement;
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Object.assign(window, { scrollY: 0 });
+  });
+
+  it("holds the box that has the focus before what stands above it", () => {
+    for (const focused of [true, false]) {
+      layOut(request("a", BOX) + request("b", BOX));
+      window.scrollTo(0, 20);
+      if (focused) document.querySelectorAll("textarea")[1]?.focus();
+      const before = top("b", "box") as number;
+      // A line more in the second: what is above it stays, or the box does.
+      keepingPlace(() => {
+        document.querySelectorAll("h2")[1]?.insertAdjacentHTML("afterend", "<p>new</p>");
+      });
+      expect((top("b", "box") as number) - before).toBe(focused ? 0 : 20);
+    }
+  });
+
+  it("holds the line of an answer where its buttons were", () => {
+    layOut(request("a", BOX) + request("b", BOX) + request("c", BOX));
+    window.scrollTo(0, 60);
+    const before = top("b", "answer");
+    keepingPlace(() => {
+      main().innerHTML = request("a", BOX) + request("b", DONE, 0) + request("c", BOX);
+    }, "b\nanswer");
+    expect(top("b", "answer")).toBe(before);
+    expect(window.scrollY).toBe(-20);
   });
 });

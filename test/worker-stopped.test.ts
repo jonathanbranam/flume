@@ -290,7 +290,10 @@ describe("an agent that stopped with its step unfinished", () => {
     expect(told()).toEqual([]);
     // The daemon writes the history by the computer's time.
     vi.useFakeTimers({ toFake: ["Date"], now: p.clock.now() });
-    const r = await p.api("POST", `/api/tasks/${human.id}/return`, { result: "here" });
+    const r = await p.api("POST", `/api/tasks/${human.id}/return`, {
+      result: "here",
+      answer: "approved",
+    });
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     vi.useRealTimers();
     p.clock.move(MINUTE);

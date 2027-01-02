@@ -27,6 +27,14 @@ as plain HTML with no build step, proposed by the aide and the advisor to keep f
 2026-12-21: "nah, there's no reason for that. just add a build step" and "flume ui is going to be a full-featured
 solution eventually, no reason to short-change it now").
 
+Changed by task ze2a.
+
+- The human, 2027-01-01 (to ui-advisor): "What I'd prefer to do is to have this in the UI itself and have it managed by agents through the UI."
+- The human, 2027-01-01 (to ui-advisor), asked to approve the proposal, and told that it changes this item and that answering would be the only exception: "yes".
+- The human, 2027-01-01 (to ui-advisor), shown the sentences that change, with a link to the full text, and asked to approve the item: "Yes approved intents".
+- Replaces a decision of 2026-12-21 (in docs/provenance/ui.md): reading only, with "comments and review on the pages" rejected as "difficult to use effectively from a mobile device". What is added now is one answer to a whole request, with one box for comments; comments on places in a document stay out.
+- Rejected: other changes to a task in the UI (commenting, assigning, closing, editing). Nobody has asked for them.
+
 ## i-0c6d An agent can hand the human a link to any file
 
 Ticket fl-yatv.

@@ -1,6 +1,6 @@
 # Reading the workspace's documents
 
-The daemon lets the human read the documents of the workspace's repositories, and lets the host of ui_url do that and nothing else, after a login when the workspace has one; the pages show them in a browser. Tickets: fl-vfyf and fl-hpcm (parts of fl-yatv), and htdj (the login).
+The daemon lets the human read the documents of the workspace's repositories, and lets the host of ui_url do that, after a login when the workspace has one, and answer a request that waits on the human, only after a login, and nothing else; the pages show them in a browser. Tickets: fl-vfyf and fl-hpcm (parts of fl-yatv), htdj (the login), and ze2a (the answer).
 
 Words used here. The repos are the flume root and each project that the root's flume.yaml names and that is a git repository in the workspace folder; a repo's name is the root's folder name or the project's name. A local request is one whose Host header is 127.0.0.1 or localhost with the daemon's port and that carries no proxy header (Forwarded, or a name starting X-Forwarded- or Tailscale-). A UI-host request is one that is not local and whose Host header names the host of ui_url, with any port or none, where that host does not name this computer. The reading addresses are /, /docs and below, /waiting, /ui and below, /api/documents/repos, folder, file, lookup, recent and files, /api/changes and /api/waiting; the page addresses among them are /, /docs and below, and /waiting.
 
@@ -62,9 +62,9 @@ The daemon SHALL answer 403 with an error body, and change nothing, to a request
 - **WHEN** a connection is made to the daemon's port on a non-loopback address of the computer
 - **THEN** the connection is refused
 
-### Requirement: The host of ui_url can only read  {#r-64d1}
+### Requirement: The host of ui_url can only read, and answer a request  {#r-64d1}
 
-With no login set, and to a request that is logged in, the daemon SHALL answer a UI-host request's GET and HEAD of the reading addresses; and, logged in or not, it SHALL answer 403 to every other path and every other method but those of logging in and out (below). A UI-host request SHALL change nothing in the tasks repo and nothing of an agent: its headers that name an agent, a session, an inbox or a process (X-Flume-Agent and the others) are ignored, and no notification is given to it or marked read.
+With no login set, and to a request that is logged in, the daemon SHALL answer a UI-host request's GET and HEAD of the reading addresses; and, logged in or not, it SHALL answer 403 to every other path and every other method but those of logging in and out and of answering a request (below). But for such an answer, a UI-host request SHALL change nothing in the tasks repo and nothing of an agent: its headers that name an agent, a session, an inbox or a process (X-Flume-Agent and the others) are ignored, and no notification is given to it or marked read.
 
 *Intent*: i-5cc2
 
@@ -81,7 +81,7 @@ With no login set, and to a request that is logged in, the daemon SHALL answer a
 *Verification*: **executable**
 
 - **GIVEN** a running daemon with a ui_url, a task, and a registered agent with an unread notification; with no login set, with one and a device that has not logged in, and with that device logged in
-- **WHEN** that host requests other API paths, paths that only begin like a reading address, POST, PATCH, PUT, DELETE and OPTIONS of the tasks, the documents and /, and /api/stop, with the agent's headers
+- **WHEN** that host requests other API paths, paths that only begin like a reading address, other methods at the address of an answer and paths near it, POST, PATCH, PUT, DELETE and OPTIONS of the tasks, the documents and /, and /api/stop, with the agent's headers
 - **THEN** each status is 403, the tasks repo and the agent's entry are unchanged, the daemon still runs, and the agent's notification is still unread
 
 #### Scenario: Agent headers are ignored when reading  {#s-f7a7}
@@ -304,9 +304,103 @@ The daemon SHALL check one posted password at a time, and after a wrong one SHAL
 - **WHEN** 7 wrong passwords are posted at the same time, and the device opens a document
 - **THEN** one answer is 429 with the login page and a message to try again, the document is shown before the others are answered, and after them the right password logs in
 
+### Requirement: An answer is taken from the page  {#r-193e}
+To POST /api/waiting/{id}/answer, a JSON object with answer (approved, approved-with-comments, comments, or "" where no approval is asked), comments, and the key and sha256 that /api/waiting gave for the request, the daemon SHALL return the task for the human as flume task return does (workflow spec, r-da49), with the record of an answer given in the web UI. It SHALL check in this order, the first two before anything of the tasks is read:
+
+1. The request is from its own page, on this computer too, else 403; and its content type is application/json, else 415.
+2. A UI-host request is logged in, else 401; with no login set 403, and with a wrong one 503. A local request needs no login. Headers that name an agent are ignored.
+3. The body has the form above, else 400.
+4. The task still waits with this key, else 409 with reason "gone" and answered: by, at, answer and via of the return that ended the request (since, which the body may hold, is when it was asked, and serves only to find that), or null when the request was taken back.
+5. The document has this sha256 now, else 409 with reason "changed".
+6. The answer fits, else 400: one of the three exactly where approval is asked; comments that are not blank, but with approved none; and no approval of a document that is gone or cannot be shown.
+
+Nothing SHALL change between these checks and the commit. Then it SHALL answer 200 with answer and told (who hears of it: agent spec, "How it stands with an agent"). When the answer cannot be recorded it SHALL answer 500 with the message of an answer taken whole or not at all (workflow spec), which names no folder above the tasks repo. Every other reply SHALL leave the task, its comments and its history as they were.
+
+*Intent*: i-87c8, i-68ce, i-5cc2, i-af3e, i-5f01
+
+#### Scenario: Approve  {#s-1050}
+
+*Verification*: **executable**
+
+- **GIVEN** a task of scout with a design, lent to the human for decision about its heading Risks
+- **WHEN** the page answers with approved and no comments
+- **THEN** the status is 200; the last comment is "Approved. Returned to scout, by the human in the web UI. It was lent to the human for decision, about design: "Risks"."; the history has one return, by human, with the answer, the document, the heading and via ui; it is one commit; scout has the task; and neither /api/waiting nor flume task requests has the request
+
+#### Scenario: Approve with comments  {#s-ee25}
+
+*Verification*: **executable**
+
+- **GIVEN** the same request, whose design has changed since it was asked
+- **WHEN** the page, which shows the new text, answers with approved-with-comments and comments
+- **THEN** the comment begins with "Approved with comments. ", its first line ends with "The document had changed since it was asked; the human was shown the new text.", and then the comments follow
+
+#### Scenario: Comments only  {#s-e8b1}
+
+*Verification*: **executable**
+
+- **GIVEN** the same request
+- **WHEN** the page answers with comments and comments, and scout then asks again
+- **THEN** the comment begins with "Not approved, comments only. ", the request is gone, and the new one appears with another key
+
+#### Scenario: The text changed  {#s-a201}
+
+*Verification*: **executable**
+
+- **GIVEN** a request, as the page has it, whose document is then changed
+- **WHEN** the page answers with the sha256 it has, and then with the new one
+- **THEN** the first is answered 409 with reason changed, and nothing changed; the second is taken
+
+#### Scenario: Answered already  {#s-10c3}
+
+*Verification*: **executable**
+
+- **GIVEN** three requests, as the page has them, of which scout then records the answer of one, one is taken back by scout, and one is answered and asked anew
+- **WHEN** the page answers each
+- **THEN** each is answered 409 with reason gone; the first and the third say by whom, when and which answer it was, the second that there is none; and no recorded answer changes
+
+#### Scenario: An answer that does not fit  {#s-4327}
+
+*Verification*: **executable**
+
+- **GIVEN** a request for a decision about a document, one for input, and one for a decision about a document that is gone
+- **WHEN** the page sends each answer that does not fit: a blank comment, or none, with approved-with-comments and with comments; comments with approved; "" and an unknown word where approval is asked; approved where it is not; a blank answer there; an approval of the document that is gone; and a body that is not of the form
+- **THEN** each is answered 400 and no task file, history line or commit changes; and comments on the document that is gone are taken
+
+#### Scenario: A question that only looks  {#s-15fa}
+
+*Verification*: **executable**
+
+- **GIVEN** a request for a decision and one for input, both waiting
+- **WHEN** the page sends comments for the first and "" for the second, each with empty and with blank comments, as it does to ask what became of a request
+- **THEN** each is answered 400, both still wait, and the tasks, their comments and their histories are as they were
+
+#### Scenario: An answer that cannot be recorded  {#s-468a}
+
+*Verification*: **executable**
+
+- **GIVEN** a request in a tasks repo whose commits a hook refuses
+- **WHEN** the page answers, and again when the hook is gone
+- **THEN** the first is answered 500 with git's reason and no folder of the computer, the task still waits with the same key, its files are as they were and scout is told nothing; the second is taken
+
+#### Scenario: From another device  {#s-80ba}
+
+*Verification*: **executable**
+
+- **GIVEN** a request and a ui_url, with no login set, with a wrong one, and with one
+- **WHEN** that host answers from its own page, in the last case before and after logging in, with an agent's headers
+- **THEN** the statuses are 403, 503, 401 and 200; can_answer of /api/waiting is false with no login and true once logged in; only the last changes the task, its record is the human's, and the agent's entry is unchanged
+
+#### Scenario: From another web site  {#s-4874}
+
+*Verification*: **executable**
+
+- **GIVEN** a request, a device that is logged in, and this computer
+- **WHEN** an answer comes from each with the Origin of another site, of another port of the same host, null and none, and from its own page with the content type of a form or of plain text
+- **THEN** each is answered 403, or 415 for the content type, and the task is unchanged
+
 ### Requirement: A request from elsewhere is small  {#r-90ed}
 
-The daemon SHALL answer 413 to a UI-host request whose body is over 8 KB, as soon as its length or what has arrived shows it, without waiting for the rest. A local request's body has no such limit.
+The daemon SHALL answer 413 to a UI-host request whose body is over 8 KB, or over 64 KB for the answer to a request (POST /api/waiting/{id}/answer), as soon as its length or what has arrived shows it, without waiting for the rest. A local request's body has no such limit.
 
 *Intent*: i-5cc2
 
@@ -317,6 +411,14 @@ The daemon SHALL answer 413 to a UI-host request whose body is over 8 KB, as soo
 - **GIVEN** a ui_url and a login
 - **WHEN** the host of ui_url posts a body over 8 KB and does not finish it, once with its length given and once without
 - **THEN** each answer is 413
+
+#### Scenario: A long comment from elsewhere  {#s-2144}
+
+*Verification*: **executable**
+
+- **GIVEN** a login, a device that is logged in, and a request that waits
+- **WHEN** it answers with comments that make a body over 64 KB, and then with one of 60 KB
+- **THEN** the first is answered 413 and changes nothing, and the second is taken with every word
 
 #### Scenario: A long comment on this computer  {#s-ae1c}
 
@@ -482,10 +584,11 @@ When the files of the flume root are in an older or newer form than this flume r
 
 ### Requirement: What waits on the human  {#r-ca47}
 
-To GET and HEAD of /api/waiting the daemon SHALL answer, with JSON, {version, requests}: every open task of the flume root, of any project or none, that is lent to the human, worked out from the tasks at each request. The one that has waited longest SHALL be first; a request with no recorded time, from before these were recorded, before all others; equal times by the task's ID. A task lent to an agent, and one whose task.yaml cannot be read, SHALL be left out; one whose document cannot be read SHALL not. Each request SHALL have:
+To GET and HEAD of /api/waiting the daemon SHALL answer, with JSON, {version, can_answer, requests, untold}. can_answer is whether whoever asks may answer a request: true for a local request and one that is logged in, false when no login is set. requests is every open task of the flume root, of any project or none, that is lent to the human, worked out from the tasks at each request. The one that has waited longest SHALL be first; a request with no recorded time, from before these were recorded, before all others; equal times by the task's ID. A task lent to an agent, and one whose task.yaml cannot be read, SHALL be left out; one whose document cannot be read SHALL not. Each request SHALL have:
 
 | Key | Holds |
 |---|---|
+| key | a text that tells this request from every other, also from a later one on the same task; a change of the document does not change it |
 | id, title, project | the task; project is "" for a task of the workspace |
 | request | the request as the task object of the API has it (design/specs/workflow.md), without url |
 | folder, address | the task's folder, and the document at the first named heading that is still there, or the folder when there is no document; both are addresses of the pages from /docs on, with no host |
@@ -494,7 +597,9 @@ To GET and HEAD of /api/waiting the daemon SHALL answer, with JSON, {version, re
 | sections | a list of {from_line, to_line}: the lines of each named heading that is in the text, the first line being 1, up to the line before the next heading of its level or above. One that lies in another is left out. An empty list stands for the whole document |
 | sha256 | the SHA-256 of the document's file, "" when there is no text |
 
-The version SHALL differ from the one before when a request came, went or changed, and when the document of one changed, by whatever means, and SHALL stay the same otherwise; it SHALL count only until the daemon is started again. Git SHALL be asked once for all the documents together. When the files are in an older or newer form than this flume reads, the answer SHALL be 409 with an error that says to restart flume serve and names no folder.
+untold is every open task whose assignee has not read the notification of the human's answer (agent spec, kind answered), one for each task, the oldest answer first, each with id, title, folder (as above), agent, at (when the answer was given), answer (approved, approved-with-comments, comments, or "" for a request that asked for no approval) and state, which says how it stands with the agent (agent spec): with "not running" and "no way" it SHALL be there at once, with "can be woken" only once the notification is overdue (notification_overdue_minutes). It SHALL go when the agent has read the notification, when the notification was taken back, when the task goes to somebody else and when it is closed. It SHALL be worked out from the files at each look, so that a restart of the daemon changes nothing, and no process SHALL be started for it, and no file of notifications parsed that has none of an answer.
+
+The version SHALL differ from the one before when a request came, went or changed, when the document of one changed, by whatever means, when untold changed, and between one who can answer and one who cannot, and SHALL stay the same otherwise; it SHALL count only until the daemon is started again. Git SHALL be asked once for all the documents together. When the files are in an older or newer form than this flume reads, the answer SHALL be 409 with an error that says to restart flume serve and names no folder.
 
 *Intent*: i-7145, i-5f01, i-0c53
 
@@ -530,13 +635,21 @@ The version SHALL differ from the one before when a request came, went or change
 - **WHEN** another comes, one goes, one is asked anew, and a document of one is changed by hand
 - **THEN** each time the version differs from the one before, without a change it stays the same, and /api/changes gives the same version and the number of requests
 
+#### Scenario: The agent cannot be told yet  {#s-6291}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent that does not run, one that runs and that flume cannot wake, and one with an open wait, each owning a task whose request the human answers on the page, and one more task of the first whose request is answered and then taken by another agent
+- **WHEN** /api/waiting is requested, again after the daemon was started anew, after the wait was woken and 20 minutes have passed, after the first agent has read, after the second has asked the human again, and after the task of the third was closed
+- **THEN** untold lists at first the first two with their states and which answer it was, and the same after the restart; then the third too, as "can be woken"; and each goes at its own change, each time with another version; the task that was taken by another agent is never in it for the first
+
 #### Scenario: What a look at the requests costs  {#s-a0dc}
 
 *Verification*: **executable**
 
 - **GIVEN** 1 request that waits, and then 20, each about a document, among other open tasks
 - **WHEN** the number is asked for, 20 times at once, and then /api/waiting is requested
-- **THEN** the number starts no process and each open task.yaml is opened once for the 20 questions, and /api/waiting starts git once, with 1 request and with 20
+- **THEN** the number starts no process and each open task.yaml is opened once for the 20 questions, and /api/waiting starts git once, with 1 request and with 20; with 3 agents that have unread notifications, one of an answer, no process more is started, and each file of theirs is opened once
 
 #### Scenario: Files in another form  {#s-013d}
 
@@ -940,11 +1053,12 @@ The page /waiting SHALL show every request of /api/waiting, in its order. Each S
 2. who asks, what for, and since when, as in "ui-advisor asks for decision, since Jan 1, 2:02 PM";
 3. the question, rendered as Markdown; a request with no recorded question SHALL say that the question is in the task's comments, with a link there;
 4. a line for each of these that applies: the text changed after the agent asked; the document is gone; it cannot be shown; a named heading is no longer in it, with that heading; only its first 1 MB is read;
-5. the text of the named headings and no other part, or the whole document when none is named or none is left; and a link that opens the full document at the address the request gives.
+5. the text of the named headings and no other part, or the whole document when none is named or none is left; and a link that opens the full document at the address the request gives;
+6. the box and the buttons for its answer (The human answers on the page).
 
 The text SHALL be rendered as on the document's own page (Markdown is rendered, Nothing from a document runs), with link definitions and footnotes that stand elsewhere in the document. Its links SHALL lead where they lead there, those of the question as from the task's folder; a link to a heading SHALL open the full document at that heading, and be plain text when there is no document; a footnote SHALL stay on the page, and lead to its own request's note. A text taller than 80% of the window SHALL be cut off there, with a button Show all that opens it in place; it SHALL open by itself when the keyboard or a jump moves into the part that is cut off, and SHALL stay open while the page is open and when the reader comes back to it by back or forward.
 
-The page SHALL follow by itself: 5 seconds after each answer it asks for the number and the version, and when the version is another one it loads the requests, and where the links of those lead that are new or changed. A request that did not change SHALL not be drawn again, and the header SHALL have the number of the newest answer. The pauses, a hidden page, failures and the place of what is being read SHALL be as under An open page follows the disk and The reader is not disturbed, but for a selection: it stops neither the questions nor the drawing. While text is selected, only the requests that the selection touches SHALL stay as they are shown, also when they changed or are gone, and each SHALL be brought up to date as soon as the selection no longer touches it, because it ended or moved. What stays where it is on the screen SHALL be, when a line of selected text is in view, that line; else the first line in view that is still there; and only when none in view is, the nearest one before. When the daemon does not answer, the page SHALL keep what it shows and say that it may be out of date, until the next answer. When the requests could not be loaded as the page was opened, it SHALL say so and ask on at the same pauses, load them at the next question that is answered, and ask at once when it is shown again, when the network is back, and when it is reached by back or forward.
+The page SHALL follow by itself: 5 seconds after each answer it asks for the number and the version, and when the version is another one it loads the requests, and where the links of those lead that are new or changed. A request that did not change SHALL not be drawn again, and the header SHALL have the number of the newest answer. The pauses, a hidden page, failures and the place of what is being read SHALL be as under An open page follows the disk and The reader is not disturbed, but for a selection: it stops neither the questions nor the drawing. While text is selected, only the requests that the selection touches SHALL stay as they are shown, also when they changed or are gone, and each SHALL be brought up to date as soon as the selection no longer touches it, because it ended or moved. A request that was answered here or has text in its box keeps its place when it is gone (The human answers on the page). What stays where it is on the screen SHALL be, when a line of selected text is in view, that line; else the first line in view that is still there; and only when none in view is, the nearest one before. When the daemon does not answer, the page SHALL keep what it shows and say that it may be out of date, until the next answer. When the requests could not be loaded as the page was opened, it SHALL say so and ask on at the same pauses, load them at the next question that is answered, and ask at once when it is shown again, when the network is back, and when it is reached by back or forward.
 
 With nothing waiting, the page SHALL say "Nothing is waiting on you." It picks no project, fits a phone, and is reached from a link of the UI, by back and by forward as the other pages are.
 
@@ -1069,6 +1183,143 @@ With nothing waiting, the page SHALL say "Nothing is waiting on you." It picks n
 - **GIVEN** a device that logs in at /waiting
 - **WHEN** the page is opened after the login, and another time the login has ended meanwhile
 - **THEN** it shows the requests and the "Log out" button, and the page is loaded again with no error shown
+
+### Requirement: The human answers on the page  {#r-eb9a}
+Under its text, each request on /waiting SHALL have a box and buttons for its answer: where approval is asked a box "Comments" with the buttons "Approve", "Approve with these comments" and "Submit comments", else a box "Answer" with the button "Send answer". Approve SHALL be off while the box has text, every other button while it is empty or blank, both that approve while the document that is named cannot be shown, and all while an answer is sent; a line under the buttons SHALL say why one is off. Every button SHALL be at least 44 px high. Where /api/waiting says that whoever asks cannot answer, there SHALL be no box and no button, but a line that answering needs a login, with "flume help web". No other page SHALL have any of this.
+
+A press SHALL send the answer with the hash of the text that was shown first, or that the human agreed to. When the document is another one than that, seen by the page itself or from the daemon's refusal, the page SHALL show the new text and "This text changed while you had it open.", after a press also "Your answer was not sent."; a selection SHALL not hold the old text then; and the buttons SHALL be off until "Go on with the new text" is pressed. What is in the box SHALL stay.
+
+In place of a request that was answered here, its title and one line SHALL stand until the page is left, where the buttons were, and the next request SHALL stay where it is on the screen, so that a second tap meets nothing: which answer it was, and who hears of it:
+
+| How it stands with the agent | The line says |
+|---|---|
+| can be woken | Flume notifies scout. |
+| not running | scout is not running. It gets the answer when it is started. |
+| no way | scout runs, but flume cannot wake it. It gets the answer with its next flume command. To tell it now, give it this line: flume agent notifications read |
+| not notified | Flume could not notify scout. Tell it yourself: flume task show ID comments |
+| no agent | There is no agent scout any more, so nobody is told. Give the task to another agent. |
+| nobody | The task belongs to no agent, so nobody is told. |
+
+A line to give to an agent SHALL have a button that copies it, where the browser lets the page do that.
+
+When a request waits no more and was not answered by this press, be it that the press is refused for that or that the request goes while its box has text, a note SHALL stand in its place until the page is left: "Answered already", by whom, when and which answer it was, or that it was taken back; a link to the task's comments; and what was typed, with "Discard". Over what was typed the note SHALL say that it was not recorded only where that is certain: where somebody else recorded the answer, it was recorded by command, or the request was taken back. Where the human answered in the web UI, it SHALL say that this answer may already hold it, as the reply to a press can be lost. The page SHALL learn who answered without sending anything that could be taken for an answer.
+
+When the daemon refuses an answer otherwise, or cannot record it, the page SHALL show its message. When no reply comes in 30 seconds, or none at all, or an error of 500 or more that is not the daemon's own, such as a proxy's, it SHALL first ask what became of the request, and then say that the daemon did not answer. Both times what was typed and the buttons SHALL stay. After each answer the page SHALL ask the daemon at once.
+
+What is typed SHALL be kept in the browser's tab at each change, for its request alone, so that it is there again after a reload and after the login that an ended login leads to. It SHALL go when the answer is taken, with Discard and with Log out. When the request waits no more as the page is opened, it SHALL stand at the top, in such a note. In a browser that keeps nothing, the page SHALL work and remember nothing.
+
+Typing SHALL hold nothing back: a selection in a box is none of the page's, and no drawing SHALL take away the focus or the caret. What stays where it is on the screen SHALL be the buttons or the line in their place when an answer was pressed, else the box that has the focus, when it is in view, and then what Waiting on you says.
+
+*Intent*: i-87c8, i-68ce, i-5f01, i-6644
+
+#### Scenario: Pressing Approve  {#s-27ea}
+
+*Verification*: **executable**
+
+- **GIVEN** the page open with a request for a decision about a document, whose owner does not run, and another request
+- **WHEN** Approve is pressed
+- **THEN** the task has the answer, approved; in place of the request stand its title and "Approved. scout is not running. It gets the answer when it is started.", also after the next question; the number is one less at once; and when the page is opened anew, the line is gone
+
+#### Scenario: The buttons and the box  {#s-67e9}
+
+*Verification*: **executable**
+
+- **GIVEN** the page open with a request for a decision
+- **WHEN** the box is empty, holds only spaces, and holds text; and "Approve with these comments" is pressed, and for another request "Submit comments"
+- **THEN** with no text only Approve is on, with text the other two, each time with a line that says why; the tasks' comments hold the words as they were typed, one approved with comments and one not approved
+
+#### Scenario: A request that asks for no approval  {#s-a730}
+
+*Verification*: **executable**
+
+- **GIVEN** the page open with a request for input
+- **WHEN** an answer is typed and "Send answer" is pressed
+- **THEN** there was no button to approve; the answer is on the task; and the line begins with "Answer sent."
+
+#### Scenario: The text changes while the page is open  {#s-2a7e}
+
+*Verification*: **executable**
+
+- **GIVEN** the page open with a request about a document, comments in its box, and its text selected
+- **WHEN** the document changes and a button is pressed before the page has seen it; and another time the page sees it first, with no press
+- **THEN** both times the new text is shown with "This text changed while you had it open.", and only the first time with "Your answer was not sent."; the comments are still in the box, the buttons are off, and nothing is on the task; after "Go on with the new text" the answer is taken
+
+#### Scenario: A request that was answered already  {#s-5174}
+
+*Verification*: **executable**
+
+- **GIVEN** the page open with four requests, two of them with text in their boxes
+- **WHEN** an agent records the answer to one with text, takes back the other with text, and records the answers of the third, without text, whose button is pressed before the page knows, and of the fourth, which is left alone
+- **THEN** in place of the first three stand a note who answered, when and which answer it was, or that it was taken back, and a link to the comments; what was typed stands there until Discard is pressed; the fourth is gone; and no answer changed
+
+#### Scenario: An answer that was not recorded  {#s-5a3b}
+
+*Verification*: **executable**
+
+- **GIVEN** the page open with a request and text in its box
+- **WHEN** the daemon answers 500 with a reason; no reply comes and the answer was not taken; and no reply comes, or a proxy's 502, though the answer was taken
+- **THEN** the first two times the page shows the reason, or that the daemon did not answer, and the text and the buttons are there; after that it says "Answered already, by you", and that this answer may already hold what was typed, never that it was not recorded
+
+#### Scenario: Who hears of an answer  {#s-7f3b}
+
+*Verification*: **executable**
+
+- **GIVEN** the page, and a daemon that says of an agent each of the states
+- **WHEN** an answer is given
+- **THEN** the line says what the table above says for each, and the line to give to an agent has a button that copies it, or none where the browser has no way to copy
+
+#### Scenario: No text to show  {#s-5614}
+
+*Verification*: **executable**
+
+- **GIVEN** the page with a request about a document that is gone
+- **WHEN** the box is empty, and when it has comments
+- **THEN** neither button that approves is on, and the line says why; the comments can be sent
+
+#### Scenario: No login on another device  {#s-87d0}
+
+*Verification*: **executable**
+
+- **GIVEN** a daemon that says that whoever asks cannot answer
+- **WHEN** the page is opened
+- **THEN** the request is shown, with no box and no button, and a line that names flume help web
+
+#### Scenario: What was typed stays  {#s-ed71}
+
+*Verification*: **executable**
+
+- **GIVEN** the page with text in the boxes of two requests
+- **WHEN** the page is loaded again; an answer meets a login that has ended and the page is opened after it; one request is answered meanwhile, by an agent, and another time by the human's own press whose reply never came; Discard is pressed; and Log out is pressed
+- **THEN** the text is there again each time; for the request that was answered it stands at the top, in a note who answered, which says that the text was not recorded, and for the human's own press that this answer may already hold it; and after Discard and Log out nothing of it is left in the browser
+
+#### Scenario: Only requests can be answered  {#s-8796}
+
+*Verification*: **executable**
+
+- **GIVEN** a task that waits on the human, with a document
+- **WHEN** the document, the task's folder and the list of projects are opened
+- **THEN** none has a box or a button to answer
+
+#### Scenario: Typing while requests come and go  {#s-16d0}
+
+*Verification*: **executable**
+
+- **GIVEN** the page with the focus in the box of its second request of three, and text selected in that box
+- **WHEN** the first request goes and the third changes
+- **THEN** the first is gone and the third shows its new text; the box stays where it is on the screen, with the focus and the selection
+
+### Requirement: Agents that do not know yet  {#r-fa15}
+Above the requests, /waiting SHALL show a section "Agents that do not know yet" when untold of /api/waiting has any, and only then: for each the task's title, which links to its folder; which answer waits, and since when; and the words of the table above for "not running" and "no way", and for "can be woken" "Flume tried to wake scout, and it has not read the answer yet. To tell it now, give it this line: flume agent notifications read". It SHALL follow as the requests do.
+
+*Intent*: i-5cc2, i-87c8
+
+#### Scenario: Who does not know an answer  {#s-4aa2}
+
+*Verification*: **executable**
+
+- **GIVEN** the page, and agents that have not read an answer, one in each state
+- **WHEN** it is open, and then one of them reads
+- **THEN** the section lists each with its task, which answer, since when and the words of its state; the one that read goes after the next question; and with none left there is no section
 
 ### Requirement: The title of a page  {#r-6a7f}
 
@@ -1293,7 +1544,7 @@ Each move to a folder or file SHALL be a new history entry, and back and forward
 
 ### Requirement: The pages on a device that logs in  {#r-3d22}
 
-The pages SHALL show a "Log out" button in their header when /api/login says that the browser is logged in, and only then; when that request fails, the pages SHALL work as without it. Pressing it SHALL log out and load the page again. When the daemon answers any of the pages' requests with 401, the pages SHALL load again, which shows the login at the same address, and SHALL show no error before that.
+The pages SHALL show a "Log out" button in their header when /api/login says that the browser is logged in, and only then; when that request fails, the pages SHALL work as without it. Pressing it SHALL forget what was typed for a request and not sent, log out and load the page again. When the daemon answers any of the pages' requests with 401, the pages SHALL load again, which shows the login at the same address, and SHALL show no error before that.
 
 *Intent*: i-af3e
 

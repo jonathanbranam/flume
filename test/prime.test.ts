@@ -180,7 +180,8 @@ describe("prime prints the instructions", () => {
     for (const text of [
       "Ask the human about a task once, on the task, and not in your session as well: `flume task ask ID human --for",
       "When the human answers you about a task, whoever asked, record it on that task: the question, and their own words.",
-      '`flume task return ID --consent "their words"`',
+      '`flume task return ID --answer ANSWER --consent "their words"`',
+      "ANSWER is `approved`, `approved-with-comments` or `comments` (not approved);",
       "Record only what the human told you yourself.",
       "An answer of the human that is recorded on a task counts for every agent. Act on it and do not ask again,",
       "give their words with `--consent`: what they told you, or what is recorded on the task, with who recorded it.",

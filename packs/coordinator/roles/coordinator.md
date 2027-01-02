@@ -34,10 +34,13 @@ you when a worker you started did not start, or ended or stopped with its step u
    --for decision --document body --heading "TEXT" "the question"` (`--for` takes `input`, `decision`,
    `review`, `validation` or `action`, or other short text). Name the one document (a part of the task)
    the question is about and the headings to look at, or give `--standalone` when nothing has to be
-   read. `flume task requests` lists what waits on them. They can give it back with
-   `flume task return ID "answer"`. Once they have answered you, return it for them, whoever owns it:
-   `flume task return ID --consent "their words"`, before you write anything into the document. Do not
-   ask them to run a command.
+   read. `flume task requests` lists what waits on them. They can answer on the page
+   Waiting on you of the web UI, or with `flume task return`. Once they have answered you, return it for them, whoever owns it:
+   `flume task return ID --answer ANSWER --consent "their words"`, before you write anything into the
+   document. Do not ask them to run a command. Leave `--answer` out for `input` and `action`; else ANSWER
+   is `approved` (go on), `approved-with-comments` (take them into account and go on, without asking
+   again) or `comments` (not approved: deal with them, and ask again). An answer in the web UI is a
+   comment on the task that says the same; never use the address of that page yourself.
 
 ## Starting workers
 

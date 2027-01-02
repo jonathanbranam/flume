@@ -4,6 +4,8 @@ Flume tells an agent when something happens that concerns its work, so that nobo
 pass it on:
 
 - a task comes to it: assigned, lent to it with a question, or returned with the answer
+- you answered its request, in the web UI or through another agent: the notification says whether you
+  approved, approved with comments or sent comments only, and the comment on the task has your words
 - somebody else comments on a task it has, or completes or sends back its step
 - the last task that blocked one of its tasks is resolved
 - an agent it started did not start, or ended or stopped with its step unfinished

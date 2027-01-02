@@ -52,17 +52,29 @@ export type Options = {
 export type Following = {
   /** What the page shows is there now: it is asked about from a pause later on. */
   join: () => void;
+  /** Asks about everything at once, whatever was asked before: something was just changed from here. */
+  askNow: () => void;
   stop: () => void;
 };
 
 const isHidden = () => document.visibilityState === "hidden";
 
-/** The selection, when it is not empty and touches the page's own content. */
+/** Whether the selection is one inside a field, which browsers give as standing around the field. */
+function isInField(range: Range): boolean {
+  const field = document.activeElement;
+  return field?.matches("input, textarea") === true && range.intersectsNode(field);
+}
+
+/**
+ * The selection, when it is not empty and touches the page's own content. One inside a field is none:
+ * typing holds nothing back, and the caret stays.
+ */
 function selectionInPage(): Selection | undefined {
   const selection = document.getSelection();
   const main = document.querySelector("main");
   if (!main || !selection || selection.isCollapsed || selection.rangeCount === 0) return undefined;
-  return selection.getRangeAt(0).intersectsNode(main) ? selection : undefined;
+  const range = selection.getRangeAt(0);
+  return range.intersectsNode(main) && !isInField(range) ? selection : undefined;
 }
 
 /** A double click beside a text selects no more than a line break, and the reader sees nothing. */
@@ -184,8 +196,8 @@ export function follow(ask: Ask, options: Options = {}): Following {
   };
 
   const onVisibility = () => (isHidden() ? drop() : askAll());
-  const onOnline = () => {
-    drop(); // What was asked before has no answer to come.
+  const startOver = () => {
+    drop(); // What was asked before has no answer to come, or an old one.
     askAll();
   };
   const onPageShow = (event: PageTransitionEvent) => {
@@ -210,7 +222,7 @@ export function follow(ask: Ask, options: Options = {}): Following {
   };
   document.addEventListener("visibilitychange", onVisibility);
   document.addEventListener("selectionchange", onSelectionChange);
-  window.addEventListener("online", onOnline);
+  window.addEventListener("online", startOver);
   window.addEventListener("pageshow", onPageShow);
   window.addEventListener("scroll", onScroll, { passive: true });
 
@@ -225,9 +237,9 @@ export function follow(ask: Ask, options: Options = {}): Following {
     drop();
     document.removeEventListener("visibilitychange", onVisibility);
     document.removeEventListener("selectionchange", onSelectionChange);
-    window.removeEventListener("online", onOnline);
+    window.removeEventListener("online", startOver);
     window.removeEventListener("pageshow", onPageShow);
     window.removeEventListener("scroll", onScroll);
   };
-  return { join, stop };
+  return { join, askNow: startOver, stop };
 }

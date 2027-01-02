@@ -1,6 +1,6 @@
 // What a change to a task tells the agents that have it (4e5c): who is notified, and the text. The
 // text points to the task and never holds the words of a comment or a question (i-dbb9).
-import { listTaskFiles, taskObject } from "../core/index.ts";
+import { ANSWERS, type Answer, listTaskFiles, taskObject } from "../core/index.ts";
 import type { Note } from "./notify.ts";
 
 /** The fields of a task that say who has it. */
@@ -17,7 +17,9 @@ export interface Change {
   after: Held;
   by: string;
   /** What a new assignee got it by. */
-  how?: "assigned" | "asked" | "returned";
+  how?: "assigned" | "asked" | "returned" | "answered";
+  /** Which answer the human gave, when it was asked for approval. */
+  answer?: Answer;
   /** A comment was added: what was done with it, as in "commented on it". */
   commented?: string;
   /** The blockers that were open before and hold the task up no more, when none is left. */
@@ -67,12 +69,14 @@ export function taskEvents(c: Change): Told[] {
         ? ` ${after.assignee || "Nobody"} has it now.`
         : "";
 
+  const which = c.answer === undefined ? "" : `: ${ANSWERS[c.answer]}`;
   if (after.assignee !== (before?.assignee ?? "")) {
     const how = c.how ?? "assigned";
     const text = {
       assigned: `${by} assigned it to you. See: flume task show ${after.id}`,
       asked: `${by} lent it to you and asks for something. ${comments}`,
       returned: `${by} returned it to you. ${comments}`,
+      answered: `${by === "human" ? "human answered" : `${by} recorded the human's answer`}${which}. ${comments}`,
     }[how];
     tell(after.assignee, how, `${name}: ${text}`);
   }

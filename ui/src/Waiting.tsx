@@ -1,6 +1,16 @@
 // The page of what waits on the human: each request with the text it is about.
 import { memo, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import {
+  AnswerBox,
+  aboutOf,
+  HowItStands,
+  type OnPage,
+  Past,
+  type Result,
+  wordsOf,
+} from "./Answer.tsx";
+import type { Untold } from "./api.ts";
 import { isSelecting } from "./follow.ts";
 import { FrontMatter } from "./frontmatter.tsx";
 import type { Context } from "./links.ts";
@@ -8,6 +18,7 @@ import { bodyOf, commentsOf, keyOf, type Waiting } from "./load.ts";
 import { Markdown } from "./Markdown.tsx";
 import { Changed } from "./parts.tsx";
 import { fileAddress } from "./paths.ts";
+import { type Draft, readDraft, readDrafts } from "./storage.ts";
 
 /** The keys of the requests that the reader's selection touches. */
 export function selectedRequests(): Set<string> {
@@ -15,6 +26,16 @@ export function selectedRequests(): Set<string> {
   const all = range ? [...document.querySelectorAll<HTMLElement>(".request")] : [];
   const touched = all.filter((element) => range && range.intersectsNode(element));
   return new Set(touched.map((element) => element.dataset.key ?? ""));
+}
+
+/** The keys of the requests that keep their place when they are gone: answered here, or with text typed. */
+export function stayingRequests(): Set<string> {
+  const all = [...document.querySelectorAll<HTMLElement>(".request")].filter(
+    (element) =>
+      element.dataset.stays !== undefined ||
+      element.querySelector<HTMLTextAreaElement>(".answer textarea")?.value.trim(),
+  );
+  return new Set(all.map((element) => element.dataset.key ?? ""));
 }
 
 /** The long texts that were opened, so that back and forward show them open. */
@@ -94,8 +115,8 @@ function noticesOf({ request, text, truncated }: Waiting["request"]): string[] {
   return notices;
 }
 
-/** One request. It is drawn again only when it is another object. */
-const Request = memo(function Request({ item }: { item: Waiting }) {
+/** What is asked, and the text it is about. It is drawn again only when it is another object. */
+const Question = memo(function Question({ item }: { item: Waiting }) {
   const { request, found } = item;
   const key = keyOf(item);
   const { title, project, folder, address, repo, path, text } = request;
@@ -110,7 +131,7 @@ const Request = memo(function Request({ item }: { item: Waiting }) {
     ];
   }, [request, repo, path, text, found]);
   return (
-    <article className="request" aria-label={title} data-key={key}>
+    <>
       <h2>
         <a href={folder}>{title}</a>
       </h2>
@@ -150,19 +171,106 @@ const Request = memo(function Request({ item }: { item: Waiting }) {
           </p>
         </>
       )}
+    </>
+  );
+});
+
+type RequestProps = OnPage & { item: Waiting; canAnswer: boolean };
+
+/** One request and its answer, or what became of it. */
+const Request = memo(function Request({ item, canAnswer, inPlace, askNow }: RequestProps) {
+  const { request, gone } = item;
+  const [text, setText] = useState(() => readDraft(request.key)?.text ?? "");
+  const [busy, setBusy] = useState(false);
+  const [past, setPast] = useState<{ result: Result; height: number }>();
+  if (past || (gone && !busy)) {
+    return (
+      <Past
+        {...{ inPlace, askNow, ...past }}
+        about={aboutOf(request)}
+        typed={past?.result.type === "taken" ? "" : text}
+        onDiscard={() => setText("")}
+      />
+    );
+  }
+  return (
+    <article
+      className="request"
+      aria-label={request.title}
+      data-key={request.key}
+      data-stays={busy ? "" : undefined}
+    >
+      <Question item={item} />
+      {canAnswer ? (
+        <AnswerBox
+          {...{ request, text, setText, busy, setBusy, inPlace, askNow }}
+          onResult={(result, height) => setPast({ result, height })}
+        />
+      ) : (
+        <p className="note">
+          Answering from this device needs a login: <code>flume help web</code>
+        </p>
+      )}
     </article>
   );
 });
 
-/** `stale`: the daemon gave no answer when it was asked last. */
-export function WaitingPage({ requests, stale }: { requests: Waiting[]; stale: boolean }) {
+/** What was typed for a request that waited no more when the page was opened. */
+function Leftover({ draft, ...onPage }: OnPage & { draft: Draft }) {
+  const [typed, setTyped] = useState(draft.text);
+  return <Past {...onPage} about={draft} typed={typed} onDiscard={() => setTyped("")} />;
+}
+
+/** The agents that have not read an answer, and why. */
+function NotTold({ untold }: { untold: Untold[] }) {
+  return (
+    <section className="untold" aria-label="Agents that do not know yet">
+      <h2 className="section">Agents that do not know yet</h2>
+      <ul>
+        {untold.map(({ id, title, folder, agent, at, answer, state }) => (
+          <li key={id}>
+            <a href={folder}>{title}</a>
+            <p className="muted">
+              Your answer{wordsOf(answer) && ` "${wordsOf(answer)}"`} waits since{" "}
+              <Changed at={at} />
+            </p>
+            <div>
+              <HowItStands
+                id={id}
+                told={{ agent, state: state === "can be woken" ? "overdue" : state }}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+type WaitingProps = OnPage & {
+  requests: Waiting[];
+  untold: Untold[];
+  canAnswer: boolean;
+  /** The daemon gave no answer when it was asked last. */
+  stale: boolean;
+};
+
+export function WaitingPage({ requests, untold, canAnswer, stale, ...onPage }: WaitingProps) {
+  const [leftovers] = useState(() => {
+    const there = new Set(requests.map(keyOf));
+    return readDrafts().filter((draft) => !there.has(draft.key));
+  });
   return (
     <>
       <h1 className="section">Waiting on you</h1>
       {stale && <p className="note">The daemon does not answer: this page may be out of date.</p>}
-      {requests.length === 0 && <p>Nothing is waiting on you.</p>}
+      {leftovers.map((draft) => (
+        <Leftover key={draft.key} {...onPage} draft={draft} />
+      ))}
+      {untold.length > 0 && <NotTold untold={untold} />}
+      {requests.every((item) => item.gone) && <p>Nothing is waiting on you.</p>}
       {requests.map((item) => (
-        <Request key={keyOf(item)} item={item} />
+        <Request key={keyOf(item)} {...onPage} item={item} canAnswer={canAnswer} />
       ))}
     </>
   );

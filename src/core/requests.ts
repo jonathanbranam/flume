@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { askedForOf } from "./assignee.ts";
+import { askedForOf, LOAN_FIELDS } from "./assignee.ts";
 import { headings } from "./headings.ts";
 import { openTasksWith, parseOrThrow, type TaskEntry } from "./store.ts";
 import { fields } from "./taskfile.ts";
@@ -11,6 +11,8 @@ import { fields } from "./taskfile.ts";
 /** What a lent task asks for. The keys are those of the task object of the API. */
 export interface TaskRequest {
   asked_for: string;
+  /** Whether it asks for approval, so that its answer is one of ANSWERS. */
+  approval: boolean;
   /** Who asked, and when (UTC); "" for a request from before these were recorded. */
   by: string;
   since: string;
@@ -25,6 +27,22 @@ export interface TaskRequest {
   /** Where the human opens it. */
   url: string;
 }
+
+/** What an answer to a request for approval can be, and how texts say it. */
+export const ANSWERS = {
+  approved: "approved",
+  "approved-with-comments": "approved with comments",
+  comments: "not approved, comments only",
+} as const;
+export type Answer = keyof typeof ANSWERS;
+export const isAnswer = (v: unknown): v is Answer =>
+  typeof v === "string" && Object.hasOwn(ANSWERS, v);
+
+/**
+ * Whether what is asked for is an approval. A word that flume does not know counts as one: at worst
+ * an answer is then recorded as not approved, never the reverse.
+ */
+const asksApproval = (askedFor: string) => !["input", "action"].includes(askedFor.toLowerCase());
 
 /** The SHA-256 of a file's bytes, in hex. */
 export const fileHash = (file: string): string =>
@@ -138,6 +156,7 @@ export function requestOf(root: string, e: TaskEntry, address: string): TaskRequ
     change = "changed";
   return {
     asked_for: askedFor,
+    approval: asksApproval(askedFor),
     by: text("asked_by"),
     since: text("asked_at"),
     question: text("asked_question"),
@@ -154,6 +173,8 @@ export function requestOf(root: string, e: TaskEntry, address: string): TaskRequ
 /** A request that waits on the human, with the task it is of. */
 export interface WaitingRequest {
   id: string;
+  /** Tells this request from every other, also from a later one on the same task. */
+  key: string;
   title: string;
   /** "" for a task of the workspace. */
   project: string;
@@ -167,6 +188,13 @@ export interface WaitingRequest {
   sha256: string;
 }
 
+/** A hash of the task's ID and of all that is recorded of its request. */
+const keyOf = (id: string, f: Record<string, unknown>): string =>
+  createHash("sha256")
+    .update(JSON.stringify([id, ...LOAN_FIELDS.map((k) => f[k] ?? null)]))
+    .digest("hex")
+    .slice(0, 32);
+
 /**
  * Every request that waits on the human, the longest waiting first; one from before the time was
  * recorded is older than all others. A task that cannot be read is left out: flume check reports it.
@@ -175,7 +203,8 @@ export function waitingRequests(root: string): WaitingRequest[] {
   const out: WaitingRequest[] = [];
   for (const e of openTasksWith(root, "asked_for")) {
     try {
-      const { assignee, title, project } = fields(parseOrThrow(e));
+      const f = fields(parseOrThrow(e));
+      const { assignee, title, project } = f;
       const asked = assignee === "human" ? requestOf(root, e, "") : null;
       if (asked === null) continue;
       const { url: address, ...request } = asked;
@@ -183,6 +212,7 @@ export function waitingRequests(root: string): WaitingRequest[] {
       const about = document === "" ? undefined : documentOf(root, e, document);
       out.push({
         id: e.nameId,
+        key: keyOf(e.nameId, f),
         title: typeof title === "string" ? title : "",
         project: typeof project === "string" ? project : "",
         request,
@@ -237,12 +267,14 @@ export function aboutText(document: string, wanted: string[]): string {
 /**
  * What a lent task was asked for, as the comment that records the answer says it: "It was lent to
  * the human for decision, about design: "Risks".", and whether the document had changed. "" for a
- * task that is not lent. Work it out before the loan ends, as its fields go then.
+ * task that is not lent. Work it out before the loan ends, as its fields go then. `shownNew` says that
+ * the human saw the document as it is now.
  */
-export function lentText(root: string, e: TaskEntry): string {
+export function lentText(root: string, e: TaskEntry, shownNew = false): string {
   const r = requestOf(root, e, "");
   if (r === null) return "";
   const to = fields(parseOrThrow(e)).assignee;
   const line = `It was lent to ${to === "human" ? "the human" : to} for ${r.asked_for}${aboutText(r.document, r.headings)}.`;
-  return r.change === "" ? line : `${line} The document had changed since it was asked.`;
+  if (r.change === "") return line;
+  return `${line} The document had changed since it was asked${shownNew ? "; the human was shown the new text" : ""}.`;
 }

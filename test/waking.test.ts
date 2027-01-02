@@ -1,6 +1,6 @@
 // Waking an idle agent (4e5c). "Idle" here is an open wait, or an inbox, that has got nothing.
 import type { ChildProcess } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
 import { type AddressInfo, createServer, type Server } from "node:net";
 import { join } from "node:path";
@@ -302,6 +302,72 @@ describe("the waiter", () => {
   });
 });
 
+describe("who does not know the answer yet", () => {
+  const list = async () => (await p.api("GET", "/api/waiting")).body;
+  const untold = async () =>
+    (await list()).untold.map((u: any) => [u.agent, u.id, u.state, u.answer]);
+
+  it("s-6291 stays listed until the agent has read", async () => {
+    vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    p.agent("alpha");
+    p.agent("ended");
+    p.agent("runs", p.running());
+    p.agent("alpha", p.running());
+    await p.start();
+    const ask = async (id: string, actor: string) => {
+      const body = { actor, assignee: "human", for: "decision", standalone: true, details: "Go?" };
+      expect((await p.api("POST", `/api/tasks/${id}/ask`, body, actor)).status).toBe(200);
+    };
+    /** A task of `agent` whose request the human has answered. */
+    const answered = async (agent: string, answer: string) => {
+      const id = await p.task("One", { assignee: agent }, agent);
+      await ask(id, agent);
+      const r = await p.api("POST", `/api/tasks/${id}/return`, { answer, result: "words" });
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      p.clock.move(1000);
+      return id;
+    };
+    const w = await wait();
+    const one = await answered("ended", "approved");
+    const two = await answered("runs", "comments");
+    const three = await answered("alpha", "approved-with-comments");
+    const taken = await answered("ended", "approved");
+    await p.api("POST", `/api/tasks/${taken}/assign`, { assignee: "runs" });
+    const A = ["ended", one, "not running", "approved"];
+    const B = ["runs", two, "no way", "comments"];
+    const C = ["alpha", three, "can be woken", "approved-with-comments"];
+    expect(await untold()).toEqual([A, B]);
+    const first = (await list()).untold[0];
+    expect(first).toMatchObject({ title: "One", at: expect.stringMatching(/Z$/) });
+    expect(first.folder).toMatch(new RegExp(`^/docs/ws/.*${one}/$`));
+    await p.stop();
+    await p.start();
+    // Until its wait has connected again, there is no way to alpha.
+    expect((await untold()).slice(0, 2)).toEqual([A, B]);
+    expect(await until(async () => (await untold()).length === 2)).toBe(true);
+    expect(await untold()).toEqual([A, B]);
+    // The command connects again to the daemon that is there now, and is woken.
+    await until(() => {
+      p.clock.move(3000);
+      return w.code !== undefined;
+    });
+    p.clock.move(20 * MIN);
+    const versions = [(await list()).version];
+    expect(await untold()).toEqual([A, B, C]);
+    const gone = async (left: unknown[]) => {
+      expect(await untold()).toEqual(left);
+      versions.push((await list()).version);
+    };
+    await p.flume(["agent", "notifications", "read"], { as: "ended" });
+    await gone([B, C]);
+    await ask(two, "runs");
+    await gone([C]);
+    await p.api("POST", `/api/tasks/${three}/close`, {});
+    await gone([]);
+    expect(new Set(versions).size).toBe(4);
+  });
+});
+
 describe("Claude Code's inbox", () => {
   const servers: Server[] = [];
   afterEach(() => {
@@ -433,6 +499,58 @@ describe("Claude Code's inbox", () => {
     p.clock.move(3000);
     await w.ended;
     expect(w.out).toMatch(LINE);
+  });
+
+  it("s-ba3c how it stands with an agent", async () => {
+    vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    p.agent("alpha");
+    await p.start();
+    /** What the reply to an answer of the human says, for a task of `owner`. */
+    const told = async (owner = "alpha", more: Record<string, unknown> = {}, who?: string) => {
+      const id = await p.task("One", owner ? { assignee: owner } : {}, owner || undefined);
+      const ask = { actor: "alpha", assignee: "human", for: "decision", standalone: true };
+      const asked = { ...ask, actor: owner || "alpha", details: "Go?" };
+      expect((await p.api("POST", `/api/tasks/${id}/ask`, asked)).status).toBe(200);
+      const given = who ? { consent: "yes", actor: who } : { result: "yes" };
+      const body = { answer: "approved", ...given, ...more };
+      const r = await p.api("POST", `/api/tasks/${id}/return`, body, who);
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      return r.body.told;
+    };
+    const state = async () => (await told()).state;
+    expect(await told()).toEqual({ agent: "alpha", state: "not running" });
+    const { launcher } = await fakeLauncher();
+    p.agent("alpha", p.running(launcher));
+    expect(await state()).toBe("no way");
+    const w = await wait();
+    expect(await state()).toBe("can be woken");
+    p.clock.move(3000);
+    await w.ended;
+    expect(await state()).toBe("can be woken");
+    await read();
+    expect(await state()).toBe("no way");
+    await read();
+    on();
+    p.agent("alpha", { ...p.running(launcher), claude_inbox: addressOf("alpha") });
+    expect(await state()).toBe("can be woken");
+    p.clock.move(3000);
+    await settle();
+    // Nobody listens there.
+    expect(await state()).toBe("no way");
+    const box = await inbox();
+    p.clock.move(3000);
+    expect(await until(() => box.got.endsWith("\n"))).toBe(true);
+    await read();
+    expect(await state()).toBe("can be woken");
+
+    expect(await told("")).toEqual({ agent: "", state: "nobody" });
+    expect(await told("gone")).toEqual({ agent: "gone", state: "no agent" });
+    expect(await told("alpha", {}, "alpha")).toEqual({ agent: "alpha", state: "itself" });
+    p.agent("broken", p.running(launcher));
+    mkdirSync(p.file("broken"), { recursive: true });
+    expect(await told("broken")).toEqual({ agent: "broken", state: "not notified" });
+    killFake(launcher);
+    expect(await until(async () => (await state()) === "not running")).toBe(true);
   });
 
   it("s-8acd another workspace's agent, and one that does not run", async () => {

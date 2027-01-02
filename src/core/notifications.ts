@@ -10,6 +10,7 @@ export type NotificationKind =
   | "assigned"
   | "asked"
   | "returned"
+  | "answered"
   | "comment"
   | "unblocked"
   | "not-started"
@@ -72,11 +73,17 @@ export function loadNotifications(ws: string, name: string): Notification[] {
     if (code === "ENOENT") return [];
     throw new Error(`${file} cannot be read (${code})`);
   }
+  const list = parseNotifications(text);
+  if (!list) throw new Error(`${file} is not a YAML list; mend it or delete it`);
+  return list;
+}
+
+/** What the text of an agent's file holds; undefined when it is no list. */
+export function parseNotifications(text: string): Notification[] | undefined {
   // Failsafe schema: a text that looks like a number or a time stays as it is.
   const doc = parseDocument(text, { schema: "failsafe" });
   const list = doc.errors.length > 0 ? undefined : (doc.toJS() ?? []);
-  if (!Array.isArray(list)) throw new Error(`${file} is not a YAML list; mend it or delete it`);
-  return list.map(entryIn).filter((n) => n !== undefined);
+  return Array.isArray(list) ? list.map(entryIn).filter((n) => n !== undefined) : undefined;
 }
 
 /** The same for whoever only looks: a file that cannot be read is an empty list. */
@@ -97,7 +104,9 @@ export const isUnread = (n: Notification, e: Entry): boolean => n.read === "" &&
 
 /** The agent's unread notifications in the workspace `ws`, oldest first. */
 export const unreadOf = (ws: string, e: Entry): Notification[] =>
-  readNotifications(ws, e.name).filter((n) => isUnread(n, e));
+  unreadIn(readNotifications(ws, e.name), e);
+export const unreadIn = (list: Notification[], e: Entry): Notification[] =>
+  list.filter((n) => isUnread(n, e));
 
 /** Those of `list` that came more than `minutes` before `now`. */
 export const overdueIn = (list: Notification[], minutes: number, now: number): Notification[] =>

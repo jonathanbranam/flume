@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fileHash } from "../src/core/index.ts";
 import { type Daemon, startDaemon } from "../src/daemon/index.ts";
-import { asker, builtUi } from "./documents-fixture.ts";
+import { asker, builtUi, UI_HOST } from "./documents-fixture.ts";
 import { currentForm, git, register, repo, sandbox, write } from "./layout-fixture.ts";
 import { resultIsOld } from "./waiting-fixture.ts";
 
@@ -26,7 +26,7 @@ afterAll(() => {
 let n = 0;
 let root: string;
 let d: Daemon;
-const { ask } = asker(() => d.url);
+const { ask, phone } = asker(() => d.url);
 
 beforeEach(async () => {
   const ws = join(top, `ws${++n}`);
@@ -101,10 +101,12 @@ describe("what waits on the human (r-ca47)", () => {
     const path = await folder(a);
     expect(one).toEqual({
       id: a,
+      key: expect.stringMatching(/^[0-9a-f]{32}$/),
       title: "One",
       project: "other",
       request: {
         asked_for: "decision",
+        approval: true,
         by: "scout",
         since: "2027-01-01T09:00:00Z",
         question: "Go?",
@@ -210,12 +212,20 @@ describe("what waits on the human (r-ca47)", () => {
     await changed(async () => {}, 0);
     await changed(() => lend(one, { document: "design" }), 1);
     await changed(() => lend(two), 2);
-    await changed(() => api("POST", `/${two}/return`, { consent: "yes" }), 1);
+    await changed(() => api("POST", `/${two}/return`, { consent: "yes", answer: "approved" }), 1);
     await changed(() => lend(two, { standalone: true, details: "Again?" }), 2);
     await changed(() => lend(two, { actor: undefined, details: "Changed?", standalone: true }), 2);
     const file = join(root, await folder(one), "design.md");
     await changed(async () => appendFileSync(file, "more\n"), 2);
     expect((await waiting()).requests[0].request.change).toBe("changed");
+    // One who cannot answer is shown something else.
+    const config = join(top, `ws${n}`, ".flume/config.yaml");
+    appendFileSync(config, `ui_url: https://${UI_HOST}\n`);
+    const there = (await phone("/api/changes?waiting=1")).json;
+    expect([there.waiting, there.waiting_version === last]).toEqual([2, false]);
+    const all = (await phone("/api/waiting")).json;
+    expect([all.version, all.can_answer]).toEqual([there.waiting_version, false]);
+    expect((await waiting()).can_answer).toBe(true);
   });
 
   it("gives the number of the newest look, whichever reply it was for", async () => {

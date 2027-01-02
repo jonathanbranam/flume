@@ -16,9 +16,12 @@ export interface HistoryEntry {
   items?: string[];
   reason?: string;
   asked_for?: string;
-  /** What an ask is about, when it names a document. */
+  /** What an ask or a return is about, when the request names a document. */
   document?: string;
   headings?: string[];
+  /** On a return: the answer to a request for approval, and "ui" when it was given in the web UI. */
+  answer?: string;
+  via?: string;
   title?: string;
   kind?: string;
   resolution?: string;

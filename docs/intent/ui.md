@@ -7,11 +7,13 @@ The web UI is how the human reads the workspace in a browser, on this computer o
 The human can read the documents of the flume root and of every project in the workspace from their phone or
 another device of theirs, rendered as they are meant to look: tables, lists, quotes, code and front matter. Their
 other text files, code and images can be read there too. One
-address per workspace. Reading only: nothing on these pages changes anything.
+address per workspace. The pages are for reading: the only thing the human can change on them is to answer a request that
+waits on them.
 
 Why: the human works remotely, using Claude Code on the phone through Remote Control, and needs to open and
 review the tasks and files in the flume root and the design documents of each project. Badly rendered Markdown
-(tables as raw pipes) makes a document unreadable on a phone, so rendering is the primary thing.
+(tables as raw pipes) makes a document unreadable on a phone, so rendering is the primary thing. What they review there they
+also want to answer there, without going back to a chat.
 
 ## i-0c6d An agent can hand the human a link to any file
 

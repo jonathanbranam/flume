@@ -253,10 +253,10 @@ const otherForm = () => json(409, { error: OTHER_FORM });
  * Whether what a page shows has changed: the versions of a file and its folder's names, or a folder's;
  * and how many requests wait, when that is asked for.
  */
-function changes(ws: Workspace, query: URLSearchParams): DocumentReply {
+function changes(ws: Workspace, query: URLSearchParams, canAnswer: boolean): DocumentReply {
   const withNumber = query.get("waiting") === "1";
   if (withNumber && !query.has("repo")) {
-    const number = ws.waiting.number();
+    const number = ws.waiting.number(canAnswer);
     return number ? json(200, number) : otherForm();
   }
   const repo = listRepos(ws.root, ws.workspace).find((r) => r.name === query.get("repo"));
@@ -264,7 +264,7 @@ function changes(ws: Workspace, query: URLSearchParams): DocumentReply {
   const folder = query.get("folder");
   if (!repo || (file === null && folder === null)) return gone();
   // In another form of the files the page still follows its file, without the number.
-  const number = withNumber ? ws.waiting.number() : undefined;
+  const number = withNumber ? ws.waiting.number(canAnswer) : undefined;
   if (file !== null) {
     const around = file.slice(0, Math.max(0, file.lastIndexOf("/")));
     const versions = { file: fileVersion(repo.dir, file), names: namesVersion(repo.dir, around) };
@@ -274,23 +274,27 @@ function changes(ws: Workspace, query: URLSearchParams): DocumentReply {
 }
 
 /** Every request that waits on the human, with its text. */
-function requests(ws: Workspace): DocumentReply {
-  const all = ws.waiting.all(listRepos(ws.root, undefined)[0] as Repo);
+function requests(ws: Workspace, canAnswer: boolean): DocumentReply {
+  const all = ws.waiting.all(listRepos(ws.root, undefined)[0] as Repo, canAnswer);
   return all ? json(200, all) : otherForm();
 }
 
-/** Answer one GET or HEAD of a reading address: a promise where whole repos are looked at. */
+/**
+ * Answer one GET or HEAD of a reading address: a promise where whole repos are looked at. `canAnswer`
+ * says whether whoever asks may answer a request.
+ */
 export function answerRead(
   ws: Workspace,
   route: ReadRoute,
   query: URLSearchParams,
+  canAnswer: () => boolean,
 ): DocumentReply | Promise<DocumentReply> {
   if (route.at === "home")
     return reply(302, "text/plain; charset=utf-8", "", { location: "/docs" });
   if (route.at === "ui") return builtFile(ws.uiDir, route.rest);
   if (route.at === "docs") return document(ws, route.rest);
   if (route.at === "waiting") return page(ws.uiDir, 200);
-  if (route.at === "requests") return requests(ws);
-  if (route.at === "changes") return changes(ws, query);
+  if (route.at === "requests") return requests(ws, canAnswer());
+  if (route.at === "changes") return changes(ws, query, canAnswer());
   return api(ws, route.what, query);
 }

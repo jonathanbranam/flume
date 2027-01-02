@@ -95,7 +95,8 @@ const lastComment = (repo: string, id: string) => {
 };
 /** The first line flume writes when scout's task is returned with the human's words. */
 const CONSENT =
-  "Returned to scout, with the human's consent. It was lent to the human for decision.";
+  "Approved. Returned to scout, with the human's consent. It was lent to the human for decision.";
+const YES = ["--answer", "approved"];
 const unnamed: NodeJS.ProcessEnv = {
   AGENT_NAME: "",
   CLAUDECODE: "1",
@@ -186,11 +187,13 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
     expect([t.assignee, t.owner]).toEqual(["human", "scout"]);
     expect(flume(repo, ["task", "list"]).stdout).toContain("human, for decision");
     before = commits(repo);
-    expect(flume(repo, ["task", "return", id, "go"]).status).toBe(0);
+    expect(flume(repo, ["task", "return", id, ...YES, "go"]).status).toBe(0);
     expect(show(repo, id).assignee).toBe("scout");
     expect(commits(repo) - before).toBe(1);
     expect(history(repo, id).at(-2)).toMatchObject({ by: "human", action: "return" });
-    expect(lastComment(repo, id).text).toBe("go");
+    expect(lastComment(repo, id).text).toBe(
+      "Approved. Returned to scout. It was lent to the human for decision.\n\ngo",
+    );
     stop(repo);
   });
 
@@ -200,7 +203,7 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
     expect(lend(repo, id, "human", "decision").status).toBe(0);
     let t = show(repo, id);
     expect([t.assignee, t.owner, t.asked_for]).toEqual(["human", "", "decision"]);
-    expect(flume(repo, ["task", "return", id, "go"]).status).toBe(0);
+    expect(flume(repo, ["task", "return", id, ...YES, "go"]).status).toBe(0);
     t = show(repo, id);
     expect([t.assignee, t.owner, t.asked_for]).toEqual(["", "", ""]);
     expect(flume(repo, ["task", "claim", id], as("rook")).status).toBe(0);
@@ -290,7 +293,7 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
     const id = owned(repo, "scout");
     expect(lend(repo, id, "human", "decision").status).toBe(0);
     const before = commits(repo);
-    const r = flume(repo, ["task", "return", id, "--consent", "yes, go"], as("scout"));
+    const r = flume(repo, ["task", "return", id, ...YES, "--consent", "yes, go"], as("scout"));
     expect([r.status, r.stdout, r.stderr]).toEqual([0, "", ""]);
     const t = show(repo, id);
     expect([t.assignee, t.owner, t.asked_for]).toEqual(["scout", "scout", ""]);
@@ -313,7 +316,7 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
     for (const [who, extra] of cases) {
       const id = owned(repo, "scout");
       expect(lend(repo, id, "human", "decision").status).toBe(0);
-      expect(flume(repo, ["task", "return", id, "--consent", "yes"], extra).status).toBe(0);
+      expect(flume(repo, ["task", "return", id, ...YES, "--consent", "yes"], extra).status).toBe(0);
       const t = show(repo, id);
       expect([t.assignee, t.owner, t.agent, t.asked_for]).toEqual(["scout", "scout", "scout", ""]);
       expect(lastComment(repo, id)).toEqual({ by: who, text: `${CONSENT}\n\nyes` });
@@ -333,12 +336,14 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
     const { repo } = await project();
     const id = flume(repo, ["task", "new", "--area", "misc", "Needs a go"]).stdout.trim();
     expect(lend(repo, id, "human", "decision").status).toBe(0);
-    expect(flume(repo, ["task", "return", id, "--consent", "go"], as("rook")).status).toBe(0);
+    expect(flume(repo, ["task", "return", id, ...YES, "--consent", "go"], as("rook")).status).toBe(
+      0,
+    );
     const t = show(repo, id);
     expect([t.assignee, t.owner, t.asked_for]).toEqual(["", "", ""]);
     expect(lastComment(repo, id)).toEqual({
       by: "rook",
-      text: "Returned, with the human's consent. It was lent to the human for decision.\n\ngo",
+      text: "Approved. Returned, with the human's consent. It was lent to the human for decision.\n\ngo",
     });
     stop(repo);
   });
@@ -348,12 +353,12 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
     const a = owned(repo, "scout", "One");
     const b = owned(repo, "scout", "Two");
     for (const id of [a, b]) expect(lend(repo, id, "human", "decision").status).toBe(0);
-    expect(flume(repo, ["task", "return", a, "--consent", "go"]).status).toBe(0);
+    expect(flume(repo, ["task", "return", a, ...YES, "--consent", "go"]).status).toBe(0);
     expect(show(repo, a).assignee).toBe("scout");
     expect(lastComment(repo, a).text).toBe(`${CONSENT}\n\ngo`);
     expect(history(repo, a).at(-2)).toMatchObject({ by: "human", action: "return" });
     const before = snap(repo, [a, b]);
-    const r = flume(repo, ["task", "return", b, "--consent", ""]);
+    const r = flume(repo, ["task", "return", b, ...YES, "--consent", ""]);
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("must not be empty");
     expect(snap(repo, [a, b])).toBe(before);
@@ -370,7 +375,7 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
         const r = flume(repo, ["task", "return", id, ...args], as(who));
         expect(r.status, `${who} ${args}`).toBe(1);
         expect(r.stderr).toContain("is lent to the human for decision");
-        expect(r.stderr).toContain(`flume task return ${id} --consent "TEXT"`);
+        expect(r.stderr).toContain(`flume task return ${id} --answer ANSWER --consent "TEXT"`);
         expect(snap(repo, [id])).toBe(before);
       }
     stop(repo);
@@ -402,7 +407,7 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
     const id = owned(repo, "scout");
     expect(lend(repo, id, "human", "decision").status).toBe(0);
     const before = snap(repo, [id]);
-    const says = `flume task return ${id} --consent "TEXT"`;
+    const says = `flume task return ${id} --answer ANSWER --consent "TEXT"`;
     for (const args of [
       ["claim", id],
       ["assign", id],
@@ -489,6 +494,11 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
       "flume task requests",
       "One request is about one document",
       "return the task before you write anything into the document",
+      "or a pick between options), decision (a go or no-go)",
+      "--answer ANSWER",
+      "Approved with comments. Take the comments into account and go on",
+      "Not approved, comments only. Deal with the comments and ask again",
+      "Never send an answer to the web UI's address",
     ])
       expect(h).toContain(w);
     expect(h.replace(/\s+/g, " ")).toContain("Ask the human once, on the task");
@@ -524,8 +534,20 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
       expect(snap(repo, [id])).toBe(before);
     }
     const help = flume(repo, ["task", "return", "--help"]).stdout.replace(/\s+/g, " ");
-    for (const w of ["--consent", "the human's words", "need not know"]) expect(help).toContain(w);
-    const r = flume(repo, ["task", "return", id, "--consent", "yes", "--json"], as("scout"));
+    for (const w of [
+      "--consent",
+      "the human's words",
+      "need not know",
+      "--answer",
+      "approved-with-comments",
+      "Not approved",
+    ])
+      expect(help).toContain(w);
+    const r = flume(
+      repo,
+      ["task", "return", id, ...YES, "--consent", "yes", "--json"],
+      as("scout"),
+    );
     const t = JSON.parse(r.stdout);
     expect([t.assignee, t.asked_for]).toEqual(["scout", ""]);
     stop(repo);
@@ -567,14 +589,85 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ actor: "scout", ...body }),
       });
-    for (const body of [{}, { result: "yes", consent: "yes" }, { consent: 1 }, { result: "yes" }]) {
+    for (const body of [
+      {},
+      { result: "yes", consent: "yes" },
+      { consent: 1 },
+      { result: "yes" },
+      { consent: "yes" },
+    ]) {
       expect((await post(body)).status, JSON.stringify(body)).toBe(400);
       expect(snap(repo, [id])).toBe(before);
     }
-    const ok = await post({ consent: "yes" });
+    const ok = await post({ consent: "yes", answer: "approved" });
     expect(ok.status).toBe(200);
     expect(((await ok.json()) as { assignee: string }).assignee).toBe("scout");
     expect(commits(repo) - count).toBe(1);
+    stop(repo);
+  });
+
+  it("s-69a1 the human's own answer", async () => {
+    const { repo } = await project();
+    const ids = ["One", "Two", "Three"].map((t) => owned(repo, "scout", t));
+    for (const id of ids) expect(lend(repo, id, "human", "decision").status).toBe(0);
+    const [one, two, three] = ids as [string, string, string];
+    const line = "Approved. Returned to scout. It was lent to the human for decision.";
+    expect(flume(repo, ["task", "return", one, ...YES, "go"]).status).toBe(0);
+    expect(lastComment(repo, one).text).toBe(`${line}\n\ngo`);
+    expect(flume(repo, ["task", "return", two, ...YES]).status).toBe(0);
+    expect(lastComment(repo, two).text).toBe(line);
+    for (const id of [one, two]) expect(show(repo, id).assignee).toBe("scout");
+    const before = snap(repo, [three]);
+    const comments = flume(repo, ["task", "return", three, "--answer", "comments"]);
+    expect(comments.status).toBe(2);
+    const none = flume(repo, ["task", "return", three, "go"]);
+    expect(none.status).toBe(1);
+    expect(none.stderr).toContain(`flume task return ${three} --answer approved "RESULT"`);
+    const agent = flume(repo, ["task", "return", three, ...YES], as("scout"));
+    expect(agent.status).toBe(1);
+    expect(agent.stderr).toContain('--consent "TEXT"');
+    expect(snap(repo, [three])).toBe(before);
+    stop(repo);
+  });
+
+  it("s-62b3 an answer where no approval is asked", async () => {
+    const { repo } = await project();
+    const cases: [string, string, string, string[]][] = [
+      ["human", "input", "scout", ["--consent", "blue"]],
+      ["human", "action", "", ["done"]],
+      ["rook", "review", "rook", ["fine"]],
+    ];
+    for (const [to, what, who, args] of cases) {
+      const id = owned(repo, "scout", what);
+      expect(lend(repo, id, to, what).status).toBe(0);
+      const before = snap(repo, [id]);
+      const extra = who ? as(who) : {};
+      const r = flume(repo, ["task", "return", id, ...YES, ...args], extra);
+      expect(r.status, what).toBe(1);
+      expect(r.stderr).toMatch(/leave (it|out --answer)/);
+      expect(snap(repo, [id])).toBe(before);
+      expect(flume(repo, ["task", "return", id, ...args], extra).status).toBe(0);
+      expect(lastComment(repo, id).text).not.toMatch(/approv/i);
+      expect(history(repo, id).at(-2)).not.toHaveProperty("answer");
+    }
+    stop(repo);
+  });
+
+  it("s-b5a1 an answer that is none of the three", async () => {
+    const { repo, url } = await project();
+    const id = owned(repo, "scout");
+    expect(lend(repo, id, "human", "decision").status).toBe(0);
+    const before = snap(repo, [id]);
+    const r = flume(repo, ["task", "return", id, "--answer", "yes", "go"]);
+    expect(r.status).toBe(2);
+    const over = await fetch(`${url}/api/tasks/${id}/return`, {
+      method: "POST",
+      body: JSON.stringify({ answer: "yes", result: "go" }),
+    });
+    expect(over.status).toBe(400);
+    for (const says of [r.stderr, await over.text()])
+      expect(says).toContain("approved, approved-with-comments, comments");
+    expect(snap(repo, [id])).toBe(before);
     stop(repo);
   });
 

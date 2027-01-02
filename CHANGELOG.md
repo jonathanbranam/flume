@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added
+
+- Added: in the web UI, answer a request on the page Waiting on you, under the text it is about: approve, approve with comments, or send comments only; also from your other devices, once you have set a login and logged in there; the page also lists the agents that have not read your answer yet, and why (ze2a)
+
+### Changed
+
+- Changed: flume task return needs --answer when the human was asked for anything but input or action: --answer approved, --answer approved-with-comments or --answer comments (not approved), and the agent's notification says which it was; a workspace's own workflows, roles and guides that show flume task return ID --consent "..." have to add it; an answer that cannot be committed changes nothing, so that the request still waits. Restart each workspace's flume serve after updating (ze2a)
+
 ## 0.61.0 - 2027-01-02
 
 - Changed: with agents: managed, flume ends an agent (stop, done, restart) by telling its Claude Code to end and types nothing into its pane for it, so the size of the pane and vim's modes no longer matter; where the pane is too small to show the whole input line, a flexible agent is ended, and one that keeps its place only once flume can see the line (flume agent list says "not ended yet" and why in NOTE); flume's own restart at a high context leaves an agent alone that has ended meanwhile, and is given up when its context starts anew. Restart each workspace's flume serve after updating (x8xw)

@@ -45,7 +45,8 @@ a {
 }
 button,
 select,
-input {
+input,
+textarea {
   font: inherit;
   font-size: 1rem; /* 16px: a phone does not zoom in on the field */
   color: var(--fg);
@@ -267,6 +268,71 @@ h2.section {
 .show-all {
   width: 100%;
   margin-top: 0.5rem;
+}
+
+/* Its answer: the box and the buttons, and the note that takes their place. */
+button:disabled {
+  color: var(--muted);
+  opacity: 0.7;
+}
+.answer {
+  margin-top: 1rem;
+}
+.answer label {
+  display: block;
+  font-weight: 700;
+}
+.answer textarea {
+  display: block;
+  width: 100%;
+  min-height: 5.5rem;
+  max-height: 60vh;
+  padding: 0.5rem 0.75rem;
+  background: var(--bg);
+  field-sizing: content; /* it grows with the text, where the browser can */
+  resize: vertical;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.answer > p {
+  margin: 0.4rem 0;
+}
+.answer > div.note {
+  margin-bottom: 0.75rem;
+}
+.note button {
+  background: var(--bg);
+}
+.typed pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.copy-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.copy-line code {
+  font-family: var(--mono);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.untold ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.untold li {
+  border-bottom: 1px solid var(--line);
+  padding: 0.5rem 0;
+}
+.untold li p {
+  margin: 0;
 }
 
 .front {

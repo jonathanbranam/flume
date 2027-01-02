@@ -3,9 +3,10 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { taskEvents } from "../src/daemon/task-events.ts";
-import { place } from "./notify-fixture.ts";
+import { place, until } from "./notify-fixture.ts";
 
 const p = place();
+const YES = ["--answer", "approved"];
 const kinds = (name: string) => p.kept(name).map((n) => [n.kind, n.task, n.by]);
 const post = async (path: string, body: unknown, as?: string) => {
   const r = await p.api("POST", path, body, as);
@@ -36,19 +37,21 @@ describe("what happens to a task is told", () => {
       "--standalone",
       "SECRET QUESTION",
     );
-    await ok(undefined, "task", "return", one, "SECRET ANSWER");
+    await ok(undefined, "task", "return", one, "--answer", "comments", "SECRET ANSWER");
     await ok("alpha", "task", "ask", one, "beta", "--for", "help", "SECRET QUESTION");
     await ok("beta", "task", "return", one, "SECRET ANSWER");
     const two = await p.task("Two");
     await ok(undefined, "task", "assign", two, "alpha");
     expect(kinds("alpha")).toEqual([
-      ["returned", one, "human"],
+      ["answered", one, "human"],
       ["returned", one, "beta"],
       ["assigned", two, "human"],
     ]);
     expect(kinds("beta")).toEqual([["asked", one, "alpha"]]);
     const texts = [...p.kept("alpha"), ...p.kept("beta")].map((n) => n.text);
-    expect(texts[0]).toContain(`${one} "One": human returned it to you`);
+    expect(texts[0]).toContain(
+      `${one} "One": human answered: not approved, comments only. See: flume task show ${one} comments`,
+    );
     expect(texts.join("\n")).not.toContain("SECRET");
   });
 
@@ -70,9 +73,53 @@ describe("what happens to a task is told", () => {
         "what now?",
       );
     }
-    await ok("beta", "task", "return", ids[0] as string, "--consent", "the words");
-    await ok("alpha", "task", "return", ids[1] as string, "--consent", "the words");
-    expect(kinds("alpha")).toEqual([["returned", ids[0], "beta"]]);
+    await ok("beta", "task", "return", ids[0] as string, ...YES, "--consent", "the words");
+    await ok("alpha", "task", "return", ids[1] as string, ...YES, "--consent", "the words");
+    expect(kinds("alpha")).toEqual([["answered", ids[0], "beta"]]);
+  });
+
+  it("s-cbe1 the agent is told which answer it was", async () => {
+    for (const a of ["alpha", "beta"]) p.agent(a);
+    await p.start();
+    const answers: [string, object, string | undefined, string][] = [
+      ["decision", { answer: "approved" }, undefined, "human answered: approved"],
+      [
+        "decision",
+        { answer: "approved-with-comments" },
+        undefined,
+        "human answered: approved with comments",
+      ],
+      [
+        "decision",
+        { answer: "comments" },
+        undefined,
+        "human answered: not approved, comments only",
+      ],
+      ["input", {}, undefined, "human answered"],
+      ["decision", { answer: "approved" }, "beta", "beta recorded the human's answer: approved"],
+    ];
+    for (const [what, given, who, text] of answers) {
+      const before = p.kept("alpha").length;
+      const id = await p.task("One", { assignee: "alpha" }, "alpha");
+      const ask = {
+        actor: "alpha",
+        assignee: "human",
+        for: what,
+        standalone: true,
+        details: "Go?",
+      };
+      await post(`/api/tasks/${id}/ask`, ask, "alpha");
+      const words = {
+        [who ? "consent" : "result"]: "SECRET",
+        ...given,
+        ...(who && { actor: who }),
+      };
+      await post(`/api/tasks/${id}/return`, words, who);
+      const kept = p.kept("alpha").slice(before);
+      expect(kept.map((n) => [n.kind, n.text])).toEqual([
+        ["answered", `${id} "One": ${text}. See: flume task show ${id} comments`],
+      ]);
+    }
   });
 
   it("s-2656 a comment by someone else", async () => {
@@ -149,6 +196,45 @@ describe("what happens to a task is told", () => {
     await ok("alpha", "task", "claim", id);
     await ok("alpha", "task", "comment", id, "--text", "x");
     expect(existsSync(join(p.ws, ".flume", "notifications"))).toBe(false);
+  });
+});
+
+describe("how it stands with the owner", () => {
+  it("s-bcc08 return says when the agent does not know yet", async () => {
+    p.agent("alpha");
+    p.agent("broken");
+    await p.start();
+    mkdirSync(p.file("broken"), { recursive: true });
+    const answer = async (owner: string, ...more: string[]) => {
+      const id = await p.task("One", { assignee: owner }, owner);
+      const ask = { actor: owner, assignee: "human", for: "decision", standalone: true };
+      await post(`/api/tasks/${id}/ask`, { ...ask, details: "Go?" }, owner);
+      const r = await ok(undefined, "task", "return", id, ...YES, ...more);
+      if (more.length === 0) expect(r.out).toBe("");
+      return r;
+    };
+    expect((await answer("alpha")).err).toBe(
+      "flume: alpha is not running. It gets the answer when it is started.\n",
+    );
+    expect((await answer("nobody-there")).err).toMatch(
+      /^flume: there is no agent nobody-there, .*\n$/,
+    );
+    expect((await answer("broken")).err).toMatch(
+      /flume: flume could not notify broken\. Tell it yourself: flume task show \w+ comments\n$/,
+    );
+    p.agent("alpha", p.running());
+    expect((await answer("alpha")).err).toMatch(
+      /^flume: alpha runs, but flume cannot wake it\..*: flume agent notifications read\n$/,
+    );
+    const json = await answer("alpha", "--json");
+    expect([json.err, JSON.parse(json.out).told]).toEqual([
+      "",
+      { agent: "alpha", state: "no way" },
+    ]);
+    p.spawn(["agent", "notifications", "wait"], { as: "alpha", session: "s1" });
+    const held = () => p.api("GET", "/api/agents/alpha/notifications");
+    expect(await until(async () => (await held()).body.start_wait === false)).toBe(true);
+    expect((await answer("alpha")).err).toBe("");
   });
 });
 

@@ -1,7 +1,8 @@
 # The web UI
 
 The web UI shows the documents of the flume root and of every project in the workspace: Markdown
-rendered, other text and code as it is, images on their own. It only reads. `flume serve` serves it.
+rendered, other text and code as it is, images on their own. The one thing you can change there is to answer
+what waits on you. `flume serve` serves it.
 
 On the pages of a task, a line that stays at the top links to the task's parts.
 On any file, `< Prev` and `Next >` lead to the files before and after it in its folder; images are
@@ -13,7 +14,24 @@ text stays under a line that says so. The files changed most recently do not fol
 
 "Waiting" at the top of every page leads to what waits on you: each request of an agent to you, in any
 project, with the text it is about and a link to the whole document. The number beside it says how many
-there are. An answered request goes away by itself, wherever you answered; you still answer in the chat.
+there are. An answered request goes away by itself, wherever you answered.
+
+## Answer a request
+
+Answer under the text of the request, or tell an agent: both leave the same record on the task. When an
+agent asks for approval there are three buttons:
+
+- **Approve**: the agent goes on.
+- **Approve with these comments**: it takes your comments into account and goes on, without asking again.
+- **Submit comments**: this is no approval. The agent deals with them and asks again.
+
+For a question or a favour there is one button, "Send answer". An answer counts only for the text you
+were shown: when that changed meanwhile, the page shows the new one and asks you to go on with it. What
+you typed stays in the browser's tab, also after a reload or a new login, until you send or discard it.
+
+The line after your answer says whether flume can tell the agent. "Agents that do not know yet", at the
+top of the page, lists those that have not read your answer: one that is not running gets it when it is
+started, and for one that flume cannot wake there is a line to copy into its chat.
 
 On the computer flume runs on, open the address `flume serve` prints, with `/docs` added.
 
@@ -62,9 +80,9 @@ This is off until you set it up, on each computer. The daemon still listens on 1
 Flume never runs Tailscale. To stop, turn it off with `tailscale serve --https=4517 off` and remove
 `ui_url`.
 
-**What is reached this way is read-only, with or without a login.** From that address the daemon
-answers only the pages and the documents; nothing sent from it changes anything. With no login set,
-anyone who can reach this computer on your tailnet can read every document the UI shows.
+**What is reached this way is read-only, but for your answers to requests, which need a login (below).**
+With no login set, nothing sent from that address changes anything, but anyone who can reach this
+computer on your tailnet can read every document the UI shows.
 
 ## Set a login for your other devices
 

@@ -14,8 +14,15 @@
 - When the human answers you about a task, whoever asked, record it on that task:
   the question, and their own words. If the task is lent to them, return it,
   before you write anything into the document:
-  `flume task return ID --consent "their words"`. Record only what the human told
-  you yourself.
+  `flume task return ID --answer ANSWER --consent "their words"`. Record only what
+  the human told you yourself. ANSWER is `approved`, `approved-with-comments` or
+  `comments` (not approved); leave `--answer` out when the human was asked for
+  input or an action. When you cannot tell which it is, ask them.
+- When the human has answered your request, read the comment on the task: the
+  notification only points to it. Approved: go on. Approved with comments: take
+  them into account and go on, without asking again. Comments only is no approval:
+  deal with them, and ask again. The human can also answer in the web UI; never
+  send an answer to its address yourself.
 - An answer of the human that is recorded on a task counts for every agent. Act on
   it and do not ask again, unless it does not answer your question, or what they
   approved has changed since.

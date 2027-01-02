@@ -14,7 +14,17 @@ import { checkProject } from "./check.ts";
 import { headings } from "./headings.ts";
 import { validProjectName } from "./projects.ts";
 import { type MayRewrite, type Renamed, settle } from "./rename.ts";
-import { aboutText, fileHash, findHeading, lentText, requestOf } from "./requests.ts";
+import {
+  ANSWERS,
+  type Answer,
+  aboutText,
+  fileHash,
+  findHeading,
+  isAnswer,
+  lentText,
+  requestOf,
+  type TaskRequest,
+} from "./requests.ts";
 import { areaError, slugError } from "./slug.ts";
 import { chosenOf, hasStarted, recordStart, type Start, startOf } from "./steps.ts";
 import {
@@ -204,8 +214,15 @@ export function askedForName(e: TaskEntry): string {
 }
 
 /** How an agent that the human has answered returns a task lent to them, as the refusals say it. */
-const returnForHuman = (id: string): string =>
-  `Once they have answered you, return it for them with their words: flume task return ${id} --consent "TEXT"`;
+const returnForHuman = (root: string, e: TaskEntry): string => {
+  const approval = requestOf(root, e, "")?.approval === true;
+  const command = `flume task return ${e.nameId} ${approval ? "--answer ANSWER " : ""}--consent "TEXT"`;
+  return `Once they have answered you, return it for them with their words: ${command}${approval ? `, where ANSWER is ${anyAnswer()}` : ""}`;
+};
+const anyAnswer = () =>
+  Object.keys(ANSWERS)
+    .join(", ")
+    .replace(/, (?=[^,]*$)/, " or ");
 
 /**
  * The checks of assignTask, with no write: throws when the assignment is refused, else says
@@ -232,7 +249,7 @@ export function planAssign(
     const by = owner === "" ? "" : ` by ${owner}`;
     if (holder === "human")
       throw new Error(
-        `task ${e.nameId} is lent${by} to the human for ${askedForName(e)}. ${returnForHuman(e.nameId)}; --force takes it from its owner`,
+        `task ${e.nameId} is lent${by} to the human for ${askedForName(e)}. ${returnForHuman(root, e)}; --force takes it from its owner`,
       );
     throw new Error(
       `task ${e.nameId} is lent${by} to ${holder} for ${askedForName(e)}; the one who has it gives it back with flume task return ${e.nameId} "<result>"; --force takes it from its owner`,
@@ -341,7 +358,7 @@ export function askTask(
   if (actor !== undefined) {
     if (askedForName(e) !== "" && from === "human")
       throw new Error(
-        `task ${e.nameId} is lent to the human for ${askedForName(e)}: a lent task cannot be lent on. ${returnForHuman(e.nameId)}; then its owner asks the next one`,
+        `task ${e.nameId} is lent to the human for ${askedForName(e)}: a lent task cannot be lent on. ${returnForHuman(root, e)}; then its owner asks the next one`,
       );
     if (askedForName(e) !== "")
       throw new Error(
@@ -386,28 +403,78 @@ export function askTask(
   return { entry, from, askedFor: what, document, headings: wanted, comment };
 }
 
+/** What is given back: a result, or the human's words as the consent; and the answer where approval was asked. */
+export interface Given {
+  result?: string;
+  consent?: string;
+  answer?: string;
+  /** The human gives it in the web UI; `shownNew`: after they saw the document as it is now. */
+  via?: "ui";
+  shownNew?: boolean;
+}
+
+/** Refuses an answer that is missing or that the request does not ask for. */
+function checkAnswer(
+  id: string,
+  request: TaskRequest,
+  toHuman: boolean,
+  { answer, consent }: Given,
+  actor: string | undefined,
+): Answer | undefined {
+  if (answer !== undefined && !isAnswer(answer))
+    throw new Error(`unknown answer '${answer}': it is ${anyAnswer()}`);
+  if (toHuman && request.approval) {
+    if (answer !== undefined) return answer;
+    const words = actor !== undefined || consent !== undefined ? ' --consent "TEXT"' : ' "RESULT"';
+    const form = (a: Answer, what: string) =>
+      `\n  flume task return ${id} --answer ${a}${words}   ${what}`;
+    throw new Error(
+      `task ${id} asks the human for approval (${request.asked_for}), so say which answer it is:${form("approved", "approved as it stands")}${form("approved-with-comments", "approved; the comments are taken into account without asking again")}${form("comments", "not approved: comments only, and then it is asked again")}`,
+    );
+  }
+  if (answer !== undefined)
+    throw new Error(
+      toHuman
+        ? `task ${id} asks the human for ${request.asked_for}, which is no approval: leave out --answer`
+        : `--answer is only for a request to the human that asks for approval; task ${id} is lent to an agent: leave it out`,
+    );
+  return undefined;
+}
+
 /**
  * Give a lent task back to its owner (the assignee is removed when it has none) and clear
  * asked_for. The one it is lent to gives a result, and so may the human always; for a task lent to
- * the human any agent may give their words as the consent instead. Every check runs before
- * anything is written. `comment` is the text of the comment, added by the caller in the same change.
+ * the human any agent may give their words as the consent instead. Where approval was asked of the
+ * human the answer says which it is, and only then may they leave out a result, with "approved".
+ * Every check runs before anything is written. `comment` is the text of the comment, added by the
+ * caller in the same change.
  */
 export function returnTask(
   root: string,
   ref: string,
-  given: { result: string } | { consent: string },
+  given: Given,
   actor: string | undefined,
-): { entry: TaskEntry; from: string; to: string; comment: string } {
+): {
+  entry: TaskEntry;
+  from: string;
+  to: string;
+  comment: string;
+  answer?: Answer;
+  document: string;
+  headings: string[];
+} {
   const e = load(root, ref);
   const id = e.nameId;
   const from = assigneeOf(e);
-  const askedFor = askedForName(e);
-  if (askedFor === "") throw new Error(`task ${id} is not lent: there is nothing to return`);
-  const consent = "consent" in given;
-  const text = (consent ? given.consent : given.result).trimEnd();
+  const request = requestOf(root, e, "");
+  if (request === null) throw new Error(`task ${id} is not lent: there is nothing to return`);
+  const consent = given.consent !== undefined;
+  const text = (given.consent ?? given.result ?? "").trimEnd();
   if (from === "human") {
     if (actor !== undefined && (!consent || text === ""))
-      throw new Error(`task ${id} is lent to the human for ${askedFor}. ${returnForHuman(id)}`);
+      throw new Error(
+        `task ${id} is lent to the human for ${request.asked_for}. ${returnForHuman(root, e)}`,
+      );
   } else if (consent) {
     const only = "--consent is only for a task lent to the human";
     throw new Error(
@@ -417,19 +484,25 @@ export function returnTask(
     );
   } else if (actor !== undefined && from !== actor)
     throw new Error(`task ${id} is lent to ${from}: only ${from} can return it`);
-  if (text === "")
+  const answer = checkAnswer(id, request, from === "human", given, actor);
+  if (text === "" && !(answer === "approved" && !consent))
     throw new Error(
       consent
         ? "the text of --consent must not be empty: give the human's words"
         : "the result must not be empty: say what you are giving back",
     );
   const owner = ownerName(e);
-  const named = (requestOf(root, e, "")?.document ?? "") !== "";
-  const lent = lentText(root, e);
+  const { document, headings: wanted } = request;
+  const ui = given.via === "ui";
+  const lent = lentText(root, e, given.shownNew);
   const entry = editYaml(root, ref, endLoan);
-  const line = `Returned${owner === "" ? "" : ` to ${owner}`}${consent ? ", with the human's consent" : ""}. ${lent}`;
-  const comment = consent || named ? `${line}\n\n${text}` : text;
-  return { entry, from, to: owner, comment };
+  const words = answer === undefined ? "" : ANSWERS[answer];
+  const first = words === "" ? "" : `${words.charAt(0).toUpperCase()}${words.slice(1)}. `;
+  const how = ui ? ", by the human in the web UI" : consent ? ", with the human's consent" : "";
+  const line = `${first}Returned${owner === "" ? "" : ` to ${owner}`}${how}. ${lent}`;
+  const full = consent || ui || answer !== undefined || document !== "";
+  const comment = full ? [line, text].filter((x) => x !== "").join("\n\n") : text;
+  return { entry, from, to: owner, comment, answer, document, headings: wanted };
 }
 
 /** Local time with its UTC offset, minutes precision: 2026-11-17 14:05 -05:00. */

@@ -254,6 +254,22 @@ export function livenessOf<E extends Entry | undefined>(entries: E[]): Map<E, Li
 /** One agent's liveness; for several, livenessOf asks once. */
 export const liveness = (e: Entry | undefined): Liveness => livenessOf([e]).get(e) ?? "unknown";
 
+/**
+ * Whether the process that the agent's entry has as its launcher is there, without starting one to ask
+ * (ze2a). One that took over its process ID counts as it: only for what the human is shown.
+ */
+export function launcherThere(e: Entry): boolean {
+  const pid = launcherOf(e);
+  if (pid === undefined) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    // EPERM: it is there, and somebody else's.
+    return (err as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
 /** Whether the agent is surely running; unknown is not running here (see liveness). */
 export const isRunning = (e: Entry | undefined): boolean => liveness(e) === "yes";
 

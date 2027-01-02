@@ -4,7 +4,8 @@ import { isSelecting } from "./follow.ts";
 
 /**
  * A paragraph, heading, list item, table row or line of code, or a file or sub-folder of a folder.
- * `text` is what it is known by. `request`: it is part of a request on the page of those.
+ * `text` is what it is known by. `request`: it is part of a request on the page of those. There the box
+ * for the answer is one too, and so are its buttons, which the line of the answer takes the place of.
  */
 type Unit = { text: string; request: boolean; element: HTMLElement; box: () => DOMRect };
 
@@ -78,6 +79,7 @@ const UNITS = [
   "main pre",
   "main > .list > li",
   "main .request > :is(h2, p)",
+  "main .request [data-unit]",
 ].join(", ");
 
 /** The lines of a block of code, without the empty ones, which have no box in every browser. */
@@ -120,7 +122,7 @@ function units(): Unit[] {
       ? linesOf(element)
       : [
           {
-            text: (named ?? element).textContent ?? "",
+            text: element.dataset.unit ?? (named ?? element).textContent ?? "",
             box: () => element.getBoundingClientRect(),
           },
         ];
@@ -161,6 +163,18 @@ function firstInView(all: Unit[]): number {
   return first < all.length && boxOf(first).top < bottom ? first : -1;
 }
 
+/** The box that has the focus, when it is in view: the human is typing there. */
+function focusedBox(all: Unit[]): number[] {
+  const { top, bottom } = view();
+  const focused = document.activeElement;
+  const n = all.findIndex(({ element, box }) => {
+    if (element.dataset.unit !== "box" || !element.contains(focused)) return false;
+    const { top: from, bottom: to } = box();
+    return to > top && from < bottom;
+  });
+  return n < 0 ? [] : [n];
+}
+
 /**
  * What is held before the unit at `at`, the first in view, on the page of the requests: there a whole
  * request goes while the next one is read. First the selected text in view, then all from `at` to the
@@ -183,11 +197,15 @@ function heldFirst(all: Unit[], at: number): number[] {
   return held;
 }
 
-/** Draws, and scrolls so that what is read stays where it was. `draw` has to be done at once. */
-export function keepingPlace(draw: () => void): void {
+/**
+ * Draws, and scrolls so that what is read stays where it was. `draw` has to be done at once. The unit
+ * known by `held` stays before all else, and then the box that has the focus.
+ */
+export function keepingPlace(draw: () => void, held?: string): void {
   const before = units();
   const at = firstInView(before);
-  const first = heldFirst(before, at);
+  const named = held === undefined ? -1 : before.findIndex((unit) => unit.text === held);
+  const first = [...(named < 0 ? [] : [named]), ...focusedBox(before), ...heldFirst(before, at)];
   // Any of these may be the one that is left.
   const tops = new Map<number, number>();
   for (const n of first) tops.set(n, (before[n] as Unit).box().top);

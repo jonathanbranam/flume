@@ -2,7 +2,7 @@
 // When an open page asks whether something changed and how many requests wait on the human, and when it
 // draws what it loaded.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type About, type Following, follow, type Load } from "../../ui/src/follow.ts";
+import { type About, type Following, follow, isSelecting, type Load } from "../../ui/src/follow.ts";
 import { stopClock, type TestClock } from "./clock.ts";
 
 let time: TestClock;
@@ -493,5 +493,38 @@ describe("when a page draws", () => {
     expect(drawn).toBe(0);
     await pass(1);
     expect(drawn).toBe(1);
+  });
+});
+
+describe("what the human does on the page", () => {
+  it("asks about everything at once when it is told to, and drops the question before", async () => {
+    await start(true);
+    const before = last();
+    page.askNow();
+    expect([before.signal.aborted, asked.length]).toEqual([true, 2]);
+    await answer();
+    expect(await pause()).toBe(5);
+    expect(about().slice(0, 2)).toEqual(["number,page", "number,page"]);
+  });
+
+  it("does not count a selection inside a field, and leaves it there", async () => {
+    document.body.innerHTML = "<main><p>some text</p><textarea>some words</textarea></main>";
+    const field = document.querySelector("textarea") as HTMLTextAreaElement;
+    const selection = document.getSelection() as Selection;
+    const range = document.createRange();
+    // So do browsers give it: around the field.
+    range.selectNode(field);
+    selection.addRange(range);
+    expect(isSelecting()).toBe(true);
+    field.focus();
+    if (selection.rangeCount === 0) selection.addRange(range);
+    expect(isSelecting()).toBe(false);
+    await start(true);
+    let drawn = 0;
+    await answer(async () => () => drawn++);
+    expect([drawn, selection.rangeCount]).toEqual([1, 1]);
+    // Text of the page is selected while the field still has the focus.
+    selection.selectAllChildren(document.querySelector("p") as Element);
+    expect([document.activeElement, isSelecting()]).toEqual([field, true]);
   });
 });

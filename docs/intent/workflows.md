@@ -161,3 +161,15 @@ Among the groups and items a plan is strict: a line there that flume does not un
 Why: an agent is given one group at a time, so what holds for the whole plan would otherwise never reach it. Text that
 disappears when an item is marked is lost without anyone noticing. And a mistyped item that passed for text would be skipped
 unseen.
+
+## i-87c8 An answer says whether it approves, and counts the same wherever it was given
+
+The human answers a request in the web UI, where they read it, or by telling an agent. Both leave the same record on the task
+and have the same effect. When a request asks for approval, the answer is one of three: approved; approved with comments,
+which the agent takes into account without asking again; or comments only, which is not an approval, and after which the agent
+asks again. The record says which, and flume never takes comments only for an approval. An answer given in the web UI counts
+only for the text the human was shown: when that has changed, flume does not take the answer and says so. The agent that asked
+is told of the answer when flume can reach it; when it cannot, the human is shown that.
+
+Why: the human answers wherever they are at the moment. Work must not go on from a comment that was mistaken for a yes, nor
+stand still because nobody told the agent.

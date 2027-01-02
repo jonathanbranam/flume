@@ -3,7 +3,7 @@ import { Command } from "@commander-js/extra-typings";
 import { historyColumns } from "../core/history.ts";
 import { guideBlocks } from "../core/plan-guides.ts";
 import { xmlBlock } from "../core/prime.ts";
-import { headingList, type TaskRequest } from "../core/requests.ts";
+import { ANSWERS, headingList, isAnswer, type TaskRequest } from "../core/requests.ts";
 import type { Follows, StepView, TaskWorkflow } from "../core/task-steps.ts";
 import { withoutFields } from "../core/taskfile.ts";
 import { commentTime } from "../core/update.ts";
@@ -81,6 +81,7 @@ interface Opts {
   next?: string;
   workflow?: string;
   consent?: string;
+  answer?: string;
   unblock?: boolean;
   layers?: boolean;
   json?: boolean;
@@ -109,8 +110,11 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       throw new Usage("comment needs --text or --body-file");
     if (sub === "update" && o.consent !== undefined && pos[1] !== "workflow")
       throw new Usage("--consent is only for the field workflow");
+    if (sub === "return" && o.answer !== undefined && !isAnswer(o.answer))
+      throw new Usage(`--answer is one of: ${Object.keys(ANSWERS).join(", ")}`);
     if (sub === "return" && (pos[1] === undefined) === (o.consent === undefined))
-      throw new Usage("return needs either RESULT or --consent TEXT");
+      if (pos[1] !== undefined || o.answer !== "approved")
+        throw new Usage("return needs either RESULT or --consent TEXT");
     if (sub === "ask" && o.for === undefined) throw new Usage("ask needs --for WHAT");
     if (o.heading !== undefined && o.document === undefined)
       throw new Usage("--heading needs --document NAME, the document it is in");
@@ -322,9 +326,13 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       if (json) out(JSON.stringify(t));
     } else if (sub === "return") {
       const t = await call("POST", `/api/tasks/${enc(pos[0] as string)}/return`, {
-        ...(o.consent !== undefined ? { consent: o.consent } : { result: pos[1] }),
+        ...(o.answer !== undefined ? { answer: o.answer } : {}),
+        ...(o.consent !== undefined ? { consent: o.consent } : {}),
+        ...(pos[1] !== undefined ? { result: pos[1] } : {}),
         ...(isAgent() ? { actor: actorName() } : {}),
       });
+      const line = json ? "" : untoldText(t);
+      if (line !== "") err(`flume: ${line}`);
       if (json) out(JSON.stringify(t));
     } else if (sub === "update") {
       const key = FIELDS[pos[1] as string] as string;
@@ -421,6 +429,22 @@ function followsText(f: Follows): string {
   return `${f.workflow} (${from[f.from]}${f.started ? "" : ", once it starts"})`;
 }
 
+/** What to know when the task's owner was not told of the human's answer, or "". */
+function untoldText({ id, told }: Task): string {
+  switch (told?.state) {
+    case "not running":
+      return `${told.agent} is not running. It gets the answer when it is started.`;
+    case "no way":
+      return `${told.agent} runs, but flume cannot wake it. It gets the answer with its next flume command. To tell it now, give it this line: flume agent notifications read`;
+    case "not notified":
+      return `flume could not notify ${told.agent}. Tell it yourself: flume task show ${id} comments`;
+    case "no agent":
+      return `there is no agent ${told.agent}, so nobody is told. Give the task to another agent: flume task assign ${id} NAME`;
+    default:
+      return "";
+  }
+}
+
 /** Who has the task, and what they are asked for when it is lent: "human, for decision". */
 const waitingText = (t: Task): string =>
   t.asked_for ? `${t.assignee}, for ${t.asked_for}` : t.assignee;
@@ -485,7 +509,8 @@ const ASK_HELP = `
 A task has an owner (responsible for it) and an assignee (who has it now), usually the same
 name. ask lends it: the assignee becomes NAME, the owner stays, and the task is waiting on NAME
 until NAME runs: flume task return ID "<result>". When the human has answered an agent, that agent
-returns it for them, with their words: flume task return ID --consent "TEXT". Never more than two:
+returns it for them, with their words: flume task return ID --answer ANSWER --consent "TEXT".
+--answer says whether they approved (see below); leave it out for input and action. Never more than two:
 a task that is lent cannot be lent on; it is returned and its owner asks the next one. A task with
 no owner can be lent too (to human: "needs the human's go"). An agent can lend only a task it owns,
 and cannot ask itself. The human is never refused.
@@ -499,14 +524,21 @@ the question stands by itself and nothing has to be read. One request is about o
 gets one answer; it can name several headings. Another document is another request. When the human
 has answered, return the task before you write anything into the document, such as that it was
 approved: a change before that is recorded as made while they were asked.
+
+The human answers by telling an agent, or in the web UI. The answer is the comment on the task: read
+it, whatever a notification said. It begins with one of these, except for input and action:
+  Approved.                     Go on.
+  Approved with comments.       Take the comments into account and go on, without asking again.
+  Not approved, comments only.  Deal with the comments and ask again.
+Never send an answer to the web UI's address yourself.
 flume task requests prints every request that waits on the human.
 
 Ask the human once, on the task, and not in your own session as well.
 
---for common words: input (a fact or thoughts), decision (a go or no-go, or a pick between
-options), review (findings; the comment says on what), validation (does it do what was asked),
-action (a step only they can do: a login, a permission, a command outside the sandbox). Any other
-short text is accepted: use review, or <kind>-review (security-review) when the kind matters.
+--for common words: input (a fact, thoughts, or a pick between options), decision (a go or no-go),
+review (findings; the comment says on what), validation (does it do what was asked),
+action (a step only they can do: a login, a permission, a command outside the sandbox). Of the human
+all but input and action ask for approval. Any other short text is accepted: use review, or <kind>-review (security-review) when the kind matters.
 Anything longer than 40 characters, or on more than one line, goes in [details].`;
 
 /** What an agent gives as --consent, for the help of the commands that need the human's approval. */
@@ -767,12 +799,16 @@ export function taskCommand(): Command {
       return run(this, "ask", details === undefined ? [id, name] : [id, name, details], o);
     });
   sub("return", "give a lent task back to its owner, with the result as a comment")
-    .usage("[options] ID RESULT | ID --consent TEXT")
+    .usage("[options] ID [--answer ANSWER] RESULT | ID [--answer ANSWER] --consent TEXT")
     .argument("<id>")
     .argument("[result]", "what you are giving back; added as a comment")
     .option(
       "--consent <text>",
       "the human's words, when they have answered you; takes RESULT's place",
+    )
+    .option(
+      "--answer <answer>",
+      "the human's answer: approved, approved-with-comments or comments (not approved)",
     )
     .option(J, JD)
     .addHelpText(
@@ -782,7 +818,14 @@ You need not know who the owner is. Without an owner the task is left with no ho
 
 RESULT is for the one the task is lent to (the human can always give one). When the task is lent to
 the human and they have answered you, return it for them with --consent and the human's words,
-whoever owns it: do not ask them to run a command. The words become a comment under your name.`,
+whoever owns it: do not ask them to run a command. The words become a comment under your name.
+
+--answer is required when the human was asked for approval: for anything but input and action, where
+it is left out, as it is for a task lent to an agent.
+  approved                Approved as it stands. The human may leave out RESULT.
+  approved-with-comments  Approved. The comments are taken into account, without asking again.
+  comments                Not approved. The comments are dealt with, and then it is asked again.
+When their words leave open which one it is, ask them: never take comments for an approval.`,
     )
     .action(function (id, result, o) {
       return run(this, "return", result === undefined ? [id] : [id, result], o);

@@ -1,18 +1,45 @@
 // @vitest-environment jsdom
 // The pages, driven in a simulated browser against a real daemon in a temporary workspace.
-import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { App } from "../../ui/src/App.tsx";
-import { browser } from "../../ui/src/api.ts";
-import { type Processes, standIns } from "../count-work.ts";
-import { register, repo, sandbox, write } from "../layout-fixture.ts";
-import { serveAddress } from "../serve-ready.ts";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { write } from "../layout-fixture.ts";
 import { resultIsOld } from "../waiting-fixture.ts";
-import { stopClock, type TestClock } from "./clock.ts";
+import {
+  $,
+  $$,
+  answerFor,
+  ask,
+  askHuman,
+  begin,
+  bin,
+  choose,
+  click,
+  close,
+  elsewhere,
+  enter,
+  env,
+  flumeAs,
+  link,
+  move,
+  NUMBER,
+  newTask,
+  number,
+  open,
+  picker,
+  processes,
+  reload,
+  requests,
+  settle,
+  startPages,
+  texts,
+  time,
+  top,
+  type,
+  url,
+} from "./pages.tsx";
 
 const DOCUMENT = `---
 id: fl-yatv
@@ -67,178 +94,7 @@ const WEB: [string, number, string][] = [
   [".notes/hidden.md", 19, "# Hidden\n"],
 ];
 
-/** The checkout: in the simulated browser import.meta.url may be an address of the web, not of a file. */
-const REPO = join(import.meta.dirname, "../..");
-const bin = join(REPO, "bin/flume.js");
-const START = `import("${join(REPO, "src/migrations/format.ts")}").then((m) => process.stdout.write(m.startText()))`;
-const { top, env } = sandbox("flume-ui-");
-const realFetch = globalThis.fetch;
-let daemon: ChildProcess;
-/** What the daemon starts. */
-let processes: Processes;
-let url: string;
-/** Requests the page is still waiting for. */
-let waiting = 0;
-/** What the daemon would answer a device elsewhere, by "METHOD address". */
-const elsewhere = new Map<string, (signal?: AbortSignal | null) => Response | Promise<Response>>();
-/** Each request the page made, as "METHOD address". */
-let requests: string[] = [];
-const reload = vi.fn();
-/** The pages' clock: an open page asks whether something changed only when a test moves it. */
-let time: TestClock;
-
-beforeAll(async () => {
-  const root = join(top, "root");
-  const web = join(top, "web");
-  repo(root, {
-    // Read in a process of its own: flume's modules find their files by their own address.
-    "flume/migrations.yaml": execFileSync("node", ["-e", START], { encoding: "utf8" }),
-    "flume/tasks/ui-picker-yatv/body.md": "# The ask\n",
-  });
-  register(root, "web");
-  repo(web, {});
-  write(top, { ".flume/config.yaml": "root: root\npush_tasks_repo: false\n" });
-  for (const [path, day, text] of WEB) {
-    write(web, { [path]: "" });
-    writeFileSync(join(web, path), text);
-    const changed = new Date(Date.UTC(2026, 11, day, 12));
-    utimesSync(join(web, path), changed, changed);
-  }
-  const keep = new Date(Date.UTC(2026, 0, 1));
-  utimesSync(join(web, ".keep"), keep, keep);
-  // A process of its own: the daemon cannot run inside the simulated browser.
-  processes = standIns(join(top, "work"));
-  daemon = spawn("node", [bin, "serve"], { cwd: top, env: { ...env, PATH: processes.path } });
-  url = await serveAddress(daemon);
-});
-afterAll(async () => {
-  const exited = new Promise((done) => daemon.once("exit", done));
-  daemon.kill("SIGTERM");
-  await exited;
-  rmSync(top, { recursive: true, force: true });
-});
-
-let root: Root | undefined;
-
-function close() {
-  act(() => root?.unmount());
-  root = undefined;
-  document.body.innerHTML = "";
-}
-
-beforeEach(() => {
-  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  localStorage.clear();
-  sessionStorage.clear();
-  elsewhere.clear();
-  requests = [];
-  time = stopClock();
-  reload.mockReset();
-  browser.reload = reload;
-  vi.stubGlobal("fetch", async (address: string, { signal, ...init }: RequestInit = {}) => {
-    waiting++;
-    try {
-      const asked = `${init.method ?? "GET"} ${address}`;
-      requests.push(asked);
-      const other = elsewhere.get(asked) ?? elsewhere.get("*");
-      if (other) return await other(signal);
-      const response = await realFetch(url + address, init);
-      return new Response(await response.text(), { status: response.status });
-    } finally {
-      waiting--;
-    }
-  });
-  window.scrollTo = ((_x: number, y: number) => {
-    Object.assign(window, { scrollY: y });
-  }) as typeof window.scrollTo;
-  Element.prototype.scrollIntoView = vi.fn();
-  // The simulated browser has no layout: everything stands at the top, but for the tests that lay out.
-  Range.prototype.getBoundingClientRect = () => new DOMRect();
-  HTMLDialogElement.prototype.showModal = function () {
-    this.open = true;
-  };
-  HTMLDialogElement.prototype.close = function () {
-    this.open = false;
-  };
-});
-
-afterEach(() => {
-  close();
-  vi.unstubAllGlobals();
-});
-
-/** Lets requests answer and the page settle. */
-async function settle() {
-  // Each turn is an act of its own: React applies what arrived when an act ends.
-  for (let quiet = 0; quiet < 3; quiet = waiting === 0 ? quiet + 1 : 0) {
-    await act(() => new Promise<void>((done) => setTimeout(done, 5)));
-  }
-}
-
-/** Opens an address as a fresh browser tab does. */
-async function open(address: string) {
-  close();
-  history.pushState(null, "", address);
-  const element = document.body.appendChild(document.createElement("div"));
-  const tab = createRoot(element);
-  root = tab;
-  await act(async () => tab.render(<App />));
-  await settle();
-}
-
-/** The question for the number of waiting requests alone. */
-const NUMBER = "GET /api/changes?waiting=1";
-
-/** Lets a page that is open ask once whether something changed, and show it. */
-async function ask() {
-  await act(async () => time.advance(5000));
-  await settle();
-}
-
-const $ = <T extends Element = HTMLElement>(selector: string) =>
-  document.querySelector<T>(selector);
-const $$ = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)];
-const texts = (selector: string) => $$(selector).map((element) => element.textContent);
-const link = (text: string) => $$("a").find((a) => a.textContent?.includes(text)) as HTMLElement;
-const picker = () => $<HTMLSelectElement>('select[aria-label="Project"]')?.value;
-
-async function click(element: Element | undefined | null) {
-  await act(async () => (element as HTMLElement).click());
-  await settle();
-}
-
-async function move(direction: "back" | "forward") {
-  history[direction]();
-  await settle();
-}
-
-async function type(value: string) {
-  const field = $<HTMLInputElement>('input[type="search"]') as HTMLInputElement;
-  await act(async () => field.focus());
-  await settle();
-  await act(async () => {
-    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-    set?.call(field, value);
-    field.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  return field;
-}
-
-async function choose(label: string, value: string) {
-  const select = $<HTMLSelectElement>(`select[aria-label="${label}"]`) as HTMLSelectElement;
-  await act(async () => {
-    select.value = value;
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-  await settle();
-}
-
-const enter = async (field: Element) => {
-  await act(async () => {
-    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-  });
-  await settle();
-};
+startPages(WEB);
 
 describe("projects and folders", () => {
   // s-057c
@@ -339,7 +195,7 @@ describe("the login of another device (r-3d22)", () => {
     elsewhere.set("GET /api/login", answers(200, { logged_in: true }));
     await open(OTHER);
     reload.mockImplementation(() => requests.push("reload"));
-    requests = [];
+    requests.length = 0;
     await click(button());
     expect(requests).toEqual(["POST /api/logout", "reload"]);
   });
@@ -499,7 +355,7 @@ describe("what a page asks for (r-dc0e)", () => {
     mkdirSync(many);
     try {
       await open("/docs/web/docs/page.md");
-      requests = [];
+      requests.length = 0;
       processes.clear();
       create();
       await ask();
@@ -509,7 +365,7 @@ describe("what a page asks for (r-dc0e)", () => {
         requests: [question, question],
         calls: [],
       });
-      requests = [];
+      requests.length = 0;
       create();
       for (let i = 0; i < 6; i++) await ask();
       for (const name of names) rmSync(name);
@@ -519,7 +375,7 @@ describe("what a page asks for (r-dc0e)", () => {
 
       writeFileSync(join(many, "first.md"), "x\n");
       await open("/docs/web/burst/");
-      requests = [];
+      requests.length = 0;
       processes.clear();
       create();
       await ask();
@@ -543,13 +399,13 @@ describe("what a page asks for (r-dc0e)", () => {
     const day = (n: number) => new Date(Date.UTC(2026, 11, n, 12));
     try {
       await open("/docs/web/docs/page.md");
-      requests = [];
+      requests.length = 0;
       writeFileSync(page, "# New\n");
       await ask();
       const load = "GET /api/documents/file?repo=web&path=docs%2Fpage.md";
       expect(requests).toEqual([question, load]);
       processes.clear();
-      requests = [];
+      requests.length = 0;
       for (let i = 0; i < 3; i++) await ask();
       writeFileSync(other, "# Other\n");
       await ask();
@@ -559,7 +415,7 @@ describe("what a page asks for (r-dc0e)", () => {
         requests: Array(4).fill(question),
         calls: [],
       });
-      requests = [];
+      requests.length = 0;
       for (let i = 0; i < 8; i++) await ask();
       // 30 seconds after the page was opened the number is asked for too, in the same question.
       expect({ requests, calls: processes.calls() }).toEqual({
@@ -678,7 +534,7 @@ describe("an open page follows the disk (r-2a64)", () => {
     try {
       await open(`/docs/root/${task}/body.md`);
       expect(parts()).toEqual(["body", "plan"]);
-      requests = [];
+      requests.length = 0;
       write(join(top, "root"), { [`${task}/design.md`]: "# Design\n" });
       await ask();
       expect(parts()).toEqual(["body", "design", "plan"]);
@@ -709,7 +565,7 @@ describe("an open page follows the disk (r-2a64)", () => {
     await ask();
     expect(heading()).toBe("Other");
     expect(gone()).toContain("This file is gone");
-    requests = [];
+    requests.length = 0;
     await ask();
     expect(requests).toEqual(["GET /api/changes?repo=web&file=docs%2Fother.md"]);
     change("# Back\n");
@@ -729,7 +585,7 @@ describe("an open page follows the disk (r-2a64)", () => {
       expect(gone()).toContain("This file is gone");
       expect([$(".parts"), fileNavs()]).toEqual([null, []]);
       expect(document.title).toBe("plan.md - left-abcd - flume");
-      requests = [];
+      requests.length = 0;
       await ask();
       expect(requests).toHaveLength(1);
       write(task, { "a.md": "a\n" });
@@ -768,7 +624,7 @@ describe("an open page follows the disk (r-2a64)", () => {
       const drawn = vi.fn();
       const watcher = new MutationObserver(drawn);
       watcher.observe(document, { subtree: true, childList: true, characterData: true });
-      requests = [];
+      requests.length = 0;
       processes.clear();
       for (let i = 0; i < 4; i++) await ask();
       // Only its time: the file's page shows no time, and is not drawn either.
@@ -776,7 +632,8 @@ describe("an open page follows the disk (r-2a64)", () => {
         utimesSync(inWeb("docs/other.md"), new Date(), new Date());
         expect(processes.calls()).toEqual([]);
         await ask();
-        requests = requests.filter((r) => !r.includes("/documents/file"));
+        const left = requests.filter((r) => !r.includes("/documents/file"));
+        requests.splice(0, requests.length, ...left);
         expect(requests).toHaveLength(5);
       } else expect(processes.calls()).toEqual([]);
       expect(new Set(requests)).toEqual(new Set([`GET /api/changes?repo=web&${asked}`]));
@@ -798,7 +655,7 @@ describe("an open page follows the disk (r-2a64)", () => {
     };
     try {
       await open(OTHER);
-      requests = [];
+      requests.length = 0;
       await show(false);
       change("# Meanwhile\n");
       for (let i = 0; i < 20; i++) await ask();
@@ -807,7 +664,7 @@ describe("an open page follows the disk (r-2a64)", () => {
       expect(heading()).toBe("Meanwhile");
 
       elsewhere.set("*", () => Promise.reject(new TypeError("no network")));
-      requests = [];
+      requests.length = 0;
       for (let s = 0; s < 120; s += 5) await ask();
       // After 5, 10, 20, 30 and 30 seconds.
       expect(requests).toHaveLength(5);
@@ -828,7 +685,7 @@ describe("an open page follows the disk (r-2a64)", () => {
       change("# After a lost load\n");
       await ask();
       elsewhere.clear();
-      requests = [];
+      requests.length = 0;
       await act(async () => time.advance(30_000));
       await settle();
       await ask();
@@ -862,9 +719,9 @@ describe("an open page follows the disk (r-2a64)", () => {
       answer = done;
     });
     const load = "/api/documents/file?repo=web&path=docs%2Fother.md";
-    elsewhere.set(`GET ${load}`, async () => {
+    elsewhere.set(`GET ${load}`, async (_, real) => {
       await held;
-      return realFetch(url + load);
+      return real();
     });
     await act(async () => time.advance(5000));
     await vi.waitFor(() => expect(requests).toContain(`GET ${load}`));
@@ -903,32 +760,6 @@ describe("an open page follows the disk (r-2a64)", () => {
     expect(fileNavs()).toHaveLength(2);
   });
 });
-
-/** Runs flume in the tasks repo: as the agent scout, or as the human. */
-const flumeAs = (who: "scout" | "human", ...args: string[]) =>
-  execFileSync("node", [bin, ...args], {
-    cwd: join(top, "root"),
-    env: who === "human" ? env : { ...env, AGENT_NAME: who },
-    encoding: "utf8",
-  });
-/** A new task of scout's; gives its ID and its folder. */
-function newTask(slug: string): { id: string; folder: string } {
-  flumeAs("scout", "task", "new", "--area", "ui", "--slug", slug, `Task ${slug}`);
-  const tasks = join(top, "root/flume/tasks");
-  const folder = readdirSync(tasks).find((name) => name.includes(slug)) as string;
-  const id = folder.slice(-4);
-  flumeAs("scout", "task", "claim", id);
-  return { id, folder: join(tasks, folder) };
-}
-const askHuman = (id: string, question: string, ...about: string[]) =>
-  flumeAs(
-    ...["scout" as const, "task", "ask", id, "human", "--for", "decision"],
-    ...(about.length > 0 ? about : ["--standalone"]),
-    question,
-  );
-const answerFor = (id: string) => flumeAs("scout", "task", "return", id, "--consent", "yes");
-/** The number in the header, "" for none. */
-const number = () => $("header .waiting .count")?.textContent ?? "";
 
 describe("the number of waiting requests (r-b19b)", () => {
   const OTHER = "/docs/web/docs/other.md";
@@ -990,7 +821,7 @@ describe("the number of waiting requests (r-b19b)", () => {
     await open(OTHER);
     await choose("Project", "*");
     for (const go of [async () => {}, () => open("/docs/web/nowhere.md")]) {
-      requests = [];
+      requests.length = 0;
       await go();
       const asked = () => requests.filter((r) => r.includes("/api/changes"));
       const before = asked().length;
@@ -1003,7 +834,7 @@ describe("the number of waiting requests (r-b19b)", () => {
     }
     await open(OTHER);
     expect(requests.filter((r) => r === NUMBER)).not.toHaveLength(0);
-    requests = [];
+    requests.length = 0;
     for (let i = 0; i < 6; i++) await ask();
     const question = "GET /api/changes?repo=web&file=docs%2Fother.md";
     expect(requests).toEqual([...Array(5).fill(question), `${question}&waiting=1`]);
@@ -1055,11 +886,11 @@ describe("waiting on you (r-5e26)", () => {
     await open("/waiting");
     writeFileSync(join(folder, "design.md"), "# Design\n\nNew.\n");
     await resultIsOld();
-    requests = [];
+    requests.length = 0;
     await ask();
     expect(requests).toEqual([NUMBER, "GET /api/waiting"]);
     expect(part(title)?.textContent).toBe("Design\nNew.");
-    requests = [];
+    requests.length = 0;
     processes.clear();
     for (let i = 0; i < 8; i++) await ask();
     await act(async () => time.advance(4999));
@@ -1074,7 +905,7 @@ describe("waiting on you (r-5e26)", () => {
   const shown = (title: string) =>
     requestsShown().find((one) => one.getAttribute("aria-label") === title) as HTMLElement;
   const notes = (title: string) =>
-    [...shown(title).querySelectorAll(".note")].map((one) => one.textContent);
+    [...shown(title).querySelectorAll(":scope > .note")].map((one) => one.textContent);
   const part = (title: string) => shown(title).querySelector(".text-part .markdown");
   const hrefs = (element: Element | null, selector = "a") =>
     [...(element?.querySelectorAll(selector) ?? [])].map((a) => a.getAttribute("href"));
@@ -1168,7 +999,7 @@ describe("waiting on you (r-5e26)", () => {
     ) {
       return new DOMRect(0, 0, 100, this.classList.contains("text-part") ? 600 : 800);
     });
-    const button = (title: string) => shown(title).querySelector("button");
+    const button = (title: string) => shown(title).querySelector(".show-all");
     const folded = (title: string) => shown(title).querySelector(".folded") !== null;
     try {
       await open("/waiting");
@@ -1273,7 +1104,7 @@ describe("waiting on you (r-5e26)", () => {
     answerFor(one.id);
     await askAnew();
     expect([titles(), number()]).toEqual([[two.title], "1"]);
-    flumeAs("human", "task", "return", two.id, "Yes.");
+    flumeAs("human", "task", "return", two.id, "--answer", "approved", "Yes.");
     await askAnew();
     expect([titles(), number()]).toEqual([[], ""]);
     expect(say("Nothing is waiting on you.")).toBe(true);
@@ -1288,14 +1119,14 @@ describe("waiting on you (r-5e26)", () => {
     vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(600);
     try {
       await open("/waiting");
-      await click(shown(one.title).querySelector("button"));
+      await click(shown(one.title).querySelector(".show-all"));
       const kept = shown(two.title);
       const drawn = vi.fn();
       const watcher = new MutationObserver(drawn);
       watcher.observe(kept, { subtree: true, childList: true, characterData: true });
       const three = request("three", "Go?");
       writeFileSync(join(one.folder, "design.md"), "# Design\n\nNew.\n");
-      requests = [];
+      requests.length = 0;
       await askAnew();
       expect([titles(), number()]).toEqual([[one.title, two.title, three.title], "3"]);
       expect(part(one.title)?.textContent).toBe("Design\nNew.");
@@ -1342,7 +1173,7 @@ describe("waiting on you (r-5e26)", () => {
     answerFor(one.id);
     await askAnew();
     expect([titles(), number()]).toEqual([[one.title, two.title], "1"]);
-    requests = [];
+    requests.length = 0;
     await select(two.title);
     expect([titles(), selection.toString()]).toEqual([[two.title], "Second question"]);
     expect(requests).toEqual([]);
@@ -1560,7 +1391,7 @@ describe("the reader is not disturbed (r-ca4c)", () => {
     expect([number(), selection.toString(), line("two line 9")]).toEqual(["2", selected, from]);
     expect(line("Another text.")).toBeUndefined();
 
-    requests = [];
+    requests.length = 0;
     await act(async () => {
       selection.removeAllRanges();
       document.dispatchEvent(new Event("selectionchange"));
@@ -1626,7 +1457,7 @@ describe("the reader is not disturbed (r-ca4c)", () => {
       await settle();
     };
     await select(title);
-    requests = [];
+    requests.length = 0;
     writeFileSync(inWeb("docs/other.md"), "# New\n");
     for (let i = 0; i < 5; i++) await ask();
     expect(requests).toEqual([]);
@@ -1856,11 +1687,7 @@ describe("the title of a page (r-6a7f)", () => {
 
   /** Opens an address while a request is held, where `open` would wait for its answer. */
   async function openWaiting(address: string, shown: string) {
-    close();
-    history.pushState(null, "", address);
-    const tab = createRoot(document.body.appendChild(document.createElement("div")));
-    root = tab;
-    await act(async () => tab.render(<App />));
+    await begin(address);
     await until(() => expect($(".markdown h1")?.textContent).toBe(shown));
   }
   const until = (look: () => void) =>
@@ -1971,7 +1798,7 @@ describe("the title of a page (r-6a7f)", () => {
     await move("back");
     expect(document.title).toBe(`intent - ${TITLE} - flume`);
     expect(asked()).toHaveLength(2);
-    requests = [];
+    requests.length = 0;
     for (const path of ["docs/", "docs/other.md", "other-tool/", "other-tool/readme.md"]) {
       await open(`/docs/web/${path}`);
     }

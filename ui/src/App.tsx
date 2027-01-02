@@ -1,5 +1,6 @@
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import type { OnPage } from "./Answer.tsx";
 import { type Folder, getChanges, getLoggedIn, getRepos, logOut, type Repo } from "./api.ts";
 import { isTask } from "./folder.ts";
 import { type Ask, follow, PAUSE } from "./follow.ts";
@@ -28,9 +29,9 @@ import {
 import { keepingPlace } from "./place.ts";
 import { type Location, savedPosition, useRouter } from "./router.ts";
 import { Search } from "./Search.tsx";
-import { ALL, addRecent, readChoice, writeChoice } from "./storage.ts";
+import { ALL, addRecent, forgetDrafts, readChoice, writeChoice } from "./storage.ts";
 import { useTitle } from "./title.ts";
-import { selectedRequests, WaitingPage } from "./Waiting.tsx";
+import { selectedRequests, stayingRequests, WaitingPage } from "./Waiting.tsx";
 
 /** The picked project. A page of a project picks it, unless "All projects" was chosen here. */
 function useChoice(repos: Repo[] | undefined, at: Location) {
@@ -66,7 +67,7 @@ function usePage(
   at: Location,
   place: Place | undefined,
   release: RefObject<() => void>,
-): { page: Page | undefined; number: number | undefined; stale: boolean } {
+): { page: Page | undefined; number: number | undefined; stale: boolean; onPage: OnPage } {
   const [number, setNumber] = useState<number>();
   const timer = useRef<ReturnType<typeof follow>>(undefined);
   /**
@@ -74,6 +75,15 @@ function usePage(
    * error stands there; and its address.
    */
   const last = useRef<{ page: Following; drawn?: Following; pathname: string }>(undefined);
+  /** What an answer given on the page needs of it; always the same object. */
+  const [onPage] = useState<OnPage>(() => ({
+    inPlace: (change, held) => {
+      release.current();
+      keepingPlace(() => flushSync(change), held);
+    },
+    askNow: () => timer.current?.askNow(),
+  }));
+  const { inPlace } = onPage;
   /** Whether the daemon gave no answer, on the page of the requests. */
   const [stale, setStale] = useState(false);
   const [shown, setShown] = useState<{ key: string; page: Page }>();
@@ -106,16 +116,12 @@ function usePage(
     const begin = (page: Following) => ({ page, drawn: page, pathname: at.pathname });
     last.current = isFollowing(kept) ? begin(kept) : undefined;
     setStale(false);
-    const inPlace = (change: () => void) => {
-      release.current();
-      keepingPlace(() => flushSync(change));
-    };
     /** Draws the page as it was last loaded, but for what the reader's selection holds back. */
     const draw = () => {
       const now = last.current;
       if (!now) return;
       const { drawn, page } = now;
-      const next = drawn ? holdingBack(drawn, page, selectedRequests()) : page;
+      const next = drawn ? holdingBack(drawn, page, selectedRequests(), stayingRequests()) : page;
       if (drawn && looksSame(drawn, next)) return;
       inPlace(() => setShown({ key: at.key, page: next }));
       now.drawn = next;
@@ -164,7 +170,7 @@ function usePage(
     timer.current?.join();
   }, [at.key, following]);
 
-  return { page, number, stale };
+  return { page, number, stale, onPage };
 }
 
 /** The folder the page is in. While a page loads it is the last one, if the address is in that. */
@@ -240,7 +246,12 @@ export function App() {
 
   const waiting = home && choice !== ALL;
   const release = useRef(() => {});
-  const { page = failed, number, stale } = usePage(at, waiting ? undefined : place, release);
+  const {
+    page = failed,
+    number,
+    stale,
+    onPage,
+  } = usePage(at, waiting ? undefined : place, release);
   const folder = useFolder(place, page);
   useScroll(at, page !== undefined, release);
 
@@ -277,7 +288,13 @@ export function App() {
         )}
         <WaitingLink number={number} />
         {loggedIn && (
-          <button type="button" onClick={logOut}>
+          <button
+            type="button"
+            onClick={() => {
+              forgetDrafts();
+              void logOut();
+            }}
+          >
             Log out
           </button>
         )}
@@ -287,7 +304,7 @@ export function App() {
         {page === undefined ? (
           <p className="muted">Loading...</p>
         ) : page.type === "waiting" ? (
-          <WaitingPage requests={page.requests} stale={stale} />
+          <WaitingPage key={at.key} {...page} {...onPage} stale={stale} />
         ) : page.type === "repos" ? (
           <ReposPage repos={repos ?? []} recent={page.recent} />
         ) : page.type === "folder" ? (

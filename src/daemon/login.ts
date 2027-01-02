@@ -227,6 +227,11 @@ export interface LoginGate {
     req: IncomingMessage,
     page: boolean,
   ): { reply: DocumentReply } | { headers: Record<string, string> };
+  /**
+   * For the answer to a request, the one change that the host of ui_url may make: as read, but when
+   * no login is set there is none to let through.
+   */
+  answer(req: IncomingMessage): { reply: DocumentReply } | { headers: Record<string, string> };
   /** Answer a login posted to `target`; undefined when none is set or its own page did not post it. */
   post(req: IncomingMessage, target: string, body: string): Promise<DocumentReply> | undefined;
   /** Say whether the browser is logged in, for the pages' "Log out". */
@@ -381,6 +386,11 @@ export function createLogin(
 
   return {
     read: (req, page) => gate(req, current(), page),
+    answer(req) {
+      const login = current();
+      if (login.state !== "none") return gate(req, login, false);
+      return { reply: json(403, { error: "answering from here needs a login: flume help web" }) };
+    },
     post(req, target, body) {
       const { state } = current();
       if (state === "none" || !fromOwnPage(req)) return undefined;

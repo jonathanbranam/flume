@@ -32,8 +32,11 @@ so finish the whole task and say what you did and how you checked it.
   when you are the one asked, give it back with `flume task return ID "result"`.
   Flume tells an agent that you lend the task to, and tells you when it comes back.
   Once the human has answered you, return the task for them, whoever owns it:
-  `flume task return ID --consent "their words"`, before you write anything into the document. Do not
-  ask them to run a command.
+  `flume task return ID --answer ANSWER --consent "their words"`, before you write anything into the
+  document. Do not ask them to run a command. Leave `--answer` out for `input` and `action`; else ANSWER
+  is `approved` (go on), `approved-with-comments` (take them into account and go on, without asking
+  again) or `comments` (not approved: deal with them, and ask again). When the human answers in the web
+  UI, the comment on the task says the same; never use the address of that page yourself.
 - **Finish:** merge your branch into the local main in the main checkout (`git merge --no-ff BRANCH`,
   run there), resolve any conflicts, and run the checks again. Then remove your worktree and branch
   (`git worktree remove`, `git branch -d`). Comment on the task with what you did, the commit, and the

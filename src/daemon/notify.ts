@@ -4,7 +4,14 @@
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { stringify } from "yaml";
-import { type Entry, listEntries, liveness, readEntry, writeEntry } from "../core/agents.ts";
+import {
+  type Entry,
+  launcherThere,
+  listEntries,
+  liveness,
+  readEntry,
+  writeEntry,
+} from "../core/agents.ts";
 import { AGENT_NAME_RE } from "../core/handover.ts";
 import {
   isCurrent,
@@ -74,6 +81,12 @@ interface Wake {
   ended?: string;
 }
 
+/**
+ * How it stands with telling an agent (ze2a). "can be woken" does not say that a line reached it, as
+ * an inbox that refuses one gives no error: only what the human is shown may rest on this.
+ */
+export type AgentState = "not running" | "can be woken" | "no way";
+
 export interface Notify {
   /**
    * Keep `note` for the agent. Nothing is done for the human, for an agent that is not known to be
@@ -91,6 +104,8 @@ export interface Notify {
   inboxKnown(name: string): void;
   /** Whether the agent should start its wait: it has none open, and flume cannot use its inbox. */
   startWait(name: string): boolean;
+  /** How it stands with an agent of this workspace; undefined for any other name. Starts no process. */
+  stateOf(name: string): AgentState | undefined;
   /** Delete all of a removed agent's. */
   remove(name: string): void;
   /** Nothing is written or sent after this. */
@@ -159,6 +174,8 @@ export function createNotify(workspace: string | undefined, clock: Clock = realC
   const stop = new AbortController();
   /** The addresses of inboxes that did not answer. */
   const silent = new Set<string>();
+  /** By agent, the address at which the last line to it could not be sent. */
+  const failed = new Map<string, string>();
 
   /** A wake is due: make it, when there still is something to read and a way to the agent. */
   const makeWake = (name: string) => {
@@ -177,8 +194,10 @@ export function createNotify(workspace: string | undefined, clock: Clock = realC
     w.ended = held?.id;
     held?.end(wakeLine(name));
     if (!inbox) return;
-    sendToInbox(inbox, wakeLine(name), stop.signal).catch((err: NodeJS.ErrnoException) => {
+    const sent = () => void failed.delete(name);
+    sendToInbox(inbox, wakeLine(name), stop.signal).then(sent, (err: NodeJS.ErrnoException) => {
       if (closed) return;
+      failed.set(name, inbox);
       // Nobody was woken: the next way to the agent that opens is used.
       if (w.madeAt === madeAt) w.madeAt = undefined;
       if (waits.has(name)) wakeSoon(e);
@@ -339,7 +358,19 @@ export function createNotify(workspace: string | undefined, clock: Clock = realC
       if (!closed && inboxOf(e)) reachable(e as Entry);
     },
     startWait: (name) => !waits.has(name) && !inboxOf(own(name)),
+    stateOf(name) {
+      const e = own(name);
+      if (!e) return undefined;
+      if (!launcherThere(e)) return "not running";
+      // First the wake that it has not answered: that ended its wait.
+      const w = wakes.get(name);
+      if (w?.launch === e.last_launch && w.madeAt !== undefined) return "can be woken";
+      const inbox = inboxOf(e);
+      const way = waits.has(name) || (inbox !== undefined && failed.get(name) !== inbox);
+      return way ? "can be woken" : "no way";
+    },
     remove(name) {
+      failed.delete(name);
       wakes.get(name)?.cancel?.();
       wakes.delete(name);
       if (workspace) rmSync(notificationsFile(workspace, name), { force: true });

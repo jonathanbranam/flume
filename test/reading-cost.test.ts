@@ -10,7 +10,7 @@ import {
   utimesSync,
 } from "node:fs";
 import { request } from "node:http";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   fileAt,
@@ -408,6 +408,40 @@ describe("whether something changed (r-3817)", () => {
       const { requests } = (await ask("/api/waiting")).json;
       expect(requests.map((r: any) => r.text)).toEqual(Array(count).fill("# D\n"));
       expect(processes.calls()).toHaveLength(1);
+    }
+    // Agents with something unread: only the one of an answer is looked at any further.
+    const kept = (text: string, kind: string) =>
+      `- {id: 1, at: "2027-01-01T00:00:00Z", kind: ${kind}, task: aaa0, by: human, text: ${text}, read: ""}\n`;
+    const home = process.env.HOME;
+    process.env.HOME = join(ws, "home");
+    try {
+      const entry = (name: string) =>
+        `name: ${name}\nproject: ""\nrole: ""\npane: ""\nfolder: ${ws}\ncreated: x\nlast_launch: x\n`;
+      for (const [name, kind] of [
+        ["one", "answered"],
+        ["two", "comment"],
+        ["three", "assigned"],
+      ] as const)
+        write(ws, {
+          [`home/.flume/agents/${name}.yaml`]: entry(name),
+          [`.flume/notifications/${name}.yaml`]: kept("x", kind),
+        });
+      task("aaa0", "assignee: one\nowner: one\n");
+      await resultIsOld();
+      processes.clear();
+      const opened = await filesOpened(ws, async () => {
+        expect((await ask("/api/changes?waiting=1")).json.waiting).toBe(20);
+      });
+      expect(processes.calls()).toEqual([]);
+      const of = (folder: string) =>
+        opened.filter((f) => f.includes(folder)).map((f) => basename(f));
+      expect(of("notifications/").sort()).toEqual(["one.yaml", "three.yaml", "two.yaml"]);
+      expect(new Set(of(".flume/agents/"))).toEqual(new Set(["one.yaml"]));
+      expect((await ask("/api/waiting")).json.untold).toMatchObject([
+        { id: "aaa0", agent: "one", state: "not running" },
+      ]);
+    } finally {
+      process.env.HOME = home;
     }
   });
 });

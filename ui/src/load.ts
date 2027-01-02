@@ -12,6 +12,7 @@ import {
   getRecent,
   getWaiting,
   type Lookup,
+  type Untold,
   type WaitingRequest,
 } from "./api.ts";
 import { splitFrontMatter } from "./frontmatter.tsx";
@@ -19,11 +20,17 @@ import { dirName, folderAddress, type Place, parsePlace } from "./paths.ts";
 import type { Lines } from "./plugins.ts";
 import { type Targets, targets } from "./targets.ts";
 
-/** A request and where its links lead. */
-export type Waiting = { request: WaitingRequest; found: Lookup };
+/** A request and where its links lead. `gone`: it waits no more, and keeps its place on the page. */
+export type Waiting = { request: WaitingRequest; found: Lookup; gone?: true };
 
 export type Page =
-  | { type: "waiting"; version: string; requests: Waiting[] }
+  | {
+      type: "waiting";
+      version: string;
+      requests: Waiting[];
+      untold: Untold[];
+      canAnswer: boolean;
+    }
   | { type: "repos"; recent: FileEntry[] }
   /** `gone`: nothing is there any more, and this is what was there last. */
   | { type: "folder"; folder: Folder; recent?: FileEntry[]; gone?: boolean }
@@ -107,11 +114,17 @@ async function withLinks(requests: WaitingRequest[], signal?: AbortSignal): Prom
 type WaitingPage = Extract<Page, { type: "waiting" }>;
 
 /** Stands for requests that could not be loaded: no version is its own, so the next answer loads them. */
-export const NOT_LOADED: WaitingPage = { type: "waiting", version: "", requests: [] };
+export const NOT_LOADED: WaitingPage = {
+  type: "waiting",
+  version: "",
+  requests: [],
+  untold: [],
+  canAnswer: false,
+};
 
 /** The requests as they are now. Those of `shown` that did not change stay the same objects. */
 async function waitingPage(shown: Waiting[] = [], signal?: AbortSignal): Promise<WaitingPage> {
-  const { version, requests } = await getWaiting(signal);
+  const { version, requests, untold, can_answer: canAnswer } = await getWaiting(signal);
   const was = new Map(shown.map((one) => [JSON.stringify(one.request), one]));
   const same = requests.map((request) => was.get(JSON.stringify(request)));
   const others = await withLinks(
@@ -122,28 +135,38 @@ async function waitingPage(shown: Waiting[] = [], signal?: AbortSignal): Promise
     type: "waiting",
     version,
     requests: same.map((one) => one ?? (others.shift() as Waiting)),
+    untold,
+    canAnswer,
   };
 }
 
 /** Names a request: a task that is asked about anew is another one. */
-export const keyOf = ({ request }: Waiting) => `${request.id}-${request.request.since}`;
+export const keyOf = ({ request }: Waiting) => request.key;
 
 /**
  * What to draw of the page `now` while `shown` is on the screen: a request whose key is in `held`
- * stays as it is shown, in its place, whether it changed or is gone.
+ * stays as it is shown, in its place, whether it changed or is gone. One in `stays`, which was answered
+ * here or has text in its box, shows what changed, and keeps its place, marked, when it is gone.
  */
-export function holdingBack(shown: Following, now: Following, held: Set<string>): Following {
-  if (shown.type !== "waiting" || now.type !== "waiting" || held.size === 0) return now;
+export function holdingBack(
+  shown: Following,
+  now: Following,
+  held: Set<string>,
+  stays: Set<string> = new Set(),
+): Following {
+  if (shown.type !== "waiting" || now.type !== "waiting") return now;
+  if (held.size === 0 && stays.size === 0) return now;
   const requests = [...now.requests];
   shown.requests.forEach((one, n) => {
-    if (!held.has(keyOf(one))) return;
+    const isHeld = held.has(keyOf(one));
     const at = requests.findIndex((other) => keyOf(other) === keyOf(one));
-    if (at >= 0) requests[at] = one;
-    else {
+    if (at >= 0) {
+      if (isHeld && !one.gone) requests[at] = one;
+    } else if (isHeld || stays.has(keyOf(one))) {
       // After the nearest one before it that is still there.
       const before = shown.requests.slice(0, n).map(keyOf);
       const after = requests.findLastIndex((other) => before.includes(keyOf(other)));
-      requests.splice(after + 1, 0, one);
+      requests.splice(after + 1, 0, isHeld || one.gone ? one : { ...one, gone: true });
     }
   });
   return { ...now, requests };
@@ -285,7 +308,8 @@ const seenOf = (page: Exclude<Following, WaitingPage>) => {
 export function looksSame(a: Following, b: Following): boolean {
   if (a.type === "waiting") {
     if (b.type !== "waiting" || a.requests.length !== b.requests.length) return false;
-    return a.requests.every((one, n) => one === b.requests[n]);
+    const rest = (page: WaitingPage) => JSON.stringify([page.untold, page.canAnswer]);
+    return a.requests.every((one, n) => one === b.requests[n]) && rest(a) === rest(b);
   }
   if (b.type === "waiting") return false;
   if (a.type === "doc" && b.type === "doc") {
