@@ -201,7 +201,17 @@ describe("before logging in (r-4903)", () => {
 });
 
 describe("what another device may do with a login set (r-64d1)", () => {
-  const agent = { "x-flume-agent": "a", "x-flume-session": "new-session" };
+  const agent = {
+    "x-flume-agent": "a",
+    "x-flume-session": "new-session",
+    "x-flume-inbox": "%2Ftmp%2Fa.sock",
+    "x-flume-claude-pid": "77",
+  };
+  /** Whether agent a has the one notification, and has not read it. */
+  const stillUnread = async () => {
+    const { notifications } = (await ask("/api/agents/a/notifications")).json;
+    return notifications.length === 1 && notifications[0].read === "";
+  };
   /** Register agent a and leave it a notice to collect. */
   async function owedNotice() {
     const at = "2026-01-01T00:00:00.000Z";
@@ -219,9 +229,11 @@ describe("what another device may do with a login set (r-64d1)", () => {
     for (const method of ["GET", "HEAD"])
       for (const path of ["/docs", "/ui/assets/app.js", "/api/documents/repos"]) {
         const a = await phoneIn.go(path, { method, headers: agent });
-        expect([a.status, a.headers["x-flume-notice"]]).toEqual([200, undefined]);
+        expect(a.status).toBe(200);
+        expect(JSON.stringify(a)).not.toContain("handover");
       }
     expect(readFileSync(entryFile("a"), "utf8")).toBe(entry);
+    expect(await stillUnread()).toBe(true);
   });
 
   it("s-96e5: changes nothing, before logging in and after", async () => {
@@ -248,8 +260,7 @@ describe("what another device may do with a login set (r-64d1)", () => {
     expect(readFileSync(entryFile("a"), "utf8")).toBe(entry);
     expect(git(root, "rev-parse", "HEAD")).toBe(head);
     expect(git(root, "status", "--porcelain")).toBe("");
-    const next = await ask("/api/status", { headers: { "x-flume-agent": "a" } });
-    expect(next.headers["x-flume-notice"]).toContain("handover");
+    expect(await stillUnread()).toBe(true);
   });
 });
 

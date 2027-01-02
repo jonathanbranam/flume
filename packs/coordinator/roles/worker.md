@@ -30,6 +30,7 @@ so finish the whole task and say what you did and how you checked it.
   `flume task ask ID human --for decision --document design --heading "TEXT" "the question"`, or give
   `--standalone` when nothing has to be read;
   when you are the one asked, give it back with `flume task return ID "result"`.
+  Flume tells an agent that you lend the task to, and tells you when it comes back.
   Once the human has answered you, return the task for them, whoever owns it:
   `flume task return ID --consent "their words"`, before you write anything into the document. Do not
   ask them to run a command.

@@ -1,16 +1,18 @@
 // Context tracking (fl-22rj): what each agent reports through `flume statusline`, the notices it
-// is owed at the thresholds, and the restart after the final notice. Only for the agents of this
+// gets at the thresholds (as notifications, 4e5c), and the restart after the final notice. Only for the agents of this
 // daemon's workspace (jvx5): the registry holds those of every workspace on the computer.
 import { statSync } from "node:fs";
 import { type Entry, listEntries, livenessOf, readEntry, writeEntry } from "../core/agents.ts";
 import { findTranscript, transcriptTokens } from "../core/transcript.ts";
+import type { Notify } from "./notify.ts";
 import { agentsManaged, contextSettings, isOwn } from "./record.ts";
-import { restartAgent, saveFailure, typeWhenIdle } from "./sessions.ts";
+import { restartAgent, saveFailure } from "./sessions.ts";
 
 interface State {
   session: string;
   level: 0 | 1 | 2;
-  pending: string[];
+  /** The ID of the final notice. */
+  final?: number;
   timer?: NodeJS.Timeout;
 }
 
@@ -18,18 +20,26 @@ type Reported = "recorded" | "unknown" | "foreign";
 
 const k = (n: number) => `${Math.round(n / 1000)}k`;
 
-export function createContext(workspace: string | undefined, root: string, pollMs = 30_000) {
+export function createContext(
+  workspace: string | undefined,
+  root: string,
+  notify: Notify,
+  pollMs = 30_000,
+) {
   const states = new Map<string, State>();
 
-  const reset = (s: State) => {
+  /** Count from the start again. What was not read yet no longer holds. */
+  const reset = (name: string, s: State) => {
     if (s.timer) clearTimeout(s.timer);
     s.timer = undefined;
     s.level = 0;
-    s.pending = [];
+    notify.drop(name, "context");
+    if (s.final !== undefined) notify.drop(name, "handover", s.final);
+    s.final = undefined;
   };
 
   /**
-   * Record a report. May queue a notice or arm the restart. With no entry ("unknown"), or an agent
+   * Record a report. May notify the agent or arm the restart. With no entry ("unknown"), or an agent
    * that is not this workspace's ("foreign"), nothing is done.
    * `at` is when the figure was true (now, unless it came from a transcript, fl-2b5x).
    */
@@ -45,23 +55,19 @@ export function createContext(workspace: string | undefined, root: string, pollM
     });
     const cfg = contextSettings(workspace);
     const managed = !!workspace && agentsManaged(workspace);
-    const s: State = states.get(name) ?? { session, level: 0, pending: [] };
+    const was = states.get(name);
+    const s: State = was ?? { session, level: 0 };
     states.set(name, s);
-    if (s.session !== session || tokens < cfg.notice) {
-      reset(s);
-      s.session = session;
-    }
-    const tell = (text: string) => {
-      s.pending.push(text);
-      if (managed && workspace)
-        void typeWhenIdle(workspace, name, text).then((finished) => {
-          if (finished) s.pending = s.pending.filter((p) => p !== text);
-        });
-    };
+    // At level 0 there is nothing to take back, but for what is left from before the daemon's start.
+    if ((s.session !== session || tokens < cfg.notice) && (!was || s.level > 0)) reset(name, s);
+    s.session = session;
+    const tell = (kind: "context" | "handover", text: string) =>
+      notify.notify(name, { kind, by: "flume", text });
     if (tokens >= cfg.final && s.level < 2) {
       s.level = 2;
       const mins = `${cfg.restartMinutes} minutes`;
-      tell(
+      s.final = tell(
+        "handover",
         managed
           ? `Your context is at ${k(tokens)}. Write a handover note now (flume agent handover write). You will be restarted in ${mins}.`
           : `Your context is at ${k(tokens)}. Write a handover note now (flume agent handover write), then ask the human to restart you: agent session management is not enabled in this workspace.`,
@@ -75,7 +81,7 @@ export function createContext(workspace: string | undefined, root: string, pollM
             if (now && !isOwn(ws, now)) return;
             restartAgent(name, ws, root, { auto: true });
           } catch (err) {
-            saveFailure(ws, name, "restart", err as Error, { auto: true });
+            saveFailure(ws, root, name, "restart", err as Error, { auto: true });
           }
         }, cfg.restartMinutes * 60_000);
         s.timer.unref();
@@ -83,6 +89,7 @@ export function createContext(workspace: string | undefined, root: string, pollM
     } else if (tokens >= cfg.notice && s.level < 1) {
       s.level = 1;
       tell(
+        "context",
         `Your context is at ${k(tokens)}. It may be time to write a handover note (flume agent handover write) and restart.`,
       );
     }
@@ -149,18 +156,6 @@ export function createContext(workspace: string | undefined, root: string, pollM
   return {
     report,
     poll,
-    /**
-     * The notices waiting for `name`, as one line; they are handed over once. Dropped when the
-     * agent is no longer this workspace's: they are about a session that is over.
-     */
-    takeNotice(name: string): string | undefined {
-      const s = states.get(name);
-      if (!s || s.pending.length === 0) return undefined;
-      const text = s.pending.join(" ");
-      s.pending = [];
-      const e = readEntry(name);
-      return e && isOwn(workspace, e) ? text : undefined;
-    },
     close() {
       clearInterval(poller);
       for (const s of states.values()) if (s.timer) clearTimeout(s.timer);

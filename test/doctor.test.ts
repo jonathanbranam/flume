@@ -102,11 +102,16 @@ describe("flume doctor (fl-hjfb)", () => {
       "session ID reaches",
       "transcript is readable",
       "flume statusline has run",
+      "inbox can be used",
+      "background commands are allowed",
     ])
       expect(r.stdout, n).toContain(n);
     const c = checks(doctor(shellEnv, served, "--json").stdout);
     expect(c.daemon?.status).toBe("ok");
-    for (const id of ["agent-name", "session-id", "transcript", "statusline"])
+    for (const id of [
+      ...["agent-name", "session-id", "transcript", "statusline"],
+      ...["inbox", "background"],
+    ])
       expect(c[id]?.status).toBe("unknown");
     expect(existsSync(join(served, "raft-flume", ".flume-doctor-1"))).toBe(false);
   });
@@ -118,7 +123,7 @@ describe("flume doctor (fl-hjfb)", () => {
     expect(c.daemon?.status).toBe("failed");
     expect(c.daemon?.loses).not.toBe("");
     expect(c.files?.status).toBe("ok");
-    expect(Object.keys(c)).toHaveLength(9);
+    expect(Object.keys(c)).toHaveLength(11);
     expect(r.stdout).not.toContain(top);
     expect(
       readdirSync(join(plain, "raft-flume")).filter((n) => n.startsWith(".flume-doctor")),
@@ -158,6 +163,15 @@ describe("flume doctor (fl-hjfb)", () => {
     expect(c.statusline?.status).toBe("unknown");
     expect(r.stdout).not.toContain("alpha");
     expect(r.stdout).not.toContain("sess-1");
+    expect([c.inbox?.status, c.background?.status]).toEqual(["failed", "ok"]);
+    const more = {
+      CLAUDE_CODE_MESSAGING_SOCKET: "/run/secret-inbox.sock",
+      CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1",
+    };
+    const other = doctor({ ...agentEnv, ...more }, served, "--json");
+    const o = checks(other.stdout);
+    expect([o.inbox?.status, o.background?.status]).toEqual(["ok", "failed"]);
+    expect(other.stdout).not.toContain("secret-inbox");
   });
 
   it("s-de56 the statusline check reads the agent's entry", async () => {
@@ -209,7 +223,7 @@ describe("flume doctor (fl-hjfb)", () => {
       expect(f).toMatch(/^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\dZ-shell\.yaml$/);
       const y = parse(readFileSync(join(tasks, "environment", f), "utf8"));
       expect(y.kind).toBe("shell");
-      expect(y.checks).toHaveLength(9);
+      expect(y.checks).toHaveLength(11);
       expect(git(tasks, "log", "--format=%s", "-1", "--", `environment/${f}`)).toBe(
         "environment: shell result",
       );

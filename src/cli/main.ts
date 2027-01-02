@@ -1,7 +1,15 @@
 import { Command, CommanderError, type CommandUnknownOpts } from "@commander-js/extra-typings";
+import { listEntries, readEntry } from "../core/agents.ts";
+import { overdueIn, unreadOf } from "../core/notifications.ts";
 import { version } from "../core/version.ts";
 import { isAgent } from "../daemon/actor.ts";
-import { findWorkspace, pushWarning } from "../daemon/index.ts";
+import {
+  findWorkspace,
+  isOwn,
+  notificationOverdueMinutes,
+  pushWarning,
+  workspaceOf,
+} from "../daemon/index.ts";
 import { agentCommand, guideCommand, primeCommand } from "./agent.ts";
 import { bugText } from "./bug.ts";
 import { checkCommand } from "./check.ts";
@@ -9,6 +17,7 @@ import { daemonCommands } from "./daemon.ts";
 import { doctorCommand } from "./doctor.ts";
 import { guideText, helpCommand, isCommandPath, topicList } from "./help.ts";
 import { initCommand } from "./init.ts";
+import { READ } from "./notifications.ts";
 import { packCommand } from "./pack.ts";
 import { outcome } from "./program.ts";
 import { cloneCommand, projectCommand } from "./project.ts";
@@ -41,9 +50,53 @@ function warnPush(args: string[]): void {
   }
 }
 
+/** After a command of the human's, say which agents have not read a notification for long (4e5c). */
+function warnUnread(args: string[]): void {
+  if (isAgent() || args[0] === "serve" || args[0] === "statusline") return;
+  try {
+    const ws = findWorkspace(process.cwd());
+    if (!ws) return;
+    const minutes = notificationOverdueMinutes(ws);
+    const late = listEntries()
+      .filter((e) => isOwn(ws, e))
+      .map((e) => ({ name: e.name, n: overdueIn(unreadOf(ws, e), minutes, Date.now()).length }))
+      .filter(({ n }) => n > 0);
+    if (late.length === 0) return;
+    const who = late.map(({ name, n }) => `${name} (${n})`).join(", ");
+    process.stderr.write(
+      `flume: notifications unread for more than ${minutes} ${minutes === 1 ? "minute" : "minutes"}: ${who}. See: flume agent notifications list --unread\n`,
+    );
+  } catch {
+    // As above.
+  }
+}
+
+/**
+ * After a command of a named agent, say on standard error how many notifications wait for it (4e5c):
+ * those of the workspace it belongs to, whatever the folder. Read from the file, as many commands ask
+ * no daemon. Not after the commands that are about notifications, nor in the status line.
+ */
+function tellWaiting(args: string[]): void {
+  const name = process.env.AGENT_NAME;
+  if (!name || args[0] === "statusline") return;
+  if (args[0] === "agent" && args[1] === "notifications") return;
+  try {
+    const e = readEntry(name);
+    const ws = e && workspaceOf(e);
+    const n = ws ? unreadOf(ws, e).length : 0;
+    if (n === 0) return;
+    const wait = n === 1 ? "1 notification waits" : `${n} notifications wait`;
+    process.stderr.write(`flume: ${wait} for you. Read ${n === 1 ? "it" : "them"}: ${READ}\n`);
+  } catch {
+    // The command has done what it had to.
+  }
+}
+
 /** Run the CLI with the given arguments; returns the exit code. */
 export async function main(args: string[]): Promise<number> {
   const code = await run(args);
+  tellWaiting(args);
+  warnUnread(args);
   warnPush(args);
   return code;
 }

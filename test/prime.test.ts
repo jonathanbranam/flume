@@ -296,6 +296,8 @@ describe("prime prints the instructions", () => {
       ),
     );
     expect(r.stdout).not.toContain("BASE");
+    // What notifications are is told without the server too: only the CLI writes it.
+    expect(part(r.stdout, "notifications")).toContain("flume agent notifications read");
     expect(existsSync(join(w.d, ".flume/daemon.json"))).toBe(false);
   });
 
@@ -308,6 +310,7 @@ describe("prime prints the instructions", () => {
     expect(r.stdout.match(/^<[a-z_]+>$/gm)).toEqual([
       "<flume_orientation>",
       "<instructions_missing>",
+      "<notifications>",
     ]);
     expect(part(r.stdout, "instructions_missing")).toMatch(
       /^The workspace's, project's and role's text is missing: .+$/,
@@ -338,8 +341,54 @@ describe("prime prints the instructions", () => {
     ])
       expect(m?.[1]).toContain(t);
     expect(r.stdout).not.toContain("<server_not_running");
+    expect(r.stdout).not.toContain("<notifications");
     expect(existsSync(join(bare, ".flume"))).toBe(false);
     expect(Buffer.from(r.stdout).every((b) => b < 128)).toBe(true);
+  });
+
+  it("s-6b62 a launch says how many notifications wait", async () => {
+    const w = workspace();
+    const time = "2026-01-01T00:00:00.000Z";
+    mkdirSync(join(w.d, "home/.flume/agents"), { recursive: true });
+    const entry = `name: a\nproject: ""\nrole: ""\npane: ""\nfolder: ${w.d}\ncreated: ${time}\nlast_launch: ${time}\n`;
+    writeFileSync(join(w.d, "home/.flume/agents/a.yaml"), entry);
+    mkdirSync(join(w.d, ".flume/notifications"), { recursive: true });
+    const note = (id: number, more: string) =>
+      `- id: ${id}\n  at: ${time}\n  by: human\n  read: ""\n${more}`;
+    writeFileSync(
+      join(w.d, ".flume/notifications/a.yaml"),
+      note(1, "  kind: comment\n  text: ABOUT A TASK\n") +
+        note(2, `  kind: context\n  text: FULL CONTEXT\n  launch: ${time}\n`),
+    );
+    await serve(w);
+    expect(flume(w, "agent", "--name", "a").status).toBe(0);
+    const told = part(readFileSync(join(w.d, "claude.log"), "utf8"), "notifications");
+    expect(told).toContain("1 notification waits for you now.");
+    const r = spawnSync("node", [bin, "agent", "notifications", "read"], {
+      cwd: w.d,
+      encoding: "utf8",
+      env: { ...w.env, AGENT_NAME: "a" },
+    });
+    expect(r.stdout).toContain("ABOUT A TASK");
+    expect(r.stdout).not.toContain("FULL CONTEXT");
+    flume(w, "serve", "stop");
+  });
+
+  it("s-24d3 the wait is named only without the inbox", async () => {
+    const w = workspace();
+    put(w, "workspace/orientation.md", "# Using flume @replace\n\nOWN\n");
+    await serve(w);
+    const file = join(w.d, ".flume/config.yaml");
+    const config = readFileSync(file, "utf8");
+    for (const on of [false, true]) {
+      writeFileSync(file, `${config}notify_through_inbox: ${on}\n`);
+      const out = flume(w, "prime", "--name", "a").stdout;
+      expect(part(out, "flume_orientation")).toContain("OWN");
+      const text = part(out, "notifications");
+      expect(text).toContain("flume agent notifications read");
+      expect(text?.includes("flume agent notifications wait")).toBe(!on);
+    }
+    flume(w, "serve", "stop");
   });
 
   it("s-afe2 launch passes the role to prime", async () => {
@@ -392,8 +441,9 @@ describe("prime layout", () => {
       "<flume_orientation>",
       "<project>",
       "<role_instructions>",
+      "<notifications>",
     ]);
-    expect(r.stdout).toContain("</role_instructions>\n\n</flume_prime>\n");
+    expect(r.stdout).toContain("</notifications>\n\n</flume_prime>\n");
     flume(w, "serve", "stop");
   });
 

@@ -8,8 +8,11 @@ import { stringify } from "yaml";
 import { livenessOf, otherAgentIn, processStart, readEntry } from "../src/core/agents.ts";
 import { createContext } from "../src/daemon/context.ts";
 import { type Daemon, startDaemon } from "../src/daemon/index.ts";
+import { createNotify, type Notify } from "../src/daemon/notify.ts";
 import { doneAgent, dropAllWork, startAgent, stopAgent } from "../src/daemon/sessions.ts";
+import { createWatch } from "../src/daemon/watch.ts";
 import { type Processes, standIns } from "./count-work.ts";
+import { fakeClock } from "./fake-clock.ts";
 import {
   claudeScreen,
   claudeState,
@@ -36,6 +39,7 @@ let ws: string;
 let processes: Processes;
 let d: Daemon | undefined;
 let context: ReturnType<typeof createContext> | undefined;
+let notify: Notify | undefined;
 
 beforeEach(() => {
   saved = NAMES.map((n) => [n, process.env[n]]);
@@ -58,6 +62,8 @@ beforeEach(() => {
 afterEach(async () => {
   context?.close();
   context = undefined;
+  notify?.close();
+  notify = undefined;
   await d?.close();
   d = undefined;
   killAllFakes();
@@ -103,6 +109,11 @@ async function running(count: number): Promise<string[]> {
   }
   return names;
 }
+/** The daemon's look at the contexts, here only when a test asks for it. */
+const makeContext = () => {
+  notify = createNotify(ws);
+  return createContext(ws, root(), notify, 3_600_000);
+};
 const tokens = (name: string) => readEntry(name)?.context_tokens;
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -144,7 +155,7 @@ describe("one process check for all agents", () => {
 describe("reading the transcripts (r-420c)", () => {
   it.each([1, 20])("s-a120: starts nothing when nothing is new, with %i agents", async (count) => {
     const names = await running(count);
-    context = createContext(ws, root(), 3_600_000);
+    context = makeContext();
     for (const name of names) transcript(`s-${name}`, 7, now());
     context.poll();
     expect(names.map(tokens)).toEqual(names.map(() => "7"));
@@ -153,9 +164,50 @@ describe("reading the transcripts (r-420c)", () => {
     expect(processes.calls()).toEqual([]);
   });
 
+  it("s-2a71: agents that another has started", async () => {
+    const line = (file: string) => `raft-flume/flume/workspace/workflows/line/${file}`;
+    write(ws, {
+      [line("workflow.md")]: "---\nname: line\ndescription: x\n---\n\n# line\n",
+      [line("workflow.yaml")]: "steps:\n  draft:\n",
+      [line("instructions/draft.md")]: "# draft\n\nDo it.\n",
+    });
+    d = await startDaemon({ root: root(), workspace: ws, contextPollMs: 3_600_000 });
+    entry("lead", { folder: ws });
+    const clock = fakeClock();
+    const at = (minutes: number) => new Date(clock.now() - minutes * 60_000).toISOString();
+    for (let i = 0; i < 20; i++) {
+      const own = { folder: ws, started_by: "lead", started_at: at(60) };
+      if (i % 3 === 0) entry(`agent${i}`, { ...own, last_launch: at(90) });
+      else if (i % 3 === 1) entry(`agent${i}`, { ...own, last_launch: at(50) });
+      else {
+        const pid = await fakeProcess();
+        claudeState(join(top, "claude"), pid, "idle", Date.now(), clock.now() - 40 * 60_000);
+        const session = { ...launcher(pid), claude_pid: String(pid) };
+        entry(`agent${i}`, { ...own, ...session, last_launch: at(50) });
+      }
+      const task = { title: `T${i}`, area: "misc", workflow: "line", assignee: `agent${i}` };
+      const r = await fetch(`${d.url}/api/tasks`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(task),
+      });
+      expect(r.status, await r.clone().text()).toBe(201);
+    }
+    const told: string[] = [];
+    const quiet = { notify: (to: string, n: { kind: string }) => told.push(`${to} ${n.kind}`) };
+    const watch = createWatch(ws, root(), quiet as unknown as Notify, clock);
+    processes.clear();
+    for (let i = 0; i < 20; i++) clock.move(60_000);
+    watch.close();
+    expect(processes.calls()).toEqual([]);
+    const count = (kind: string) => told.filter((t) => t === `lead ${kind}`).length;
+    expect([count("not-started"), count("ended"), count("idle")]).toEqual([7, 7, 6]);
+    expect(told).toHaveLength(20);
+  });
+
   it.each([1, 20])("s-2b20: starts one process a look, with %i agents", async (count) => {
     const names = await running(count);
-    context = createContext(ws, root(), 3_600_000);
+    context = makeContext();
     processes.clear();
     for (let i = 1; i <= 20; i++) {
       for (const name of names) transcript(`s-${name}`, 100 + i, now() + i);
@@ -168,7 +220,7 @@ describe("reading the transcripts (r-420c)", () => {
 
   it("s-7a74: looks again after a failed check, and when the agent is launched again", async () => {
     const [name] = (await running(1)) as [string];
-    context = createContext(ws, root(), 3_600_000);
+    context = makeContext();
     transcript(`s-${name}`, 5, now());
     const path = process.env.PATH;
     mkdirSync(join(top, "broken"));
@@ -244,28 +296,38 @@ describe("waiting for one agent (r-420c)", () => {
     expect(looks).toBeLessThanOrEqual(80);
   });
 
-  // `least` is the wait's own time: the idle limit for the note, 120 first pauses for the exit.
+  // `least` is the wait's own time: twice the idle limit for the note, 120 first pauses for the exit.
   it.each([
     {
       handover: true,
       poll: "5",
+      idle: "3000",
       least: 6000,
       looks: 80,
       why: /^it wrote no handover note in time/,
     },
-    { handover: false, poll: "20", least: 2400, looks: 40, why: /^the agent did not exit$/ },
+    {
+      handover: false,
+      poll: "20",
+      idle: "6000",
+      least: 2400,
+      looks: 40,
+      why: /^the agent did not exit$/,
+    },
   ])("s-7582: looks less and less often for what does not come, handover $handover", async (c) => {
     process.env.FLUME_SESSION_POLL_MS = c.poll;
-    process.env.FLUME_SESSION_IDLE_TIMEOUT_MS = "6000";
+    process.env.FLUME_SESSION_IDLE_TIMEOUT_MS = c.idle;
     const fake = await fakeLauncher();
     entry("alpha", { folder: ws, pane: "%1", ...launcher(fake.launcher) });
     claudeState(join(top, "claude"), fake.claude, "idle");
     st("panes", "%1 1 alpha\n");
     st("screen", EMPTY);
     vi.spyOn(process.stderr, "write").mockImplementation(() => true);
-    doneAgent("alpha", ws, root(), { handover: c.handover });
+    notify = createNotify(ws);
     const wait = () => new Promise((r) => setTimeout(r, 10));
-    while (sentIn(join(top, "st")).length === 0) await wait();
+    doneAgent("alpha", ws, root(), { handover: c.handover });
+    // The request is made at once, and "/exit" a moment later.
+    while (!c.handover && sentIn(join(top, "st")).length === 0) await wait();
     const began = Date.now();
     // Claude Code has taken the line: flume looks often for a moment until it sees that.
     claudeState(join(top, "claude"), fake.claude, "busy");

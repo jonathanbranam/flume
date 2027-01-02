@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parse, stringify } from "yaml";
 import { processStart, setLauncher } from "../src/core/agents.ts";
+import type { Notification } from "../src/core/notifications.ts";
 import { type Daemon, startDaemon } from "../src/daemon/index.ts";
 import { dropAllWork } from "../src/daemon/sessions.ts";
 import {
@@ -84,12 +85,18 @@ const typed = () => typedIn(join(dir, "st"));
 const sent = () => sentIn(join(dir, "st"));
 const line = () => lineIn(join(dir, "st"));
 const set = (file: string, text?: string) => setIn(join(dir, "st"), file, text);
+/** What flume has told alpha that it has not read yet. */
+const unheard = (): string[] => {
+  const file = join(ws, ".flume", "notifications", "alpha.yaml");
+  const list = existsSync(file) ? (parse(readFileSync(file, "utf8")) as Notification[]) : [];
+  return list.filter((n) => n.read === "" && !n.dropped).map((n) => n.text);
+};
 const until = async (f: () => boolean, ms = 2000) => {
   for (let t = 0; t < ms && !f(); t += 10) await new Promise((x) => setTimeout(x, 10));
 };
 const nap = (ms: number) => new Promise((x) => setTimeout(x, ms));
 /** An agent entry; with `launcher` a pid, it is recorded as the live launcher (pid and start time). */
-const agentEntry = (name: string, pane: string, launcher?: number, folder?: string) => {
+const agentEntry = (name: string, pane: string, launcher?: number, folder = ws) => {
   mkdirSync(join(dir, "home", ".flume", "agents"), { recursive: true });
   writeFileSync(
     join(dir, "home", ".flume", "agents", `${name}.yaml`),
@@ -98,7 +105,7 @@ const agentEntry = (name: string, pane: string, launcher?: number, folder?: stri
       project: "",
       role: "",
       pane,
-      ...(folder ? { folder } : {}),
+      folder,
       created: "x",
       last_launch: "x",
       ...(launcher
@@ -461,15 +468,13 @@ describe("agent session management specs", () => {
 
   it("s-dd15 a role that goes missing while flume waits for the note", async () => {
     role();
-    const alpha = await alphaRuns({ role: "tester" });
+    await alphaRuns({ role: "tester" });
     expect((await flume(["agent", "restart", "--name", "alpha"])).code).toBe(0);
-    await until(() => typed().length > 0);
-    await turn(alpha.claude);
+    expect(requests()).toHaveLength(1);
     rmSync(roleFile());
     await writeNote();
     expect(await failed()).toBe(NO_ROLE);
-    expect(typed()).toHaveLength(1);
-    expect(typed()[0]).toContain(REQ);
+    expect(typed()).toEqual([]);
     expect(await note()).toBe(NO_ROLE);
     expect((await flume(["agent", "list"])).out).toMatch(/alpha .* yes /);
   });
@@ -596,9 +601,7 @@ describe("agent session management specs", () => {
     process.env.FLUME_SESSION_IDLE_TIMEOUT_MS = "1500";
     const alpha = await alphaRuns();
     expect((await post("/api/agents/alpha/restart")).status).toBe(200);
-    await until(() => typed().length > 0);
-    expect(typed()[0]).toContain(REQ);
-    await turn(alpha.claude);
+    expect(requests()).toHaveLength(1);
     return alpha;
   };
 
@@ -746,7 +749,8 @@ describe("agent session management specs", () => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ body: "note" }),
     });
-  const REQ = "paste %1 Write your handover note now";
+  const REQ = "Write your handover note now";
+  const requests = () => unheard().filter((t) => t.startsWith(REQ));
 
   it("s-5e21 restart without a note asks for one", async () => {
     managed(true);
@@ -759,19 +763,18 @@ describe("agent session management specs", () => {
     expect(r.code).toBe(0);
     expect(JSON.parse(r.out)).toMatchObject({ asked: true, scheduled: true });
     expect(r.err).toBe("");
-    await until(() => typed().length > 0);
-    expect(typed()).toHaveLength(1);
-    expect(typed()[0]).toContain(REQ);
-    await turn(alpha.claude);
+    expect(unheard()).toEqual([
+      "Write your handover note now with `flume agent handover write`, then end your turn. You will be restarted.",
+    ]);
     await nap(150);
-    expect(typed()).toHaveLength(1);
+    expect(keys()).toEqual([]);
     await writeNote();
-    await until(() => typed().length > 1);
-    expect(typed()[1]).toBe("paste %1 /exit");
+    await until(() => typed().length > 0);
+    expect(typed()).toEqual(["paste %1 /exit"]);
     killFake(alpha.launcher);
     screen(SHELL);
-    await until(() => typed().length > 2);
-    expect(typed()[2]).toBe("send-keys -t %1 -l flume agent --name alpha --workspace");
+    await until(() => typed().length > 1);
+    expect(typed()[1]).toBe("send-keys -t %1 -l flume agent --name alpha --workspace");
     await runsAgain();
   });
 
@@ -808,22 +811,88 @@ describe("agent session management specs", () => {
     process.env.FLUME_SESSION_IDLE_TIMEOUT_MS = "200";
     managed(true);
     await start();
-    const alpha = await running("alpha", "%1");
+    await running("alpha", "%1");
     panes("%1 1 alpha");
     screen(EMPTY);
     const err = stderr();
     const r = await flume(["agent", "restart", "--name", "alpha"]);
-    await until(() => typed().length > 0);
-    await turn(alpha.claude);
     await until(() => err.length > 0);
     // Time for a wrong /exit to be typed.
     await nap(100);
     delete process.env.FLUME_SESSION_IDLE_TIMEOUT_MS;
     expect(r.code).toBe(0);
-    expect(typed()).toHaveLength(1);
-    expect(typed()[0]).toContain(REQ);
-    expect(err).toHaveLength(1);
-    expect(err[0]).toContain("it wrote no handover note in time");
+    expect(keys()).toEqual([]);
+    expect(err).toEqual([
+      "flume: restart of alpha failed: it wrote no handover note in time and is still running; it has not read the request (restart --no-handover skips the note)\n",
+    ]);
+    // And when it has read it.
+    err.length = 0;
+    process.env.FLUME_SESSION_IDLE_TIMEOUT_MS = "700";
+    await post("/api/agents/alpha/restart");
+    await flume(["agent", "notifications", "read"], { AGENT_NAME: "alpha" });
+    await until(() => err.length > 0);
+    delete process.env.FLUME_SESSION_IDLE_TIMEOUT_MS;
+    expect(err[0]).toMatch(/still running; it read the request at \d\d:\d\d \(/);
+  });
+
+  it("s-50c0 an agent that restarts itself", async () => {
+    const { claude, launcher } = await alphaRuns();
+    state(claude, "busy");
+    const as = { AGENT_NAME: "alpha" };
+    const r = await flume(["agent", "restart"], as);
+    expect(r.code).toBe(0);
+    expect(r.err).toContain("1 notification waits for you");
+    expect((await flume(["agent", "notifications", "read"], as)).out).toContain(REQ);
+    await writeNote();
+    await nap(150);
+    expect(keys()).toEqual([]);
+    state(claude, "idle");
+    await exits();
+    await settle(launcher);
+  });
+
+  it("s-d4b5 an agent that cannot be notified is not restarted", async () => {
+    await alphaRuns({ folder: join(dir, "elsewhere") });
+    const err = stderr();
+    expect((await flume(["agent", "restart", "--name", "alpha"])).code).toBe(0);
+    await until(() => err.length > 0);
+    expect(err).toEqual([
+      "flume: restart of alpha failed: flume cannot notify it, so it was not asked for a handover note (restart --no-handover skips the note)\n",
+    ]);
+    expect(keys()).toEqual([]);
+  });
+
+  describe("a request that no longer holds", () => {
+    afterEach(() => {
+      delete process.env.FLUME_SESSION_IDLE_TIMEOUT_MS;
+    });
+    for (const [what, act] of [
+      ["done", () => post("/api/agents/alpha/done")],
+      ["stop", () => post("/api/agents/alpha/stop")],
+      ["restart --no-handover", () => restartNow()],
+      ["the note is there", () => writeNote()],
+      ["its time has passed", () => until(() => readE("alpha").restart_failed !== undefined)],
+    ] as const)
+      it(`s-5c3e ${what}`, async () => {
+        process.env.FLUME_SESSION_IDLE_TIMEOUT_MS = what.startsWith("its") ? "300" : "5000";
+        const { launcher } = await alphaRuns();
+        stderr();
+        await post("/api/agents/alpha/restart");
+        expect(requests()).toHaveLength(1);
+        await act();
+        expect(unheard()).toEqual([]);
+        await settle(launcher);
+      });
+
+    it("s-5c3e done --handover", async () => {
+      const { launcher } = await alphaRuns();
+      await post("/api/agents/alpha/restart");
+      expect((await done("--handover")).code).toBe(0);
+      // The restart has lost its place, and must not take back what done asks.
+      await nap(150);
+      expect(unheard()).toEqual([expect.stringContaining("Your session will be ended")]);
+      await settle(launcher);
+    });
   });
 
   const done = (...args: string[]) => flume(["agent", "done", "--name", "alpha", ...args]);
@@ -837,7 +906,6 @@ describe("agent session management specs", () => {
     killFake(launcher);
     await gone(launcher);
   };
-  const requests = () => typed().filter((k) => k.includes(REQ));
   const unread = async () =>
     (await (await fetch(`${d?.url}/api/agents/alpha/handover`)).json()).note.read === "";
   /** Alpha runs, was asked for its note by `done --handover`, and its turn is over. */
@@ -846,8 +914,7 @@ describe("agent session management specs", () => {
     const alpha = await alphaRuns();
     const r = await done("--handover", "--json");
     expect([r.code, JSON.parse(r.out).asked]).toEqual([0, true]);
-    await until(() => requests().length > 0);
-    await turn(alpha.claude);
+    expect(requests()).toHaveLength(1);
     return alpha;
   };
 
@@ -861,29 +928,27 @@ describe("agent session management specs", () => {
       const r = await done("--handover");
       expect([r.code, r.err]).toEqual([0, ""]);
       expect(r.out).toContain("asked for a handover note");
-      await until(() => typed().length > 0);
-      expect(typed()).toEqual([
-        "paste %1 Write your handover note now with `flume agent handover write`, then end your turn. Your session will be ended, and you go on from your note when you are started again.",
+      expect(unheard()).toEqual([
+        "Write your handover note now with `flume agent handover write`, then end your turn. Your session will be ended, and you go on from your note when you are started again.",
       ]);
-      await turn(alpha.claude);
       await nap(150);
-      expect(typed()).toHaveLength(1);
+      expect(keys()).toEqual([]);
       await writeNote();
       await exits();
       expect(readE("alpha").done).toBeUndefined();
       await sessionEnds(alpha.launcher);
       await isDone();
       expect(await unread()).toBe(true);
-      expect(typed()).toHaveLength(2);
+      expect(typed()).toEqual([EXIT]);
     });
 
     it("s-df01 no note in time means the agent goes on", async () => {
       await askedByDone("300");
       await until(() => readE("alpha").end_failed !== undefined, 5000);
       expect(await note()).toBe(
-        "it wrote no handover note in time and is still running (done without --handover skips the note)",
+        "it wrote no handover note in time and is still running; it has not read the request (done without --handover skips the note)",
       );
-      expect(typed()).toHaveLength(1);
+      expect(keys()).toEqual([]);
       expect(readE("alpha").done).toBeUndefined();
     });
 
@@ -915,10 +980,9 @@ describe("agent session management specs", () => {
         const args = what === "done" ? ["--handover"] : [];
         const r = await flume(["agent", what, "--name", "alpha", "--json", ...args]);
         expect([r.code, JSON.parse(r.out).asked]).toEqual([0, true]);
-        await until(() => requests().length > 0);
-        await turn(alpha.claude);
+        expect(requests()).toHaveLength(1);
         await nap(150);
-        expect(typed()).toHaveLength(1);
+        expect(keys()).toEqual([]);
         await settle(alpha.launcher);
       });
 
@@ -926,7 +990,7 @@ describe("agent session management specs", () => {
       const { launcher } = await askedByDone();
       await sessionEnds(launcher);
       await isDone();
-      expect(typed()).toHaveLength(1);
+      expect(keys()).toEqual([]);
       expect(await note()).toBe(null);
     });
 
@@ -945,14 +1009,13 @@ describe("agent session management specs", () => {
     it("s-d3d9 done while a restart waits for the note", async () => {
       const alpha = await alphaRuns();
       expect((await post("/api/agents/alpha/restart")).status).toBe(200);
-      await until(() => requests().length > 0);
-      await turn(alpha.claude);
+      expect(requests()).toHaveLength(1);
       expect((await done()).code).toBe(0);
       await exits();
       await sessionEnds(alpha.launcher);
       await isDone();
       await nap(300);
-      expect(typed().slice(1)).toEqual([EXIT]);
+      expect(typed()).toEqual([EXIT]);
       expect(await note()).toBe(null);
     });
 
@@ -1319,7 +1382,6 @@ describe("agent session management specs", () => {
       const alpha = await alphaRuns();
       const r = done("--handover", "--wait");
       await until(() => requests().length > 0, 5000);
-      await turn(alpha.claude);
       await sessionEnds(alpha.launcher);
       const { code, out } = await r;
       expect(code).toBe(0);
@@ -1369,11 +1431,14 @@ describe("agent session management specs", () => {
     screen(shows);
     return { ...alpha, err: stderr() };
   };
-  const context = (tokens: number) =>
+  const stopIt = async () => {
+    expect((await flume(["agent", "stop", "--name", "alpha"])).code).toBe(0);
+  };
+  const context = (tokens: number, session = "s1") =>
     fetch(`${d?.url}/api/agents/alpha/context`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ tokens, session: "s1" }),
+      body: JSON.stringify({ tokens, session }),
     });
   const EXIT = "paste %1 /exit";
   const NOTICE = "may be time to write a handover note";
@@ -1395,10 +1460,9 @@ describe("agent session management specs", () => {
   ] as const)
     it(`${id} ${what}`, async () => {
       const { err } = await guarded(claudeScreen(name));
-      await context(210_000);
+      await stopIt();
       await until(() => typed().length > 0);
-      expect(typed()).toHaveLength(1);
-      expect(typed()[0]).toContain(NOTICE);
+      expect(typed()).toEqual([EXIT]);
       expect(err).toEqual([]);
     });
 
@@ -1445,14 +1509,13 @@ describe("agent session management specs", () => {
   it("s-2e1b a working agent is left to finish", async () => {
     const { claude, err } = await guarded();
     state(claude, "busy");
-    await context(210_000);
+    await stopIt();
     await nap(200);
     expect(typed()).toEqual([]);
     state(claude, "idle");
     await until(() => typed().length > 0);
     await nap(100);
-    expect(typed()).toHaveLength(1);
-    expect(typed()[0]).toContain(NOTICE);
+    expect(typed()).toEqual([EXIT]);
     expect(err).toEqual([]);
   });
 
@@ -1489,47 +1552,42 @@ describe("agent session management specs", () => {
     await refuses(err, UNKNOWN);
   });
 
-  it("s-e7d5 two messages wait for one agent", async () => {
+  it("s-e7d5 two commands wait for one agent", async () => {
     const { claude, err } = await guarded();
     state(claude, "busy");
-    await context(210_000);
-    await context(260_000);
+    await stopIt();
+    expect((await done()).code).toBe(0);
     await nap(100);
     expect(typed()).toEqual([]);
     state(claude, "idle");
     await until(() => typed().length > 0);
-    // Claude Code needs a moment before it says that it is busy.
+    // Claude Code needs a moment before it says that it is busy, and then it ends.
     await nap(15);
     state(claude, "busy");
     await nap(300);
-    expect(typed()).toHaveLength(1);
-    expect(typed()[0]).toContain(NOTICE);
     state(claude, "idle");
-    await until(() => typed().length > 1);
-    await nap(100);
-    expect(typed()).toHaveLength(2);
-    expect(typed()[1]).toContain(FINAL);
+    await nap(300);
+    expect(typed()).toEqual([EXIT]);
     expect(err).toEqual([]);
   });
 
   /** How often each key other than text was pressed in alpha's pane. */
   const pressed = (key: string) => keys().filter((k) => k === `send-keys -t %1 ${key}`).length;
   const NOT_TAKEN = "its input line did not take the text";
-  const WHOLE =
-    "Your context is at 210k. It may be time to write a handover note (flume agent handover write) and restart.";
 
   for (const [id, what, shows, mode] of [
-    ["s-b26f", "a notice in NORMAL mode", "empty", "normal"],
-    ["s-94b2", "a notice in INSERT mode", "insert", undefined],
-    ["s-c669", "a notice without vim mode", "empty", undefined],
+    ["s-b26f", "restart in NORMAL mode", "empty", "normal"],
+    ["s-94b2", "stop in INSERT mode", "insert", undefined],
+    ["s-c669", "stop without vim mode", "empty", undefined],
   ] as const)
     it(`${id} ${what}`, async () => {
       const { claude, err } = await guarded(claudeScreen(shows));
       set("mode", mode);
-      await context(210_000);
+      if (id === "s-b26f") await restartNow();
+      else await stopIt();
       await until(() => sent().length > 0);
       await turn(claude);
-      expect(sent()).toEqual([WHOLE]);
+      expect(sent()).toEqual(["/exit"]);
       expect(pressed("Enter")).toBe(1);
       expect(keys()).toHaveLength(2);
       expect(err).toEqual([]);
@@ -1547,19 +1605,15 @@ describe("agent session management specs", () => {
   });
 
   for (const shows of ["visual", "visual-line"])
-    it(`s-271a a notice in VISUAL mode (${shows})`, async () => {
+    it(`s-271a stop in VISUAL mode (${shows})`, async () => {
       const { claude, err } = await guarded(claudeScreen(shows));
       set("mode", "visual");
       set("after-escape", EMPTY);
-      await context(210_000);
+      await stopIt();
       await until(() => sent().length > 0);
       await turn(claude);
-      expect(sent()).toEqual([WHOLE]);
-      expect(keys()).toEqual([
-        "send-keys -t %1 Escape",
-        `paste %1 ${WHOLE}`,
-        "send-keys -t %1 Enter",
-      ]);
+      expect(sent()).toEqual(["/exit"]);
+      expect(keys()).toEqual(["send-keys -t %1 Escape", EXIT, "send-keys -t %1 Enter"]);
       expect(err).toEqual([]);
     });
 
@@ -1567,7 +1621,7 @@ describe("agent session management specs", () => {
     const { claude, err } = await guarded(claudeScreen("visual"));
     set("mode", "visual");
     // Escape does not end the mode at once, so there is time for the turn to start.
-    await context(210_000);
+    await stopIt();
     await until(() => pressed("Escape") > 0);
     state(claude, "busy");
     screen(EMPTY);
@@ -1577,17 +1631,17 @@ describe("agent session management specs", () => {
     state(claude, "idle");
     await until(() => sent().length > 0);
     await turn(claude);
-    expect(sent()).toEqual([WHOLE]);
+    expect(sent()).toEqual(["/exit"]);
     expect(pressed("Escape")).toBe(1);
     expect(err).toEqual([]);
   });
 
   it("s-271a VISUAL in the conversation is not the input line's mode", async () => {
     const { claude } = await guarded(`  -- VISUAL -- is what the screen said\n${EMPTY}`);
-    await context(210_000);
+    await stopIt();
     await until(() => sent().length > 0);
     await turn(claude);
-    expect(sent()).toEqual([WHOLE]);
+    expect(sent()).toEqual(["/exit"]);
     expect(pressed("Escape")).toBe(0);
   });
 
@@ -1607,7 +1661,7 @@ describe("agent session management specs", () => {
       // Nor does Escape end a turn.
       set("line");
       state(claude, "busy");
-      await context(210_000);
+      await stopIt();
       await nap(150);
       expect(keys()).toEqual([]);
       set("line", "half a sentence");
@@ -1618,14 +1672,15 @@ describe("agent session management specs", () => {
       expect(line()).toBe("half a sentence");
     });
 
-  for (const shows of ["pasted", "pasted-small", "pasted-cut", "pasted-tiny"])
-    it(`s-23fd a long text in a small pane (${shows})`, async () => {
+  for (const shows of ["pasted", "pasted-cut"])
+    it(`s-23fd a small pane (${shows})`, async () => {
       const { claude, err } = await guarded();
-      set("pasted", claudeScreen(shows));
-      await context(210_000);
+      // The screen as it was taken, with the other text in its line.
+      set("pasted", claudeScreen(shows).replace(/Your context is[^.]*\.[^.]*restart\./, "/exit"));
+      await stopIt();
       await until(() => sent().length > 0);
       await turn(claude);
-      expect(sent()).toEqual([WHOLE]);
+      expect(sent()).toEqual(["/exit"]);
       expect(pressed("Enter")).toBe(1);
       expect(err).toEqual([]);
     });
@@ -1785,36 +1840,60 @@ describe("agent session management specs", () => {
     expect(err).toEqual(["flume: alpha stayed busy; /exit not typed in pane %1\n"]);
   });
 
-  it("s-0056 a queued context notice is dropped", async () => {
-    managed(true);
-    await start();
-    const alpha = await running("alpha", "%1", ws);
-    panes("%1 1 alpha");
-    screen(EMPTY);
-    state(alpha.claude, "busy");
-    const err = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
-    try {
-      const r = await fetch(`${d?.url}/api/agents/alpha/context`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ tokens: 210_000, session: "s1" }),
-      });
-      expect(r.status).toBe(200);
-      await nap(150);
-      managed(false);
-      state(alpha.claude, "idle");
-      await until(() => err.mock.calls.length > 0);
-      expect(typed()).toEqual([]);
-      const lines = err.mock.calls.map((c) => String(c[0]));
-      expect(lines).toHaveLength(1);
-      expect(lines[0]).toContain("agent management is off");
-      expect(lines[0]).toContain("may be time to write a handover note");
-      expect(lines[0]?.indexOf("\n")).toBe((lines[0]?.length ?? 0) - 1);
-      expect((await flume(["agent", "list"])).err).not.toContain("handover");
-    } finally {
-      err.mockRestore();
-    }
+  it('s-0056 a queued "/exit" is dropped', async () => {
+    const { claude, err } = await guarded();
+    state(claude, "busy");
+    await stopIt();
+    await nap(150);
+    managed(false);
+    state(claude, "idle");
+    await until(() => err.length > 0);
+    expect(typed()).toEqual([]);
+    expect(err).toHaveLength(1);
+    expect(err[0]).toContain("agent management is off");
+    expect(err[0]).toContain("/exit");
+    expect(err[0]?.indexOf("\n")).toBe((err[0]?.length ?? 0) - 1);
   });
+
+  it("s-15c4 words in the input line of a tiny pane", async () => {
+    // The pane shows no input box that flume would know, and the words are in its line.
+    await guarded("half a\n");
+    set("line", "half a sentence");
+    const as = { AGENT_NAME: "alpha", CLAUDE_CODE_SESSION_ID: "s1" };
+    const wait = flume(["agent", "notifications", "wait"], as);
+    await nap(700);
+    await context(210_000);
+    expect((await wait).out).toContain("a notification waits for alpha");
+    expect((await flume(["agent", "notifications", "read"], as)).out).toContain(NOTICE);
+    expect(keys()).toEqual([]);
+    expect(line()).toBe("half a sentence");
+  });
+
+  for (const [what, tokens, text] of [
+    ["first", 210_000, NOTICE],
+    ["final", 260_000, FINAL],
+  ] as const)
+    it(`s-4d3c a notice that no longer holds: the ${what} threshold`, async () => {
+      await guarded();
+      const told = async (n: number, session?: string) => {
+        await context(n, session);
+        return unheard();
+      };
+      const notice = [expect.stringContaining(text)];
+      expect(await told(tokens)).toEqual(notice);
+      expect(await told(5_000)).toEqual([]);
+      expect(await told(tokens)).toEqual(notice);
+      expect(await told(5_000, "s2")).toEqual([]);
+      expect(await told(tokens, "s2")).toEqual(notice);
+      // A request of a command is no notice.
+      await post("/api/agents/alpha/restart");
+      const left = (await told(5_000, "s2")).join();
+      expect(left).toContain(REQ);
+      expect(left).not.toContain("Your context");
+      patch("alpha", { last_launch: "later" });
+      const seen = await flume(["agent", "notifications", "read"], { AGENT_NAME: "alpha" });
+      expect(seen.out).not.toMatch(/Your context|Write your/);
+    });
 
   it("s-5e41 session endpoints", async () => {
     managed(false);

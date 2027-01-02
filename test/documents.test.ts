@@ -225,7 +225,18 @@ describe("the host of ui_url only reads (r-64d1)", () => {
     });
     expect(res.status).toBe(200);
   }
-  const agent = { "x-flume-agent": "a", "x-flume-session": "new-session" };
+  /** Whether agent a has the one notification, and has not read it. */
+  const stillUnread = async () => {
+    const res = await fetch(`${d.url}/api/agents/a/notifications`);
+    const { notifications } = (await res.json()) as { notifications: { read: string }[] };
+    return notifications.length === 1 && notifications[0]?.read === "";
+  };
+  const agent = {
+    "x-flume-agent": "a",
+    "x-flume-session": "new-session",
+    "x-flume-inbox": "%2Ftmp%2Fa.sock",
+    "x-flume-claude-pid": "77",
+  };
 
   it("s-9dc3: answers GET and HEAD of the reading addresses", async () => {
     withUiUrl();
@@ -287,8 +298,7 @@ describe("the host of ui_url only reads (r-64d1)", () => {
     expect(readFileSync(entryFile("a"), "utf8")).toBe(entry);
     expect(git(root, "rev-parse", "HEAD")).toBe(head);
     expect(git(root, "status", "--porcelain")).toBe("");
-    const next = await ask("/api/status", { headers: { "x-flume-agent": "a" } });
-    expect(next.headers["x-flume-notice"]).toContain("handover");
+    expect(await stillUnread()).toBe(true);
   });
 
   it("s-f7a7: ignores the agent headers when reading", async () => {
@@ -297,7 +307,8 @@ describe("the host of ui_url only reads (r-64d1)", () => {
     const entry = readFileSync(entryFile("a"), "utf8");
     const a = await phone("/api/documents/repos", { headers: agent });
     expect(a.status).toBe(200);
-    expect(a.headers["x-flume-notice"]).toBeUndefined();
+    expect(JSON.stringify(a)).not.toContain("handover");
+    expect(await stillUnread()).toBe(true);
     expect(readFileSync(entryFile("a"), "utf8")).toBe(entry);
   });
 

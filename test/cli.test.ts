@@ -175,6 +175,7 @@ describe("flume help guides", () => {
       "workspace",
       "usage",
       "tasks",
+      "notifications",
       "layers",
       "packs",
       "web",

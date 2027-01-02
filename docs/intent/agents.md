@@ -91,3 +91,49 @@ work is over needs no note.
 
 Why: shutting down an agent must not cost what it knows, or nobody would dare to free its place. A note is enough for that,
 and it also gives the agent a fresh start when its context was nearly full.
+
+## i-801f Flume tells an agent what concerns its work, and that is not messaging
+
+A notification is flume telling an agent something it should know. Flume sends one by itself when something happens that concerns
+the agent's work: a task comes to it, or is answered; someone else comments on a task it holds; such a task is no longer blocked; an
+agent it started did not start, or ended or stopped with its step unfinished; its own context is getting full. An agent is not told of what it did
+itself. No other agent has to watch for these things and pass them on.
+
+Messages between agents are something else. Flume does not carry them, and the agents use what their own program offers.
+
+Why: when nobody is told, work stands still until someone notices, and a dispatcher spends its time passing things on. Agents can
+already reach each other well, so flume only adds what is missing.
+
+## i-ee3f A notification is kept until the agent has read it
+
+A notification waits until the agent has got its text from flume. That makes it read, and nothing more is asked of the agent. That flume
+tried to reach the agent never counts as read, and neither does somebody else looking at it. An unread notification survives a restart of the
+daemon, and waits for an agent that is not running until it is back. One that was only about a session that is over, such as a full
+context, is dropped.
+
+Why: no way of reaching an agent is sure to work, and most do not say when they failed. If flume forgot what it had sent, a lost
+notification would look the same as one that was read.
+
+## i-a34d Anyone can see whether an agent has read a notification
+
+The human and every agent can see an agent's notifications, which are unread, and when the others were read. The human need not
+go looking: flume shows them by itself when one stays unread for long.
+
+Why: whoever waits for an agent has to know whether it heard. Without that they ask again, or wait for nothing.
+
+## i-2c94 Flume wakes an agent only when there is news
+
+Flume, and whatever it asks an agent to do so that it can be reached, starts a turn of an idle agent only when there is a notification
+to read. An idle agent is never woken only to stay reachable. Notifications that come close together wake it once.
+
+Why: an idle agent that is woken reads its whole session again at full price. Done every two hours for every agent, all night, that
+uses up much of the human's allowance for nothing.
+
+## i-ea3d Notifying an agent needs neither its pane nor agent management
+
+Flume can notify an agent without typing into its pane, whatever the pane shows and however small it is, and also where flume does not
+start and end agents. There is always a way that works inside an enterprise sandbox. When an agent cannot be woken, it still hears of its
+notifications the next time it uses flume.
+
+Why: typing into a pane can hit the human's own words, and fails when flume cannot see the input line. Some places do not
+allow it at all, and the agents there need to hear of things just as much.

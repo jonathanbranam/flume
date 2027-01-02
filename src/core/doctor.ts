@@ -166,6 +166,20 @@ function agentName(c: Context): Out {
   );
 }
 
+/** Never the address: whoever has it can send the agent lines. */
+function inbox(c: Context): Out {
+  if (c.env.CLAUDE_CODE_MESSAGING_SOCKET)
+    return ok("the address of Claude Code's inbox reaches the agent's commands");
+  return failed("Claude Code gives the agent's commands no address of an inbox");
+}
+
+function background(c: Context): Out {
+  const off = (c.env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS ?? "").toLowerCase();
+  if (["", "0", "false", "no", "off"].includes(off))
+    return ok("nothing switches Claude Code's background commands off");
+  return failed("CLAUDE_CODE_DISABLE_BACKGROUND_TASKS switches background commands off");
+}
+
 function sessionId(c: Context): Out {
   const s = c.env.CLAUDE_CODE_SESSION_ID;
   if (s && SESSION_ID_RE.test(s))
@@ -248,6 +262,18 @@ const CHECKS: Check[] = [
     name: "flume statusline has run",
     loses: "context from the status line",
     run: (c) => agentOnly(c) ?? statusline(c),
+  },
+  {
+    id: "inbox",
+    name: "Claude Code's inbox can be used",
+    loses: "waking an idle agent through the inbox (notify_through_inbox)",
+    run: (c) => agentOnly(c) ?? inbox(c),
+  },
+  {
+    id: "background",
+    name: "background commands are allowed",
+    loses: "waking an idle agent through its waiting command (flume agent notifications wait)",
+    run: (c) => agentOnly(c) ?? background(c),
   },
   { id: "ui-build", name: "the web UI is built", loses: "the web UI's pages", run: uiBuilt },
 ];

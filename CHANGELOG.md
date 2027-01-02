@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added
+
+- Added: flume tells an agent when something happens that concerns its work (a task that comes to it or is answered, a comment, a blocker that is gone, an agent it started that did not start, ended or stopped), keeps each notification until the agent has read it (flume agent notifications read, list, wait), can wake an idle agent, and shows the human what stays unread for long; see flume help notifications (4e5c)
+
+### Changed
+
+- Changed: context notices and the request for a handover note are notifications and are no longer typed into the agent's pane. Before the update, with agents: managed, put notify_through_inbox: true into .flume/config.yaml and only then restart each workspace's flume serve: for now flume cannot end an agent that keeps a wait running in the background, and it then hangs at a question in its pane (flume help notifications says what to do) (4e5c)
+
 ## 0.59.0 - 2027-01-02
 
 - Added: in the web UI, the page Waiting on you shows every request that waits on you, in all projects, with the text it is about; an answered one goes away by itself (umn9)

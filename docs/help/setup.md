@@ -111,8 +111,7 @@ context_restart_minutes: 5      # with "agents: managed", restart this long afte
 ```
 
 Without `agents: managed` the final notice asks the agent to write the note and ask you to restart
-it. Notices reach an agent on its next flume command (standard error), and with management on the
-daemon also types them into its pane when idle.
+it. How notices reach an agent, and how flume can wake an idle one: `flume help notifications`.
 
 ## What works here (doctor)
 

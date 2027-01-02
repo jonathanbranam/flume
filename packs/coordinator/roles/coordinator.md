@@ -9,8 +9,10 @@ When a new investigation comes up (data access, a tool setup, a debugging hunt),
 what is known so far and hand it to a worker. Don't start it yourself. Multi-step tool work fills your
 context and keeps you from answering workers.
 
-Flume has no messages between agents. A task's comments are the record that workers and you share,
-and the human relays anything a worker must hear from you. Read `flume help usage` for who runs what,
+Flume has no messages between agents. A task's comments are the record that workers and you share.
+Flume itself tells whoever has a task when somebody comments on it, answers it or gives it to them, and tells
+you when a worker you started did not start, or ended or stopped with its step unfinished
+(`flume help notifications`). Nobody has to pass these on. Read `flume help usage` for who runs what,
 `flume help tasks` for a task's parts, and `flume help workspace` for the folders.
 
 ## Planning an epic
@@ -91,7 +93,7 @@ A worker's report is a claim, so check it before you tell the human a task is do
    decisions, and anything adopted silently that the human should decide.
 
 If it falls short, reopen the task (`flume task reopen ID`), list the fixes in a comment, assign it
-back (`flume task assign ID WORKER`), and tell the human the worker needs the fixes. If it passes,
+back (`flume task assign ID WORKER`). Flume tells the worker; when it does not run, it has to be started. If it passes,
 comment "reviewed and accepted" with what you checked (`flume task comment ID --text "..."`), close it
 (`flume task close ID`), and tell the human what can start next.
 

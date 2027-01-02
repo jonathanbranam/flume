@@ -48,6 +48,22 @@ export interface Reply {
   body: any;
 }
 
+/** Who asks, as every request of the CLI says it. */
+export const callerHeaders = (): Record<string, string> => ({
+  "x-flume-agent": actorName(),
+  // The Claude session (fl-2b5x), so the daemon can find the transcript.
+  ...(process.env.CLAUDE_CODE_SESSION_ID
+    ? { "x-flume-session": process.env.CLAUDE_CODE_SESSION_ID }
+    : {}),
+  // The session's inbox and process (4e5c). Percent-encoded: a header cannot hold every path.
+  ...(process.env.CLAUDE_CODE_MESSAGING_SOCKET
+    ? { "x-flume-inbox": encodeURIComponent(process.env.CLAUDE_CODE_MESSAGING_SOCKET) }
+    : {}),
+  ...(/^\d+$/.test(process.env.CLAUDE_PID ?? "")
+    ? { "x-flume-claude-pid": process.env.CLAUDE_PID }
+    : {}),
+});
+
 /** One JSON request. Returns undefined when nothing answers at `url`. */
 export async function request(
   url: string,
@@ -60,18 +76,11 @@ export async function request(
       method,
       headers: {
         ...(body === undefined ? {} : { "content-type": "application/json" }),
-        "x-flume-agent": actorName(),
-        // The Claude session (fl-2b5x), so the daemon can find the transcript.
-        ...(process.env.CLAUDE_CODE_SESSION_ID
-          ? { "x-flume-session": process.env.CLAUDE_CODE_SESSION_ID }
-          : {}),
+        ...callerHeaders(),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(5000),
     });
-    // A notice owed to this agent (fl-22rj, e.g. its context is high) arrives as a header.
-    const notice = res.headers.get("x-flume-notice");
-    if (notice) process.stderr.write(`flume: ${notice}\n`);
     checkDaemonVersion(res.headers.get("x-flume-version"));
     return { status: res.status, body: await res.json().catch(() => null) };
   } catch {

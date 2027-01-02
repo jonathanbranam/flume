@@ -18,7 +18,7 @@ A change to what this page says is the human's decision.
        |          |                                  |
        |          +------ HTTP on localhost ---------+
        |                          |
-       |                       daemon ----- types into tmux panes (off by default)
+       |                       daemon ----- wakes agents; types into tmux panes (off by default)
        |                          |
        +---- plain files in git: the tasks repo ----+
 ```
@@ -31,7 +31,7 @@ The files are the record. Everything else reads and writes them, and can be repl
 |---|---|---|
 | **The files** | hold the tasks, their history and the agents' instructions, as Markdown and YAML in git | need flume to be read |
 | **The CLI** | the only way agents use flume, and the human's main way; sets up the workspace, launches agents, prints their instructions | change a task itself, or start the daemon |
-| **The daemon** | makes every change to a task, commits it, pushes the tasks repo, and serves the API to the CLI and the web UI; optionally manages agents' sessions | keep a record of its own, push anything but the tasks repo, pull, merge or force, listen beyond this computer, or answer another host name than localhost, except the UI's address in the workspace's settings, and then only for the read-only pages, after a login when one is set |
+| **The daemon** | makes every change to a task, commits it, pushes the tasks repo, and serves the API to the CLI and the web UI; keeps notifications for the agents and wakes them; optionally manages agents' sessions | keep a record of its own, push anything but the tasks repo, pull, merge or force, listen beyond this computer, or answer another host name than localhost, except the UI's address in the workspace's settings, and then only for the read-only pages, after a login when one is set |
 | **The web UI** | shows the workspace's documents, a task's files among them, read-only | read or write the files except through the daemon |
 | **Documents** | what agents are told: the base ones flume ships, packs, the workspace's, the project's | run code |
 | **Migrations** | bring older files to the current form, once, when the daemon starts | leave code for the old form elsewhere |
@@ -50,6 +50,7 @@ Each kind of data has one owner, the only part that changes it.
 | Workspace settings | `.flume/config.yaml`, and `.flume/.env` for the web UI's login, in the workspace folder, not in git | the human; the CLI at set-up (`config.yaml` only) |
 | Which devices are logged in to the web UI | `.flume/ui-sessions.json`, not in git | the daemon |
 | How pushing the tasks repo stands | `.flume/push.json`, not in git | the daemon |
+| Notifications: what flume told each agent, and when the agent read it | `.flume/notifications/`, not in git | the daemon |
 | The running daemon's address | `.flume/daemon.json`, not in git | the daemon |
 | The agent registry: who exists, where each runs | `~/.flume/agents/`, per computer, not in git | the CLI at launch **and** the daemon |
 | The code | each project's own repo | its agents; flume changes nothing there |
@@ -68,8 +69,10 @@ Exceptions, as built:
 - **Browser to daemon**: the web UI's built files and the API, on the same address. From a host name the workspace allows (the human's Tailscale), only what the read-only pages need; and when the workspace has a login, nothing but the login page until the human has logged in on that device. A login that is partly set or unreadable lets no one in from there. On this computer there is no login.
 - **Agent to flume**: only by running the CLI. Flume's text reaches an agent in its prompt at launch
   and in command output, never through Claude Code hooks.
-- **Daemon to agent**: by typing into the agent's tmux pane, only when the workspace switches
-  management on.
+- **Daemon to agent**: the daemon keeps a notification until the agent has read it with a flume command. To wake an idle agent it ends a
+  flume command that the agent keeps running in the background, or, only when the workspace switches it on, sends one short line to the
+  inbox that Claude Code opens for each session. That line only says that something waits. The daemon types into an agent's tmux pane only
+  to start and end it, and only when the workspace switches management on.
 - **Agent to agent**: flume has no messaging. Agents leave comments, asks and handover notes.
 - **Flume to a remote**: to clone repositories and fetch packs, when the human runs the command;
   and the daemon pushes the tasks repo, and only that, by itself (`push_tasks_repo` in the
@@ -100,6 +103,7 @@ Intent is the same everywhere; these limits decide how it is met.
 | Claude Code hooks | not available | not used either |
 | Daemon on localhost | yes, started by the human outside the sandbox | yes, started by the human |
 | Flume starts agents in tmux | only if the human switches it on | only if the human switches it on |
+| Waking an idle agent | a flume command the agent keeps running in the background | the same, or Claude Code's inbox if the human switches it on |
 | Getting flume | `git pull` from public GitHub; packages from a mirror | `git pull` |
 | Pushing | the tasks repo, by the daemon, where the remote allows it | the tasks repo by the daemon; a project's code by the human or its agents with git, never by flume |
 

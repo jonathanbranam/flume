@@ -155,3 +155,48 @@ Task ypqk.
   dispatcher to coordinate this." And: "When the reviewer is done, if it needs to go back and forth, they could write a
   handover note. If it's fully done, then it can just be shut down."
 - General-advisor's proposal: that the note is kept as long as the task is open.
+
+## i-801f Flume tells an agent what concerns its work, and that is not messaging
+
+Task 4e5c. Unless it says otherwise, the human's words below were said to notifications-advisor on 2027-01-01, dictated, and are verbatim; the wording of the item is notifications-advisor's.
+
+- "I want to have more notifications. The reason to do this now is that I think we need to add more notifications. Let's get the system built properly so we can notify agents when things happen. I'd like to minimize the coordination that the dispatcher has to do constantly, so this is one of the steps on that path."
+- On the list of what an agent is told, as proposed: "That list is good"
+- "I think that one thing is that the messaging system using Claude Code messaging seems to be a better general solution for reaching a live agent. I don't want to replace that. I think I want to stick with that for agent-to-agent messaging. This is particularly about Flume-to-agent messaging or Flume-to-agent notifications, which is what I'm interested in solving here."
+- 2026-12-14 (to bridle's advisor, fl-z6gj): "I'm trying to separate the terms "notification" from "messaging" in this intent and design because agent-to-agent messaging may be handled in a different way."
+- Rejected: a messaging system of flume's own, as bridle has.
+
+## i-ee3f A notification is kept until the agent has read it
+
+Task 4e5c. Unless it says otherwise, the human's words below were said to notifications-advisor on 2027-01-01, dictated, and are verbatim; the wording of the item is notifications-advisor's.
+
+- "we need notifications to be delivered with some guarantees, so we like to be able to tell if an agent has read the notification, if they've seen it at all, and to be able to mark it as read."
+- On what counts as read: "Right, the notification should count as read when the agent consumes the text."
+- On agents that are not running, about bridle: "it's able to store messages for agents that aren't running (and notifications), and then deliver all of them when the agent comes back. I'm not sure how much we need that, but it's something to consider." notifications-advisor proposed to keep them, and the human approved the proposal that says so: "yes"
+- That one about a session that is over is dropped is notifications-advisor's, from the same approved proposal.
+- Rejected: a second command with which the agent confirms. It is one more step to forget.
+
+## i-a34d Anyone can see whether an agent has read a notification
+
+Task 4e5c. Unless it says otherwise, the human's words below were said to notifications-advisor on 2027-01-01, dictated, and are verbatim; the wording of the item is notifications-advisor's.
+
+- "That's very important for other agents to know that the notification arrived, or for myself."
+- That flume shows the human one that stays unread is notifications-advisor's, from the approved proposal.
+
+## i-2c94 Flume wakes an agent only when there is news
+
+Task 4e5c. Unless it says otherwise, the human's words below were said to notifications-advisor on 2027-01-01, dictated, and are verbatim; the wording of the item is notifications-advisor's.
+
+- "The only problem with it that I have is it wakes every agent after 1 hour and 55 minutes or so, because that's how long Claude lets a process run. It consumes lots of tokens for agents that are not doing anything. For example, when I'm asleep and the agents aren't really doing anything, especially when they aren't doing anything at all, they keep getting this heartbeat. It reads a bunch of uncached tokens again, reads the entire session up again in Claude, and it's all uncached, so it uses a lot. It consumes a lot of my usage. That's what we want to avoid particularly, and there may be other ways to avoid that."
+- Rejected: a wait that is started again at a set time, as in bridle.
+
+## i-ea3d Notifying an agent needs neither its pane nor agent management
+
+Task 4e5c. Unless it says otherwise, the human's words below were said to notifications-advisor on 2027-01-01, dictated, and are verbatim; the wording of the item is notifications-advisor's.
+
+- (to general-advisor) "it's time to stop. Find a better solution instead of typing in the agent pane wherever possible."
+- "I do like your proposal here of using the Claude Code mechanism. I think you called it inbox to tell the agent something's waiting and then fetch it from Flume. I think we should, as part of this, also build the Flume waiter, which I expect will be how we do this at work."
+- "I do think the waiter approach is probably what I'll use for my work because I know it'll be allowed in the sandbox there."
+- 2026-12-14 (to bridle's advisor, fl-upf5): "I want to avoid typing into the pane in Tmux at my work. That's not a solution I'm very comfortable with" (the rest of the sentence is about their work and stands only on the task)
+- What happened, 2027-01-01: with tmux open on the human's phone, panes were 26x6 and flume could reach no agent in them (x8xw).
+- Rejected: Claude Code hooks, which the sandbox at work does not allow (P4), and channels, a preview that a company has to enable.

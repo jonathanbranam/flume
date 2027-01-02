@@ -422,13 +422,13 @@ When the user runs "flume prime [--name <name>] [--project <p>] [--role <r>]", f
 - **AND** in the other two cases they give beta and beta's role
 
 ### Requirement: Prime XML layout  {#r-87a1}
-The prime text (flume prime, and what flume agent passes to claude) SHALL be one flume_prime element with attributes agent, project (only when known) and role (only when known), holding the identity lines first (the identity requirement, outside every other element), then one child element per part, in this order: flume_orientation (the merged orientation.md), workspace (the merged workspace.md), project (the merged project.md, only with a project), role_instructions (the merged roles/ROLE.md, only with a role), then instructions_missing, server_not_running or flume_not_set_up when one applies, then guides; a document with no text and no sub-heading under its H1 SHALL have no element (so the built-in workspace.md alone gives no workspace element); each opening and closing tag SHALL be on its own line with the part's text unchanged between them, and one blank line between parts. Where a part's text, a guide's description or an attribute value would end or forge one of these elements (a tag with one of these element names, opening or closing, in text; for the names project and workspace, which are common placeholders, a closing tag only; a double quote in an attribute value), flume SHALL neutralize it (the less-than sign of the tag written as &lt;; quotes in attributes as &quot;) and SHALL pass all other text through as written. flume prime SHALL take no --json.
+The prime text (flume prime, and what flume agent passes to claude) SHALL be one flume_prime element with attributes agent, project (only when known) and role (only when known), holding the identity lines first (the identity requirement, outside every other element), then one child element per part, in this order: flume_orientation (the merged orientation.md), workspace (the merged workspace.md), project (the merged project.md, only with a project), role_instructions (the merged roles/ROLE.md, only with a role), then instructions_missing, server_not_running or flume_not_set_up when one applies, then guides, then notifications (the requirement "An agent is told at launch what notifications are"); a document with no text and no sub-heading under its H1 SHALL have no element (so the built-in workspace.md alone gives no workspace element); each opening and closing tag SHALL be on its own line with the part's text unchanged between them, and one blank line between parts. Where a part's text, a guide's description or an attribute value would end or forge one of these elements (a tag with one of these element names, opening or closing, in text; for the names project and workspace, which are common placeholders, a closing tag only; a double quote in an attribute value), flume SHALL neutralize it (the less-than sign of the tag written as &lt;; quotes in attributes as &quot;) and SHALL pass all other text through as written. flume prime SHALL take no --json.
 
 #### Scenario: Prime layout  {#s-87a2}
 *Verification*: **executable**
 - **GIVEN** a running daemon whose flume root has only the layered file workspace/roles/worker.md
 - **WHEN** the user runs flume prime --name a --project web --role worker
-- **THEN** the output starts with the line \<flume_prime agent="a" project="web" role="worker">, a blank line, the line You are agent a, stored in $AGENT_NAME., a blank line, the line You are working on project web, stored in $AGENT_PROJECT., a blank line and the line \<flume_orientation>, holds the elements flume_orientation, project and role_instructions in that order and no workspace or workflow element, and ends with the line \</role_instructions>, a blank line and the line \</flume_prime>
+- **THEN** the output starts with the line \<flume_prime agent="a" project="web" role="worker">, a blank line, the line You are agent a, stored in $AGENT_NAME., a blank line, the line You are working on project web, stored in $AGENT_PROJECT., a blank line and the line \<flume_orientation>, holds the elements flume_orientation, project, role_instructions and notifications in that order and no workspace or workflow element, and ends with the line \</notifications>, a blank line and the line \</flume_prime>
 
 #### Scenario: Unknown project and role are not attributes  {#s-87a3}
 *Verification*: **executable**
@@ -1098,20 +1098,20 @@ When the user runs flume agent start, stop or restart in a workspace whose .flum
 
 ### Requirement: Management switched off drops queued typing  {#r-f143}
 
-When flume is about to type into a pane and the workspace's .flume/config.yaml no longer says "agents: managed", flume SHALL type nothing, SHALL drop the queued notice or restart, and SHALL write one line on the daemon's standard error saying what was dropped and why.
+When flume is about to type into a pane and the workspace's .flume/config.yaml no longer says "agents: managed", flume SHALL type nothing, SHALL drop the queued stop or restart, and SHALL write one line on the daemon's standard error saying what was dropped and why.
 
-#### Scenario: A queued context notice is dropped  {#s-0056}
+#### Scenario: A queued "/exit" is dropped  {#s-0056}
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon, management on, agent alpha of its workspace running in the middle of a turn, and a context notice waiting for the turn to end
+- **GIVEN** a running daemon, management on, agent alpha of its workspace running in the middle of a turn, and flume agent stop waiting for the turn to end
 - **WHEN** "agents: managed" is removed from the config and then the turn ends
 - **THEN** nothing is typed into any pane
 - **AND** the daemon's standard error holds one line saying agent management is off and what was dropped
 
 ### Requirement: A workspace's daemon acts only on its own agents  {#r-fedf}
 
-The daemon SHALL watch the context of, notify, restart, end, start, stage and remove only agents of its own workspace; when a command in one workspace (flume agent start, stop, restart, done, stage or remove) names an agent known to belong to another, flume SHALL do nothing (no typing, no change to the agent's entry or handover note, no task assigned), name both workspaces on standard error and exit with code 1, whether or not management is on and whether or not --force is given; and for an agent whose workspace is not known the daemon SHALL do nothing by itself, while a command on it works as for an agent of the workspace it is run in. An agent's workspace is the one that holds the folder it was last launched in, or, for an agent staged and never launched, the one it was staged in; a workspace reached through a symbolic link is the same workspace; and it is not known when neither names a folder that is in a workspace. Launching an agent by hand in another workspace moves it there. The workspace is checked again when the automatic restart is due and right before anything is typed or a waiting notice is given with the agent's next flume command: for an agent that has moved to another workspace by then, flume SHALL type nothing, SHALL drop every waiting notice and never give it, and SHALL write one line on the daemon's standard error for queued typing it dropped. An agent whose workspace is no longer known by then is treated the same way for all that the daemon does by itself (a notice, and each step of an automatic restart), while what a command asked for is still typed.
+The daemon SHALL watch the context of, notify, restart, end, start, stage and remove only agents of its own workspace; when a command in one workspace (flume agent start, stop, restart, done, stage or remove) names an agent known to belong to another, flume SHALL do nothing (no typing, no change to the agent's entry or handover note, no task assigned), name both workspaces on standard error and exit with code 1, whether or not management is on and whether or not --force is given; and for an agent whose workspace is not known the daemon SHALL do nothing by itself, while a command on it works as for an agent of the workspace it is run in. An agent's workspace is the one that holds the folder it was last launched in, or, for an agent staged and never launched, the one it was staged in; a workspace reached through a symbolic link is the same workspace; and it is not known when neither names a folder that is in a workspace. Launching an agent by hand in another workspace moves it there. The workspace is checked again when the automatic restart is due and right before anything is typed: for an agent that has moved to another workspace by then, flume SHALL type nothing and SHALL write one line on the daemon's standard error for queued typing it dropped. A launch in another workspace ends what flume told the agent about its earlier session (the requirement "Notifications are kept until they are read"). An agent whose workspace is no longer known by then is treated the same way for all that the daemon does by itself (each step of an automatic restart), while what a command asked for is still typed. An agent whose workspace is not known gets no notification, so it cannot be asked for a handover note, not by a command either.
 
 *Intent*: i-6163
 
@@ -1121,8 +1121,8 @@ The daemon SHALL watch the context of, notify, restart, end, start, stage and re
 
 - **GIVEN** the running daemons of two workspaces, one and two, with management on in both, and agent alpha running, last launched in one
 - **WHEN** alpha's context passes the notice threshold and goes on growing
-- **THEN** the notice is typed into alpha's pane once
-- **AND** nothing is written on either daemon's standard error
+- **THEN** alpha has one notification in one, and none in two
+- **AND** nothing is typed into any pane, and nothing is written on either daemon's standard error
 
 #### Scenario: One restart  {#s-daf8}
 
@@ -1130,7 +1130,7 @@ The daemon SHALL watch the context of, notify, restart, end, start, stage and re
 
 - **GIVEN** the running daemons of workspaces one and two, management on in both, and agent alpha of one running, with an unread handover note in one
 - **WHEN** alpha's context passes the final threshold and the minutes before the restart pass
-- **THEN** the final notice, "/exit" and, once alpha has exited, the launch command are each typed into its pane once, and nothing else is
+- **THEN** alpha has the final notice once, as a notification; "/exit" and, once alpha has exited, the launch command are each typed into its pane once, and nothing else is
 - **AND** nothing is written on either daemon's standard error
 
 #### Scenario: Its own workspace's settings  {#s-31e8}
@@ -1139,7 +1139,7 @@ The daemon SHALL watch the context of, notify, restart, end, start, stage and re
 
 - **GIVEN** the running daemons of workspaces one and two, management off in one and on in two, and agent alpha of one running
 - **WHEN** alpha's context passes the notice threshold and then the final threshold, and the minutes before a restart pass
-- **THEN** nothing is typed into any pane
+- **THEN** nothing is typed into any pane, and alpha has its notifications in one only
 
 #### Scenario: Unknown workspace  {#s-7933}
 
@@ -1147,7 +1147,7 @@ The daemon SHALL watch the context of, notify, restart, end, start, stage and re
 
 - **GIVEN** the running daemons of workspaces one and two, management on in both, and a running agent alpha whose entry does not show its workspace
 - **WHEN** alpha's context passes the notice threshold and then the final threshold, and the minutes before a restart pass
-- **THEN** nothing is typed into any pane, and no context is recorded in alpha's entry
+- **THEN** nothing is typed into any pane, alpha has no notification, and no context is recorded in alpha's entry
 
 #### Scenario: A workspace reached through a symbolic link  {#s-cdda}
 
@@ -1155,7 +1155,7 @@ The daemon SHALL watch the context of, notify, restart, end, start, stage and re
 
 - **GIVEN** the daemon of workspace one started through a symbolic link to its folder, management on, and agent alpha running, last launched in the folder itself
 - **WHEN** alpha's context passes the notice threshold
-- **THEN** the notice is typed into alpha's pane once
+- **THEN** alpha has one notification
 
 #### Scenario: Launched in the other workspace while its restart waits  {#s-a8c5}
 
@@ -1163,7 +1163,7 @@ The daemon SHALL watch the context of, notify, restart, end, start, stage and re
 
 - **GIVEN** the running daemons of workspaces one and two, management on in both, and agent alpha of one, told that it will be restarted
 - **WHEN** alpha is launched in two before the minutes have passed, and then they pass
-- **THEN** nothing more is typed into any pane
+- **THEN** nothing is typed into any pane
 
 #### Scenario: A command from the wrong workspace  {#s-f35c}
 
@@ -1178,34 +1178,33 @@ The daemon SHALL watch the context of, notify, restart, end, start, stage and re
 
 *Verification*: **executable**
 
-- **GIVEN** the running daemon of workspace one, management on, agent alpha of one in the middle of a turn, and a context notice waiting for the turn to end
+- **GIVEN** the running daemon of workspace one, management on, agent alpha of one in the middle of a turn, and flume agent stop waiting for the turn to end
 - **WHEN** alpha is launched in workspace two, and then the turn in its pane ends
 - **THEN** nothing is typed into any pane, and the standard error of one's daemon holds one line naming workspace two and what was dropped
-- **AND** the notice is not given to alpha later
 
-#### Scenario: A notice waiting for the next command when the agent has moved  {#s-4f4d}
+#### Scenario: An unread notice when the agent has moved  {#s-4f4d}
 
 *Verification*: **executable**
 
-- **GIVEN** the running daemon of workspace one, agent alpha of one, and a context notice waiting for alpha's next flume command, because management is off or because alpha's input line had text in it
+- **GIVEN** the running daemon of workspace one, agent alpha of one, and an unread context notice for alpha, with management off and with it on
 - **WHEN** alpha is launched in workspace two and then runs a flume command that one's daemon answers
-- **THEN** the command works as always and does not give the notice
+- **THEN** the command works as always and does not speak of the notice
 - **AND** the notice is not given later either, when alpha is launched in one again
 
-#### Scenario: A queued notice when the agent's workspace is no longer known  {#s-23bb}
+#### Scenario: A notice when the agent's workspace is no longer known  {#s-23bb}
 
 *Verification*: **executable**
 
-- **GIVEN** the running daemon of workspace one, management on, agent alpha of one in the middle of a turn, and a context notice waiting for the turn to end
-- **WHEN** alpha is launched in a folder outside any workspace, and then the turn in its pane ends
-- **THEN** nothing is typed into any pane, and the standard error of one's daemon holds one line naming alpha, workspace one and what was dropped
+- **GIVEN** the running daemon of workspace one, management on, agent alpha of one and an unread context notice for alpha
+- **WHEN** alpha is launched in a folder outside any workspace, and then its context grows past the final threshold
+- **THEN** nothing is typed into any pane, and one's daemon keeps no further notification for alpha
 - **AND** the notice is not given to alpha later
 
 #### Scenario: An automatic restart when the agent's workspace is no longer known  {#s-480f}
 
 *Verification*: **executable**
 
-- **GIVEN** the running daemon of workspace one, management on, and agent alpha of one, whose automatic restart is under way and about to type its next step: the request for a handover note, "/exit" or the launch command
+- **GIVEN** the running daemon of workspace one, management on, and agent alpha of one, whose automatic restart is under way and about to type its next step: "/exit" or the launch command
 - **WHEN** alpha's entry comes to name a folder outside any workspace, and then the step's turn to be typed comes
 - **THEN** neither that step nor a later one is typed, and the standard error of one's daemon holds one line naming alpha, workspace one and what was dropped
 
@@ -1845,7 +1844,7 @@ Flume is starting an agent from the moment it chooses the pane until the agent r
 
 When the user runs flume agent done (for the agent that the requirement "A command without a name acts on the calling agent" gives) and management is on, flume SHALL reply at once and exit 0, and then, once the agent's current turn has ended, end its session as flume agent stop does (type /exit). When its launcher is surely gone, flume SHALL wait, for at most 20 seconds, until the pane is back at an empty prompt, and only then clear the @flume_agent tag of its pane (only while the tag is still that agent's), mark the pane's window as one that holds agents, leave the pane open at its shell, and mark the entry done. An agent that is not running is marked done at once, and its pane's tag cleared, and so it is when its session ends by itself while flume waits, or after flume agent stop. Flume cannot type to an agent whose Claude Code has ended while its launcher has not: it SHALL then give the launcher a few seconds to end before it counts the agent as not ended. When the process check gives no answer, so that flume cannot tell whether the agent is running, flume SHALL do nothing and exit 1, saying so.
 
-With --handover flume SHALL first ask a running agent that has no fresh handover note (the requirement "Restart and the handover note") for one: once its turn has ended it types "Write your handover note now with `flume agent handover write`, then end your turn. Your session will be ended, and you go on from your note when you are started again." and ends the session only once the note is there. Without the option flume asks for nothing.
+With --handover flume SHALL first ask a running agent that has no fresh handover note (the requirement "Restart and the handover note") for one, with the notification "Write your handover note now with `flume agent handover write`, then end your turn. Your session will be ended, and you go on from your note when you are started again." (that requirement says how long it waits and when a request is dropped), and ends the session only once the note is there and the agent's turn has ended. Without the option flume asks for nothing.
 
 A done agent SHALL show done in the LIVE column of flume agent list (--json: done true, and live as usual) and SHALL stay in the registry until flume agent prune removes it. Launching it (flume agent), staging it or starting it again SHALL make it not done. The automatic restart at the final context threshold, and any restart still waiting for a note or an exit, SHALL NOT launch a done agent; an explicit flume agent start or restart SHALL. With management off the command SHALL behave as the requirement "Session management is off by default" says for stop: nothing typed, the Sorry message on standard error, exit 1. An agent with no entry is refused with exit 1.
 
@@ -1890,7 +1889,7 @@ A done agent SHALL show done in the LIVE column of flume agent list (--json: don
 
 - **GIVEN** a running daemon, management on, and agent alpha running, with no handover note
 - **WHEN** the user runs flume agent done --name alpha --handover
-- **THEN** it exits 0 and says that alpha was asked for a note, with --json asked is true, and only the request is typed
+- **THEN** it exits 0 and says that alpha was asked for a note, with --json asked is true, and alpha has a notification with the request; nothing is typed
 - **AND** once alpha has written its note and its turn has ended, "/exit" is typed, and once its session has ended alpha is done and the note is still there, unread
 
 #### Scenario: No note in time means the agent goes on  {#s-df01}
@@ -1899,7 +1898,7 @@ A done agent SHALL show done in the LIVE column of flume agent list (--json: don
 
 - **GIVEN** a running daemon, management on, and agent alpha running and asked for a note by flume agent done --handover
 - **WHEN** the time to write it passes (shortened in the test)
-- **THEN** "/exit" is never typed, alpha is not done, and flume agent list shows "not ended: " and that it wrote no note in time
+- **THEN** nothing is typed, alpha is not done, and flume agent list shows "not ended: ", that it wrote no note in time, and that it has not read the request
 
 #### Scenario: No note when the work is over  {#s-f291}
 
@@ -2190,7 +2189,7 @@ When the user runs flume agent start --name N --task ID and the agent starts, fl
 
 ### Requirement: Restart and the handover note  {#r-5e20}
 
-A handover note is fresh when it is unread and was written after the agent's last launch. When the agent is running and has no fresh handover note, flume agent restart SHALL reply at once, saying it asked the agent for a handover note and restarts it once the note is written, and then, once the agent's current turn has ended, type "Write your handover note now with `flume agent handover write`, then end your turn. You will be restarted." into its pane; it SHALL restart the agent (as the previous requirement says) once a fresh note exists, and SHALL NOT restart it when none appears within ten minutes of the request (FLUME_SESSION_IDLE_TIMEOUT_MS), or when its session ends before that, and SHALL report that on the daemon's standard error. When a fresh note already exists, restart SHALL type no request and restart as before. flume agent restart --no-handover SHALL type no request and restart without a note, with no warning. The automatic restart at the final context threshold SHALL follow the same rules. A restart SHALL NOT write a handover note, and writing one SHALL NOT restart the agent unless a restart is waiting for it.
+A handover note is fresh when it is unread and was written after the agent's last launch. When the agent is running and has no fresh handover note, flume agent restart SHALL reply at once, saying it asked the agent for a handover note and restarts it once the note is written, and give the agent the notification "Write your handover note now with `flume agent handover write`, then end your turn. You will be restarted." (the requirement "Notifications are kept until they are read"), also when the agent asked for its own restart. The request is not typed, so the agent's turn is not waited for. flume SHALL restart the agent (as the previous requirement says) once a fresh note exists, and SHALL NOT restart it when none appears within twenty minutes of the request (twice FLUME_SESSION_IDLE_TIMEOUT_MS: ten for the turn that is under way and ten for the note), when its session ends before that, or when flume cannot notify it; it SHALL report that on the daemon's standard error and as the requirement "A restart that failed is shown" says, and when no note came in time also whether the agent has read the request, and when. When a fresh note already exists, restart SHALL make no request and restart as before. flume agent restart --no-handover SHALL make no request and restart without a note, with no warning. A request that the agent has not read SHALL be dropped as soon as it no longer holds: when flume agent done without --handover, flume agent stop or flume agent restart --no-handover takes over, when flume gives up waiting, and when a handover note is written. The automatic restart at the final context threshold SHALL follow the same rules. A restart SHALL NOT write a handover note, and writing one SHALL NOT restart the agent unless a restart is waiting for it.
 
 #### Scenario: Restart without a note asks for one  {#s-5e21}
 
@@ -2199,7 +2198,7 @@ A handover note is fresh when it is unread and was written after the agent's las
 - **GIVEN** a running daemon, management on, agent alpha running and no unread note for alpha
 - **WHEN** the user runs flume agent restart --name alpha
 - **THEN** the exit code is 0, the output says it asked for a handover note, and with --json asked is true
-- **AND** the request text is typed into the pane of alpha once its turn has ended, and "/exit" is not typed until the note exists
+- **AND** alpha has one notification with the request, and nothing is typed until the note exists
 - **AND** once alpha writes its note and its turn ends, "/exit" is typed, and after the pane shows a shell the launch command
 
 #### Scenario: Restart with an unread note asks for nothing  {#s-5e22}
@@ -2225,7 +2224,31 @@ A handover note is fresh when it is unread and was written after the agent's las
 
 - **GIVEN** a running daemon, management on, agent alpha running and no unread note for alpha, and a wait limit of 200 milliseconds
 - **WHEN** the user runs flume agent restart --name alpha and alpha writes no note
-- **THEN** only the request is typed, never "/exit" nor the launch command
+- **THEN** nothing is typed, and the daemon's standard error says that alpha wrote no note in time, and that it has not read the request or when it did
+
+#### Scenario: A request that no longer holds  {#s-5c3e}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agent alpha running, asked for a handover note by flume agent restart and not having read that
+- **WHEN** the user runs flume agent done, flume agent stop or flume agent restart --no-handover for it; or alpha writes its note; or the time for it passes; or the user runs flume agent done --handover
+- **THEN** alpha has no unread notification, but for the last case, where it has one, that its session will be ended
+
+#### Scenario: An agent that restarts itself  {#s-50c0}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agent alpha running and in a turn
+- **WHEN** alpha runs flume agent restart, then flume agent notifications read, writes its note and ends its turn
+- **THEN** the second prints the request, and only then "/exit" is typed
+
+#### Scenario: An agent that cannot be notified is not restarted  {#s-d4b5}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and a running agent alpha whose workspace is not known, with no handover note
+- **WHEN** the user runs flume agent restart --name alpha
+- **THEN** nothing is typed, and the daemon's standard error says that flume cannot notify alpha and that --no-handover skips the note
 
 ### Requirement: A restart that failed is shown  {#r-237c}
 
@@ -2315,7 +2338,7 @@ When a restart does not bring the agent back after the command has answered, who
 
 ### Requirement: Typing is guarded  {#r-5e30}
 
-flume SHALL type to an agent only between its turns and never over the human's words, for whatever it types to a running agent (a notice, the request for a handover note, "/exit"). Whether the agent is in a turn SHALL be judged by the state that Claude Code itself records for the agent's session, not by what its screen shows: in a turn flume waits until it is over, for at most the ten minutes of the requirement "Start, stop and restart"; when the turn is over, also when a command still runs in the background, flume goes on to the input line; when the agent waits for an answer (a permission prompt or a dialog), and when flume cannot tell (no state, one it does not know, or one left over from before the agent was launched), flume SHALL type nothing and SHALL NOT wait. flume SHALL type nothing while the human has typed text in the agent's input line, on any line of it; a hint or a suggestion that Claude Code shows there is not such text, also when the cursor stands on the suggestion, but the same words typed by the human are, and when flume cannot tell the two apart, it SHALL count them as typed; and when flume does not recognize the input line (there is none, or it is in shell mode) it SHALL type nothing. Messages for one agent SHALL be typed one at a time: one that waits behind another is typed only after the turn that the other started, and a message that is refused does not hold up those behind it. What flume types to an agent SHALL arrive whole and as text, in whatever mode the human left the input line (with Claude Code's vim mode: INSERT, NORMAL or VISUAL) and without vim mode, with nothing before or after it. It SHALL be sent only once the input line holds exactly that text; when the line does not, flume SHALL NOT send it, and SHALL leave the line as it is. When a turn begins, or the agent comes to wait for an answer, after the text was put in the line and before it is sent, flume SHALL NOT send it then: it SHALL leave the text in the line until the agent is between turns again, within the same ten minutes, and then send it only if the line still holds exactly that text. When the line holds the text and the agent does not take it as a message, flume SHALL take it out again, but only while the line holds nothing else. Each time flume does not type to an agent, or what it typed is not sent or not taken, it SHALL say why in one line on the daemon's standard error; stop and restart have replied already. flume SHALL NOT type into a shell whose last line is not an empty prompt: such a pane is in use, and start and restart take another (the requirement "Start, stop and restart").
+flume SHALL type to an agent only between its turns and never over the human's words, for what it types to a running agent, which is only "/exit": whatever flume has to tell an agent is a notification. Whether the agent is in a turn SHALL be judged by the state that Claude Code itself records for the agent's session, not by what its screen shows: in a turn flume waits until it is over, for at most the ten minutes of the requirement "Start, stop and restart"; when the turn is over, also when a command still runs in the background, flume goes on to the input line; when the agent waits for an answer (a permission prompt or a dialog), and when flume cannot tell (no state, one it does not know, or one left over from before the agent was launched), flume SHALL type nothing and SHALL NOT wait. flume SHALL type nothing while the human has typed text in the agent's input line, on any line of it; a hint or a suggestion that Claude Code shows there is not such text, also when the cursor stands on the suggestion, but the same words typed by the human are, and when flume cannot tell the two apart, it SHALL count them as typed; and when flume does not recognize the input line (there is none, or it is in shell mode) it SHALL type nothing. When more than one command waits to end an agent, "/exit" SHALL be typed once. What flume types to an agent SHALL arrive whole and as text, in whatever mode the human left the input line (with Claude Code's vim mode: INSERT, NORMAL or VISUAL) and without vim mode, with nothing before or after it. It SHALL be sent only once the input line holds exactly that text; when the line does not, flume SHALL NOT send it, and SHALL leave the line as it is. When a turn begins, or the agent comes to wait for an answer, after the text was put in the line and before it is sent, flume SHALL NOT send it then: it SHALL leave the text in the line until the agent is between turns again, within the same ten minutes, and then send it only if the line still holds exactly that text. When the line holds the text and the agent does not take it as a message, flume SHALL take it out again, but only while the line holds nothing else. Each time flume does not type to an agent, or what it typed is not sent or not taken, it SHALL say why in one line on the daemon's standard error; stop and restart have replied already. flume SHALL NOT type into a shell whose last line is not an empty prompt: such a pane is in use, and start and restart take another (the requirement "Start, stop and restart").
 
 *Intent*: i-8eb8
 
@@ -2324,16 +2347,16 @@ flume SHALL type to an agent only between its turns and never over the human's w
 *Verification*: **executable**
 
 - **GIVEN** a running daemon, management on and agent alpha running, between turns, its input line showing only a hint of Claude Code's
-- **WHEN** a context notice for alpha comes
-- **THEN** the notice is typed
+- **WHEN** the user runs flume agent stop --name alpha
+- **THEN** "/exit" is typed
 
 #### Scenario: A suggestion under the cursor is not typed text  {#s-01e0}
 
 *Verification*: **executable**
 
 - **GIVEN** a running daemon, management on and agent alpha running, between turns, its input line showing only a suggestion of Claude Code's, with the cursor on its first letter
-- **WHEN** a context notice for alpha comes
-- **THEN** the notice is typed
+- **WHEN** the user runs flume agent stop --name alpha
+- **THEN** "/exit" is typed
 
 #### Scenario: Typed text holds flume back  {#s-5e31}
 
@@ -2385,9 +2408,9 @@ flume SHALL type to an agent only between its turns and never over the human's w
 *Verification*: **executable**
 
 - **GIVEN** a running daemon, management on and agent alpha running, in the middle of a turn that its screen does not show
-- **WHEN** a context notice for alpha comes, and later the turn ends
+- **WHEN** the user runs flume agent stop --name alpha, and later the turn ends
 - **THEN** nothing is typed during the turn
-- **AND** the notice is typed, once, after the turn has ended
+- **AND** "/exit" is typed, once, after the turn has ended
 
 #### Scenario: An agent that waits for an answer  {#s-464f}
 
@@ -2424,22 +2447,21 @@ flume SHALL type to an agent only between its turns and never over the human's w
 - **THEN** nothing is typed
 - **AND** the daemon's standard error says that flume cannot tell whether alpha is working
 
-#### Scenario: Two messages wait for one agent  {#s-e7d5}
+#### Scenario: Two commands wait for one agent  {#s-e7d5}
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon, management on and agent alpha running, in the middle of a turn, and two context notices waiting for it
-- **WHEN** the turn ends
-- **THEN** the first notice is typed, and the second is not typed during the turn that the first one starts
-- **AND** the second is typed after that turn, and each is typed once
+- **GIVEN** a running daemon, management on and agent alpha running, in the middle of a turn
+- **WHEN** the user runs flume agent stop --name alpha and then flume agent done --name alpha, and the turn ends
+- **THEN** "/exit" is typed once, after the turn has ended, also when the agent is slow to end
 
-#### Scenario: A notice in NORMAL mode  {#s-b26f}
+#### Scenario: Restart in NORMAL mode  {#s-b26f}
 
 *Verification*: **executable**
 
 - **GIVEN** a running daemon, management on and agent alpha running, between turns, its empty input line left in NORMAL mode
-- **WHEN** a context notice for alpha comes
-- **THEN** the notice arrives whole, as one message, with nothing before or after it
+- **WHEN** the user runs flume agent restart --no-handover --name alpha
+- **THEN** "/exit" arrives whole, as one message, with nothing before or after it
 
 #### Scenario: Stop in NORMAL mode  {#s-2df9}
 
@@ -2449,29 +2471,29 @@ flume SHALL type to an agent only between its turns and never over the human's w
 - **WHEN** the user runs flume agent stop --name alpha
 - **THEN** "/exit" arrives whole, as one message, with nothing before or after it
 
-#### Scenario: A notice in INSERT mode  {#s-94b2}
+#### Scenario: Stop in INSERT mode  {#s-94b2}
 
 *Verification*: **executable**
 
 - **GIVEN** a running daemon, management on and agent alpha running, between turns, its empty input line in INSERT mode
-- **WHEN** a context notice for alpha comes
-- **THEN** the notice arrives whole, as one message, with nothing before or after it
+- **WHEN** the user runs flume agent stop --name alpha
+- **THEN** "/exit" arrives whole, as one message, with nothing before or after it
 
-#### Scenario: A notice without vim mode  {#s-c669}
+#### Scenario: Stop without vim mode  {#s-c669}
 
 *Verification*: **executable**
 
 - **GIVEN** a running daemon, management on and agent alpha running, between turns, vim mode off and its input line empty
-- **WHEN** a context notice for alpha comes
-- **THEN** the notice arrives whole, as one message, with no stray characters
+- **WHEN** the user runs flume agent stop --name alpha
+- **THEN** "/exit" arrives whole, as one message, with no stray characters
 
-#### Scenario: A notice in VISUAL mode  {#s-271a}
+#### Scenario: Stop in VISUAL mode  {#s-271a}
 
 *Verification*: **executable**
 
 - **GIVEN** a running daemon, management on and agent alpha running, between turns, its empty input line left in VISUAL mode, or in VISUAL LINE mode
-- **WHEN** a context notice for alpha comes
-- **THEN** the notice arrives whole, as one message, with nothing before or after it
+- **WHEN** the user runs flume agent stop --name alpha
+- **THEN** "/exit" arrives whole, as one message, with nothing before or after it
 
 #### Scenario: An input line that stays in VISUAL mode  {#s-175e}
 
@@ -2491,13 +2513,13 @@ flume SHALL type to an agent only between its turns and never over the human's w
 - **THEN** nothing is typed and the line is unchanged, its mode too
 - **AND** the daemon's standard error says that alpha's input line has text in it
 
-#### Scenario: A long text in a small pane  {#s-23fd}
+#### Scenario: A small pane  {#s-23fd}
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon, management on and agent alpha running, between turns, its pane so small that the input line shows only the end of a long text
-- **WHEN** a context notice for alpha comes
-- **THEN** the notice is sent, once
+- **GIVEN** a running daemon, management on and agent alpha running, between turns, its pane so small that the lower edge of its input line is off the screen once there is text in it
+- **WHEN** the user runs flume agent stop --name alpha
+- **THEN** "/exit" is sent, once
 
 #### Scenario: The text does not show in the input line  {#s-9276}
 
@@ -2677,31 +2699,47 @@ In the expected lines below, | stands for the middle dot U+00B7. When the user r
 
 ### Requirement: Context notices  {#r-c0c6}
 
-When the reported context of an agent of the daemon's own workspace (the requirement "A workspace's daemon acts only on its own agents") first reaches the notice threshold (200000 tokens unless the workspace's .flume/config.yaml sets context_notice_tokens), the daemon SHALL tell the agent, in the next response to a request that carries its name, that it may be time to write a handover note (naming the command flume agent handover write) and restart; and when it first reaches the final threshold (250000 unless context_final_tokens), the daemon SHALL tell it to write a handover note now. With "agents: managed" in the workspace's config, the final notice SHALL say the agent will be restarted in the configured number of minutes (5 unless context_restart_minutes), and that many minutes after it the daemon SHALL restart the agent as flume agent restart does (asking for a note first when it has none unread); without it, the final notice SHALL ask the agent to write the note and ask the human to restart it, and nothing is restarted. Each notice is given once per Claude session; a report with a different session, or below the notice threshold, starts the counting again and cancels a restart not yet done. The flume client SHALL print a notice to standard error, prefixed "flume: ", after the command's own output, and SHALL never change a command's standard output or exit code for it.
+When the reported context of an agent of the daemon's own workspace (the requirement "A workspace's daemon acts only on its own agents") first reaches the notice threshold (200000 tokens unless the workspace's .flume/config.yaml sets context_notice_tokens), the daemon SHALL give the agent a notification (the requirement "Notifications are kept until they are read") of the kind context that it may be time to write a handover note (naming the command flume agent handover write) and restart; and when it first reaches the final threshold (250000 unless context_final_tokens), the daemon SHALL give it one of the kind handover that tells it to write a handover note now. Nothing of this is typed. With "agents: managed" in the workspace's config, the final notice SHALL say the agent will be restarted in the configured number of minutes (5 unless context_restart_minutes), and that many minutes after it the daemon SHALL restart the agent as flume agent restart does (asking for a note first when it has none unread); without it, the final notice SHALL ask the agent to write the note and ask the human to restart it, and nothing is restarted. Each notice is given once per Claude session; a report with a different session, or below the notice threshold, starts the counting again, cancels a restart not yet done and drops these notices if they are unread.
 
 #### Scenario: Notice at the first threshold  {#s-c0c7}
 *Verification*: **executable**
 - **GIVEN** a running daemon, an entry for alpha, launched in its workspace, and a config with context_notice_tokens 1000 and context_final_tokens 2000
-- **WHEN** alpha's context is reported as 1500 tokens and then flume task list is run as alpha twice
-- **THEN** the first run prints a line on standard error holding "may be time to write a handover note (flume agent handover write)", the second prints no notice, and both exit with code 0
+- **WHEN** alpha's context is reported as 1500 tokens and as 1600, and then flume task list, flume agent notifications read and flume task list are run as alpha
+- **THEN** the first says on standard error that one notification waits, the second prints "may be time to write a handover note (flume agent handover write)", and the third says nothing of it
 
 #### Scenario: Final notice with management off  {#s-c0c8}
 *Verification*: **executable**
 - **GIVEN** a running daemon with management off, an entry for alpha, launched in its workspace, and a config with context_notice_tokens 1000 and context_final_tokens 2000
-- **WHEN** alpha's context is reported as 2500 tokens and then flume task list is run as alpha
-- **THEN** standard error holds "Write a handover note now" and "ask the human to restart you", and no restart is attempted
+- **WHEN** alpha's context is reported as 2500 tokens and then flume agent notifications read is run as alpha
+- **THEN** standard output holds "Write a handover note now" and "ask the human to restart you", and no restart is attempted
 
 #### Scenario: Final notice with management on  {#s-c0c9}
 *Verification*: **executable**
 - **GIVEN** a running daemon with "agents: managed", an entry for alpha, launched in its workspace, and a config with context_final_tokens 2000 and context_restart_minutes 5
-- **WHEN** alpha's context is reported as 2500 tokens and then flume task list is run as alpha
-- **THEN** standard error holds "Write a handover note now" and "restarted in 5 minutes"
+- **WHEN** alpha's context is reported as 2500 tokens and then flume agent notifications read is run as alpha
+- **THEN** standard output holds "Write a handover note now" and "restarted in 5 minutes"
 
 #### Scenario: Default thresholds  {#s-c0d0}
 *Verification*: **executable**
 - **GIVEN** a running daemon, an entry for alpha, launched in its workspace, and no thresholds in the config
-- **WHEN** alpha's context is reported as 199000 tokens, then as 200000, then flume task list is run as alpha
-- **THEN** the notice about a handover note appears only on that run
+- **WHEN** alpha's context is reported as 199000 tokens, then as 200000, and flume agent notifications list is run after each
+- **THEN** only the second shows the notice about a handover note
+
+#### Scenario: Words in the input line of a tiny pane  {#s-15c4}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on, and agent alpha running with an open wait, its pane of 26 columns by 6 rows and its input line holding words of the human
+- **WHEN** alpha's context passes the notice threshold
+- **THEN** the wait ends, flume agent notifications read prints the notice, no key was pressed in the pane, and the words are still there
+
+#### Scenario: A notice that no longer holds  {#s-4d3c}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon and agent alpha with an unread notice, of the first threshold or of the final one
+- **WHEN** its context is reported below the notice threshold, or for another session, or alpha is launched again
+- **THEN** it has no unread notification, and a handover note asked for by flume agent restart is still asked for after the first two
 
 ### Requirement: Context from the session transcript  {#r-da60}
 
@@ -2711,7 +2749,7 @@ When an agent runs a flume command with CLAUDE_CODE_SESSION_ID in its environmen
 *Verification*: **executable**
 - **GIVEN** a running daemon, a config with context_notice_tokens 1000 and context_final_tokens 2000, a running agent alpha launched in the workspace, and a transcript SESSION.jsonl in a projects folder of the Claude config folder whose last assistant message has usage input_tokens 100, cache_creation_input_tokens 200 and cache_read_input_tokens 1300
 - **WHEN** alpha runs flume task list with CLAUDE_CODE_SESSION_ID set to that session, and the daemon then reads the transcripts
-- **THEN** flume agent show alpha --json holds context_tokens 1600, and the next flume task list run as alpha prints a line on standard error holding "may be time to write a handover note"
+- **THEN** flume agent show alpha --json holds context_tokens 1600, and flume agent notifications list run as alpha shows one that holds "may be time to write a handover note"
 
 #### Scenario: Newer figure wins, unchanged figure repeats nothing  {#s-1fd7}
 *Verification*: **executable**
@@ -2724,6 +2762,549 @@ When an agent runs a flume command with CLAUDE_CODE_SESSION_ID in its environmen
 - **GIVEN** a running daemon and a running agent alpha launched in its workspace
 - **WHEN** a request with X-Flume-Agent alpha and X-Flume-Session ../x is made, then one for an agent with no entry, and the daemon reads the transcripts with a saved session that has no file, and with a file that is not a transcript
 - **THEN** alpha's entry holds no session, no entry is created, alpha's context stays unknown, and nothing fails
+
+## Notifications
+
+Task 4e5c. A notification is flume telling an agent something about its work. It is not a message between agents. "Notification" below always means this.
+
+### Requirement: Notifications are kept until they are read  {#r-d95a}
+
+The daemon SHALL keep the notifications of each agent of its own workspace in the file .flume/notifications/NAME.yaml of the workspace folder, outside git, as a YAML list, oldest first. Each has id (a whole number, larger than that of every earlier one of this agent, also of one that is gone, and also after a restart of the daemon), at (ISO 8601 UTC), kind, task (only when it is about one), by (an agent's name, human or flume), text, read (empty until the agent has read it, then the ISO 8601 UTC time), only when it is about one session, launch (the agent's last_launch at that time), and, only when flume took it back before it was read, dropped (the ISO 8601 UTC time). A reader SHALL never see half a file. Restarting the daemon SHALL lose none. An unread one whose launch is not the agent's last_launch any more, and one that was taken back, SHALL count as not there. Those, and one that was read more than 7 days ago, SHALL be gone after the file is next written, but for the one with the largest id, which stays until a newer one comes. Removing or pruning the agent SHALL delete its file. A file that is missing or cannot be read SHALL count as empty for whoever looks. The daemon SHALL NOT write over one that is there and cannot be read, or is not a YAML list. When a notification cannot be written, for that or another reason, the daemon SHALL say so on its standard error, and what caused it SHALL go on as if it had been. The human, an agent with no entry, one of another workspace, and the agent that caused what it is about get none.
+
+*Intent*: i-801f, i-ee3f, i-6163
+
+#### Scenario: The daemon restarts  {#s-0e22}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent with an unread notification
+- **WHEN** the daemon is stopped and another is started, and the agent runs flume agent notifications read
+- **THEN** it prints the notification
+
+#### Scenario: One about a session that is over  {#s-91c9}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent with two unread notifications, one of them about its session
+- **WHEN** the agent is launched again
+- **THEN** flume agent notifications list shows the other one only
+
+#### Scenario: Old ones that were read  {#s-2468}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent with one notification that it read 8 days ago, one that it read 6 days ago, and one of 8 days ago that is unread
+- **WHEN** it gets another
+- **THEN** the first is gone and the other two are still there, and the new one's id is larger than all of them
+
+#### Scenario: A file that cannot be written  {#s-c6a4}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace in which the folder for notifications cannot be made
+- **WHEN** the human assigns a task to an agent
+- **THEN** the task is assigned and the command exits with code 0, and the daemon says on its standard error that the agent was not notified
+
+#### Scenario: An id is given only once  {#s-58a3}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent that has got the text of a notice about its context and not yet marked it read
+- **WHEN** the notice is taken back, the daemon is stopped and another is started, someone comments on a task of the agent, and the agent then marks the notice read
+- **THEN** the comment's notification has a larger id and is still unread, and flume agent notifications list shows it and not the notice
+
+#### Scenario: A file that cannot be read for a moment  {#s-eb91}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent with an unread notification, whose file then cannot be read, or is no list
+- **WHEN** the human assigns a task to the agent
+- **THEN** the task is assigned, the daemon says on its standard error that the agent was not notified and names the file, and the file is as it was
+
+#### Scenario: Remove and prune delete them  {#s-733d}
+
+*Verification*: **executable**
+
+- **GIVEN** two agents that do not run, each with a notification that was read
+- **WHEN** one is removed with flume agent remove, and then flume agent prune is run
+- **THEN** neither has a file of notifications any more
+
+### Requirement: An agent reads its notifications with a command  {#r-c67a}
+
+When an agent runs "flume agent notifications read", flume SHALL print its unread notifications, oldest first, each with the local time it came and its text, and only when they are printed mark exactly those read, with the time; then exit with code 0. With none unread it SHALL say so. With --json it SHALL print one JSON object with notifications (a list with the fields of the file) and start_wait (whether the agent should start its wait, see "A waiting command wakes an idle agent"). It is only for an agent about itself: run by the human or by a session with no agent name, it SHALL print a line on standard error and exit with code 1, as it does when no daemon answers.
+
+*Intent*: i-ee3f, i-fe74
+
+#### Scenario: Read by getting the text  {#s-d948}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent with one unread notification
+- **WHEN** it runs flume agent notifications read twice
+- **THEN** the first prints the text, and from then on flume agent notifications list shows it as read, with the time; the second says that no notification waits
+
+#### Scenario: A read that breaks off  {#s-b8c9}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent with an unread notification
+- **WHEN** flume agent notifications read cannot print it, as its standard output is closed
+- **THEN** the notification is still unread
+
+#### Scenario: Only an agent reads  {#s-f64e}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent with an unread notification
+- **WHEN** the human runs flume agent notifications read
+- **THEN** the exit code is 1, standard error says that only an agent can read its notifications, and the notification is still unread
+
+### Requirement: Anyone can see an agent's notifications  {#r-d540}
+
+When the user runs "flume agent notifications list [--name NAME] [--unread]", flume SHALL print the agent's notifications, oldest first, one line each: the agent, when it came (local time), the task or -, "unread" or "read" with the local time, and the text; and mark none. Without --name it shows the caller's own, and for the human those of every agent of this workspace. With --unread only the unread ones are shown. With --json it SHALL print a JSON array with the fields of the file and agent, times in UTC. An agent with no entry gives a line on standard error and exit code 1.
+
+*Intent*: i-a34d, i-fe74
+
+#### Scenario: Looking is not reading  {#s-a15f}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent with an unread notification
+- **WHEN** the human runs flume agent notifications list, and another agent runs it with --name
+- **THEN** both see the text and "unread", and the notification stays unread
+
+#### Scenario: Who has read what  {#s-2b2c}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent with one notification that it has read and one that it has not, and a second agent with one
+- **WHEN** the human runs flume agent notifications list, with --name of the first, with --unread and with --json
+- **THEN** each shows its task, when it came, and "unread" or when it was read; without --name those of both agents are shown, with --unread only the unread ones, and the JSON holds the same
+
+### Requirement: The human sees what stays unread  {#r-100e}
+
+A notification of an agent of this workspace that is unread for longer than notification_overdue_minutes of .flume/config.yaml (15 when that is missing or not a number of 0 or more) is overdue, also when the agent does not run. Flume SHALL show that to the human in three places, without being asked about that agent:
+
+- after each of the human's commands, other than flume serve and flume statusline: one line on standard error with the agents and how many each has, and the command that lists them; never after the command of an agent;
+- in the column NOTE of flume agent list: how many of the agent's are unread, and since when the oldest is;
+- in the pane of flume serve: one line for each notification when it becomes overdue, with the agent, when it came, and its text. After a start of the daemon there is one line for all that are overdue already.
+
+flume agent list --json and flume agent show --json SHALL have unread_notifications, the number of the agent's unread ones, and oldest_unread, when the oldest of them came (null without one), whether overdue or not.
+
+*Intent*: i-a34d
+
+#### Scenario: One that stays unread  {#s-1227}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent that runs and one that does not, each with a notification that came 16 minutes ago, and a third with one that came 14 minutes ago
+- **WHEN** the human runs flume task list and flume agent list, also with --json, and the first agent runs flume task list
+- **THEN** after both commands of the human one line on standard error names the first two and not the third; the list has in NOTE of the first two that one is unread, and since when, and - for the third; the JSON has one unread for all three; and the agent's command has no such line
+
+#### Scenario: The time can be set  {#s-c879}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent with a notification that came 16 minutes ago
+- **WHEN** notification_overdue_minutes is 20, then 5, and then "soon"
+- **THEN** the line after the human's command is missing with the first, and there with the other two
+
+#### Scenario: In the pane of flume serve  {#s-15bd}
+
+*Verification*: **executable**
+
+- **GIVEN** a daemon and two agents with an unread notification each, one that came 20 minutes ago and one that came just now
+- **WHEN** the daemon looks at once and then until 16 minutes have passed, and is then stopped and started and looks twice
+- **THEN** it prints one line for the first, later one for the second with its text, and after the start one line for both, each once
+
+### Requirement: An agent is told what happens to its tasks  {#r-992e}
+
+After a change to a task is made, the daemon SHALL notify, each at most once for one request and with the first of these that fits: the new assignee, when the assignee changed (kind assigned; asked, when the task is lent to it; returned, when a loan ended); then whoever owned or held the task before the change, or does after it, when a comment was added (kind comment), also one of a step that was completed or sent back, of closing, or of a change of the workflow; then whoever owns or holds an open task of which the last open blocker was resolved or taken out of blocked_by (kind unblocked). The text SHALL name the task by ID and title, say what happened and who did it, and end with the command that shows more; it SHALL NOT hold the words of a comment or a question. That of a comment SHALL say so when the task is no longer the agent's, or when another has it in hand now. That of unblocked SHALL name both tasks.
+
+*Intent*: i-801f, i-dbb9, i-fce7
+
+#### Scenario: A task that comes back reaches its owner  {#s-158c}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent alpha that owns a task
+- **WHEN** it lends the task to the human with a question and the human returns it with an answer; it lends the task to the agent beta, which returns it; and another task is assigned to it by the human
+- **THEN** alpha has a notification for each of the three, each naming the task and who did it; the first two are of the kind returned and the third of assigned; none holds the words of the question or the answer
+
+#### Scenario: Returned with the human's words  {#s-85ee}
+
+*Verification*: **executable**
+
+- **GIVEN** two tasks owned by alpha and lent to the human
+- **WHEN** beta returns the first with --consent, and alpha itself the second
+- **THEN** alpha has one notification, about the first
+
+#### Scenario: A comment by someone else  {#s-2656}
+
+*Verification*: **executable**
+
+- **GIVEN** a task owned by alpha and lent to beta
+- **WHEN** the human comments on it, and then alpha does
+- **THEN** alpha has one notification, naming the task and the human, and beta has two
+
+#### Scenario: A step that is ended  {#s-11ee}
+
+*Verification*: **executable**
+
+- **GIVEN** a task with steps that alpha holds at its second step
+- **WHEN** beta sends it back to the first with a comment
+- **THEN** alpha has one notification of the kind comment, which says that the task was sent back and is no longer alpha's, and beta has none
+
+#### Scenario: No longer blocked  {#s-d006}
+
+*Verification*: **executable**
+
+- **GIVEN** a task of alpha blocked by two others, and one blocked by a third
+- **WHEN** the two are closed one after the other, and the third is taken out of blocked_by
+- **THEN** the first closing notifies nobody, and the second and the change each give alpha one of the kind unblocked, naming both tasks
+
+#### Scenario: One request, one notification  {#s-13e0}
+
+*Verification*: **executable**
+
+- **GIVEN** a task owned by alpha
+- **WHEN** beta, which holds it, returns it with a comment
+- **THEN** alpha has one notification
+
+#### Scenario: Nobody to tell  {#s-ed7c}
+
+*Verification*: **executable**
+
+- **GIVEN** a daemon
+- **WHEN** tasks are assigned to the human, to a session with no agent name, and to an agent by itself, and commented on
+- **THEN** the workspace has no file of notifications
+
+### Requirement: Whoever started an agent hears when it did not start or has ended  {#r-08f6}
+
+When an agent runs flume agent start, or flume agent restart for one that does not run, the daemon SHALL save its name and the time on the entry of the agent started, as started_by and started_at, before the launch is typed. Such a start by the human SHALL remove both; flume's own restart SHALL leave them, and a start that fails at once SHALL leave them as they were. At least every 30 seconds the daemon SHALL look at the agents of its workspace that have a started_by, and notify that one:
+
+- when no launch has followed the start and the agent is not done (kind not-started);
+- when the agent's session is over while it owns or holds an open task with a step, and the task's history has no end of a step by the agent, complete or sent back, since its last launch (kind ended).
+
+The text SHALL name the agent and the task, if there is one, and end with the command that shows more. Nothing SHALL be told while the start or launch is less than a minute old, or while flume is starting, restarting or ending the agent. For each start and each launch this is decided once, also when the daemon is stopped and started in between. No end is told when started_by has ended the agent itself with flume agent done or flume agent stop.
+
+When a restart has failed (the requirement "A restart that failed is shown"), the daemon SHALL notify started_by and the agent that asked for the restart, each once, with the reason (kind not-started); the end of that session is then not told again. An agent that asked for its own restart is notified only while it still runs.
+
+*Intent*: i-801f, i-2d82
+
+#### Scenario: A worker that stopped  {#s-5f9c}
+
+*Verification*: **executable**
+
+- **GIVEN** agents that the agent lead has started, each with a task at a step
+- **WHEN** the session of each is over: one has ended no step, one has completed its step, one has sent it back, and one had ended a step only before its last launch
+- **THEN** lead has one notification of the kind ended for the first and one for the last, each naming the agent and the task, and none for the others
+
+#### Scenario: A worker that did not start  {#s-6864}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent with a task that lead has started, and that was not launched since
+- **WHEN** less than a minute has passed, and then more
+- **THEN** lead has no notification at first, and then one of the kind not-started that names the agent and the task; an agent that is done brings none
+
+#### Scenario: Told once  {#s-e85f}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent started by lead that has ended with its step unfinished, of which lead was told
+- **WHEN** the daemon is stopped and started, and looks again; and later the agent is launched again and ends again
+- **THEN** lead has one notification after the first, and two after the second
+
+#### Scenario: Ended by the one who started it  {#s-05ae}
+
+*Verification*: **executable**
+
+- **GIVEN** management on and running agents that lead has started, each with a task at a step
+- **WHEN** lead ends one with flume agent stop and one with flume agent done, marks one done that has ended by itself, and the human ends one with flume agent stop
+- **THEN** lead is notified only of the one that the human has ended
+
+#### Scenario: Who has started it  {#s-f7c8}
+
+*Verification*: **executable**
+
+- **GIVEN** management on and an agent that does not run
+- **WHEN** lead starts it, in one case with tmux refusing the launch; flume restarts it by itself; and then the human starts it
+- **THEN** its entry has lead as started_by after the first, with a time before the launch is typed; none when the launch was refused; still lead after flume's own restart; and none after the start by the human
+
+#### Scenario: A restart that failed is told  {#s-9ed5}
+
+*Verification*: **executable**
+
+- **GIVEN** management on and a running agent that lead has started, with a task at a step
+- **WHEN** another agent restarts it, or lead itself does, or flume does at the context limit, and its session ends but tmux does not take the launch
+- **THEN** lead and the other agent have one notification each of the kind not-started with the reason, and none about the end of the session, also when the daemon looks again
+
+### Requirement: Whoever started an agent hears when it stopped with its step unfinished  {#r-8045}
+
+With the same look, the daemon SHALL notify started_by (kind idle) when the session of the agent goes on but its turn has been over for 10 minutes, or for 30 while a command of it still runs in the background, and the agent is the assignee of an open task with a step that it has not ended since its last launch. The time SHALL count from the end of the turn or from the last entry in the task's history, whichever is later. The text SHALL name the agent and the task and say since when the turn has been over. It is told once for each time the agent stops. The state is that of Claude Code's own file for the session, whose process the agent's commands name; without such a file from after the launch, or without the time at which the state began, nothing SHALL be told.
+
+*Intent*: i-801f
+
+#### Scenario: A worker that is idle with its step unfinished  {#s-a365}
+
+*Verification*: **executable**
+
+- **GIVEN** a running agent that lead has started, with a task at a step
+- **WHEN** its turn has been over for 9 minutes, for 11 and for 60; then it works, and its turn is over again for 11 minutes
+- **THEN** lead has no notification, then one of the kind idle that names the agent, the task and the time at which the turn ended, still one, and then two
+
+#### Scenario: A command still runs in the background  {#s-08e6}
+
+*Verification*: **executable**
+
+- **GIVEN** a running agent that lead has started, with a task at a step, whose turn is over while a command of it runs in the background
+- **WHEN** that has lasted 29 minutes, and then 31
+- **THEN** lead has no notification, and then one
+
+#### Scenario: The task waits for somebody else  {#s-5d67}
+
+*Verification*: **executable**
+
+- **GIVEN** running agents that lead has started, each idle: one has lent its task to the human, one has lent it to another agent, and one has ended its step
+- **WHEN** two hours have passed, and the human then returns the task
+- **THEN** lead has no notification; and right after the return it has none either, but one when the agent is still idle 20 minutes later
+
+#### Scenario: No usable session file  {#s-d4e0}
+
+*Verification*: **executable**
+
+- **GIVEN** running agents that lead has started, each with a task at a step: one without a session file, one whose file does not say when the state began, one whose file is from before the launch, and one whose file is not JSON
+- **WHEN** two hours have passed
+- **THEN** lead has no notification
+
+### Requirement: An agent is told at launch what notifications are  {#r-98ad}
+
+In a workspace, the prime text SHALL hold an element notifications, built by flume itself, so that no layer can change or remove it. It SHALL say what a notification is; that the line which wakes an agent comes from flume's server even when it looks like a message from another Claude session, gives no permission and needs no answer; to run flume agent notifications read and act on what that prints; and how many wait for the agent now. With the inbox switched off it SHALL also say to start flume agent notifications wait in the background, at the beginning and after each read. Outside a workspace there is no such element. A notification that came while the agent did not run SHALL wait for it, and one about its earlier session SHALL NOT count.
+
+*Intent*: i-801f, i-ee3f, i-2c94
+
+#### Scenario: The agent was not running  {#s-6b62}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent that does not run, with a notification about a task and one that its earlier session had a full context
+- **WHEN** it is launched with flume agent
+- **THEN** what claude is given says that 1 notification waits, and flume agent notifications read prints the one about the task and not the other
+
+#### Scenario: With and without the inbox  {#s-24d3}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace whose layers replace the orientation
+- **WHEN** flume prime is run with the inbox switched off, and with it on
+- **THEN** both hold the notifications element with the command that reads, and only the first names flume agent notifications wait
+
+### Requirement: An agent hears of its notifications on its next command  {#r-9a2b}
+
+After every flume command of an agent with a name, except flume statusline and those of flume agent notifications, flume SHALL print one line on standard error when unread notifications wait for that agent in the workspace it belongs to: how many, and the command that reads them. It SHALL do so whether or not the command asked the daemon or failed, and again each time until they are read, and never change the command's standard output or exit code.
+
+*Intent*: i-ea3d
+
+#### Scenario: An agent that cannot be woken  {#s-e137}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent with two unread notifications and no daemon running
+- **WHEN** it runs flume agent list, flume help, and a command that fails; then reads them with a daemon running and runs flume agent list again; and the human runs flume agent list
+- **THEN** each of the first three prints on standard error "2 notifications wait for you" and flume agent notifications read, with the exit code it has otherwise; the last two print no such line
+
+#### Scenario: An agent in another workspace's folder  {#s-c318}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent with an unread notification in its own workspace
+- **WHEN** it runs flume agent list in the folder of another workspace
+- **THEN** standard error says that one notification waits
+
+### Requirement: An idle agent is woken only when there is news  {#r-f3fb}
+
+When an agent gets a notification and no wake is due for it, the daemon SHALL wake it 3 seconds later, through its open wait (the requirement "A waiting command wakes an idle agent") or else its inbox ("Claude Code's inbox wakes an agent when switched on"), unless it has read all of them by then. What wakes it SHALL be one line of the form "flume: a notification waits for NAME (HH:MM:SS). Read it: flume agent notifications read", with the time of the wake, and hold nothing else of the notification. Waking SHALL NOT mark anything read. After a wake none SHALL follow until the agent has read, but for a notification that comes more than 10 minutes after it. A wake SHALL no longer count once all that were unread when it was made have been taken back: what is unread then, or comes later, wakes the agent as if there had been none. When neither way is there, the wake stays due until a wait opens or an inbox becomes known, and is then made 3 seconds later if something is still unread. After a start of the daemon it SHALL wake each agent that has unread notifications once. It SHALL wake no agent for any other reason, and needs no agent management for any of this.
+
+*Intent*: i-2c94, i-ea3d, i-6163
+
+#### Scenario: Waking is not reading  {#s-1814}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent with an open wait, in a workspace with agent management off
+- **WHEN** a task is assigned to it and 3 seconds pass
+- **THEN** its wait ends with the line that names the agent and the command, the line does not name the task, and the notification is unread
+
+#### Scenario: A quiet night  {#s-3bdd}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent with an open wait
+- **WHEN** 10 hours pass in which nothing happens that concerns it, and then a task is assigned to it
+- **THEN** the same wait is open all the time, and ends 3 seconds after the task is assigned
+
+#### Scenario: Several at once  {#s-c90b}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent with an open wait
+- **WHEN** three tasks are assigned to it, a second apart
+- **THEN** its wait ends once, and flume agent notifications read prints all three
+
+#### Scenario: Read before the wake  {#s-7b33}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent with an open wait
+- **WHEN** a task is assigned to it and it reads the notification 2 seconds later
+- **THEN** its wait stays open
+
+#### Scenario: No second wake until it has read  {#s-53d0}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent that was woken, has not read, and has started its wait again
+- **WHEN** it gets another notification 5 minutes after the wake, and another 11 minutes after it; or reads the first ones, and then gets another
+- **THEN** the one after 5 minutes does not end its wait and the one after 11 minutes does; and so does the one that comes after it has read
+
+#### Scenario: What it was woken for is taken back  {#s-32f5}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent that was woken for a notice about its context, through its wait or through its inbox, and has not read it
+- **WHEN** the notice is taken back, as its context is reported for a new session, and a minute later a task is assigned to it; or the task is assigned first and the notice then taken back
+- **THEN** the agent is woken 3 seconds after the later of the two
+
+#### Scenario: After a restart of the daemon  {#s-89a7}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent with an unread notification for which it was woken, and a wait started since
+- **WHEN** the daemon is stopped and started again
+- **THEN** the agent is woken once more
+
+### Requirement: A waiting command wakes an idle agent  {#r-6dab}
+
+When an agent runs "flume agent notifications wait", which it does in the background, flume SHALL print nothing until the daemon wakes the agent, then print the line of the wake and exit with code 0. It has no time limit. When the daemon is not there or goes away, the command SHALL go on and try again, each pause longer than the one before up to 30 seconds, with the daemon's address as it is then. When the connection broke before the line of the wake arrived, the command that connects again SHALL be woken again. A second wait of the same session SHALL say on standard output that one runs already and exit with code 0 at once; one of a newer session of the agent SHALL end the old, which says so. Without an agent's name or outside a workspace it SHALL say so on standard error and exit with code 1. When an agent has no open wait, and flume cannot use its inbox, flume agent notifications read SHALL end with the line "Start the wait again in the background: flume agent notifications wait".
+
+When a wait is gone for a minute, flume had not ended it, and the agent still runs in the same launch, the daemon SHALL count it on the agent's entry (waits_lost, and wait_lost_at with the time). flume agent list SHALL say so in NOTE, with how often and when last, also after the agent has started a new wait, until the agent is launched again; list --json and show SHALL give waits_lost as a number and wait_lost_at.
+
+*Intent*: i-2c94, i-ea3d
+
+#### Scenario: The daemon goes away and comes back  {#s-7b4d}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent with an open wait
+- **WHEN** the daemon is stopped and started again at another address, and a task is assigned to the agent
+- **THEN** the same command ends with the line, and no lost wait is counted
+
+#### Scenario: The line of the wake does not arrive  {#s-f80a}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent whose wait the daemon has ended with the line of the wake
+- **WHEN** the same wait connects again, as it got no line, and 3 seconds pass
+- **THEN** it ends with the line of the wake
+
+#### Scenario: A second wait  {#s-9a3c}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent with an open wait
+- **WHEN** it starts a second one in the same session, and then one in a newer session
+- **THEN** the second says that one runs already and exits with code 0, and the first stays open; the third stays open and the first ends and says that a newer session waits
+
+#### Scenario: A wait that is stopped  {#s-a3f1}
+
+*Verification*: **executable**
+
+- **GIVEN** a running agent with an open wait, and one whose session ends with its wait
+- **WHEN** both waits are killed, a minute passes, and the first agent starts its wait again
+- **THEN** flume agent list says in NOTE of the first that its wait ended without a notification, and when, and its entry has waits_lost 1; the second has neither
+
+#### Scenario: Starting the wait again  {#s-5115}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent with an unread notification
+- **WHEN** it runs flume agent notifications read with no open wait, and again with one
+- **THEN** only the first ends with the line that says to start the wait again
+
+#### Scenario: Who cannot wait  {#s-29e8}
+
+*Verification*: **executable**
+
+- **GIVEN** a daemon
+- **WHEN** the human runs flume agent notifications wait, and an agent does outside a workspace
+- **THEN** each exits with code 1 and says why on standard error
+
+### Requirement: Claude Code's inbox wakes an agent when switched on  {#r-eac2}
+
+Only when the workspace's .flume/config.yaml has "notify_through_inbox: true", read at each wake, SHALL the daemon wake an agent that has no open wait through the inbox that Claude Code opens for each session: it SHALL connect to the inbox's address and send one line, a JSON object {"type":"user","message":{"role":"user","content":LINE}} where LINE is the line of the wake, and give up after 2 seconds. It SHALL send nothing to an agent that does not run. With no such line, or any other value, it SHALL send nothing.
+
+Every command of an agent that asks the daemon, flume statusline too, SHALL tell it the address (CLAUDE_CODE_MESSAGING_SOCKET) and Claude Code's process (CLAUDE_PID), and the daemon SHALL keep them on the agent's entry as claude_inbox and claude_pid: only for an agent of its own workspace, only an absolute path with no control characters, and only a whole number above 0. A launch removes both. Neither is in the output of a command. Flume SHALL never read or send the token that Claude Code gives its sessions for messages (CLAUDE_CODE_MESSAGING_TOKEN).
+
+When the line cannot be sent, the notification stays unread, and the daemon SHALL say so on standard error once for each address, without the address. The wake then stays due until a wait opens or another address becomes known.
+
+*Intent*: i-2c94, i-ea3d, i-ee3f, i-6163
+
+#### Scenario: The inbox is off by default  {#s-fe49}
+
+*Verification*: **executable**
+
+- **GIVEN** a running agent whose inbox's address is known and that has no open wait, in a workspace with no notify_through_inbox line, or with one that is not true
+- **WHEN** a task is assigned to it
+- **THEN** nothing arrives in the inbox, and flume agent notifications read says to start the wait
+
+#### Scenario: The inbox is on  {#s-fc2a}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace with "notify_through_inbox: true" and a running agent, which gets a notification before its inbox is known
+- **WHEN** the agent runs a flume command in its session, and 3 seconds pass
+- **THEN** its entry has the address and the process, one JSON line with the line of the wake arrives in the inbox, the notification is still unread, and flume agent notifications read does not say to start the wait
+
+#### Scenario: An open wait is used instead of the inbox  {#s-5fca}
+
+*Verification*: **executable**
+
+- **GIVEN** the same with an open wait
+- **WHEN** a task is assigned to the agent
+- **THEN** the wait ends with the line and nothing arrives in the inbox
+
+#### Scenario: An inbox that does not answer  {#s-2dda}
+
+*Verification*: **executable**
+
+- **GIVEN** the same with an address where nothing listens
+- **WHEN** two tasks are assigned to the agent, one after the other, and then it starts its wait
+- **THEN** the daemon says once that the agent could not be woken through its inbox, both notifications are unread, and the wait ends with the line
+
+#### Scenario: No inbox of another workspace's agent  {#s-8acd}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent of another workspace, and one of this workspace that does not run but whose entry has an address
+- **WHEN** a request in the name of the first brings an address and a process, and a task is assigned to each
+- **THEN** the entry of the first has neither, and nothing arrives in either inbox
+
+#### Scenario: An address that is not one  {#s-68cb}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent of the workspace
+- **WHEN** requests in its name bring a relative path, a path with a line break, one that is not percent-encoded as it should be, and a process that is not a whole number above 0
+- **THEN** each is answered as without them, and the entry has neither claude_inbox nor claude_pid
+
+#### Scenario: The message token is left alone  {#s-770d3}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent whose session has an inbox and a message token, with the inbox switched on
+- **WHEN** it runs a flume command, and is then woken through the inbox
+- **THEN** the token is in no header or body of what the command sends, in no file of flume, and not in what arrives in the inbox
 
 ## Remote Control
 
@@ -2951,7 +3532,7 @@ Task dmqu. Many daemons may run on one slow computer, so what flume does by itse
 
 ### Requirement: Looking at agents costs the same for one as for many  {#r-420c}
 
-Each time flume looks at its agents by itself, lists them or prunes them, it SHALL start at most one process to learn which of them run, whatever their number. While no agent's transcript has anything new, reading the transcripts SHALL start no process; when it cannot be told whether an agent runs, flume SHALL look at its transcript again the next time. While flume waits for one agent (for its turn to end, its handover note, its session to end, its pane to be back at a prompt, or its launch), each pause between two looks SHALL be longer than the one before, from half a second up to 10 seconds, and never past the time the wait may last. To choose a pane for an agent, flume SHALL ask once what runs in all panes, and once which agents run, whatever the number of agents and panes. A look at the tasks repo with nothing to push SHALL start at most 4 processes. Stopping the daemon SHALL leave no process of its own running, and no file but those its next start uses again.
+Each time flume looks at its agents by itself, lists them or prunes them, it SHALL start at most one process to learn which of them run, whatever their number. While no agent's transcript has anything new, reading the transcripts SHALL start no process, and neither SHALL the look for agents that did not start, have ended or are idle; when it cannot be told whether an agent runs, flume SHALL look at its transcript again the next time. While flume waits for one agent (for its turn to end, its handover note, its session to end, its pane to be back at a prompt, or its launch), each pause between two looks SHALL be longer than the one before, from half a second up to 10 seconds, and never past the time the wait may last. To choose a pane for an agent, flume SHALL ask once what runs in all panes, and once which agents run, whatever the number of agents and panes. A look at the tasks repo with nothing to push SHALL start at most 4 processes. Stopping the daemon SHALL leave no process of its own running, and no file but those its next start uses again.
 
 *Intent*: i-0c53
 
@@ -2962,6 +3543,14 @@ Each time flume looks at its agents by itself, lists them or prunes them, it SHA
 - **GIVEN** a daemon's workspace with 1 agent, and one with 20, all running and with a session whose transcript was read
 - **WHEN** the transcripts are looked at 20 times with nothing new in them
 - **THEN** no process is started
+
+#### Scenario: Agents that another has started  {#s-2a71}
+
+*Verification*: **executable**
+
+- **GIVEN** 20 agents that another has started, some not launched, some ended and some idle, each with a task at a step
+- **WHEN** the daemon looks at them 20 times
+- **THEN** the one that started them is notified of each once, and no process is started
 
 #### Scenario: Many agents  {#s-2b20}
 

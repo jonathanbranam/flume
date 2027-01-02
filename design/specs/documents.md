@@ -64,7 +64,7 @@ The daemon SHALL answer 403 with an error body, and change nothing, to a request
 
 ### Requirement: The host of ui_url can only read  {#r-64d1}
 
-With no login set, and to a request that is logged in, the daemon SHALL answer a UI-host request's GET and HEAD of the reading addresses; and, logged in or not, it SHALL answer 403 to every other path and every other method but those of logging in and out (below). A UI-host request SHALL change nothing in the tasks repo and nothing of an agent: its X-Flume-Agent and X-Flume-Session headers are ignored, and no notice owed to an agent is given to it.
+With no login set, and to a request that is logged in, the daemon SHALL answer a UI-host request's GET and HEAD of the reading addresses; and, logged in or not, it SHALL answer 403 to every other path and every other method but those of logging in and out (below). A UI-host request SHALL change nothing in the tasks repo and nothing of an agent: its headers that name an agent, a session, an inbox or a process (X-Flume-Agent and the others) are ignored, and no notification is given to it or marked read.
 
 *Intent*: i-5cc2
 
@@ -80,17 +80,17 @@ With no login set, and to a request that is logged in, the daemon SHALL answer a
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon with a ui_url, a task, and a registered agent owed a notice; with no login set, with one and a device that has not logged in, and with that device logged in
+- **GIVEN** a running daemon with a ui_url, a task, and a registered agent with an unread notification; with no login set, with one and a device that has not logged in, and with that device logged in
 - **WHEN** that host requests other API paths, paths that only begin like a reading address, POST, PATCH, PUT, DELETE and OPTIONS of the tasks, the documents and /, and /api/stop, with the agent's headers
-- **THEN** each status is 403, the tasks repo and the agent's entry are unchanged, the daemon still runs, and the agent's next command gets the notice
+- **THEN** each status is 403, the tasks repo and the agent's entry are unchanged, the daemon still runs, and the agent's notification is still unread
 
 #### Scenario: Agent headers are ignored when reading  {#s-f7a7}
 
 *Verification*: **executable**
 
-- **GIVEN** a running daemon with a ui_url and a registered agent owed a notice, with no login set, and with one and a device that is logged in
+- **GIVEN** a running daemon with a ui_url and a registered agent with an unread notification, with no login set, and with one and a device that is logged in
 - **WHEN** that host requests /api/documents/repos with the agent's headers
-- **THEN** the reply carries no notice and the agent's entry is unchanged
+- **THEN** the reply does not speak of the notification, which is still unread, and the agent's entry is unchanged
 
 ### Requirement: Nothing is shown before logging in  {#r-4903}
 

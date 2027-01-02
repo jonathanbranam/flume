@@ -13,6 +13,7 @@ const ENVELOPE = [
   "guides",
   "guide",
   "guide_missing",
+  "notifications",
 ];
 // <project> and <workspace> are common placeholders in instructions (projects/<project>/), so only
 // their closing tags are neutralized.

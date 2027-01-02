@@ -137,6 +137,15 @@ const entry = (n: string, extra: Record<string, string> = {}) => {
     }),
   );
 };
+/** Whether the agent has been told to write its handover note. */
+const asked = (n: string) => {
+  try {
+    const file = join(ws, ".flume", "notifications", `${n}.yaml`);
+    return readFileSync(file, "utf8").includes("Write your handover note now");
+  } catch {
+    return false;
+  }
+};
 const readE = (n: string) => parse(readFileSync(entryPath(n), "utf8"));
 const startD = async () => {
   d = await startDaemon({ root: ws, workspace: ws });
@@ -834,7 +843,7 @@ exec ${FAKE_CLAUDE}`,
     await sure(() => running("coder") && typedIn(pane, "claude runs as coder"));
     expect(readFileSync(prompt, "utf8")).toBe("build it");
     const done = flume(["agent", "done", "--name", "coder", "--handover", "--wait"]);
-    await sure(() => typedIn(pane, "Write your handover note now"));
+    await sure(() => asked("coder"));
     expect((await note("coder")).status).toBe(200);
     const r = await done;
     expect([r.code, r.err]).toEqual([0, ""]);
@@ -1193,7 +1202,7 @@ describe("the limit on agents that run", () => {
     entry("reviewer", { workspace: ws, flexible: "true" });
     expect((await flume(["agent", "start", "--name", "reviewer"])).code).toBe(1);
     const done = flume(["agent", "done", "--name", "coder", "--handover", "--wait"]);
-    await until(() => typedIn(second, "Write your handover note now"), 10_000);
+    await until(() => asked("coder"), 10_000);
     await showClaude(second);
     await note("coder");
     await until(() => typedIn(second, "/exit"), 10_000);

@@ -2,7 +2,7 @@ import { existsSync, rmdirSync, rmSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { hostname, userInfo } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import {
   type Entry,
   entryFile,
@@ -35,6 +35,7 @@ import {
   type HistoryData,
   handoverPath,
   historyIn,
+  isCurrent,
   listTaskFiles,
   markPlan,
   nextGroup,
@@ -46,6 +47,7 @@ import {
   readGuide,
   readHandover,
   readHistory,
+  readNotifications,
   readPart,
   readRoadmap,
   removePart,
@@ -76,10 +78,12 @@ import {
 } from "../core/index.ts";
 import { gitCommit, packageVersion, version } from "../core/version.ts";
 import { requireCurrentForm } from "../migrations/format.ts";
+import type { Clock } from "./clock.ts";
 import { createContext } from "./context.ts";
 import { answerRead, type DocumentReply, readRoute, UI_DIR } from "./documents.ts";
 import { type Caller, callerOf } from "./host.ts";
 import { createLogin } from "./login.ts";
+import { createNotify } from "./notify.ts";
 import { NoRole, primeAnswer } from "./prime.ts";
 import { pushFacts, startPusher } from "./push.ts";
 import {
@@ -92,7 +96,9 @@ import {
   uiHost,
 } from "./record.ts";
 import { doneAgent, restartAgent, SessionError, startAgent, stopAgent } from "./sessions.ts";
+import { type Change, type Held, taskEvents } from "./task-events.ts";
 import { createWaiting } from "./waiting.ts";
+import { createWatch } from "./watch.ts";
 import { createWholeRepo } from "./whole-repo.ts";
 
 /**
@@ -121,6 +127,24 @@ export interface Daemon {
 
 type Json = Record<string, unknown>;
 
+/** The inbox and the process of the caller's Claude Code (4e5c), as its entry keeps them; only what can be one. */
+function sessionOf(req: IncomingMessage): Pick<Entry, "claude_inbox" | "claude_pid"> {
+  const of = (header: string) => {
+    const v = req.headers[header];
+    try {
+      return typeof v === "string" ? decodeURIComponent(v) : "";
+    } catch {
+      return "";
+    }
+  };
+  const inbox = of("x-flume-inbox");
+  const pid = of("x-flume-claude-pid");
+  return {
+    ...(isAbsolute(inbox) && !/\p{Cc}/u.test(inbox) ? { claude_inbox: inbox } : {}),
+    ...(/^[1-9]\d{0,9}$/.test(pid) ? { claude_pid: pid } : {}),
+  };
+}
+
 /** The most that a request from the host of ui_url may send: a login is far smaller. */
 const ELSEWHERE_BODY_BYTES = 8 * 1024;
 
@@ -140,6 +164,8 @@ export function startDaemon(opts: {
   uiDir?: string;
   /** How long a wrong password holds up the next one, in ms (default 1000; for tests). */
   wrongPasswordWaitMs?: number;
+  /** The time for notifications (default: the real one; for tests). */
+  clock?: Clock;
   onStop?: () => void;
 }): Promise<Daemon> {
   const { root } = opts;
@@ -178,7 +204,35 @@ export function startDaemon(opts: {
   const logStart = (e: TaskEntry, by: string, step: string) =>
     appendHistory(root, e.path, by, "step_start", { field: "step", from: "", to: step });
 
-  const context = createContext(opts.workspace, root, opts.contextPollMs);
+  const notify = createNotify(opts.workspace, opts.clock);
+  const context = createContext(opts.workspace, root, notify, opts.contextPollMs);
+  const watch = createWatch(opts.workspace, root, notify, opts.clock, opts.contextPollMs);
+
+  /** Notify the agents that a change to a task concerns (4e5c); after its commit. */
+  const tell = (c: Change) => {
+    for (const { to, ...note } of taskEvents(c)) notify.notify(to, note);
+  };
+  /** The open blockers of an open task, by the files as they are now. */
+  const openBlockers = (entries: TaskEntry[], e: TaskEntry): TaskEntry[] =>
+    e.state !== "open"
+      ? []
+      : taskObject(e)
+          .blocked_by.map((ref) => resolveRef(entries, ref))
+          .filter((b): b is TaskEntry => b?.state === "open");
+  /**
+   * `done` is resolved now: tell those who have one of `dependents`, tasks that it blocked, when no
+   * other blocker is open. Before the change each had one, as `done` was open.
+   */
+  const tellUnblocked = (done: TaskEntry, dependents: TaskEntry[], by: string) => {
+    if (dependents.length === 0) return;
+    const { id, title } = taskObject(done);
+    const entries = listTaskFiles(root);
+    for (const d of dependents) {
+      if (openBlockers(entries, d).some((b) => b.nameId !== done.nameId)) continue;
+      const t = taskObject(d);
+      tell({ before: t, after: t, by, unblockedBy: [{ id, title, resolved: true }] });
+    }
+  };
 
   /** POST /api/agents/{name}/context (fl-22rj): the agent's context use, from `flume statusline`. */
   const contextReport = (method: string, name: string, body: Json): [number, unknown] => {
@@ -263,10 +317,12 @@ export function startDaemon(opts: {
           epic,
           askPane: askPane as string | undefined,
           max: agentsMax(ws),
+          by,
         });
         if (assignTo) {
           const t = assignTo;
-          const from = taskObject(t).assignee;
+          const was = taskObject(t);
+          const from = was.assignee;
           const r = assignTask(root, t.stem, name, by === "human" ? undefined : by, false);
           if (r.changed)
             appendHistory(root, r.entry.path, by, "assign", {
@@ -276,16 +332,18 @@ export function startDaemon(opts: {
             });
           if (r.start?.step) logStart(r.entry, by, r.start.step);
           if (r.changed || r.start) commit(t.nameId, `assign to ${name}`, [t.path]);
+          tell({ before: was, after: taskObject(r.entry), by });
         }
         return [200, started];
       }
-      if (what === "stop") return [200, stopAgent(name, ws, root)];
+      if (what === "stop") return [200, stopAgent(name, ws, root, { by })];
       if (what === "done") {
         const { handover = false } = body;
         if (typeof handover !== "boolean") throw new HttpError(400, "handover must be a boolean");
-        return [200, doneAgent(name, ws, root, { handover })];
+        return [200, doneAgent(name, ws, root, { handover, by })];
       }
-      return [200, restartAgent(name, ws, root, { newWindow, noHandover, max: agentsMax(ws) })];
+      const o = { newWindow, noHandover, max: agentsMax(ws), by };
+      return [200, restartAgent(name, ws, root, o)];
     } catch (e) {
       if (e instanceof SessionError) throw new HttpError(e.status, e.message);
       throw e;
@@ -331,6 +389,7 @@ export function startDaemon(opts: {
   const dropAgent = (name: string) => {
     handover("DELETE", name, undefined, {});
     try {
+      notify.remove(name);
       removeEntry(name);
     } catch (e) {
       throw new HttpError(500, (e as Error).message);
@@ -362,6 +421,69 @@ export function startDaemon(opts: {
     }
     dropAgent(name);
     return [200, { removed: name }];
+  };
+
+  /** An agent of this workspace, or one not known to be another's, for its notifications. */
+  const notifiable = (name: string): Entry => {
+    if (!AGENT_NAME_RE.test(name)) throw new HttpError(400, `agent name '${name}' is not allowed`);
+    const e = readEntry(name);
+    if (!e) throw new HttpError(404, `no agent '${name}'`);
+    refuseForeign(e);
+    return e;
+  };
+
+  /** GET /api/agents/{name}/notifications and POST .../read (4e5c). Only the agent itself reads. */
+  const notifications = (
+    method: string,
+    name: string,
+    what: string | undefined,
+    body: Json,
+    by: string,
+  ): [number, unknown] => {
+    if (what !== undefined && what !== "read" && what !== "wait")
+      throw new HttpError(404, "no such path");
+    // A GET of the wait is answered by openWait.
+    if (method !== (what === "read" ? "POST" : "GET"))
+      throw new HttpError(405, `${method} not allowed here`);
+    const e = notifiable(name);
+    if (!what) {
+      const start_wait = notify.startWait(name);
+      const all = opts.workspace ? readNotifications(opts.workspace, name) : [];
+      return [200, { name, notifications: all.filter((n) => isCurrent(n, e)), start_wait }];
+    }
+    if (by !== name) throw new HttpError(403, `only ${name} itself can read its notifications`);
+    const { ids } = body;
+    if (!Array.isArray(ids) || ids.some((i) => !Number.isInteger(i)))
+      throw new HttpError(400, "ids must be a list of whole numbers");
+    return [200, { read: notify.markRead(name, ids), start_wait: notify.startWait(name) }];
+  };
+
+  /** GET /api/agents/{name}/notifications/wait (4e5c): the answer stays open until the agent is woken. */
+  const openWait = (req: IncomingMessage, res: ServerResponse, name: string, query: string) => {
+    const e = notifiable(name);
+    if (actorOf(req) !== name)
+      throw new HttpError(403, `only ${name} itself can wait for its notifications`);
+    const q = new URLSearchParams(query);
+    const id = q.get("id") ?? "";
+    const started = Number(q.get("started") ?? "x");
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || !Number.isInteger(started))
+      throw new HttpError(400, "id and started are required");
+    const session = req.headers["x-flume-session"];
+    res.writeHead(200, {
+      "x-flume-version": startVersion,
+      "content-type": "text/plain; charset=utf-8",
+      "cache-control": "no-store",
+    });
+    res.flushHeaders();
+    const closed = notify.wait(
+      e,
+      { id, started, session: typeof session === "string" ? session : "" },
+      {
+        beat: () => void res.write("\n"),
+        finish: (line) => void res.end(line === undefined ? "" : `${line}\n`),
+      },
+    );
+    res.on("close", closed);
   };
 
   /**
@@ -552,6 +674,8 @@ export function startDaemon(opts: {
         body: withTitle(`Handover for ${name}`, text.endsWith("\n") ? text : `${text}\n`),
       };
       save(note, "write handover note");
+      // What asked for it has been done.
+      notify.drop(name, "handover");
       return [200, { note }];
     }
     const old = current();
@@ -575,7 +699,8 @@ export function startDaemon(opts: {
    * Requests that neither read nor write the task files are answered in every form (fl-n7wu). For
    * the others each request asks, as a branch switch can change the files under a running daemon.
    */
-  const ANY_FORM = /^\/api\/(status|stop|environment|agents\/[^/]+\/context)\/?$/;
+  const ANY_FORM =
+    /^\/api\/(status|stop|environment|agents\/[^/]+\/(context|notifications(\/[^/]+)?))\/?$/;
 
   const handle = (method: string, url: URL, body: Json, by: string): [number, unknown] => {
     if (!ANY_FORM.test(url.pathname)) {
@@ -599,12 +724,20 @@ export function startDaemon(opts: {
         throw new HttpError(400, "consent must be a string");
       const actor = by === "human" ? undefined : by;
       const author = actor ?? userInfo().username;
+      const was = taskObject(e);
       const r = bad(() => setWorkflow(root, e.nameId, workflow ?? "", { consent, actor, author }));
       if (r.changed) {
         log(r.entry, "update", { field: "workflow", from: r.from, to: r.to });
         if (r.commented) log(r.entry, "comment");
         if (r.step !== "") logStart(r.entry, by, r.step);
         commit(e.nameId, "update workflow", [r.entry.path]);
+        if (r.commented)
+          tell({
+            before: was,
+            after: taskObject(r.entry),
+            by,
+            commented: "changed its workflow, with a comment",
+          });
       }
       return view(r.entry);
     };
@@ -668,6 +801,8 @@ export function startDaemon(opts: {
       return agentRemove(method, id as string, url.searchParams.get("force") === "1");
     if (a === "agents" && c === "handover" && parts.length <= 5)
       return handover(method, id as string, parts[4], body);
+    if (a === "agents" && c === "notifications" && parts.length <= 5)
+      return notifications(method, id as string, parts[4], body, by);
     if (a === "agents" && c === "context" && parts.length === 4)
       return contextReport(method, id as string, body);
     if (
@@ -754,6 +889,7 @@ export function startDaemon(opts: {
         const { step } = taskObject(e);
         if (step !== "") logStart(e, by, step);
         commit(e.nameId, `create ${title}`, [e.path]);
+        tell({ after: taskObject(e), by });
         return [201, view(e)];
       }
       const state = url.searchParams.get("state") ?? "open";
@@ -817,6 +953,7 @@ export function startDaemon(opts: {
           throw new HttpError(400, `${k} must be a string`);
       if (what !== "complete" && step === undefined) throw new HttpError(400, "step is required");
       const actor = by === "human" ? undefined : by;
+      const was = taskObject(e);
       const o = { comment, actor, author: actor ?? userInfo().username };
       const move: StepMove = bad(() =>
         what === "complete"
@@ -842,7 +979,20 @@ export function startDaemon(opts: {
         `step ${what} ${what === "complete" ? move.from : move.to}`,
         done ? [e.path, u.path] : [u.path],
       );
-      const blocks = done ? openDependents(listTaskFiles(root), u.nameId).map((d) => d.nameId) : [];
+      const did = {
+        complete: done ? "completed its last step" : `completed the step ${move.from}`,
+        back: `sent it back to the step ${move.to}`,
+        go: `put it at the step ${move.to}`,
+      }[what];
+      tell({
+        before: was,
+        after: taskObject(u),
+        by,
+        commented: move.commented ? `${did}, with a comment` : undefined,
+      });
+      const dependents = done ? openDependents(listTaskFiles(root), u.nameId) : [];
+      tellUnblocked(u, dependents, by);
+      const blocks = dependents.map((d) => d.nameId);
       // The change is made: a step that cannot be read now is reported by GET, not here.
       const reply = done
         ? {
@@ -928,6 +1078,7 @@ export function startDaemon(opts: {
         );
         if (unknown.length) throw new HttpError(400, `unknown field ${unknown[0]}`);
         const was = taskObject(e) as Json;
+        const blockers = "blocked_by" in body ? openBlockers(listTaskFiles(root), e) : [];
         const r = bad(() =>
           updateTask(root, ref, body, commits ? (files) => rewritable(root, files) : undefined),
         );
@@ -940,6 +1091,13 @@ export function startDaemon(opts: {
           appendHistory(root, n.path, by, "rename", { from: n.from, to: n.to });
         const change = `update ${Object.keys(body).join(", ")}`;
         (r.paths.length > 1 ? commitRename : commit)(u.nameId, change, r.paths);
+        if (blockers.length > 0 && openBlockers(listTaskFiles(root), u).length === 0) {
+          const unblockedBy = blockers.map((b) => ({
+            ...(taskObject(b) as Held),
+            resolved: false,
+          }));
+          tell({ before: was as unknown as Held, after: taskObject(u), by, unblockedBy });
+        }
         return [200, view(u)];
       }
       if (c === "comments") {
@@ -952,6 +1110,7 @@ export function startDaemon(opts: {
         const u = bad(() => addComment(root, ref, body.text as string, author));
         log(u, "comment");
         commit(e.nameId, "add a comment", [u.path]);
+        tell({ before: taskObject(e), after: taskObject(u), by, commented: "commented on it" });
         return [200, view(u)];
       }
       if (c === "assign") {
@@ -961,15 +1120,17 @@ export function startDaemon(opts: {
         if (typeof assignee !== "string") throw new HttpError(400, "assignee is required");
         if (actor !== undefined && typeof actor !== "string")
           throw new HttpError(400, "actor must be a string");
+        const was = taskObject(e);
         const r = bad(() => assignTask(root, ref, assignee, actor, force === true));
         if (r.changed)
           log(r.entry, "assign", {
             field: "assignee",
-            from: taskObject(e).assignee,
+            from: was.assignee,
             to: assignee,
           });
         if (r.start?.step) logStart(r.entry, by, r.start.step);
         if (r.changed || r.start) commit(e.nameId, `assign to ${assignee}`, [e.path]);
+        tell({ before: was, after: taskObject(r.entry), by });
         return [200, view(r.entry)];
       }
       if (c === "ask" || c === "return") {
@@ -1031,6 +1192,18 @@ export function startDaemon(opts: {
           log(u, "comment");
         }
         commit(e.nameId, change, [u.path]);
+        tell({
+          before: was,
+          after: taskObject(u),
+          by,
+          how: c === "ask" ? "asked" : "returned",
+          commented:
+            text === undefined
+              ? undefined
+              : c === "ask"
+                ? `lent it to ${taskObject(u).assignee}, with a question`
+                : "returned it, with a comment",
+        });
         return [200, view(u)];
       }
       if (c === "close" || c === "reopen") {
@@ -1048,6 +1221,8 @@ export function startDaemon(opts: {
               `epic ${e.nameId} has open children: ${open.join(", ")}; close each one first`,
             );
         }
+        const was = taskObject(e);
+        let commented = false;
         let dropped: string | undefined;
         if (c === "close" && body.dropped !== undefined) {
           if (typeof body.dropped !== "string" || body.dropped.trim() === "")
@@ -1075,6 +1250,7 @@ export function startDaemon(opts: {
           if (text !== "") {
             bad(() => addComment(root, ref, text, actor ?? userInfo().username));
             log(e, "comment");
+            commented = true;
           }
         }
         if (dropped !== undefined) {
@@ -1083,6 +1259,7 @@ export function startDaemon(opts: {
               ? body.author.trim()
               : userInfo().username;
           bad(() => addComment(root, ref, dropped as string, author));
+          commented = true;
         }
         const u =
           c === "close"
@@ -1112,6 +1289,15 @@ export function startDaemon(opts: {
           u.path,
           ...(unblock ? dependents.map((d) => d.path) : []),
         ]);
+        tell({
+          before: was,
+          after: taskObject(u),
+          by,
+          commented: commented
+            ? `${dropped === undefined ? "closed" : "dropped"} it, with a comment`
+            : undefined,
+        });
+        tellUnblocked(u, dependents, by);
         const ids = dependents.map((d) => d.nameId);
         return [200, { ...view(u), blocks: unblock ? [] : ids, unblocked: unblock ? ids : [] }];
       }
@@ -1218,7 +1404,11 @@ export function startDaemon(opts: {
     if (typeof who === "string" && who) {
       try {
         const sess = req.headers["x-flume-session"];
-        touchSeen(who, typeof sess === "string" ? sess : undefined);
+        const its = sessionOf(req);
+        const was = touchSeen(who, typeof sess === "string" ? sess : undefined, (e) =>
+          isOwn(opts.workspace, e) ? its : {},
+        );
+        if (its.claude_inbox && its.claude_inbox !== was?.claude_inbox) notify.inboxKnown(who);
       } catch {}
     }
     // This computer has no login (documents spec). Answered whatever the tasks repo's form is.
@@ -1237,6 +1427,11 @@ export function startDaemon(opts: {
       sendReply(res, r, headers);
       return;
     }
+    const waiting = /^\/api\/agents\/([^/]+)\/notifications\/wait\/?$/.exec(path);
+    if (waiting && method === "GET") {
+      openWait(req, res, waiting[1] as string, cut < 0 ? "" : target.slice(cut + 1));
+      return;
+    }
     const url = new URL(target, "http://127.0.0.1");
     let body: Json = {};
     if (raw.trim() !== "") {
@@ -1252,13 +1447,7 @@ export function startDaemon(opts: {
     if (url.pathname === "/api/stop") {
       res.on("finish", () => opts.onStop?.());
     }
-    // A notice owed to the agent (fl-22rj) rides on its next flume command, never on the
-    // statusline's own reports.
-    const notice =
-      typeof who === "string" && who && !url.pathname.endsWith("/context")
-        ? context.takeNotice(who)
-        : undefined;
-    send(res, status, payload, notice ? { "x-flume-notice": notice } : {});
+    send(res, status, payload);
   };
 
   const server = createServer((req: IncomingMessage, res: ServerResponse) => {
@@ -1316,6 +1505,8 @@ export function startDaemon(opts: {
         close: () =>
           new Promise<void>((done) => {
             context.close();
+            watch.close();
+            notify.close();
             pusher?.close();
             wholeRepo.close();
             server.close(() => done());

@@ -177,12 +177,18 @@ describe("context reporting specs", () => {
     config({ context_notice_tokens: "1000", context_final_tokens: "2000" });
     await start();
     await report("alpha", 1500);
-    const a = await flume(["task", "list"], { as: "alpha" });
-    const b = await flume(["task", "list"], { as: "alpha" });
+    await report("alpha", 1600);
+    const as = { as: "alpha" };
+    const a = await flume(["task", "list"], as);
+    const b = await flume(["agent", "notifications", "read"], as);
+    const c = await flume(["task", "list"], as);
+    expect(a.err).toContain("1 notification waits for you");
     // s-c0c7 names the command in the first notice (fl-968z)
-    expect(a.err).toContain("may be time to write a handover note (flume agent handover write)");
-    expect(b.err).not.toContain("handover");
-    expect([a.code, b.code]).toEqual([0, 0]);
+    expect(
+      b.out.split("may be time to write a handover note (flume agent handover write)"),
+    ).toHaveLength(2);
+    expect(c.err).toBe("");
+    expect([a.code, b.code, c.code]).toEqual([0, 0, 0]);
   });
 
   it("s-c0c8 final notice with management off", async () => {
@@ -190,9 +196,9 @@ describe("context reporting specs", () => {
     config({ context_notice_tokens: "1000", context_final_tokens: "2000" });
     await start();
     await report("alpha", 2500);
-    const r = await flume(["task", "list"], { as: "alpha" });
-    expect(r.err).toContain("Write a handover note now");
-    expect(r.err).toContain("ask the human to restart you");
+    const r = await flume(["agent", "notifications", "read"], { as: "alpha" });
+    expect(r.out).toContain("Write a handover note now");
+    expect(r.out).toContain("ask the human to restart you");
   });
 
   it("s-c0c9 final notice with management on", async () => {
@@ -200,19 +206,20 @@ describe("context reporting specs", () => {
     config({ agents: "managed", context_final_tokens: "2000", context_restart_minutes: "5" });
     await start();
     await report("alpha", 2500);
-    const r = await flume(["task", "list"], { as: "alpha" });
-    expect(r.err).toContain("Write a handover note now");
-    expect(r.err).toContain("restarted in 5 minutes");
+    const r = await flume(["agent", "notifications", "read"], { as: "alpha" });
+    expect(r.out).toContain("Write a handover note now");
+    expect(r.out).toContain("restarted in 5 minutes");
   });
 
   it("s-c0d0 default thresholds", async () => {
     entry("alpha");
     await start();
+    const list = async () => (await flume(["agent", "notifications", "list"], { as: "alpha" })).out;
     await report("alpha", 199000);
+    expect(await list()).not.toContain("handover");
     await report("alpha", 200000);
-    const r = await flume(["task", "list"], { as: "alpha" });
-    expect(r.err).toContain("may be time to write a handover note");
-    expect(r.err).not.toContain("Write a handover note now");
+    expect(await list()).toContain("may be time to write a handover note");
+    expect(await list()).not.toContain("Write a handover note now");
   });
 
   it("s-c0d2 context over HTTP", async () => {
@@ -368,8 +375,8 @@ describe("context from the transcript", () => {
     await start(50);
     await flume(["task", "list"], { as: "alpha", session: "sess-1" });
     expect(await until(async () => (await show("alpha")).context_tokens === 1600)).toBe(true);
-    const r = await flume(["task", "list"], { as: "alpha" });
-    expect(r.err).toContain("may be time to write a handover note");
+    const r = await flume(["agent", "notifications", "list"], { as: "alpha" });
+    expect(r.out).toContain("may be time to write a handover note");
   });
 
   it("s-1fd7 newer figure wins, unchanged figure repeats nothing", async () => {
@@ -379,7 +386,8 @@ describe("context from the transcript", () => {
     await start(50);
     await flume(["task", "list"], { as: "alpha", session: "sess-1" });
     expect(await until(async () => (await show("alpha")).context_tokens === 1600)).toBe(true);
-    expect((await flume(["task", "list"], { as: "alpha" })).err).toContain("handover");
+    const read = async () => (await flume(["agent", "notifications", "read"], { as: "alpha" })).out;
+    expect(await read()).toContain("handover");
     // statusline reports after the transcript's last change: it stays
     await report("alpha", 5000, "sess-1");
     await new Promise((r) => setTimeout(r, 300));
@@ -387,11 +395,9 @@ describe("context from the transcript", () => {
     // the transcript changes to a figure above the final threshold: it wins, and notices once
     transcript("sess-1", 200, new Date(Date.now() + 60_000));
     expect(await until(async () => (await show("alpha")).context_tokens === 3200)).toBe(true);
-    const a = await flume(["task", "list"], { as: "alpha" });
+    expect(await read()).toContain("Write a handover note now");
     await new Promise((r) => setTimeout(r, 300));
-    const b = await flume(["task", "list"], { as: "alpha" });
-    expect(a.err).toContain("Write a handover note now");
-    expect(b.err).not.toContain("handover");
+    expect(await read()).not.toContain("handover");
   });
 
   it("s-891e unsafe, missing or unreadable", async () => {

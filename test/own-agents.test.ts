@@ -149,6 +149,12 @@ const runningAlpha = async (folder?: string) => {
   });
   return pid;
 };
+/** Alpha has been launched again, in `folder`; its processes here are the same. */
+const launched = (folder: string) =>
+  writeFileSync(
+    entryPath("alpha"),
+    stringify({ ...entry("alpha"), folder, last_launch: String(Math.random()) }),
+  );
 const transcript = (tokens: number) =>
   writeFileSync(
     join(dir, "claude", "projects", "p", "sess-1.jsonl"),
@@ -199,6 +205,14 @@ const call = async (ws: string, method: string, path: string, body?: unknown) =>
 const writeNote = (ws: string) =>
   call(ws, "PUT", "/api/agents/alpha/handover", { body: "Go on with the work.\n" });
 
+/** What a workspace's daemon has told alpha, read or not. */
+const told = (ws: string): string[] => {
+  const file = join(ws, ".flume", "notifications", "alpha.yaml");
+  return existsSync(file)
+    ? (parse(readFileSync(file, "utf8")) as { text: string }[]).map((n) => n.text)
+    : [];
+};
+
 const NOTICE = "It may be time to write a handover note";
 const FINAL = "Write a handover note now";
 
@@ -209,11 +223,11 @@ describe("a daemon's own work reaches only its workspace's agents", () => {
     await serveBoth();
     await runningAlpha(one);
     grow(1200);
-    await until(() => typed().length > 0);
+    await until(() => told(one).length > 0);
     await nap(500);
-    expect(typed()).toHaveLength(1);
-    expect(typed()[0]).toContain("paste %1 ");
-    expect(typed()[0]).toContain(NOTICE);
+    expect(told(one)).toEqual([expect.stringContaining(NOTICE)]);
+    expect(told(two)).toEqual([]);
+    expect(typed()).toEqual([]);
     expect(stderr).toEqual([]);
   });
 
@@ -228,10 +242,9 @@ describe("a daemon's own work reaches only its workspace's agents", () => {
     killFake(launcher);
     await until(() => typed().some((k) => k.includes("flume agent --name alpha")));
     await nap(700);
-    const keys = typed();
-    expect(keys).toHaveLength(3);
-    expect(keys[0]).toContain(FINAL);
-    expect(keys.slice(1)).toEqual([
+    expect(told(one)).toEqual([expect.stringContaining(FINAL)]);
+    expect(told(two)).toEqual([]);
+    expect(typed()).toEqual([
       "paste %1 /exit",
       "send-keys -t %1 -l flume agent --name alpha --workspace",
     ]);
@@ -251,6 +264,7 @@ describe("a daemon's own work reaches only its workspace's agents", () => {
     grow(2200);
     await nap(900);
     expect(typed()).toEqual([]);
+    expect([told(one).length, told(two).length]).toEqual([2, 0]);
     // One's own daemon did see it.
     expect(Number(entry("alpha").context_tokens)).toBeGreaterThanOrEqual(2200);
   });
@@ -266,6 +280,7 @@ describe("a daemon's own work reaches only its workspace's agents", () => {
     grow(2200);
     await nap(900);
     expect(typed()).toEqual([]);
+    expect([...told(one), ...told(two)]).toEqual([]);
     expect(entryText("alpha")).toBe(before);
   });
 
@@ -276,10 +291,9 @@ describe("a daemon's own work reaches only its workspace's agents", () => {
     await serve(one, 50, link);
     await runningAlpha(one);
     grow(1200);
-    await until(() => typed().length > 0);
+    await until(() => told(one).length > 0);
     await nap(200);
-    expect(typed()).toHaveLength(1);
-    expect(typed()[0]).toContain(NOTICE);
+    expect(told(one)).toEqual([expect.stringContaining(NOTICE)]);
   });
 
   it("s-a8c5 launched in the other workspace while its restart waits", async () => {
@@ -289,11 +303,10 @@ describe("a daemon's own work reaches only its workspace's agents", () => {
     await runningAlpha(one);
     // Only one's daemon is told, and no transcript grows, so two's has nothing to do either way.
     await call(one, "POST", "/api/agents/alpha/context", { tokens: 2200, session: "sess-1" });
-    await until(() => typed().length > 0);
-    expect(typed()[0]).toContain(FINAL);
-    writeFileSync(entryPath("alpha"), stringify({ ...entry("alpha"), folder: two }));
+    expect(told(one)).toEqual([expect.stringContaining(FINAL)]);
+    launched(two);
     await nap(1600);
-    expect(typed()).toHaveLength(1);
+    expect(typed()).toEqual([]);
     expect(stderr).toEqual([]);
   });
 
@@ -305,8 +318,7 @@ describe("a daemon's own work reaches only its workspace's agents", () => {
     process.env.FLUME_SESSION_IDLE_TIMEOUT_MS = "400";
     try {
       expect((await flume(one, ["agent", "restart", "--name", "alpha"])).code).toBe(0);
-      await until(() => typed().length > 0);
-      writeFileSync(entryPath("alpha"), stringify({ ...entry("alpha"), folder: two }));
+      launched(two);
       await until(() => stderr.some((l) => l.includes("no handover note in time")));
       expect(stderr.join("")).toContain("restart of alpha failed: it wrote no handover note");
       expect(entry("alpha").restart_failed).toBeUndefined();
@@ -323,7 +335,7 @@ describe("a daemon's own work reaches only its workspace's agents", () => {
     await call(one, "POST", "/api/agents/alpha/context", { tokens: 2200, session: "sess-1" });
     await until(() => entry("alpha").restart_failed !== undefined);
     await nap(200);
-    expect(typed().filter((k) => !k.includes(FINAL))).toEqual([]);
+    expect(typed()).toEqual([]);
     const line = (await flume(one, ["agent", "list"])).out.split("\n")[1];
     expect(line).toMatch(/^alpha .* yes .* restart failed: no role tester /);
   });
@@ -334,13 +346,12 @@ describe("a daemon's own work reaches only its workspace's agents", () => {
     await runningAlpha(one);
     const r = await call(one, "POST", "/api/agents/alpha/done", { handover: true });
     expect(r.body.asked).toBe(true);
-    await until(() => typed().length > 0);
     await call(one, "POST", "/api/agents/alpha/context", { tokens: 2200, session: "sess-1" });
-    await until(() => typed().length > 1);
     // The restart comes due after 0.3 s.
     await nap(900);
-    expect(typed()).toHaveLength(2);
-    expect(typed()[1]).toContain(FINAL);
+    expect(typed()).toEqual([]);
+    // It takes the place of the request, which alpha had not read.
+    expect(told(one)).toEqual([expect.stringContaining(FINAL)]);
     expect(entry("alpha")).not.toHaveProperty("restart_failed");
     expect(stderr).toEqual([]);
   });
@@ -429,18 +440,17 @@ describe("commands refuse an agent of another workspace", () => {
     await serve(one, 60_000);
     await runningAlpha(one);
     working(true);
-    await call(one, "POST", "/api/agents/alpha/context", { tokens: 1200, session: "sess-1" });
+    expect((await flume(one, ["agent", "stop", "--name", "alpha"])).code).toBe(0);
     await nap(150);
-    writeFileSync(entryPath("alpha"), stringify({ ...entry("alpha"), folder: two }));
+    launched(two);
     working(false);
     await until(() => stderr.length > 0);
     await nap(150);
     expect(typed()).toEqual([]);
     expect(stderr).toHaveLength(1);
     expect(stderr[0]).toContain(`belongs to the workspace ${two}`);
-    expect(stderr[0]).toContain(NOTICE);
+    expect(stderr[0]).toContain("/exit");
     expect(stderr[0]?.indexOf("\n")).toBe((stderr[0]?.length ?? 0) - 1);
-    expect((await flume(one, ["task", "list"], { as: "alpha" })).err).not.toContain("handover");
   });
 
   /** Alpha's entry comes to name a folder outside any workspace. */
@@ -453,36 +463,34 @@ describe("commands refuse an agent of another workspace", () => {
     expect(stderr[0]?.indexOf("\n")).toBe((stderr[0]?.length ?? 0) - 1);
   };
 
-  it("s-23bb a queued notice when the agent's workspace is no longer known", async () => {
+  it("s-23bb a notice when the agent's workspace is no longer known", async () => {
     config(one, true);
     await serve(one, 60_000);
     await runningAlpha(one);
-    working(true);
     await call(one, "POST", "/api/agents/alpha/context", { tokens: 1200, session: "sess-1" });
-    await nap(150);
-    leave();
-    working(false);
-    await until(() => stderr.length > 0);
-    await nap(150);
+    const before = told(one);
+    expect(before).toEqual([expect.stringContaining(NOTICE)]);
+    launched(join(dir, "out"));
+    await call(one, "POST", "/api/agents/alpha/context", { tokens: 2200, session: "sess-1" });
+    await nap(600);
     expect(typed()).toEqual([]);
-    expectDropped(NOTICE);
-    expect((await flume(one, ["task", "list"], { as: "alpha" })).err).not.toContain("handover");
+    expect(told(one)).toEqual(before);
+    const r = await flume(one, ["agent", "notifications", "read"], { as: "alpha" });
+    expect(r.out).not.toContain("handover");
   });
 
   for (const [step, text] of [
-    ["the request for a note", "Write your handover note now"],
     ["/exit", "/exit"],
     ["the launch", "flume agent --name alpha"],
   ] as const)
     it(`s-480f an automatic restart when the agent's workspace is no longer known, before ${step}`, async () => {
       config(one, true);
       await serve(one, 60_000);
-      if (step !== "the request for a note") await writeNote(one);
+      await writeNote(one);
       const launcher = await runningAlpha(one);
       await call(one, "POST", "/api/agents/alpha/context", { tokens: 2200, session: "sess-1" });
-      await until(() => typed().length > 0);
       if (step === "the launch") {
-        await until(() => typed().length > 1);
+        await until(() => typed().length > 0);
         leave();
         killFake(launcher);
       } else {
@@ -494,10 +502,7 @@ describe("commands refuse an agent of another workspace", () => {
       }
       await until(() => stderr.length > 0);
       await nap(300);
-      const keys = typed();
-      expect(keys).toHaveLength(step === "the launch" ? 2 : 1);
-      expect(keys[0]).toContain(FINAL);
-      if (step === "the launch") expect(keys[1]).toBe("paste %1 /exit");
+      expect(typed()).toEqual(step === "the launch" ? ["paste %1 /exit"] : []);
       expectDropped(text);
     });
 
@@ -521,20 +526,19 @@ describe("commands refuse an agent of another workspace", () => {
   });
 
   for (const managed of [false, true])
-    it(`s-4f4d a notice waiting for the next command when the agent has moved, management ${managed ? "on" : "off"}`, async () => {
+    it(`s-4f4d an unread notice when the agent has moved, management ${managed ? "on" : "off"}`, async () => {
       config(one, managed);
       await serve(one, 60_000);
       await runningAlpha(one);
-      if (managed) screen(claudeScreen("half-a-sentence"));
       await call(one, "POST", "/api/agents/alpha/context", { tokens: 1200, session: "sess-1" });
-      // With management on, it waits for the next command once typing it was refused.
-      if (managed) await until(() => stderr.length > 0);
+      expect(told(one)).toHaveLength(1);
       for (const folder of [two, one]) {
-        writeFileSync(entryPath("alpha"), stringify({ ...entry("alpha"), folder }));
+        launched(folder);
         const r = await flume(one, ["task", "list"], { as: "alpha" });
-        expect(r.code).toBe(0);
-        expect(r.out + r.err).not.toContain("handover");
+        expect([r.code, r.err]).toEqual([0, ""]);
       }
+      const r = await flume(one, ["agent", "notifications", "read"], { as: "alpha" });
+      expect(r.out).not.toContain("handover");
       expect(typed()).toEqual([]);
     });
 

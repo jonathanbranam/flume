@@ -129,6 +129,17 @@ export function pushSetting(ws: string): { on: boolean; why?: string } {
   return { on: false, why: `push_tasks_repo in ${file} must be true or false, not '${value}'` };
 }
 
+/** Whether flume may wake agents through Claude Code's inbox (4e5c): only with `notify_through_inbox: true`. */
+export const notifyThroughInbox = (ws: string): boolean =>
+  String(readConfig(ws).notify_through_inbox).toLowerCase() === "true";
+
+/** For how many minutes a notification may be unread before the human is told (4e5c): `notification_overdue_minutes`, default 15; an invalid value is the default. */
+export function notificationOverdueMinutes(ws: string): number {
+  const v = readConfig(ws).notification_overdue_minutes;
+  const n = typeof v === "string" && v !== "" ? Number(v) : Number.NaN;
+  return Number.isFinite(n) && n >= 0 ? n : 15;
+}
+
 /** Whether `<ws>/.flume/config.yaml` has a `push_tasks_repo` line. */
 export function hasPushSetting(ws: string): boolean {
   return readConfig(ws).push_tasks_repo !== undefined;

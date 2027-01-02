@@ -50,15 +50,22 @@ export async function gone(pid: number): Promise<void> {
     await new Promise((r) => c.once("exit", r));
 }
 
-/** Write what Claude Code writes about its session `pid` into its config folder. */
+/** Write what Claude Code writes about its session `pid` into its config folder; `since`: when the status began. */
 export function claudeState(
   configDir: string,
   pid: number,
   status: unknown,
   startedAt = Date.now(),
+  since?: number,
 ): void {
   mkdirSync(join(configDir, "sessions"), { recursive: true });
-  const text = JSON.stringify({ pid, startedAt, version: "2.1.358", status });
+  const text = JSON.stringify({
+    pid,
+    startedAt,
+    version: "2.1.358",
+    status,
+    statusUpdatedAt: since,
+  });
   writeFileSync(join(configDir, "sessions", `${pid}.json`), text);
 }
 

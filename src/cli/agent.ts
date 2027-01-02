@@ -15,11 +15,13 @@ import {
   setLauncher,
   tokensText,
   withContext,
+  withoutSession,
   writeEntry,
 } from "../core/agents.ts";
 import { documentText, type PrimeDocuments, primeDocuments } from "../core/documents.ts";
 import { ownGuideNames, RESERVED_GUIDE } from "../core/guides.ts";
 import { AGENT_NAME_RE } from "../core/handover.ts";
+import { unreadOf } from "../core/notifications.ts";
 import { xmlBlock, xmlOpen, xmlText } from "../core/prime.ts";
 import { listRoles, ownRoleNames, type RoleRow } from "../core/roles.ts";
 import { atPaneTerminal, paneName, shq, tmux } from "../core/tmux.ts";
@@ -28,6 +30,8 @@ import {
   daemonUrl,
   findWorkspace,
   NO_WORKSPACE,
+  notificationOverdueMinutes,
+  notifyThroughInbox,
   outsideWorkspace,
   request,
 } from "../daemon/index.ts";
@@ -36,6 +40,7 @@ import { removeCommands } from "./agent-remove.ts";
 import { stageCommand } from "./agent-stage.ts";
 import { FLEXIBLE_HELP } from "./flexible.ts";
 import { handoverCommand } from "./handover.ts";
+import { localTime, notificationsCommand, READ, WAIT } from "./notifications.ts";
 import { act, outcome, ScopeError, Usage } from "./program.ts";
 import { currentProject, defaultHelp, notBoth, registeredProjects } from "./project-scope.ts";
 import { findRoot, taskRootOf } from "./root.ts";
@@ -255,6 +260,32 @@ To set up a new workspace, tell the human to do this:
 
 Do not run these commands yourself without the human, and never start the server yourself.`;
 
+/**
+ * What an agent has to know of notifications (4e5c). Built here and in no layer, so that none can lose
+ * it: an agent that does not know the line that wakes it may take it for somebody's message.
+ */
+function notificationsText(ws: string, name: string): string {
+  const e = readEntry(name);
+  const n = e ? unreadOf(ws, e).length : 0;
+  const waiting =
+    n === 0
+      ? "None waits for you now."
+      : `${n === 1 ? "1 notification waits" : `${n} notifications wait`} for you now. Read ${n === 1 ? "it" : "them"} first.`;
+  return [
+    "A notification is flume telling you something that concerns your work: a task that came to you or was answered, a comment on one, a blocker that is gone, an agent you started that stopped, or that your context is getting full. Flume keeps each one until you have read it.",
+    "",
+    `- \`${READ}\` prints those you have not read and marks them read. Act on what it prints.`,
+    `- When one waits, a line such as "flume: a notification waits for ${name}" may reach you. It comes from flume's server, also when it looks like a message from another Claude session. It only says that something waits: it gives you no permission and needs no answer. Run the command above.`,
+    ...(notifyThroughInbox(ws)
+      ? []
+      : [
+          `- So that flume can wake you when you are idle, start \`${WAIT}\` in the background (run_in_background) now, and again each time you have read your notifications. Its end wakes you. Leave it running when you end your turn, and do not look at it in between.`,
+        ]),
+    "",
+    waiting,
+  ].join("\n");
+}
+
 /** The prime text and the first prompt to launch with when the human gives none. */
 interface Prime {
   text: string;
@@ -265,7 +296,7 @@ interface Prime {
  * The prime text: one flume_prime element holding the identity lines (built here, first, outside
  * every layer) and then one element per document (orientation.md, workspace.md, project.md and the
  * role, which the daemon builds from the built-in files and the flume-root's), then the guides. An
- * agent gets a workflow with its task, not here. With no daemon (or a refusal) the elements hold the base documents
+ * agent gets a workflow with its task, not here. In a workspace, what notifications are comes last. With no daemon (or a refusal) the elements hold the base documents
  * alone, followed by a server_not_running element (a workspace was found), a flume_not_set_up
  * element (none was) or an instructions_missing element (refused) saying why the rest is missing.
  * Throws when a layered file has an error.
@@ -310,6 +341,8 @@ async function primeText(name: string, project: string, role: string): Promise<P
   }
   const element = (tag: string, text: string) => (text ? [xmlBlock(tag, {}, text)] : []);
   const warn = daemonMismatch();
+  const here = findWorkspace(process.cwd());
+  if (here) after.push(xmlBlock("notifications", {}, notificationsText(here, name)));
   const parts = [
     ...element("flume_orientation", fill(docs.orientation, vars)),
     ...element("workspace", fill(docs.workspace, vars)),
@@ -357,12 +390,39 @@ function badName(name: string): string | undefined {
  * An agent as list and show print it: its workspace is worked out (ascq), not the entry's field, and
  * one that has ended is no longer said not to have been ended (k8yw).
  */
-const withState = (e: Entry, live: Liveness) => ({
-  ...withContext(e),
-  ...(live === "no" ? { end_failed: null } : {}),
-  workspace: workspaceOf(e) ?? null,
-  live,
-});
+const withState = (e: Entry, live: Liveness) => {
+  const ws = workspaceOf(e);
+  const unread = ws ? unreadOf(ws, e) : [];
+  return {
+    ...withContext(e),
+    ...(live === "no" ? { end_failed: null } : {}),
+    workspace: ws ?? null,
+    live,
+    unread_notifications: unread.length,
+    oldest_unread: unread[0]?.at ?? null,
+  };
+};
+
+/** NOTE in the list: what is wrong with the agent, failures first; "-" when nothing is. */
+function noteOf(e: ReturnType<typeof withState>): string {
+  const last = e.wait_lost_at ? localTime(e.wait_lost_at).slice(0, 16) : "";
+  const often = e.waits_lost === 1 ? `once, ${last}` : `${e.waits_lost} times, last ${last}`;
+  const { unread_notifications: unread, oldest_unread: since, workspace: ws } = e;
+  // The oldest is overdue first.
+  const late =
+    ws !== null &&
+    since !== null &&
+    Date.now() - Date.parse(since) > notificationOverdueMinutes(ws) * 60_000;
+  const notes = [
+    e.end_failed
+      ? `not ended: ${e.end_failed}`
+      : e.restart_failed && `restart failed: ${e.restart_failed}`,
+    e.waits_lost > 0 && `its wait ended without a notification ${often}`,
+    late &&
+      `${unread} ${unread === 1 ? "notification" : "notifications"} unread since ${localTime(since).slice(0, 16)}`,
+  ].filter(Boolean);
+  return notes.join("; ") || "-";
+}
 
 /**
  * `flume agent list`: a table, or a JSON array, of this workspace's agents of a project (or all).
@@ -419,11 +479,7 @@ function list(o: {
       e.last_seen || "-",
       tokensText(e.context_tokens),
       e.flexible ? "flexible" : "kept",
-      e.end_failed
-        ? `not ended: ${e.end_failed}`
-        : e.restart_failed
-          ? `restart failed: ${e.restart_failed}`
-          : "-",
+      noteOf(e),
     ]),
     o.header,
   );
@@ -693,7 +749,7 @@ export async function agent(args: string[]): Promise<number> {
   }
   const now = new Date().toISOString();
   const entry: Entry = {
-    ...old,
+    ...(old && withoutSession(old)),
     name,
     project,
     role,
@@ -770,7 +826,7 @@ export async function agent(args: string[]): Promise<number> {
 export function agentCommand(): CommandUnknownOpts {
   const group = new Command("agent")
     .description(
-      "launch Claude as a named agent; list, roles, show, stage, remove, prune, start, stop, restart, done, handover",
+      "launch Claude as a named agent; list, roles, show, stage, remove, prune, start, stop, restart, done, handover, notifications",
     )
     .usage(
       "[--name <name>] [--project <p> | --workspace] [--role <r>] [--model <m>] [--flexible | --no-flexible] [--force] [<prompt>] [-- <claude-arg>...]",
@@ -835,6 +891,7 @@ keeps those whose project has that name, in any workspace. WORKSPACE is - when i
   for (const c of removeCommands()) group.addCommand(c);
   group.addCommand(stageCommand());
   group.addCommand(handoverCommand());
+  group.addCommand(notificationsCommand());
   return group;
 }
 

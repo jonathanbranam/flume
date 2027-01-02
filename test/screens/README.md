@@ -14,10 +14,8 @@ file is the whole screen of a pane, 100 columns wide if nothing else is said:
 - `named.txt`: the session has a name, which the upper rule holds
 - `insert.txt`: vim mode, an empty input line in INSERT mode; in NORMAL mode nothing is said of a mode
 - `visual.txt`, `visual-line.txt`: the same in VISUAL and in VISUAL LINE mode
-- `pasted.txt`: a context notice pasted, not sent
-- `pasted-small.txt`: the same in a pane of 30 by 14: the first lines are hidden, as the upper rule says
+- `pasted.txt`: a context notice pasted, not sent (flume types only "/exit" now; the test puts that in its place)
 - `pasted-cut.txt`: the same in a pane of 40 by 10: the lower rule is off the screen
-- `pasted-tiny.txt`: the same in a pane of 30 by 10: both
 
 To take them again, start `claude` in an empty folder on a tmux server of its own (`TMUX_TMPDIR` in a
 temporary folder), bring it into the state and run `tmux capture-pane -e -p`. For the hint, send a

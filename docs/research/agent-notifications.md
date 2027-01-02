@@ -18,6 +18,9 @@ whose `.claude/settings.json` held this, plus the one setting a result names:
 The sandbox was proven on for each settings file: `/sandbox` showed "Strict sandbox mode" (no unsandboxed
 retry), and `touch "$HOME/cptg-sandbox-probe"` failed with "Read-only file system".
 
+**Built in 4e5c (2027-01-01):** the waiter, the inbox behind a setting, and the line on the next command. What was
+tried for it on Claude Code 2.1.358 is in [section 7](#7-tried-again-on-21358). How it works now: `flume help notifications`.
+
 ## Summary
 
 | Way | Home, no sandbox | In the sandbox at home | Work (expected) | Use it for |
@@ -26,7 +29,7 @@ retry), and `touch "$HOME/cptg-sandbox-probe"` failed with "Read-only file syste
 | Socket into the session (from the daemon or a script) | **works**, wakes an idle agent | **works** with default settings | works unless an enterprise setting refuses it | an optional push, off by default |
 | Claude Code's agent-to-agent messaging | works | not tried | agents report it works | messaging |
 | Piggyback on CLI output | built (fl-22rj) | not tried | works | the fallback |
-| Typing into the tmux pane | built (fl-kwv4) | not tried | avoided, by the human's choice | only until notifications replace it |
+| Typing into the tmux pane | built (fl-kwv4) | not tried | avoided, by the human's choice | only to start and end an agent (4e5c) |
 | Channels | not tried | not tried | expected blocked | not now |
 
 **Recommendation.** Keep notices in one queue in the daemon, with more than one way out of it. Build the
@@ -185,7 +188,7 @@ subscriptions ([PublishSubscribeModel](https://c2.com/wiki/remodel/pages/Publish
 ## 5. Typing into the tmux pane
 
 **How it works.** `typeLine` (`src/daemon/sessions.ts:49`) is the only `send-keys` in `src/`. It types a line
-and Enter, to launch an agent, to type `/exit` or the handover request, and to type context notices.
+and Enter, to launch an agent and to type `/exit`. Until 4e5c it also typed the handover request and context notices.
 
 **Limits.** It needs a tmux pane; it reads the screen to guess whether typing is safe (`typingRefusal`,
 `src/daemon/sessions.ts:33`), so it can refuse or be wrong when the screen's text changes; it waits for the
@@ -196,10 +199,9 @@ turn to end, ten minutes at most.
 | Use | Checked at |
 | :- | :- |
 | start, stop, done, restart requests | `src/daemon/server.ts:176` |
-| typed context notices | `src/daemon/context.ts:52` |
 | automatic restart after the final notice | armed only when managed, `src/daemon/context.ts:66` |
 
-All are behind it. **One gap:** the setting is read when the request or notice arrives, not when the keys are
+All are behind it. **One gap:** the setting is read when the request arrives, not when the keys are
 typed. Turning management off does not cancel typing already waiting (up to ten minutes for a turn to end, or
 the restart timer) until the daemon restarts. Checking again in `typeLine` would close it.
 
@@ -240,6 +242,25 @@ when the user asks and confirms, and locks the session without exiting it
 text should be revised. In the Linux sandbox an agent cannot exit itself this way, so the text cannot rely
 on it. Flume's launcher is also the parent of `claude`, so ending a session may need no typing even where the
 agent cannot signal itself.
+
+## 7. Tried again on 2.1.358
+
+2027-01-01, WSL2, interactive sessions in tmux, auto mode.
+
+**The inbox** (the socket of section 2), no sandbox, with a stand-in for flume:
+
+- Told beforehand what the line is, an idle session ran the command it names and did not argue. Words in its input line stayed.
+- Three lines sent together made it run the command twice, the second time for nothing. So flume sends one line for all.
+- Claude Code drops a line that repeats the one before, so each line has the time in it.
+
+**The waiter:**
+
+- A wait that ended woke its session, which read and started the wait again. When a session was ended with SIGTERM, its wait ended
+  within a second.
+- **Two hours are no limit here.** With the sandbox on, a plain background command ran for 140 minutes, and a network wait held one
+  silent connection through the sandbox's proxy for as long. Each ended by itself and woke its idle session within 2 seconds, with no
+  turn in between. An earlier kill at about two hours, seen with another tool, was not reproduced; its cause is not known.
+- `/exit` does not end a session that has a background command: Claude Code asks "Background work is running" and waits for an answer.
 
 ## What `flume doctor` should check
 
@@ -285,4 +306,4 @@ details. `$R` is `<clone>/docs/research/agent-notifications`.
 - In the sandbox at home: agent-to-agent messaging, piggyback, typing, channels, `allowLocalBinding` and
   `allowUnixSockets` (documented for macOS), and self-exit under any setting but the default.
 - Channels, `bypassPermissions` receiving, a `-p` session, macOS and native Windows.
-- A wait longer than 320 s.
+- A wait of hours in a sandbox at work, and one that Claude Code stops because the computer is short of memory.

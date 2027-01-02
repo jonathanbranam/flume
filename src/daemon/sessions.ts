@@ -6,6 +6,7 @@ import {
   type Entry,
   isRunning,
   type Liveness,
+  lastStart,
   listEntries,
   liveness,
   livenessOf,
@@ -17,10 +18,13 @@ import { type ClaudeStatus, claudeStatus } from "../core/claude-session.ts";
 import { readHandover } from "../core/handover.ts";
 import { BrokenLayers } from "../core/layers.ts";
 import { FLUME_YAML } from "../core/layout.ts";
+import { readNotifications } from "../core/notifications.ts";
 import { readProjects } from "../core/projects.ts";
 import { hasChildren, type Pane, parents, shq, tmux, tmuxPanes } from "../core/tmux.ts";
+import { notifyOf } from "./notify.ts";
 import { NoRole, primeAnswer } from "./prime.ts";
 import { agentsManaged, foreignRefusal, isOwn, real, workspaceOf } from "./record.ts";
+import { agentName, tasksInHand } from "./task-events.ts";
 
 export class SessionError extends Error {
   readonly status: number;
@@ -316,6 +320,10 @@ interface Mark {
   what: "start" | "restart" | "stop" | "end";
   /** "/exit" was typed for it. */
   exiting?: boolean;
+  /** Who asked for it (4e5c); absent when flume does it by itself. */
+  by?: string;
+  /** The agent's `started_by` has asked for its end itself, so it need not hear of it (4e5c). */
+  starterEnds?: boolean;
 }
 
 /**
@@ -333,14 +341,17 @@ const comesUp = (ws: string, name: string) => {
   return what === "start" || what === "restart";
 };
 
+/** Whether this process is doing anything with the agent, so that what it sees of it is not the end of it (4e5c). */
+export const inHand = (ws: string, name: string): boolean => doing.has(key(ws, name));
+
 /** For `seenWithin`: until a session has ended or a launched agent runs; and until its pane has a prompt. */
 const RUN_POLLS = 120;
 const PROMPT_POLLS = 40;
 /** For `seenWithin`: until the launcher has followed a Claude Code that has ended. */
 const LAUNCHER_POLLS = 10;
 /**
- * The longest time `flume agent done` can take, for whoever waits for it: the turn before the request
- * for a note, the note, the turn before "/exit", and then the launcher's or the session's end and the
+ * The longest time `flume agent done` can take, for whoever waits for it: the turn that is under way and
+ * the note (twice the idle limit in all), the turn before "/exit", and then the launcher's or the session's end and the
  * pane's prompt. No pause goes past the limit of its wait, so growing pauses add nothing. Some time is
  * added for ps, and some seconds in which flume looks whether what it pasted was taken.
  */
@@ -470,6 +481,16 @@ interface Where {
   askPane?: string;
   /** The daemon launches it by itself, not for a command. */
   auto?: boolean;
+  /** Who asked for the start: an agent's name or "human"; absent when nobody did (4e5c). */
+  by?: string;
+}
+
+/** The entry of an agent that `by` starts now (4e5c): only another agent is told what becomes of it. */
+function startedBy(e: Entry, by: string): Entry {
+  const { started_by: _b, started_at: _a, ...rest } = e;
+  return by === "human" || by === e.name
+    ? rest
+    : { ...rest, started_by: by, started_at: new Date().toISOString() };
 }
 
 /**
@@ -770,7 +791,7 @@ export async function dropAllWork(): Promise<void> {
 
 /**
  * In the background: wait until the agent's turn is over (up to FLUME_SESSION_IDLE_TIMEOUT_MS,
- * ten minutes by default), then run the guards and send `text`. A refusal, a timeout, management
+ * ten minutes by default), then run the guards and send "/exit". A refusal, a timeout, management
  * switched off or an agent that `checkMayType` leaves alone goes to the daemon's standard error and nothing is typed.
  * Messages for one agent go one at a time (jyje): Claude Code is busy only a moment after Enter,
  * so a second one could still see it idle and land in the turn that the first one started.
@@ -779,11 +800,11 @@ function exitWhenIdle(
   ws: string,
   name: string,
   pane: string,
-  { text = "/exit", auto = false, ...more }: Partial<Omit<Message, "limit">> = {},
+  { auto = false, ...more }: Partial<Omit<Message, "limit" | "text">> = {},
 ): Promise<Outcome> {
   const limit = Date.now() + idleLimitMs();
   const outcome = (queues.get(name) ?? Promise.resolve()).then(() =>
-    typeAfterTurn(ws, name, pane, { ...more, text, auto, limit }),
+    typeAfterTurn(ws, name, pane, { ...more, text: "/exit", auto, limit }),
   );
   const done = outcome
     .then((o) => (o.is === "typed" ? typedTaken(name, pane) : undefined))
@@ -793,22 +814,6 @@ function exitWhenIdle(
     });
   queues.set(name, done);
   return outcome;
-}
-
-/**
- * Type `text` into the agent's pane once its turn ends (fl-22rj notices). True when the notice is
- * finished with: typed, or dropped (management switched off, or the agent no longer this workspace's). False when it could not be typed.
- */
-export async function typeWhenIdle(ws: string, name: string, text: string): Promise<boolean> {
-  try {
-    const pane = runningPane(name);
-    return pane
-      ? (await exitWhenIdle(ws, name, pane, { text, auto: true })).is !== "refused"
-      : false;
-  } catch (e) {
-    process.stderr.write(`flume: ${(e as Error).message}\n`);
-    return false;
-  }
 }
 
 /** Wait until the agent, whose launch was typed, runs; a minute at most. */
@@ -890,8 +895,18 @@ function begin(
   if (where.max !== undefined) checkLimit(cwd, name, where.max);
   const why = launchProblem(root, name);
   if (why) throw new SessionError(409, `agent '${name}' was not started: ${why}.`, why);
-  const pane = launch(name, cwd, where);
-  const mark: Mark = { what: "start" };
+  // Before the launch is typed: the launcher's last_launch is then later.
+  if (where.by !== undefined) writeEntry(startedBy(e, where.by));
+  let pane: string;
+  try {
+    pane = launch(name, cwd, where);
+  } catch (err) {
+    const { started_by: _b, started_at: _a, ...rest } = readEntry(name) ?? e;
+    const { started_by, started_at } = e;
+    writeEntry({ ...rest, ...(started_by && { started_by }), ...(started_at && { started_at }) });
+    throw err;
+  }
+  const mark: Mark = { what: "start", by: where.by };
   doing.set(id, mark);
   void cameUp(id, name, mark, lightSleep).finally(() => release(id, mark));
   const now = readEntry(name);
@@ -932,15 +947,17 @@ function clearFailure(name: string): void {
 /**
  * A restart or an end did not happen after the command was answered, or the automatic restart was
  * refused: say so on standard error (unless `printed`) and on the agent's entry, for flume agent
- * list (i-2d82). The entry is left alone when the agent is another workspace's, or, for what the
+ * list (i-2d82). Of a restart, whoever asked for it (`by`) and whoever started the agent are notified
+ * (4e5c). The entry is left alone when the agent is another workspace's, or, for what the
  * daemon does by itself, not known to be this one's.
  */
 export function saveFailure(
   ws: string,
+  root: string,
   name: string,
   what: "restart" | "end",
   error: Error,
-  { auto = false, printed = false }: { auto?: boolean; printed?: boolean } = {},
+  { auto = false, printed = false, by }: { auto?: boolean; printed?: boolean; by?: string } = {},
 ): void {
   const said = what === "restart" ? `restart of ${name} failed` : `${name} was not ended`;
   if (!printed) process.stderr.write(`flume: ${said}: ${error.message}\n`);
@@ -950,7 +967,28 @@ export function saveFailure(
     .trim()
     .replace(/\s*\n\s*/g, " ");
   const { restart_failed: _r, end_failed: _e, ...rest } = e;
-  writeEntry({ ...rest, [`${what}_failed`]: reason });
+  const saved = { ...rest, [`${what}_failed`]: reason };
+  writeEntry(saved);
+  if (what === "restart") tellNotRestarted(ws, root, saved, reason, by);
+}
+
+/** Notify those who wait for the agent that its restart has failed. */
+function tellNotRestarted(
+  ws: string,
+  root: string,
+  e: Entry,
+  reason: string,
+  by: string | undefined,
+): void {
+  const over = liveness(e) === "no";
+  // They hear of it here, so the look at ended agents (watch.ts) does not tell of this end again.
+  if (over) writeEntry({ ...e, end_seen: lastStart(e).at });
+  const task = tasksInHand(root, e.name)[0];
+  const text = `${agentName(e.name, task)} was not restarted${over ? " and does not run" : ""}: ${reason}. See: flume agent list`;
+  // The agent itself, when it asked and its session has ended, would read this when it is back.
+  for (const to of new Set([e.started_by, by]))
+    if (to && !(to === e.name && over))
+      notifyOf(ws)?.notify(to, { kind: "not-started", task: task?.id, by: "flume", text });
 }
 
 /** Whether the agent has a fresh note: nobody has read it, and it was written after the last launch. */
@@ -993,23 +1031,42 @@ function newJob(ws: string, root: string, e: Entry, mark: Mark, auto: boolean): 
   return { ws, root, name: e.name, pane: e.pane, mark, auto, mine };
 }
 
+/** Take back a request for a handover note that the agent has not read, as it no longer holds. */
+const dropRequest = (ws: string, name: string) => notifyOf(ws)?.drop(name, "handover");
+
+/** Whether the agent has read notification `id`, for the reason why no note came. */
+function whenRead(ws: string, name: string, id: number): string {
+  const read = readNotifications(ws, name).find((n) => n.id === id)?.read;
+  return read
+    ? `it read the request at ${new Date(read).toTimeString().slice(0, 5)}`
+    : "it has not read the request";
+}
+
 /**
- * Ask the agent for a handover note once its turn is over, and wait until a fresh one is there, up to
- * the idle limit. Throws when none comes; comes back early when the job is no longer `mine`.
+ * Notify the agent that a handover note is wanted, and wait until a fresh one is there: as long as its
+ * turn may take, and then as long again for the note. Throws when none comes; comes back early when the
+ * job is no longer `mine`.
  */
 async function askForNote(job: Job, then: string, skip: string): Promise<void> {
-  const { ws, root, name, pane, auto, mine } = job;
+  const { ws, root, name, mine } = job;
   const text = `Write your handover note now with \`flume agent handover write\`, then end your turn. ${then}`;
-  const asked = await exitWhenIdle(ws, name, pane, { text, auto, wanted: mine });
-  if (!mine()) return;
-  if (asked.is !== "typed") throw new JobFailed(asked.why, true);
-  const limit = Date.now() + idleLimitMs();
+  // By flume, also when the agent asked for its own restart: nobody is told of what they did themselves.
+  const id = notifyOf(ws)?.notify(name, { kind: "handover", by: "flume", text });
+  if (id === undefined)
+    throw new JobFailed(
+      `flume cannot notify it, so it was not asked for a handover note (${skip})`,
+    );
+  const limit = Date.now() + 2 * idleLimitMs();
   const pause = pauses(limit);
   while (!hasFreshNote(root, name)) {
-    if (liveness(readEntry(name)) === "no")
-      throw new JobFailed("it wrote no handover note and its session has ended");
-    if (Date.now() > limit)
-      throw new JobFailed(`it wrote no handover note in time and is still running (${skip})`);
+    const ended = liveness(readEntry(name)) === "no";
+    if (ended || Date.now() > limit) {
+      const why = ended
+        ? "it wrote no handover note and its session has ended"
+        : `it wrote no handover note in time and is still running; ${whenRead(ws, name, id)} (${skip})`;
+      if (mine()) dropRequest(ws, name);
+      throw new JobFailed(why);
+    }
     await pause();
     if (!mine()) return;
   }
@@ -1087,6 +1144,16 @@ async function justEnding({ name, pane, mine }: Job): Promise<boolean> {
   return seenWithin(LAUNCHER_POLLS, () => gone() || !mine());
 }
 
+/** The agent's session is over as its `started_by` wanted, which therefore need not hear of it (4e5c). */
+function settleEnd(name: string): void {
+  const e = readEntry(name);
+  if (e?.started_by) writeEntry({ ...e, end_seen: lastStart(e).at });
+}
+
+/** Whether the agent's `started_by` has asked for its end, by this command or by the one it takes over from. */
+const starterEnds = (e: Entry, by: string | undefined, before?: Mark) =>
+  (by !== undefined && by === e.started_by) || before?.starterEnds === true;
+
 /**
  * What `flume agent done` and `flume agent stop` do after they have answered. A session that ends by
  * itself is ended too. For a stop it is then over: only done waits for the prompt and marks the agent.
@@ -1106,12 +1173,15 @@ async function end(job: Job, was: Entry, ask: boolean): Promise<void> {
       if (!(await justEnding(job))) throw e;
     }
     if (mine()) await sessionOver(job);
+    if (mine() && mark.starterEnds) settleEnd(name);
     if (mark.what === "stop") return;
     if (mine()) await promptBack(job);
     if (mine()) markDone(name, was);
   } catch (e) {
     if (mine())
-      saveFailure(ws, name, "end", e as Error, { printed: e instanceof JobFailed && e.printed });
+      saveFailure(ws, job.root, name, "end", e as Error, {
+        printed: e instanceof JobFailed && e.printed,
+      });
   } finally {
     release(key(ws, name), mark);
   }
@@ -1141,12 +1211,13 @@ export function doneAgent(
   name: string,
   ws: string,
   root: string,
-  { handover = false }: { handover?: boolean } = {},
+  { handover = false, by }: { handover?: boolean; by?: string } = {},
 ): { name: string; pane: string; scheduled: boolean; asked: boolean } {
   const e = known(name);
   const pane = paneToEnd(e);
   const id = key(ws, name);
   const before = doing.get(id);
+  if (!handover) dropRequest(ws, name);
   if (!pane) {
     // A launch that was typed already is not taken back: the agent runs in a moment.
     const starting = startingIn(ws, name);
@@ -1155,12 +1226,14 @@ export function doneAgent(
     clearFailure(name);
     if (!markDone(name, e))
       throw new SessionError(409, `agent '${name}' was just launched again, so it was not ended`);
+    if (starterEnds(e, by, before)) settleEnd(name);
     return { name, pane: e.pane, scheduled: false, asked: false };
   }
   clearFailure(name);
   const exiting = toldToExit(before);
   const ask = handover && !exiting && !hasFreshNote(root, name);
-  void end(newJob(ws, root, e, { what: "end", exiting }, false), e, ask);
+  const mark: Mark = { what: "end", exiting, by, starterEnds: starterEnds(e, by, before) };
+  void end(newJob(ws, root, e, mark, false), e, ask);
   return { name, pane, scheduled: true, asked: ask };
 }
 
@@ -1174,15 +1247,18 @@ export function stopAgent(
   name: string,
   ws: string,
   root: string,
+  { by }: { by?: string } = {},
 ): { name: string; pane: string; scheduled: boolean } {
   const e = known(name);
   const pane = paneToEnd(e);
   const id = key(ws, name);
   const before = doing.get(id);
+  dropRequest(ws, name);
   if (!pane) {
     if (before?.what === "restart") {
       doing.delete(id);
       clearFailure(name);
+      if (starterEnds(e, by)) settleEnd(name);
       return { name, pane: e.pane, scheduled: false };
     }
     const starting = startingIn(ws, name);
@@ -1191,7 +1267,13 @@ export function stopAgent(
   }
   clearFailure(name);
   const what = before?.what === "end" ? "end" : "stop";
-  void end(newJob(ws, root, e, { what, exiting: toldToExit(before) }, false), e, false);
+  const mark: Mark = {
+    what,
+    exiting: toldToExit(before),
+    by,
+    starterEnds: starterEnds(e, by, before),
+  };
+  void end(newJob(ws, root, e, mark, false), e, false);
   return { name, pane, scheduled: true };
 }
 
@@ -1223,7 +1305,7 @@ async function restart(job: Job, ask: boolean, newWindow: boolean): Promise<void
       );
   } catch (e) {
     const printed = e instanceof JobFailed && e.printed;
-    if (mine()) saveFailure(ws, name, "restart", e as Error, { auto, printed });
+    if (mine()) saveFailure(ws, root, name, "restart", e as Error, { auto, printed, by: mark.by });
   } finally {
     release(id, mark);
   }
@@ -1238,9 +1320,15 @@ export function restartAgent(
   name: string,
   cwd: string,
   root: string,
-  opts: { newWindow?: boolean; noHandover?: boolean; auto?: boolean; max?: number } = {},
+  opts: {
+    newWindow?: boolean;
+    noHandover?: boolean;
+    auto?: boolean;
+    max?: number;
+    by?: string;
+  } = {},
 ): { name: string; pane: string; started: boolean; scheduled: boolean; asked: boolean } {
-  const { newWindow = false, auto = false } = opts;
+  const { newWindow = false, auto = false, by } = opts;
   const e = known(name);
   const nothing = { started: false, scheduled: false, asked: false };
   const before = doing.get(key(cwd, name));
@@ -1251,7 +1339,7 @@ export function restartAgent(
     if (auto && e.done === "true") return { name, pane: "", ...nothing };
     // It takes a new place, like a start; one of which flume cannot tell may have its place already.
     const max = auto || liveness(e) === "unknown" ? undefined : (opts.max ?? 12);
-    return { ...begin(name, cwd, root, { newWindow, auto, max }), ...nothing, started: true };
+    return { ...begin(name, cwd, root, { newWindow, auto, max, by }), ...nothing, started: true };
   }
   if (before?.what === "end") throw beingEnded(name);
   if (before?.what === "restart" && before.exiting) throw beingRestarted(name);
@@ -1264,6 +1352,7 @@ export function restartAgent(
     );
   const ask = !opts.noHandover && !hasFreshNote(root, name);
   clearFailure(name);
-  void restart(newJob(cwd, root, e, { what: "restart" }, auto), ask, newWindow);
+  if (opts.noHandover) dropRequest(cwd, name);
+  void restart(newJob(cwd, root, e, { what: "restart", by }, auto), ask, newWindow);
   return { name, pane: e.pane, ...nothing, scheduled: true, asked: ask };
 }

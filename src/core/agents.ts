@@ -49,7 +49,42 @@ export interface Entry {
    * line; removed by the next launch or command. It means nothing once the agent has ended.
    */
   end_failed?: string;
+  /** How often the agent's wait for notifications ended and nothing of flume's had ended it (4e5c), and when last. */
+  waits_lost?: string;
+  wait_lost_at?: string;
+  /** Claude Code's own process and the address of its inbox, sent with the agent's commands (4e5c). */
+  claude_pid?: string;
+  claude_inbox?: string;
+  /** The agent that had this one started, and when it was (4e5c); a start by the human has no `started_by`. */
+  started_by?: string;
+  started_at?: string;
+  /** The start or launch for which it is settled whether `started_by` hears of its end (4e5c). */
+  end_seen?: string;
+  /** The start of the idle time that `started_by` was told of (4e5c). */
+  idle_told?: string;
 }
+
+/** What belongs to one session of an agent and goes with its next launch (4e5c). */
+export function withoutSession(e: Entry): Entry {
+  const {
+    waits_lost: _w,
+    wait_lost_at: _a,
+    claude_pid: _p,
+    claude_inbox: _i,
+    idle_told: _t,
+    ...rest
+  } = e;
+  return rest;
+}
+
+/**
+ * What `end_seen` holds once it is settled whether `started_by` hears of the end (4e5c): the time of the
+ * agent's last launch, or of its start when no launch followed that.
+ */
+export const lastStart = (e: Entry): { at: string; launched: boolean } =>
+  e.started_at && !(Date.parse(e.last_launch) > Date.parse(e.started_at))
+    ? { at: e.started_at, launched: false }
+    : { at: e.last_launch, launched: true };
 
 /** The entry with its context as JSON-friendly fields: context_tokens a number, or null when none reported. */
 export function withContext(e: Entry): Omit<
@@ -62,6 +97,9 @@ export function withContext(e: Entry): Omit<
   | "flexible"
   | "restart_failed"
   | "end_failed"
+  | "waits_lost"
+  | "wait_lost_at"
+  | "started_by"
 > & {
   done: boolean;
   flexible: boolean;
@@ -71,9 +109,23 @@ export function withContext(e: Entry): Omit<
   staged_prompt: string | null;
   restart_failed: string | null;
   end_failed: string | null;
+  waits_lost: number;
+  wait_lost_at: string | null;
+  started_by: string | null;
 } {
   const n = e.context_tokens === undefined ? Number.NaN : Number(e.context_tokens);
-  const { context_session: _s, claude_session: _c, statusline_session: _l, ...rest } = e;
+  const {
+    // Flume's own notes, of no use to whoever reads the list.
+    context_session: _s,
+    claude_session: _c,
+    statusline_session: _l,
+    claude_pid: _p,
+    claude_inbox: _i,
+    started_at: _a,
+    end_seen: _n,
+    idle_told: _t,
+    ...rest
+  } = e;
   return {
     ...rest,
     context_tokens: Number.isFinite(n) ? n : null,
@@ -84,6 +136,9 @@ export function withContext(e: Entry): Omit<
     model: e.model ?? null,
     restart_failed: e.restart_failed ?? null,
     end_failed: e.end_failed ?? null,
+    waits_lost: Number(e.waits_lost) || 0,
+    wait_lost_at: e.wait_lost_at ?? null,
+    started_by: e.started_by ?? null,
   };
 }
 
@@ -110,15 +165,23 @@ export function writeEntry(entry: Entry): void {
   writeFileSync(entryFile(entry.name), stringify(entry));
 }
 
-/** Set last_seen to now on an existing entry, keeping its other fields; never creates one. */
-export function touchSeen(name: string, session?: string): void {
-  if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) return;
+/**
+ * Set last_seen to now on an existing entry, and what `more` gives for it, keeping its other fields;
+ * never creates one. The entry as it was.
+ */
+export function touchSeen(
+  name: string,
+  session?: string,
+  more: (e: Entry) => Partial<Entry> = () => ({}),
+): Entry | undefined {
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) return undefined;
   const e = readEntry(name);
-  if (!e) return;
-  const next: Entry = { ...e, last_seen: new Date().toISOString() };
+  if (!e) return undefined;
+  const next: Entry = { ...e, last_seen: new Date().toISOString(), ...more(e) };
   // Only a session ID that is safe in a file name is kept (fl-2b5x).
   if (session && /^[A-Za-z0-9_-]{1,100}$/.test(session)) next.claude_session = session;
   writeEntry(next);
+  return e;
 }
 
 /** The largest process ID: ps refuses a whole list that holds a larger one. */

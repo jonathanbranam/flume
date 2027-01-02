@@ -464,7 +464,7 @@ The daemon SHALL accept in the POST /api/agents/{name}/start body the optional s
 
 ### Requirement: Agent context endpoint  {#r-c0d1}
 
-The daemon SHALL answer POST /api/agents/{name}/context with a JSON body holding tokens (a non-negative integer) and optional session (a string) by recording them in the agent's entry (context_tokens, context_updated) and answering 200 with name and tokens. It answers 404 for an agent with no entry, 409 with a one-line error, recording nothing, for an agent that is not known to belong to the daemon's own workspace (the agent spec's requirement "A workspace's daemon acts only on its own agents"), 400 for a name that is not an allowed agent name or a bad body, and 405 for any other method. A response to any other request that carries the header X-Flume-Agent naming an agent with a notice waiting (the agent spec's Context notices requirement) SHALL carry the notice, as one line of text, in the response header X-Flume-Notice, once. A request that carries X-Flume-Agent naming an existing agent and X-Flume-Session with a value of only letters, digits, hyphens and underscores SHALL also save that value in the agent's entry as its Claude session (the agent spec's Context from the session transcript requirement); any other value is ignored.
+The daemon SHALL answer POST /api/agents/{name}/context with a JSON body holding tokens (a non-negative integer) and optional session (a string) by recording them in the agent's entry (context_tokens, context_updated) and answering 200 with name and tokens. It answers 404 for an agent with no entry, 409 with a one-line error, recording nothing, for an agent that is not known to belong to the daemon's own workspace (the agent spec's requirement "A workspace's daemon acts only on its own agents"), 400 for a name that is not an allowed agent name or a bad body, and 405 for any other method. A request that carries X-Flume-Agent naming an existing agent and X-Flume-Session with a value of only letters, digits, hyphens and underscores SHALL also save that value in the agent's entry as its Claude session (the agent spec's Context from the session transcript requirement); any other value is ignored. The headers X-Flume-Inbox (the address of the session's inbox, percent-encoded) and X-Flume-Claude-Pid (Claude Code's process) are saved as the agent spec's requirement "Claude Code's inbox wakes an agent when switched on" says.
 
 #### Scenario: Context over HTTP  {#s-c0d2}
 *Verification*: **executable**
@@ -484,6 +484,34 @@ The daemon SHALL answer POST /api/agents/{name}/context with a JSON body holding
 - **GIVEN** the running daemon of workspace two and agent alpha, last launched in workspace one and not running
 - **WHEN** POST /api/agents/alpha/start, /stop, /restart and /done are requested from it with management on and then off, and then POST /api/agents/alpha/stage with a prompt, DELETE /api/agents/alpha and DELETE /api/agents/alpha?force=1
 - **THEN** every answer is 409 with an error naming workspace one, and alpha's entry is unchanged
+
+### Requirement: Notification endpoints  {#r-dbf3}
+
+The daemon SHALL answer GET /api/agents/{name}/notifications with 200 and name, notifications (those of the agent spec's requirement "Notifications are kept until they are read" that count, oldest first, each with the fields of the file) and start_wait (whether the agent should start its wait), changing nothing. It SHALL answer POST /api/agents/{name}/notifications/read, with a JSON body holding ids (a list of whole numbers), by marking those of the agent's unread notifications read with the time now, and 200 with read (the ids marked) and start_wait; 403, marking none, unless the header X-Flume-Agent is {name}; and 400 for a bad body. Both answer 404 for an agent with no entry, 400 for a name that is not an allowed agent name, 409 for an agent known to belong to another workspace, and 405 for any other method, and work in every form of the task files.
+
+*Intent*: i-ee3f, i-a34d
+
+#### Scenario: Notifications over HTTP  {#s-04bd}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent alpha with an unread notification, and an agent of another workspace
+- **WHEN** GET /api/agents/alpha/notifications is requested, then POST .../read with its id as the agent beta, with ids "x" as alpha, and with its id as alpha; and the GET for an agent with no entry, for Bad and for the other workspace's agent, and DELETE
+- **THEN** the codes are 200, 403, 400 and 200, then 404, 400, 409 and 405, and the notification is read only after the last POST
+
+### Requirement: The wait endpoint  {#r-9e19}
+
+The daemon SHALL answer GET /api/agents/{name}/notifications/wait with the query id (letters, digits, hyphens and underscores, at most 64; the same each time one command connects again) and started (when that command began, in ms since 1970) by sending the headers of a 200 at once and holding the answer open, with an empty line every minute. To wake the agent it SHALL send the line of the agent spec's requirement "An idle agent is woken only when there is news" and end the answer; so it does, with a line that says why, when the wait is not needed or another takes its place. When the daemon stops, it ends the answer with no line. It answers 403 unless the header X-Flume-Agent is {name}, 400 for a missing or bad id or started, and otherwise as the other notification endpoints.
+
+*Intent*: i-2c94
+
+#### Scenario: A wait over HTTP  {#s-fd0c}
+
+*Verification*: **executable**
+
+- **GIVEN** an agent alpha
+- **WHEN** the wait is requested as beta, with no id, with POST, and as alpha; 2 minutes pass; and the daemon is stopped
+- **THEN** the codes are 403, 400, 405 and 200, the last answer has sent two empty lines and is then ended with nothing more, and the daemon stops at once
 
 ### Requirement: Agent remove endpoint  {#r-97ef}
 

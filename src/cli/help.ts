@@ -8,6 +8,7 @@ export const topics: [name: string, summary: string][] = [
   ["workspace", "the workspace folder and its layout; the flume root; which files the CLI commits"],
   ["usage", "who runs what; the daemon; agents, roles and handover; checks and the roadmap"],
   ["tasks", "a task's fields, kinds, parts and plans; holding, closing and relating tasks"],
+  ["notifications", "what flume tells agents, how it wakes them, and who has read what"],
   ["layers", "how your workflow files merge (layers, tags); checking them; writing a guide"],
   ["packs", "what a pack is; installing, updating and removing packs; writing a pack"],
   ["web", "read documents in the web UI, also from the phone over Tailscale"],
@@ -53,7 +54,7 @@ export function isCommandPath(program: CommandUnknownOpts, names: string[]): boo
 export function helpCommand(): Command<[string[]]> {
   return new Command("help")
     .description(
-      "detailed help on using flume: install, setup, workspace, usage, tasks, layers, packs, web, bug, changelog; flume help <command> is flume <command> --help",
+      "detailed help on using flume: install, setup, workspace, usage, tasks, notifications, layers, packs, web, bug, changelog; flume help <command> is flume <command> --help",
     )
     .argument("[topic-or-command...]");
 }

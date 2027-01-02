@@ -151,7 +151,7 @@ const TEXT: Record<What, string> = {
   stop: "end the agent's session: type /exit into its pane once its current turn ends. An agent that is being restarted does not come back. An agent that could not be ended goes on, and flume agent list says why in NOTE (needs agents: managed)",
   done: "end the agent, whose work is over or may come back to it later (--handover): once its current turn ends (an agent doing this to itself should end its turn now) flume ends its session as stop does, frees its pane, which stays open at its shell, and marks the agent done. It then holds no place any more (needs agents: managed). Defaults to the calling agent",
   restart:
-    "with no fresh handover note (unread, and written since its last launch), ask the agent to write one first (--no-handover skips this); once its turn ends (an agent restarting itself should end its turn now) type /exit, then launch again as start does, which picks up the note. Refused, with the agent left running, when it is known that it could not start again; flume agent list shows a restart that failed later (needs agents: managed)",
+    "with no fresh handover note (unread, and written since its last launch), ask the agent with a notification to write one first, and wait for it for up to twice ten minutes (--no-handover skips this); once its turn ends (an agent restarting itself should end its turn now) type /exit, then launch again as start does, which picks up the note. Refused, with the agent left running, when it is known that it could not start again; flume agent list shows a restart that failed later (needs agents: managed)",
 };
 
 export function sessionCommands(): Command[] {
