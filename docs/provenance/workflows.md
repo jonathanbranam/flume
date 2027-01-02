@@ -197,3 +197,16 @@ Where each intent item in [workflows](../intent/workflows.md) came from. For ref
 - Seen on f53y, 2026-12-31: sent back by flume-dispatcher, still held by f53y-code, and the design worker was refused.
 - The human, 2027-01-01 (to general-advisor), asked to approve i-3abe on e2ej and one item on another task, verbatim: "Yes, I approve
   both of those intents, and please commit the edited files to Flume Yard."
+
+## i-9791 A plan keeps what was written in it, and its opening text reaches whoever works from it
+
+- The human, 2026-12-31 (to general-advisor), offered (A) only changing the template, (B) free text before the first group, with
+  text and comments kept, or (C) free text anywhere: "B sounds find, but what about comments?" And: "Would extra text ever be
+  sent to the implementer? Or just recorded in the file?"
+- The same day, asked to approve it with `flume task next` printing the free text but not the comments: "yes approve dxsa as
+  specfieid".
+- Rejected: (A), as other workflows' templates would meet the same refusal. (C), as a mistyped item could pass for text and
+  be skipped unseen.
+- Seen on three plans in a row (f53y, h8ty, jvx5): each had to put the governing intent
+  items into item 1.1, as the template was refused.
+- The human, 2027-01-01 (to general-advisor), asked to approve i-9791, verbatim: "Yes, approve intent 9791."

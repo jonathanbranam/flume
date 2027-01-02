@@ -822,13 +822,16 @@ export function startDaemon(opts: {
       const what = parts[4];
       if (what === "next") {
         allow("GET");
-        const group = bad(() => nextGroup(root, e.nameId));
+        const next = bad(() => nextGroup(root, e.nameId));
+        const group = next?.group;
+        const opening = next?.opening ?? "";
         return [
           200,
           {
             complete: group === undefined,
             group: group ?? null,
-            text: group ? formatGroup(group) : "",
+            text: group ? (opening && `${opening}\n\n`) + formatGroup(group) : "",
+            opening,
             guides: group ? bad(() => groupGuides(root, e.nameId, group)) : [],
           },
         ];

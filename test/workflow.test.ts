@@ -359,11 +359,65 @@ describe("the plan", () => {
       "## 1. G\n\n- [ ] 1.2 wrong number\n",
       "## 1. G\n",
       "## 2. G\n\n- [ ] 2.1 x\n",
-      "## 1. G\n\n- [ ] 1.1 x\nsome prose\n",
     ]) {
       const r = writePlan(repo, id, bad);
       expect(r.status, bad).toBe(1);
       expect(r.stderr).toContain("plan form");
+    }
+    for (const stray of ["some prose", "- [] 1.2 mistyped"]) {
+      const r = writePlan(repo, id, `## 1. G\n\n- [ ] 1.1 x\n${stray}\n- [ ] 1.2 y\n`);
+      expect(r.status, stray).toBe(1);
+      expect(r.stderr).toContain("line 4: not a group");
+      expect(r.stderr).toContain('an item ("- [ ] 1.1 text")');
+    }
+    expect(flume(repo, ["task", "show", id]).stdout).toMatch(/parts: body\nfollows: .*\n$/);
+    flume(repo, ["serve", "stop"]);
+  });
+
+  it("s-d3cc a plan may open with free text", async () => {
+    const repo = await project();
+    const id = mk(repo);
+    const text = `# Plan
+
+Governed by: i-2c86 The workflow belongs to the user <!-- the intent items the work must not violate: i-XXXX Title -->
+
+<!-- A note
+- [ ] over several lines
+Guide: nothing -->
+
+## Words
+
+- a list, with a [link](x)
+
+## 1. The behavior this group adds
+
+<!-- [ ] open, [x] done, [-] skipped. -->
+
+- [ ] 1.1 the change, its file, and how to tell it is done
+`;
+    const r = writePlan(repo, id, text);
+    expect(r.stderr).toBe("");
+    expect(r.status).toBe(0);
+    expect(plan(repo, id)).toBe(text);
+    flume(repo, ["serve", "stop"]);
+  });
+
+  it("s-041d what looks like a part of a group is refused in the opening text", async () => {
+    const repo = await project();
+    const id = mk(repo);
+    const group = "\n## 1. G\n\n- [ ] 1.1 x\n\n<!-- closed -->\n";
+    for (const [bad, line] of [
+      ["- [ ] 1.1 early", 5],
+      ["- [x] early", 5],
+      ["  - [-] early", 5],
+      ["Guide: testing", 5],
+      ["text <!-- never\nclosed", 5],
+      ["<!-- one\ntwo --> text\n- [ ] 1.1 early", 7],
+    ] as const) {
+      const r = writePlan(repo, id, `# P\n\nWords.\n\n${bad}\n${group}`);
+      expect(r.status, bad).toBe(1);
+      expect(r.stderr, bad).toContain(`line ${line}: `);
+      expect(r.stderr, bad).toContain("before the first group heading");
     }
     expect(flume(repo, ["task", "show", id]).stdout).toMatch(/parts: body\nfollows: .*\n$/);
     flume(repo, ["serve", "stop"]);
@@ -386,6 +440,63 @@ describe("the plan", () => {
     flume(repo, ["serve", "stop"]);
   });
 
+  it("s-5e72 the opening text comes with each group", async () => {
+    const repo = await project();
+    const id = mk(repo);
+    writePlan(
+      repo,
+      id,
+      `# Search plan\n\nGoverned by: i-1\n\nMore.\n\n${PLAN.replace("- [ ] 1.2 two\n", "")}`,
+    );
+    const next = () => flume(repo, ["task", "next", id]).stdout;
+    const opening = "Governed by: i-1\n\nMore.\n\n";
+    expect(next()).toBe(`${opening}## 1. First\n\n- [ ] 1.1 one\n`);
+    flume(repo, ["task", "done", id, "1.1"]);
+    expect(next()).toBe(`${opening}## 2. Second\n\n- [ ] 2.1 three\n`);
+    flume(repo, ["task", "done", id, "2.1"]);
+    expect(next()).toBe("The plan is complete: every item is done or skipped.\n");
+    flume(repo, ["serve", "stop"]);
+  });
+
+  it("s-6eaa comments are not given out", async () => {
+    const repo = await project();
+    const id = mk(repo);
+    const text = `# P
+
+Governed by: <!-- the items --> i-1 <!-- more -->
+
+<!-- over
+several lines -->
+
+Write \`<!-- text -->\` as it is.
+
+
+Two blank lines above are the author's.
+
+## 1. First <!-- t -->
+
+- [ ] 1.1 accept \`<!-- text -->\` <!-- i -->
+<!-- among -->
+- [-] 1.2 two
+  Skipped: no <!-- r --> need
+`;
+    expect(writePlan(repo, id, text).status).toBe(0);
+    expect(flume(repo, ["task", "next", id]).stdout).toBe(`Governed by: i-1
+
+Write \`<!-- text -->\` as it is.
+
+
+Two blank lines above are the author's.
+
+## 1. First
+
+- [ ] 1.1 accept \`<!-- text -->\`
+- [-] 1.2 two
+  Skipped: no need
+`);
+    flume(repo, ["serve", "stop"]);
+  });
+
   it("s-4a75 next with no plan", async () => {
     const repo = await project();
     const r = flume(repo, ["task", "next", mk(repo)]);
@@ -401,22 +512,91 @@ describe("the plan", () => {
     expect(flume(repo, ["task", "done", id, "1.1"]).status).toBe(0);
     expect(flume(repo, ["task", "skip", id, "1.2", "--reason", "not needed"]).status).toBe(0);
     expect(plan(repo, id)).toBe(
-      "# Plan\n\n## 1. G\n\n- [x] 1.1 a\n- [-] 1.2 b\n  Skipped: not needed\n- [ ] 1.3 c\n",
+      "## 1. G\n\n- [x] 1.1 a\n- [-] 1.2 b\n  Skipped: not needed\n- [ ] 1.3 c\n",
     );
     flume(repo, ["serve", "stop"]);
   });
 
-  it("s-24e0 a marked plan keeps its heading", async () => {
+  it("s-24e0 marking neither changes nor adds a title", async () => {
     const repo = await project();
-    for (const [text, title] of [
-      ["# Search plan\n\n## 1. G\n\n- [ ] 1.1 a\n", "# Search plan"],
-      ["## 1. G\n\n- [ ] 1.1 a\n", "# Plan"],
-    ] as const) {
+    for (const title of ["# Search plan\n\n", ""]) {
       const id = mk(repo);
-      writePlan(repo, id, text);
+      writePlan(repo, id, `${title}## 1. G\n\n- [ ] 1.1 a\n`);
       expect(flume(repo, ["task", "done", id, "1.1"]).status).toBe(0);
-      expect(plan(repo, id)).toBe(`${title}\n\n## 1. G\n\n- [x] 1.1 a\n`);
+      expect(plan(repo, id)).toBe(`${title}## 1. G\n\n- [x] 1.1 a\n`);
     }
+    flume(repo, ["serve", "stop"]);
+  });
+
+  it("s-2f4d marking an item changes only that item", async () => {
+    const repo = await project();
+    const id = mk(repo);
+    const text = `<!-- before the title -->
+# Search plan
+
+
+Governed by: <!-- the items --> i-1  
+
+
+More.
+<!-- before the group -->
+## 1. First
+<!-- before the items -->
+
+
+- [ ] 1.1 one <!-- a note -->
+<!-- among the items -->
+
+- [ ] 1.2 two
+  <!-- under 1.2 -->
+- [ ] 1.3 three
+
+
+
+## 2. Second
+- [ ] 2.1 four
+
+<!-- after the items -->
+
+`;
+    expect(writePlan(repo, id, text).status).toBe(0);
+    expect(flume(repo, ["task", "done", id, "1.1"]).status).toBe(0);
+    expect(flume(repo, ["task", "skip", id, "1.2", "--reason", "not needed"]).status).toBe(0);
+    const want = text
+      .replace("- [ ] 1.1", "- [x] 1.1")
+      .replace("- [ ] 1.2 two\n", "- [-] 1.2 two\n  Skipped: not needed\n");
+    expect(plan(repo, id).split("\n")).toEqual(want.split("\n"));
+    const { group } = JSON.parse(flume(repo, ["task", "next", id, "--json"]).stdout);
+    expect(group.items.map((i: object) => Object.keys(i).sort())).toEqual([
+      ["id", "state", "text"],
+      ["id", "reason", "state", "text"],
+      ["id", "state", "text"],
+    ]);
+    flume(repo, ["serve", "stop"]);
+  });
+
+  it("s-9be7 the Skipped line is replaced, removed and added in place", async () => {
+    const repo = await project();
+    const id = mk(repo);
+    const text = (mark: string, skipped: string) =>
+      `## 1. G\n\n- [${mark}] 1.1 a\n<!-- why -->\n${skipped}\n- [ ] 1.2 b\n`;
+    expect(writePlan(repo, id, text("-", "  Skipped: old\n")).status).toBe(0);
+    expect(flume(repo, ["task", "skip", id, "1.1", "--reason", "new"]).status).toBe(0);
+    expect(plan(repo, id)).toBe(text("-", "  Skipped: new\n"));
+    expect(flume(repo, ["task", "done", id, "1.1"]).status).toBe(0);
+    expect(plan(repo, id)).toBe(text("x", ""));
+
+    const crlf = mk(repo);
+    // One line ends in LF only: it keeps that too.
+    expect(
+      writePlan(repo, crlf, "# P\r\n\n## 1. G\r\n\r\n- [ ] 1.1 a\r\n- [ ] 1.2 b\r\n- [ ] 1.3 c\r\n")
+        .status,
+    ).toBe(0);
+    expect(flume(repo, ["task", "done", crlf, "1.1"]).status).toBe(0);
+    expect(flume(repo, ["task", "skip", crlf, "1.2", "--reason", "no"]).status).toBe(0);
+    expect(plan(repo, crlf)).toBe(
+      "# P\r\n\n## 1. G\r\n\r\n- [x] 1.1 a\r\n- [-] 1.2 b\r\n  Skipped: no\r\n- [ ] 1.3 c\r\n",
+    );
     flume(repo, ["serve", "stop"]);
   });
 

@@ -110,14 +110,14 @@ flume task history <id>             # every change, oldest first
 
 ## Plans
 
-A `plan` part is a checklist in groups. Each group starts with a heading (`## 1. Name`), may name
-guides with a `Guide: <name>` line, and lists items as `- [ ] 1.1 text`. A done item is `- [x]`,
-and a skipped one is `- [-]` with a `Skipped: reason` line under it.
+A `plan` part is a checklist in groups: a heading (`## 1. Name`), optional `Guide: <name>` lines and
+items (`- [ ] 1.1 text`). Done is `- [x]`; skipped is `- [-]`, with a `Skipped: reason` line under
+it. Text before the first group comes with every group; comments (`<!-- -->`) do not.
 
-- `flume task next <id>` prints the current group (the first one with an open item: its heading and
-  items) and the guides its `Guide:` lines name; `flume guide <name>` prints one.
+- `flume task next <id>` prints that text, the current group (the first with an open item) and the
+  guides its `Guide:` lines name; `flume guide <name>` prints one.
 - `flume task done <id> 1.1 1.2` ticks items.
-- `flume task skip <id> 1.3 --reason "not needed"` skips them with a reason.
+- `flume task skip <id> 1.3 --reason "not needed"` skips them.
 
 ## Output and exit codes
 

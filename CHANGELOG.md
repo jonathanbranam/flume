@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed: a plan may open with text before its first group, such as "Governed by:"; flume task next prints it with every group, and prints no comments (dxsa)
+- Fixed: marking a plan item done or skipped changes only that item; comments and blank lines stay, and no title is added (dxsa)
+
 ## 0.54.2 - 2027-01-02
 
 - Internal: the check fails when two intent items have the same ID, and the list of intent IDs kept by hand is gone (tkeu)

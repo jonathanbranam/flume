@@ -123,11 +123,15 @@ function planOf(root: string, ref: string): { e: TaskEntry; text: string } {
   return { e, text };
 }
 
-/** The current plan group, or undefined when every item is done or skipped. */
-export function nextGroup(root: string, ref: string): PlanGroup | undefined {
+/** The current plan group and the plan's opening text, or undefined when every item is done or skipped. */
+export function nextGroup(
+  root: string,
+  ref: string,
+): { opening: string; group: PlanGroup } | undefined {
   const r = parsePlan(planOf(root, ref).text);
   if (!r.ok) throw new Error(`the plan is not in the plan form: ${r.error}`);
-  return currentGroup(r.groups);
+  const group = currentGroup(r.groups);
+  return group && { opening: r.opening, group };
 }
 
 /** Mark items of the current group done, or skipped with a reason. */

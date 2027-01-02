@@ -423,7 +423,9 @@ When flume task template PART is run, flume SHALL print the template of the part
 - **THEN** the first two print OWN and not SHARED, the third SHARED, and the fourth the built-in spec template
 
 ### Requirement: The plan is a checklist in a fixed form  {#r-8402}
-When flume task write ID plan is run, flume SHALL accept only a plan made of an optional title line ("# Title") followed by numbered groups ("## 1. Name", numbered from 1 in order), each optionally naming guides with lines "Guide: name" right under its heading (see the requirement on guides in a plan group) and with at least one item ("- [ ] 1.1 text", numbered group.item in order, with [ ] open, [x] done or [-] skipped), where a skipped item MAY be followed by a line "  Skipped: reason"; blank lines and one-line comments in the form <!-- text --> are allowed; for any other plan flume SHALL exit with code 1, say what is wrong and change nothing.
+When flume task write ID plan is run, flume SHALL accept only a plan made of an optional title line ("# Title"), optional opening text, and numbered groups ("## 1. Name", numbered from 1 in order), each optionally naming guides with lines "Guide: name" right under its heading (see the requirement on guides in a plan group) and with at least one item ("- [ ] 1.1 text", numbered group.item in order, with [ ] open, [x] done or [-] skipped), where a skipped item MAY be followed by a line "  Skipped: reason"; blank lines and one-line comments in the form <!-- text --> are allowed; for any other plan flume SHALL exit with code 1, say what is wrong, with the number of the line when one line is at fault, and change nothing (i-9791).
+
+The opening text is everything between the title, which is the first line that is not blank or a comment, and the first group heading. It is free text, in which a comment MAY stand inside a line or run over several lines; but a checkbox line ("- [ ]", "- [x]" and the like, numbered or not), a line that starts with "Guide:", and a comment not closed before the first group heading SHALL be refused there. Text in backticks on one line is never a comment.
 
 #### Scenario: A good plan is accepted  {#s-847c}
 *Verification*: **executable**
@@ -434,17 +436,41 @@ When flume task write ID plan is run, flume SHALL accept only a plan made of an 
 #### Scenario: Bad plans are refused  {#s-bcce}
 *Verification*: **executable**
 - **GIVEN** a new task
-- **WHEN** plans are written that have no group, an item before any group, an item numbered 1.2 first, a group with no items, a group numbered 2 first, or a stray line of prose
-- **THEN** each exits with code 1 with a message naming the problem and the task has no plan
+- **WHEN** plans are written that have no group, an item before any group, an item numbered 1.2 first, a group with no items, a group numbered 2 first, or, among the items, a stray line of prose or a mistyped item ("- [] 1.2 text")
+- **THEN** each exits with code 1 with a message naming the problem, for a line among the items its number and what may stand there, and the task has no plan
+
+#### Scenario: A plan may open with free text  {#s-d3cc}
+*Verification*: **executable**
+- **GIVEN** a new task
+- **WHEN** a plan in the form of a workflow's template is written, with a title, a line "Governed by:" that is filled in and still holds the template's comment, a comment over several lines, and a group
+- **THEN** the exit code is 0 and flume task show ID plan prints the same plan
+
+#### Scenario: What looks like a part of a group is refused in the opening text  {#s-041d}
+*Verification*: **executable**
+- **GIVEN** a new task
+- **WHEN** plans are written that hold, before the first group heading, a checkbox line with a number, one without, a Guide line, or a comment that is not closed there
+- **THEN** each exits with code 1 with a message naming the line by its number, and the task has no plan
 
 ### Requirement: Next feeds one group at a time  {#r-983b}
-When flume task next ID is run, flume SHALL print the first group of the plan that has an open item (its heading, a blank line and its items, each with its mark and, for a skipped item with a reason, the Skipped line), or, when every item is done or skipped, a line saying the plan is complete; for a task with no plan it SHALL exit with code 1 with a message.
+When flume task next ID is run, flume SHALL print the opening text of the plan, if it has any, and a blank line, and then the first group that has an open item (its heading, a blank line and its items, each with its mark and, for a skipped item with a reason, the Skipped line), or, when every item is done or skipped, a line saying the plan is complete; for a task with no plan it SHALL exit with code 1 with a message. Comments SHALL NOT be printed, wherever they stand in the plan; the blank lines that one leaves in the opening text become one, and a comment in backticks on one line is text and is printed (i-9791).
 
 #### Scenario: Groups come in turn  {#s-276f}
 *Verification*: **executable**
 - **GIVEN** a task whose plan has group 1 with items 1.1 and 1.2 and group 2 with item 2.1
 - **WHEN** flume task next is run, then 1.1 is marked done and next is run, then 1.2 is marked done and next is run, then 2.1 is marked done and next is run
 - **THEN** the first two print group 1, the third prints group 2, and the last says the plan is complete
+
+#### Scenario: The opening text comes with each group  {#s-5e72}
+*Verification*: **executable**
+- **GIVEN** a task whose plan has a title, opening text and two groups of one item
+- **WHEN** flume task next is run, then the item of the first group is marked done and next is run, then the other item is marked done and next is run
+- **THEN** the first prints the opening text, a blank line and group 1, the second the opening text, a blank line and group 2, and the last only the line that says the plan is complete
+
+#### Scenario: Comments are not given out  {#s-6eaa}
+*Verification*: **executable**
+- **GIVEN** a task whose plan has comments in its opening text, inside a line and on lines of their own, a comment line among its items, comments inside the lines of a group title, an item and a Skipped reason, and comments in backticks in the opening text and in an item
+- **WHEN** flume task next is run
+- **THEN** it prints the text without the comments, with one blank line where one stood on lines of its own in the opening text, and with the comments in backticks
 
 #### Scenario: No plan  {#s-4a75}
 *Verification*: **executable**
@@ -453,7 +479,7 @@ When flume task next ID is run, flume SHALL print the first group of the plan th
 - **THEN** the exit code is 1 and standard error says the task has no plan
 
 ### Requirement: Done and skip mark items of the current group  {#r-776d}
-When flume task done ID ITEM... is run, flume SHALL mark those items done in the plan; when flume task skip ID ITEM... --reason TEXT is run, flume SHALL mark them skipped and store the reason on the line "  Skipped: TEXT" under each; --reason is required (exit 2 without it); for an item that is outside the current group or not in the plan, or when the plan is complete, flume SHALL exit with code 1 and change nothing, not even the other items named. A plan flume rewrites SHALL start with its H1 heading, kept as it was, or "# Plan" when it had none.
+When flume task done ID ITEM... is run, flume SHALL mark those items done in the plan; when flume task skip ID ITEM... --reason TEXT is run, flume SHALL mark them skipped and store the reason on the line "  Skipped: TEXT" under each; --reason is required (exit 2 without it); for an item that is outside the current group or not in the plan, or when the plan is complete, flume SHALL exit with code 1 and change nothing, not even the other items named. Marking SHALL change only the line of each marked item, where the mark changes, and its "  Skipped:" line, which is added right under the item, replaced where it stands, or removed when a skipped item is marked done; every other line, comments, blank lines and line endings included, SHALL stay as it was written, and an added line SHALL have the line ending of its item (i-9791).
 
 #### Scenario: Done and skip  {#s-c986}
 *Verification*: **executable**
@@ -461,11 +487,25 @@ When flume task done ID ITEM... is run, flume SHALL mark those items done in the
 - **WHEN** 1.1 is marked done, and then 1.2 is skipped with the reason not needed
 - **THEN** the plan holds - [x] 1.1, - [-] 1.2 followed by the line "  Skipped: not needed", and - [ ] 1.3
 
-#### Scenario: A marked plan keeps its heading  {#s-24e0}
+#### Scenario: Marking neither changes nor adds a title  {#s-24e0}
 *Verification*: **executable**
 - **GIVEN** a task whose plan starts with the line # Search plan, and another whose plan has no H1 heading
 - **WHEN** an item of each is marked done
-- **THEN** the first plan starts with the line # Search plan and the second with the line # Plan
+- **THEN** the first plan starts with the line # Search plan and the second with its first group heading, as it was written
+
+#### Scenario: Marking an item changes only that item  {#s-2f4d}
+*Verification*: **executable**
+- **GIVEN** a task whose plan has opening text with a comment in it, comments before, among and after its items, and uneven blank lines
+- **WHEN** one item is marked done and another is skipped with a reason
+- **THEN** compared line by line, the plan differs only in the marks of those two items and the Skipped line under the second
+- **AND** the items that flume task next --json gives hold only id, state, text and, when skipped with a reason, reason
+
+#### Scenario: The Skipped line is replaced, removed and added in place  {#s-9be7}
+*Verification*: **executable**
+- **GIVEN** a task whose plan has a skipped item with a comment between it and its Skipped line, and a task whose plan has CRLF line endings
+- **WHEN** the skipped item is skipped again with another reason and then marked done, and in the CRLF plan one item is marked done and another skipped
+- **THEN** the second skip changes only the Skipped line, where it stands, and the done removes that line and keeps the comment
+- **AND** in the CRLF plan every line keeps its ending, and the added Skipped line ends in CRLF too
 
 #### Scenario: Refused marks change nothing  {#s-7d6a}
 *Verification*: **executable**

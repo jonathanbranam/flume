@@ -391,13 +391,19 @@ When a request creates or changes a task (create, update, comment, assign, write
 - **THEN** the status is 200, and one commit holds the folder in archive/tasks
 
 ### Requirement: Workflow endpoints  {#r-a0d8}
-The daemon SHALL answer these and commit each change as one commit naming the task: POST /api/tasks/{id}/assign (JSON assignee, optional actor and force; an actor that takes a task held by someone else without force gets 400 and no change); GET, PUT (JSON text) and DELETE /api/tasks/{id}/parts/{part} (400 for a name that is not plain); GET /api/tasks/{id}/plan/next (answers complete, group, text and guides), POST /api/tasks/{id}/plan/done (JSON items) and POST /api/tasks/{id}/plan/skip (JSON items and reason); GET /api/templates/{part} with an optional project query (the merged template of the workflow spec, its text empty when no layer has one; 400 for a name that is not plain; 422 for a merge error or a flume.yaml that chooses no usable workflow); and GET /api/tasks takes an assignee query.
+The daemon SHALL answer these and commit each change as one commit naming the task: POST /api/tasks/{id}/assign (JSON assignee, optional actor and force; an actor that takes a task held by someone else without force gets 400 and no change); GET, PUT (JSON text) and DELETE /api/tasks/{id}/parts/{part} (400 for a name that is not plain); GET /api/tasks/{id}/plan/next (answers complete, group, text, opening and guides; opening is the opening text of the plan without its comments, and text is that text, a blank line and the group; opening is "" when the plan has none, and both are "" when it is complete (i-9791)), POST /api/tasks/{id}/plan/done (JSON items) and POST /api/tasks/{id}/plan/skip (JSON items and reason); GET /api/templates/{part} with an optional project query (the merged template of the workflow spec, its text empty when no layer has one; 400 for a name that is not plain; 422 for a merge error or a flume.yaml that chooses no usable workflow); and GET /api/tasks takes an assignee query.
 
 #### Scenario: Assign, parts and plan requests  {#s-1122}
 *Verification*: **executable**
 - **GIVEN** a running daemon and a task
 - **WHEN** it is assigned to scout with actor rook and no force, then with force, a plan is written with PUT and marked with plan/done, and the plan is read with plan/next
 - **THEN** the first assign answers 200 (nobody held it), a second assign by actor rook for another holder answers 400, the others answer 200, each change is one commit naming the task, and the plan/next answer is complete
+
+#### Scenario: Plan next gives the opening text  {#s-6013}
+*Verification*: **executable**
+- **GIVEN** a running daemon, a task whose plan has opening text with a comment in it, and a task whose plan has none
+- **WHEN** plan/next is requested for each, and for the first again once its plan is complete
+- **THEN** opening is the opening text without the comment and text starts with it, then opening is "" and text is the group only, and then opening and text are both ""
 
 #### Scenario: An agent hands its own task to the human  {#s-105f}
 *Verification*: **executable**

@@ -858,6 +858,27 @@ describe("workflow endpoints", () => {
     expect(git(root, "status", "--porcelain")).toBe("");
   });
 
+  it("s-6013 plan next gives the opening text", async () => {
+    const group = "## 1. G\n\n- [ ] 1.1 a\n";
+    const plan = async (text: string) => {
+      const base = `/api/tasks/${(await create("O")).id}`;
+      expect((await call("PUT", `${base}/parts/plan`, { text })).status).toBe(200);
+      return base;
+    };
+    const next = async (base: string) => (await call("GET", `${base}/plan/next`)).body;
+    const base = await plan(`# P\n\nGoverned by: <!-- c --> i-1\n\n${group}`);
+    expect(await next(base)).toMatchObject({
+      opening: "Governed by: i-1",
+      text: `Governed by: i-1\n\n${group}`,
+    });
+    expect(await next(await plan(`# P\n\n<!-- c -->\n\n${group}`))).toMatchObject({
+      opening: "",
+      text: group,
+    });
+    expect((await call("POST", `${base}/plan/done`, { items: ["1.1"] })).status).toBe(200);
+    expect(await next(base)).toMatchObject({ complete: true, opening: "", text: "" });
+  });
+
   it("s-223e templates over HTTP", async () => {
     const tpl = await call("GET", "/api/templates/design");
     expect(tpl.status).toBe(200);

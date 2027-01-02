@@ -149,3 +149,15 @@ A question to the human that is still open on the task stays open: sending back 
 
 Why: the agent whose step was sent back is often finished or gone, and the one who sent the task back is there and knows
 what it needs next. If a normal move needed force, force would no longer stand out where it matters.
+
+## i-9791 A plan keeps what was written in it, and its opening text reaches whoever works from it
+
+A plan can open with free text, such as what the work must not violate. Whoever works through the plan is given that text with
+each group of items. Comments in a plan are notes for its readers and are not given out with the items. Marking an item done
+or skipped changes that item and nothing else: the opening text and the comments stay as they were written.
+
+Among the groups and items a plan is strict: a line there that flume does not understand is refused, never passed over.
+
+Why: an agent is given one group at a time, so what holds for the whole plan would otherwise never reach it. Text that
+disappears when an item is marked is lost without anyone noticing. And a mistyped item that passed for text would be skipped
+unseen.
