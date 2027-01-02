@@ -4,6 +4,7 @@ import { Command, type CommandUnknownOpts } from "@commander-js/extra-typings";
 import { readEntry } from "../core/agents.ts";
 import { AGENT_NAME_RE } from "../core/handover.ts";
 import { daemonUrl, noDaemon, request } from "../daemon/index.ts";
+import { FLEXIBLE_HELP, FLEXIBLE_OPTION } from "./flexible.ts";
 import { act, Usage } from "./program.ts";
 import { currentProject, defaultHelp, WORKSPACE_OPTION } from "./project-scope.ts";
 import { readStdin, StdinError } from "./stdin.ts";
@@ -14,6 +15,7 @@ interface Options {
   workspace?: boolean;
   role?: string;
   model?: string;
+  flexible?: boolean;
   file?: string;
   clear?: boolean;
 }
@@ -49,6 +51,7 @@ async function stage(text: string | undefined, o: Options): Promise<number> {
         ...(project === undefined ? {} : { project }),
         ...(o.role === undefined ? {} : { role: o.role }),
         ...(o.model === undefined ? {} : { model: o.model }),
+        ...(o.flexible === undefined ? {} : { flexible: o.flexible }),
         ...(o.clear ? { clear: true } : { prompt }),
       })
     : undefined;
@@ -77,12 +80,15 @@ export function stageCommand(): CommandUnknownOpts {
       "--model <m>",
       "the Claude model the agent launches with (not checked; default is claude's own)",
     )
+    .option(...FLEXIBLE_OPTION)
+    .option("--no-flexible", "the agent keeps its place")
     .option("--file <path>", "read the prompt from a file; - is standard input")
     .option("--clear", "remove the staged prompt")
     .addHelpText(
       "after",
       `${defaultHelp("the workspace", true)}
-An agent already staged or launched keeps its project, role and model unless you give them.
+An agent already staged or launched keeps its project, role and model unless you give them, and stays
+flexible or not. ${FLEXIBLE_HELP}
 
 Creates the agent's entry as a launch would, without starting Claude, and stores the prompt as its
 staged prompt (apart from handover notes). Run again, it replaces the staged prompt; --clear

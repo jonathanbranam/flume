@@ -83,11 +83,15 @@ export function removeCommands(): CommandUnknownOpts[] {
     .helpOption("-h, --help")
     .description("delete an agent's entry and its handover note")
     .argument("<name>")
-    .option("--force", "remove although the agent is live or holds an open task")
+    .option(
+      "--force",
+      "remove although the agent is live, or holds an open task or the note of one",
+    )
     .addHelpText(
       "after",
       `
-Refused (exit 1) when the agent is live, may be live (its process could not be checked) or holds an open task (assigned to it, not closed);
+Refused (exit 1) when the agent is live, may be live (its process could not be checked) or holds an open task (assigned to it, not closed),
+or has the handover note of an open task it once held, with which it can come back;
 --force removes it anyway. It never stops a live session (flume agent stop does). Tasks the
 agent worked keep its name as text. The name picks the entry, whatever its project.
 An agent of another workspace is refused too, with --force as well: run the command there.`,
@@ -106,6 +110,12 @@ An agent of another workspace is refused too, with --force as well: run the comm
     .option("--all-projects", "the agents of every project of this workspace")
     .option("--json", "print JSON: dry_run and the names")
     .addHelpText("after", defaultHelp("every agent of this workspace is a candidate"))
+    .addHelpText(
+      "after",
+      `
+An agent with the handover note of an open task it once held stays too, as it can come back with that note
+(flume agent start); once the task is closed, both go.`,
+    )
     .action(function (o) {
       return act(this, () => prune(o));
     });

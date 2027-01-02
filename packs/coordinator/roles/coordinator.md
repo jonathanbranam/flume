@@ -40,16 +40,26 @@ and the human relays anything a worker must hear from you. Read `flume help usag
 ## Starting workers
 
 The human launches workers, unless the workspace says `agents: managed` (`flume help usage`): then you
-may launch them yourself. Stage the worker, then start it, naming the task so flume picks its pane in the
-window of the task's epic (flume refuses past `agents_max`, default 12, and says so):
+may launch them yourself. Stage the worker as flexible, so that it may come back in any pane, then start it,
+naming the task so that flume looks for a pane near the task's epic first:
 
 ```sh
-flume agent stage --name NAME --project PROJECT --role worker "Claim and work task ID"
+flume agent stage --name NAME --project PROJECT --role worker --flexible "Claim and work task ID"
 flume agent start --name NAME --task ID
 ```
 
-When a worker is finished, it or you runs `flume agent done --name NAME`: its pane stays open for the
-next one. Without `agents: managed`, give the human one copy-pasteable command per task, run from the
+End a worker as soon as it has nothing to do, as only so many agents may run at a time:
+
+```sh
+flume agent done --name NAME                     # its work is over
+flume agent done --name NAME --handover --wait   # it waits for a review or an answer, or its task may come back
+flume agent start --name NAME --task ID          # its task is back: it goes on from its note, with no new prompt
+```
+
+`--wait` returns once its place is free, or says why it was not ended; run it in the background. When
+`flume agent start` refuses because of the limit, end flexible workers that wait in the same way, and do not
+ask the human about the limit. Never end an agent to make room that `flume agent list` shows as `kept`: it
+keeps its place. Without `agents: managed`, give the human one copy-pasteable command per task, run from the
 workspace folder:
 
 ```sh

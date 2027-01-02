@@ -7,6 +7,7 @@ import {
   isRunning,
   listEntries,
   liveness,
+  livenessOf,
   otherAgentIn,
   readEntry,
   writeEntry,
@@ -33,26 +34,27 @@ export class SessionError extends Error {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const idleLimitMs = () => Number(process.env.FLUME_SESSION_IDLE_TIMEOUT_MS) || 600_000;
-const pollMs = () => Number(process.env.FLUME_SESSION_POLL_MS) || 500;
+export const pollMs = () => Number(process.env.FLUME_SESSION_POLL_MS) || 500;
 
 /**
  * A pause between two looks at an agent (dmqu): the first is `pollMs`, each next one half as long
  * again, at most 20 times the first, and none goes past `limit`.
  */
-function pauses(limit: number): () => Promise<unknown> {
+function pauses(limit: number, wait = sleep): () => Promise<unknown> {
   const first = pollMs();
   let next = first;
   return () => {
     const ms = Math.min(next, Math.max(limit - Date.now(), 1));
     next = Math.min(next * 1.5, 20 * first);
-    return sleep(ms);
+    return wait(ms);
   };
 }
 
 /** Look until `seen` is true, for `polls` first pauses of time at most; whether it was. */
-async function seenWithin(polls: number, seen: () => boolean): Promise<boolean> {
+async function seenWithin(polls: number, seen: () => boolean, wait = sleep): Promise<boolean> {
   const limit = Date.now() + polls * pollMs();
-  for (const pause = pauses(limit); !seen(); await pause()) if (Date.now() >= limit) return false;
+  for (const pause = pauses(limit, wait); !seen(); await pause())
+    if (Date.now() >= limit) return false;
   return true;
 }
 
@@ -173,6 +175,13 @@ export function typingRefusal(pane: string, into: "shell" | "claude"): string | 
 /** What was to be typed is dropped for good, not kept for later. */
 class Dropped extends SessionError {}
 
+/** Whoever wanted it typed no longer does (ypqk): dropped without a word. */
+class Unwanted extends Dropped {
+  constructor() {
+    super(409, "it is no longer wanted");
+  }
+}
+
 /**
  * Throw when flume may not type `text` for agent `name`. Called before the first key of whatever is
  * typed, so management is read again here (fl-rnbb), and so is the agent's workspace (jvx5): typing
@@ -235,13 +244,49 @@ const PER_WINDOW = 6;
 
 type Panes = Map<string, Pane>;
 
-/** The agents this process is restarting, from "/exit" until the launch is typed: workspace and name. */
-const restarting = new Set<string>();
+/** What this process is doing with an agent (ypqk). */
+interface Mark {
+  /**
+   * "start": its launch is typed, and it does not run yet. "restart": from the command until its
+   * launch is typed. "end": `flume agent done`, until it is marked done.
+   */
+  what: "start" | "restart" | "end";
+  /** "/exit" was typed for it. */
+  exiting?: boolean;
+}
+
+/**
+ * The agents this process is starting, restarting or ending, by workspace and name. Each command has
+ * a mark of its own; one that finds another in its place, or none, types and writes nothing more.
+ */
+const doing = new Map<string, Mark>();
 const key = (ws: string, name: string) => `${real(ws)}\n${name}`;
+const release = (id: string, mark: Mark) => {
+  if (doing.get(id) === mark) doing.delete(id);
+};
+/** Whether this process is just starting or restarting the agent, so that it has a place and a pane. */
+const comesUp = (ws: string, name: string) => {
+  const what = doing.get(key(ws, name))?.what;
+  return what === "start" || what === "restart";
+};
+
+/** For `seenWithin`: until a session has ended or a launched agent runs; and until its pane has a prompt. */
+const RUN_POLLS = 120;
+const PROMPT_POLLS = 40;
+/** For `seenWithin`: until the launcher has followed a Claude Code that has ended. */
+const LAUNCHER_POLLS = 10;
+/**
+ * The longest time `flume agent done` can take, for whoever waits for it: the turn before the request
+ * for a note, the note, the turn before "/exit", and then the launcher's or the session's end and the
+ * pane's prompt. No pause goes past the limit of its wait, so growing pauses add nothing. Some time is
+ * added for ps, and some seconds in which flume looks whether what it pasted was taken.
+ */
+export const longestEndMs = () =>
+  3 * idleLimitMs() + (RUN_POLLS + PROMPT_POLLS + LAUNCHER_POLLS) * (pollMs() + 50) + 15_000;
 
 /**
  * Whether `pane` is in use for anyone but `name` at a shell (jbzp): another agent is there, or is
- * just then being restarted in it, something runs in it, or its last line is not an empty prompt.
+ * just then being started or restarted in it, something runs in it, or its last line is not an empty prompt.
  * The label does not count.
  */
 function inUse(ws: string, name: string, id: string, pane: Pane, busy = hasChildren): boolean {
@@ -249,18 +294,25 @@ function inUse(ws: string, name: string, id: string, pane: Pane, busy = hasChild
     busy(pane.pid) ||
     typingRefusal(id, "shell") !== undefined ||
     otherAgentIn(name, id) !== undefined ||
-    listEntries().some((e) => e.name !== name && e.pane === id && restarting.has(key(ws, e.name)))
+    listEntries().some((e) => e.name !== name && e.pane === id && comesUp(ws, e.name))
   );
 }
 
-/** Whether the label `tag` of pane `id` keeps it for nobody: none, or its agent is not at home there. */
-const freeLabel = (tag: string, id: string) => tag === "" || readEntry(tag)?.pane !== id;
+/**
+ * Whether the label `tag` of pane `id` keeps it for nobody: none, its agent is not at home there, or
+ * it is a flexible one that does not run and that flume is doing nothing with (ypqk).
+ */
+function freeLabel(ws: string, tag: string, id: string): boolean {
+  const e = tag === "" ? undefined : readEntry(tag);
+  if (e?.pane !== id) return true;
+  return e.flexible === "true" && !doing.has(key(ws, tag)) && liveness(e) === "no";
+}
 
 /**
- * The windows an agent may go to, in order. With an epic, the epic's. Without one: its own pane's
- * window, the asking pane's, those flume opened for agents with no epic, and every other window that
- * holds agents, but none in which an agent of another workspace runs, except the first two. In each
- * group the windows of the asker's tmux session come first.
+ * The windows an agent may go to, in order: the epic's, if it has one; its own pane's window; the
+ * asking pane's; those flume opened for agents with no epic; and every other window that holds
+ * agents. Of the last two, none in which an agent of another workspace runs. In each group the
+ * windows of the asker's tmux session come first.
  */
 function windowsFor(ws: string, name: string, panes: Panes, where: Where): string[] {
   const asker = where.askPane ? panes.get(where.askPane) : undefined;
@@ -270,7 +322,6 @@ function windowsFor(ws: string, name: string, panes: Panes, where: Where): strin
   for (const p of panes.values()) if (p.window && !all.has(p.window)) all.set(p.window, p);
   const other = (p: Pane) => (p.session === session ? 0 : 1);
   const found = [...all.values()].sort((a, b) => other(a) - other(b));
-  if (where.epic) return found.filter((p) => p.epic === where.epic).map((p) => p.window);
   const ours = new Set<string>();
   const foreign = new Set<string>();
   for (const e of listEntries()) {
@@ -284,6 +335,7 @@ function windowsFor(ws: string, name: string, panes: Panes, where: Where): strin
   }
   const open = found.filter((p) => !foreign.has(p.window));
   const windows = [
+    ...found.filter((p) => where.epic && p.epic === where.epic).map((p) => p.window),
     own?.window,
     asker?.window,
     ...open.filter((p) => p.agentWindow && p.epic === "").map((p) => p.window),
@@ -337,7 +389,7 @@ function place(
   };
   for (const w of windows)
     for (const [id, p] of inWindow(w))
-      if (id !== where.askPane && freeLabel(p.tag, id) && !inUse(ws, name, id, p, busy))
+      if (id !== where.askPane && freeLabel(ws, p.tag, id) && !inUse(ws, name, id, p, busy))
         return { pane: id, free: true };
   for (const w of windows) {
     const [first, ...rest] = inWindow(w);
@@ -362,13 +414,10 @@ interface Where {
   auto?: boolean;
 }
 
-/** When flume last typed a launch command for an agent: a launcher needs a moment to record itself. */
-const launchedAt = new Map<string, number>();
-const LAUNCH_MS = 60_000;
-
 /**
  * Launch the agent (jbzp): in its own pane when that is there and not in use, whatever its label
- * says; else in a new window with `newWindow`; else where `place` says. All of it is synchronous and
+ * says; else in a new window with `newWindow`; else where `place` says. A flexible agent's own pane
+ * has to be free by its label too, as any other agent may have been given it (ypqk). All of it is synchronous and
  * the pane is labelled and saved before anything is typed, so two starts cannot choose the same pane.
  */
 function launch(name: string, workspace: string, where: Where): string {
@@ -389,7 +438,9 @@ function launch(name: string, workspace: string, where: Where): string {
   const cwd = e.folder && existsSync(e.folder) ? e.folder : workspace;
   let pane = e.pane;
   let free = false;
-  if (!own || inUse(workspace, name, pane, own)) {
+  const kept =
+    e.flexible === "true" && own?.tag !== name && !freeLabel(workspace, own?.tag ?? "", pane);
+  if (!own || kept || inUse(workspace, name, pane, own)) {
     if (newWindow) pane = openWindow(panes, windowsFor(workspace, name, panes, where), where, cwd);
     else ({ pane, free } = place(workspace, name, panes, where, cwd));
   }
@@ -401,7 +452,6 @@ function launch(name: string, workspace: string, where: Where): string {
   const at = free ? panes.get(pane)?.folder : undefined;
   const cd = free && (!at || real(at) !== real(cwd)) ? `cd ${shq(cwd)} && ` : "";
   typeLine(workspace, name, pane, cd + command, auto);
-  launchedAt.set(key(workspace, name), Date.now());
   return pane;
 }
 
@@ -473,6 +523,8 @@ interface Message {
   limit: number;
   /** Asked before the first key, and again before Enter: a reason not to. */
   check?: () => string | undefined;
+  /** Whether it is still to be typed; when not, it is dropped without a word. */
+  wanted?: () => boolean;
   /** Called right before Enter is pressed. */
   sending?: () => void;
 }
@@ -488,11 +540,12 @@ async function turnOver(
   ws: string,
   name: string,
   pane: string,
-  { text, auto, limit, check }: Message,
+  { text, auto, limit, check, wanted }: Message,
 ): Promise<void> {
   let status = statusNow(name, pane);
   const pause = pauses(limit);
   while (status === "busy") {
+    if (wanted?.() === false) throw new Unwanted();
     if (Date.now() > limit)
       throw new SessionError(
         409,
@@ -502,6 +555,7 @@ async function turnOver(
     await pause();
     status = statusNow(name, pane);
   }
+  if (wanted?.() === false) throw new Unwanted();
   const why =
     status === "waiting"
       ? "it is waiting for an answer"
@@ -535,13 +589,14 @@ async function takeOut(
  * exactly the text. A turn or a question for the human can begin just after the paste. The text then
  * stays in the line until that is over, as the keys that take it out could interrupt the turn or
  * answer the question. Returns the agent's state; throws when the text may not be sent, and leaves
- * it, as the human's words may be in the line with it. Only when `check` fails is it taken out.
+ * it, as the human's words may be in the line with it. Only when `check` fails, or when it is no
+ * longer wanted, is it taken out.
  */
 async function readyToSend(
   ws: string,
   name: string,
   pane: string,
-  { text, auto, limit, check }: Message,
+  { text, auto, limit, check, wanted }: Message,
 ): Promise<ClaudeStatus> {
   const resting = (s: ClaudeStatus) => s === "idle" || s === "shell";
   const pause = pauses(limit);
@@ -554,6 +609,10 @@ async function readyToSend(
       throw notTyping(name, pane, `flume cannot tell whether it is working; ${NOT_SENT}`);
     if (resting(status)) {
       if (!resting(before)) continue;
+      if (wanted?.() === false) {
+        await takeOut(name, pane, text, status);
+        throw new Unwanted();
+      }
       checkMayType(ws, name, pane, text, auto);
       const why = check?.();
       if (why) {
@@ -619,7 +678,7 @@ async function typeAfterTurn(
     await pasteLine(ws, name, pane, message);
     return { is: "typed" };
   } catch (e) {
-    process.stderr.write(`flume: ${(e as Error).message}\n`);
+    if (!(e instanceof Unwanted)) process.stderr.write(`flume: ${(e as Error).message}\n`);
     const why = e instanceof SessionError ? e.reason : (e as Error).message;
     return { is: e instanceof Dropped ? "dropped" : "refused", why };
   }
@@ -637,6 +696,15 @@ async function typedTaken(name: string, pane: string): Promise<void> {
 
 /** The last message in line for each agent that has one; it settles when the next may be typed. */
 const queues = new Map<string, Promise<void>>();
+
+/**
+ * For tests, which are many in one process: give up what is being done with any agent, and wait until
+ * nothing more is typed. Each wait ends at its next look, which the growing pauses put off.
+ */
+export async function dropAllWork(): Promise<void> {
+  doing.clear();
+  await Promise.all(queues.values());
+}
 
 /**
  * In the background: wait until the agent's turn is over (up to FLUME_SESSION_IDLE_TIMEOUT_MS,
@@ -681,40 +749,92 @@ export async function typeWhenIdle(ws: string, name: string, text: string): Prom
   }
 }
 
-/** Launch a not-running agent with no cap check, and mark it not done. */
+/** Wait until the agent, whose launch was typed, runs; a minute at most. */
+const cameUp = (id: string, name: string, mark: Mark, wait = sleep) =>
+  seenWithin(RUN_POLLS, () => doing.get(id) !== mark || liveness(readEntry(name)) !== "no", wait);
+
+/** This wait does not keep a daemon that stops alive. */
+const lightSleep = (ms: number) => new Promise((r) => setTimeout(r, ms).unref());
+
+/**
+ * Refuse to launch the agent past the workspace's limit (fl-g8xa, ypqk): only agents that run hold a
+ * place, and one that is just being started or restarted has its own already.
+ */
+function checkLimit(ws: string, name: string, max: number): void {
+  if (comesUp(ws, name)) return;
+  const entries = listEntries();
+  const live = livenessOf(entries);
+  const others = entries.filter(
+    (e) => e.name !== name && (comesUp(ws, e.name) || (isOwn(ws, e) && live.get(e) !== "no")),
+  );
+  if (others.length < max) return;
+  const who = others.map((e) => `${e.name}${e.flexible === "true" ? " (flexible)" : ""}`);
+  throw new SessionError(
+    409,
+    `this workspace's limit of ${max} running agents (agents_max in .flume/config.yaml) is reached: ${who.join(", ")} ${who.length === 1 ? "runs" : "run"}. Nothing was started. Free a place by ending a flexible agent that has finished or only waits: flume agent done --name NAME, with --handover when its work may come back to it. An agent not marked flexible keeps its place: do not end it to make room`,
+  );
+}
+
+const beingEnded = (name: string) =>
+  new SessionError(
+    409,
+    `agent '${name}' is being ended. Nothing was done; start it again once it has ended`,
+  );
+const beingRestarted = (name: string) =>
+  new SessionError(
+    409,
+    `agent '${name}' is being restarted; it starts again by itself. Nothing was done`,
+  );
+
+/**
+ * The pane in which the launch of an agent that does not run is still under way: it was typed, and the
+ * shell runs something or has no prompt. The shell of a pane just made may still be starting: nothing
+ * runs in it yet, and it has no prompt either. Undefined once the launch has failed.
+ */
+function startingIn(ws: string, name: string): string | undefined {
+  const pane = readEntry(name)?.pane;
+  if (!pane || doing.get(key(ws, name))?.what !== "start") return undefined;
+  const shell = tmuxPanes()?.get(pane)?.pid;
+  return shell && (hasChildren(shell) || typingRefusal(pane, "shell") !== undefined)
+    ? pane
+    : undefined;
+}
+
+const beingStarted = (name: string, pane: string, more = "") =>
+  new SessionError(
+    409,
+    `agent '${name}' is just being started in pane ${pane}. Nothing was done${more}`,
+  );
+
+/** Launch a not-running agent, and mark it not done. With `max`, refuse past that many agents. */
 function begin(
   name: string,
   cwd: string,
   root: string,
-  where: Where,
+  where: Where & { max?: number },
 ): { name: string; pane: string } {
   const e = known(name);
   const id = key(cwd, name);
-  if (restarting.has(id))
-    throw new SessionError(
-      409,
-      `agent '${name}' is being restarted; it starts again by itself. Nothing was done`,
-    );
+  const before = doing.get(id);
+  if (before?.what === "restart" && before.exiting) throw beingRestarted(name);
+  // Before the next: an agent that still runs, but not for long, is no reason to leave it at that.
+  if (before?.what === "end") throw beingEnded(name);
   if (isRunning(e))
     throw new SessionError(
       409,
       `agent '${name}' is already running${e.pane ? ` in pane ${e.pane}` : " (launched outside tmux)"}`,
     );
-  // A second start right after the first would find the pane in use and go to another one. The shell
-  // of a pane just made may still be starting: nothing runs in it yet, and it has no prompt either.
-  const shell = e.pane ? tmuxPanes()?.get(e.pane)?.pid : undefined;
-  if (
-    Date.now() - (launchedAt.get(id) ?? 0) < LAUNCH_MS &&
-    shell &&
-    (childrenOf(shell) || typingRefusal(e.pane, "shell") !== undefined)
-  )
-    throw new SessionError(
-      409,
-      `agent '${name}' is just being started in pane ${e.pane}. Nothing was done`,
-    );
+  // A second start right after the first would find the pane in use and go to another one.
+  const starting = startingIn(cwd, name);
+  if (starting) throw beingStarted(name, starting);
+  // From here to the mark nothing waits, so two starts cannot both take the last place.
+  if (where.max !== undefined) checkLimit(cwd, name, where.max);
   const why = launchProblem(root, name);
   if (why) throw new SessionError(409, `agent '${name}' was not started: ${why}.`, why);
   const pane = launch(name, cwd, where);
+  const mark: Mark = { what: "start" };
+  doing.set(id, mark);
+  void cameUp(id, name, mark, lightSleep).finally(() => release(id, mark));
   const now = readEntry(name);
   if (now?.done) {
     const { done: _d, ...rest } = now;
@@ -723,82 +843,247 @@ function begin(
   return { name, pane };
 }
 
-/**
- * Start an agent (fl-g8xa: capped). The cap counts the agents of the workspace `cwd` that are not
- * done (ascq), and the one being started whatever its state; past `max` nothing is started.
- */
+/** Start an agent, unless as many others as `max` hold a place already. */
 export function startAgent(
   name: string,
   cwd: string,
   root: string,
   where: Where & { max?: number } = {},
 ): { name: string; pane: string } {
-  const e = known(name);
-  const others = listEntries().filter((x) => x.done !== "true" && x.name !== name && isOwn(cwd, x));
-  const count = others.length + 1;
-  const max = where.max ?? 12;
-  if (!isRunning(e) && count > max)
-    throw new SessionError(
-      409,
-      `this workspace's cap of ${max} agents (agents_max in .flume/config.yaml) is reached: ${count} of its agents are registered and not done, counting ${name}. Nothing was started. Make room with flume agent done (an agent that has finished) or flume agent prune (removes agents that are not running)`,
-    );
-  return begin(name, cwd, root, where);
+  return begin(name, cwd, root, { ...where, max: where.max ?? 12 });
 }
 
 /** The session of an agent, by its launcher. */
 const sessionOf = (e: Entry | undefined) => `${e?.launcher_pid} ${e?.launcher_start}`;
 
-/** The sessions that `flume agent stop` or `done` was asked to end, by agent: a restart that then fails is no failure. */
-const endAsked = new Map<string, string>();
-
-/** Type /exit for `flume agent stop` or `done`; whether it was typed. */
-async function endSession(ws: string, name: string, pane: string): Promise<boolean> {
-  const id = key(ws, name);
-  const session = sessionOf(readEntry(name));
-  endAsked.set(id, session);
-  if ((await exitWhenIdle(ws, name, pane)).is === "typed") return true;
-  // Refused, and the agent runs on: it was not ended after all.
-  if (endAsked.get(id) === session && isRunning(readEntry(name))) endAsked.delete(id);
-  return false;
+/** Whether the agent runs in another session than `was`: somebody launched it again. */
+function relaunched(name: string, was: Entry): boolean {
+  const e = readEntry(name);
+  return sessionOf(e) !== sessionOf(was) && isRunning(e);
 }
 
-/** Forget that an earlier restart failed. */
+/** The sessions that `flume agent stop` was asked to end, by agent: a restart that then fails is no failure. */
+const endAsked = new Map<string, string>();
+
+/** Forget that an earlier restart or end failed. */
 function clearFailure(name: string): void {
   const e = readEntry(name);
-  if (!e?.restart_failed) return;
-  const { restart_failed: _f, ...rest } = e;
+  if (!e?.restart_failed && !e?.end_failed) return;
+  const { restart_failed: _r, end_failed: _e, ...rest } = e;
   writeEntry(rest);
 }
 
 /**
- * `flume agent done` (fl-g8xa): end the agent's session as stop does, then clear its pane's tag
- * (the pane stays open at its shell) and mark it done. An agent that is not running is marked at
- * once. Replies at once; the rest follows the end of the agent's turn.
+ * A restart or an end did not happen after the command was answered, or the automatic restart was
+ * refused: say so on standard error (unless `printed`) and on the agent's entry, for flume agent
+ * list (i-2d82). The entry is left alone when the agent is another workspace's, or, for what the
+ * daemon does by itself, not known to be this one's.
+ */
+export function saveFailure(
+  ws: string,
+  name: string,
+  what: "restart" | "end",
+  error: Error,
+  { auto = false, printed = false }: { auto?: boolean; printed?: boolean } = {},
+): void {
+  const said = what === "restart" ? `restart of ${name} failed` : `${name} was not ended`;
+  if (!printed) process.stderr.write(`flume: ${said}: ${error.message}\n`);
+  const e = readEntry(name);
+  if (!e || foreignRefusal(ws, e) || (auto && !isOwn(ws, e))) return;
+  const reason = (error instanceof SessionError ? error.reason : error.message)
+    .trim()
+    .replace(/\s*\n\s*/g, " ");
+  const { restart_failed: _r, end_failed: _e, ...rest } = e;
+  writeEntry({ ...rest, [`${what}_failed`]: reason });
+}
+
+/** Whether the agent has a fresh note: nobody has read it, and it was written after the last launch. */
+export function hasFreshNote(root: string, name: string): boolean {
+  try {
+    const note = readHandover(root, name);
+    if (note?.read !== "") return false;
+    // False too when one of them is not a time: then any unread note will do.
+    return !(Date.parse(note.written) < Date.parse(readEntry(name)?.last_launch ?? ""));
+  } catch {
+    return false;
+  }
+}
+
+/** A session that flume restarts or ends in the background. */
+interface Job {
+  ws: string;
+  root: string;
+  name: string;
+  pane: string;
+  mark: Mark;
+  auto: boolean;
+  /** Whether the job still has its mark, and nobody has launched the agent again. */
+  mine: () => boolean;
+}
+
+/** Thrown when a job cannot go on; `printed`: the reason was written on standard error already. */
+class JobFailed extends SessionError {
+  readonly printed: boolean;
+  constructor(why: string, printed = false) {
+    super(500, why);
+    this.printed = printed;
+  }
+}
+
+function newJob(ws: string, root: string, e: Entry, mark: Mark, auto: boolean): Job {
+  const id = key(ws, e.name);
+  doing.set(id, mark);
+  const mine = () => doing.get(id) === mark && !relaunched(e.name, e);
+  return { ws, root, name: e.name, pane: e.pane, mark, auto, mine };
+}
+
+/**
+ * Ask the agent for a handover note once its turn is over, and wait until a fresh one is there, up to
+ * the idle limit. Throws when none comes; comes back early when the job is no longer `mine`.
+ */
+async function askForNote(job: Job, then: string, skip: string): Promise<void> {
+  const { ws, root, name, pane, auto, mine } = job;
+  const text = `Write your handover note now with \`flume agent handover write\`, then end your turn. ${then}`;
+  const asked = await exitWhenIdle(ws, name, pane, { text, auto, wanted: mine });
+  if (!mine()) return;
+  if (asked.is !== "typed") throw new JobFailed(asked.why, true);
+  const limit = Date.now() + idleLimitMs();
+  const pause = pauses(limit);
+  while (!hasFreshNote(root, name)) {
+    if (liveness(readEntry(name)) === "no")
+      throw new JobFailed("it wrote no handover note and its session has ended");
+    if (Date.now() > limit)
+      throw new JobFailed(`it wrote no handover note in time and is still running (${skip})`);
+    await pause();
+    if (!mine()) return;
+  }
+}
+
+/** Type "/exit" once the agent's turn is over, unless that was done already. Throws when it cannot be typed. */
+async function typeExit(job: Job, check?: () => string | undefined): Promise<void> {
+  const { ws, name, pane, auto, mark, mine } = job;
+  if (mark.exiting) return;
+  // Marked as Enter is pressed: the session may be gone before flume has seen that "/exit" was taken.
+  const sending = () => {
+    mark.exiting = true;
+  };
+  const exit = await exitWhenIdle(ws, name, pane, { auto, check, wanted: mine, sending });
+  if (exit.is === "typed") return;
+  mark.exiting = false;
+  if (mine()) throw new JobFailed(exit.why, true);
+}
+
+/**
+ * After "/exit": wait until the launcher is surely gone, a minute at most, and then until the pane is
+ * back at its prompt, which may take its shell a moment. Throws when the session does not end.
+ */
+async function sessionOver({ name, pane, mine }: Job): Promise<void> {
+  let live = liveness(readEntry(name));
+  await seenWithin(RUN_POLLS, () => {
+    live = liveness(readEntry(name));
+    return live === "no" || !mine();
+  });
+  if (!mine()) return;
+  if (live !== "no")
+    throw new JobFailed(
+      live === "yes" ? "the agent did not exit" : "flume cannot tell whether the agent has exited",
+    );
+  const shell = tmuxPanes()?.get(pane)?.pid;
+  if (shell === undefined) return;
+  const atPrompt = () => !hasChildren(shell) && typingRefusal(pane, "shell") === undefined;
+  await seenWithin(PROMPT_POLLS, () => atPrompt() || !mine());
+}
+
+/**
+ * Free the pane of an agent that does not run, which stays open at its shell, and mark the agent done.
+ * False, with nothing marked, when it was launched again since its entry was `was`.
+ */
+function markDone(name: string, was: Entry): boolean {
+  /** The entry as it is now, unless a launch has written to it. */
+  const now = () => {
+    const e = readEntry(name);
+    const launched =
+      e?.last_launch !== was.last_launch || (e.launcher_pid && sessionOf(e) !== sessionOf(was));
+    return launched ? undefined : e;
+  };
+  const pane = now()?.pane;
+  if (pane && tmuxPanes()?.get(pane)?.tag === name) {
+    tmux(["set-option", "-p", "-u", "-t", pane, "@flume_agent"]);
+    // With no label left, this alone says that the window holds agents (ypqk).
+    tmux(["set-option", "-w", "-t", pane, "@flume_agents", "1"]);
+  }
+  // Read again right before it is written: a launcher may have recorded itself during the tmux calls.
+  const e = now();
+  if (e) writeEntry({ ...e, done: "true" });
+  else if (pane && readEntry(name)?.pane === pane)
+    tmux(["set-option", "-p", "-t", pane, "@flume_agent", name]);
+  return e !== undefined;
+}
+
+/** What `flume agent done` does after it has answered. A session that ends by itself is ended too. */
+async function end(job: Job, was: Entry, ask: boolean): Promise<void> {
+  const { ws, name, pane, mark, mine } = job;
+  const gone = () => liveness(readEntry(name)) === "no";
+  try {
+    try {
+      if (ask)
+        await askForNote(
+          job,
+          "Your session will be ended, and you go on from your note when you are started again.",
+          "done without --handover skips the note",
+        );
+      if (mine() && !gone()) await typeExit(job);
+    } catch (e) {
+      // Typing is refused too when Claude Code has ended and its launcher has not yet.
+      const ending = statusNow(name, pane) === "unknown";
+      if (!(ending ? await seenWithin(LAUNCHER_POLLS, () => gone() || !mine()) : gone())) throw e;
+    }
+    if (mine()) await sessionOver(job);
+    if (mine()) markDone(name, was);
+  } catch (e) {
+    if (mine())
+      saveFailure(ws, name, "end", e as Error, { printed: e instanceof JobFailed && e.printed });
+  } finally {
+    release(key(ws, name), mark);
+  }
+}
+
+/**
+ * `flume agent done` (fl-g8xa): end the agent's session, with `handover` only once it has written a
+ * fresh note, then free its pane and mark it done. An agent that is not running is marked at once.
+ * Replies at once; the rest follows the end of the agent's turn. It takes the place of whatever
+ * flume was doing to restart or end the agent.
  */
 export function doneAgent(
   name: string,
   ws: string,
-): { name: string; pane: string; scheduled: boolean } {
+  root: string,
+  { handover = false }: { handover?: boolean } = {},
+): { name: string; pane: string; scheduled: boolean; asked: boolean } {
   const e = known(name);
+  if (liveness(e) === "unknown")
+    throw new SessionError(
+      409,
+      `flume cannot tell whether agent '${name}' is running (ps gave no answer), so it was not ended`,
+    );
   const pane = runningPane(name);
-  clearFailure(name);
-  const finish = () => {
-    const p = e.pane ? tmuxPanes()?.get(e.pane) : undefined;
-    if (e.pane && p?.tag === name) tmux(["set-option", "-p", "-u", "-t", e.pane, "@flume_agent"]);
-    const now = readEntry(name);
-    if (now) writeEntry({ ...now, done: "true" });
-  };
+  const id = key(ws, name);
+  const before = doing.get(id);
   if (!pane) {
-    finish();
-    return { name, pane: e.pane, scheduled: false };
+    // A launch that was typed already is not taken back: the agent runs in a moment.
+    const starting = startingIn(ws, name);
+    if (starting) throw beingStarted(name, starting, "; try again once it runs");
+    doing.delete(id);
+    clearFailure(name);
+    if (!markDone(name, e))
+      throw new SessionError(409, `agent '${name}' was just launched again, so it was not ended`);
+    return { name, pane: e.pane, scheduled: false, asked: false };
   }
-  void (async () => {
-    if (!(await endSession(ws, name, pane))) return;
-    if (!(await seenWithin(120, () => !isRunning(readEntry(name)))))
-      process.stderr.write(`flume: ${name} did not exit; not marked done\n`);
-    else finish();
-  })();
-  return { name, pane, scheduled: true };
+  clearFailure(name);
+  const exiting = before?.exiting === true && before.what !== "start";
+  const ask = handover && !exiting && !hasFreshNote(root, name);
+  void end(newJob(ws, root, e, { what: "end", exiting }, false), e, ask);
+  return { name, pane, scheduled: true, asked: ask };
 }
 
 /** Schedule /exit for after the agent's current turn; replies at once. */
@@ -809,146 +1094,76 @@ export function stopAgent(
   const pane = runningPane(name);
   if (!pane) throw new SessionError(409, `agent '${name}' is not running`);
   clearFailure(name);
-  void endSession(ws, name, pane);
+  const id = key(ws, name);
+  const session = sessionOf(readEntry(name));
+  endAsked.set(id, session);
+  void exitWhenIdle(ws, name, pane).then((exit) => {
+    // Refused, and the agent runs on: it was not ended after all.
+    if (exit.is !== "typed" && endAsked.get(id) === session && isRunning(readEntry(name)))
+      endAsked.delete(id);
+  });
   return { name, pane, scheduled: true };
 }
 
-/** Whether the agent has a handover note nobody has read yet. */
-export function hasUnreadNote(root: string, name: string): boolean {
-  try {
-    return readHandover(root, name)?.read === "";
-  } catch {
-    return false;
-  }
-}
-
-const HANDOVER_REQUEST =
-  "Write your handover note now with `flume agent handover write`, then end your turn. You will be restarted.";
-
 /**
- * A restart did not happen after the command was answered, or the automatic one was refused: say so
- * on standard error (unless `printed`) and on the agent's entry, for flume agent list (i-2d82). The
- * entry is left alone when the agent is another workspace's, or, for what the daemon does by itself,
- * not known to be this one's.
+ * What a restart does after it has answered: with `ask`, get a handover note first; end the session,
+ * and launch the agent once its pane is back at its prompt. At last wait until the launcher runs.
  */
-export function restartFailed(
-  ws: string,
-  name: string,
-  error: Error,
-  { auto = false, printed = false }: { auto?: boolean; printed?: boolean } = {},
-): void {
-  if (!printed) process.stderr.write(`flume: restart of ${name} failed: ${error.message}\n`);
-  const e = readEntry(name);
-  if (!e || foreignRefusal(ws, e) || (auto && !isOwn(ws, e))) return;
-  const reason = error instanceof SessionError ? error.reason : error.message;
-  writeEntry({ ...e, restart_failed: reason.trim().replace(/\s*\n\s*/g, " ") });
-}
-
-/**
- * What a restart does after it has answered. With `ask`, wait for the agent's turn to end, ask it for
- * a handover note and wait up to the idle limit for the note to appear; no note means no restart. Then
- * wait for the turn to end, type /exit, wait (polled, up to a minute) until the launcher is surely
- * gone and the pane is back at its prompt, and launch. At last wait until the launcher runs.
- */
-async function restart(
-  ws: string,
-  root: string,
-  name: string,
-  pane: string,
-  { ask, newWindow, auto }: { ask: boolean; newWindow: boolean; auto: boolean },
-): Promise<void> {
-  const was = readEntry(name);
-  /** Someone launched it again meanwhile: it runs, so there is nothing left to do or to report. */
-  const relaunched = () => {
-    const e = readEntry(name);
-    const same = e?.launcher_pid === was?.launcher_pid && e?.launcher_start === was?.launcher_start;
-    return !same && isRunning(e);
-  };
+async function restart(job: Job, was: Entry, ask: boolean, newWindow: boolean): Promise<void> {
+  const { ws, root, name, mark, auto, mine } = job;
+  const id = key(ws, name);
   /** It is done, or was stopped on purpose: nobody waits for it to come back. */
   const ended = () => {
     const e = readEntry(name);
-    return (
-      e?.done === "true" ||
-      (endAsked.get(key(ws, name)) === sessionOf(was) && liveness(e) !== "yes")
-    );
-  };
-  const fail = (why: string, printed = false) => {
-    if (!relaunched() && !ended())
-      restartFailed(ws, name, new SessionError(500, why), { auto, printed });
-  };
-  if (ask) {
-    const asked = await exitWhenIdle(ws, name, pane, { text: HANDOVER_REQUEST, auto });
-    if (asked.is !== "typed") return fail(asked.why, true);
-    const limit = Date.now() + idleLimitMs();
-    const pause = pauses(limit);
-    while (!hasUnreadNote(root, name)) {
-      if (Date.now() > limit)
-        return fail(
-          `it wrote no handover note in time and ${liveness(readEntry(name)) === "no" ? "its session has ended" : "is still running"} (restart --no-handover skips the note)`,
-        );
-      await pause();
-    }
-  }
-  const check = () => launchProblem(root, name);
-  const id = key(ws, name);
-  // Marked as Enter is pressed: the session may be gone before flume has seen that "/exit" was taken.
-  let marked = false;
-  const sending = () => {
-    restarting.add(id);
-    marked = true;
+    return e?.done === "true" || (endAsked.get(id) === sessionOf(was) && liveness(e) !== "yes");
   };
   try {
-    const exit = await exitWhenIdle(ws, name, pane, { auto, check, sending });
-    if (exit.is !== "typed") return fail(exit.why, true);
-    let live = liveness(readEntry(name));
-    await seenWithin(120, () => {
-      live = liveness(readEntry(name));
-      return live === "no";
-    });
-    if (relaunched()) return;
-    if (live !== "no")
-      throw new SessionError(
-        500,
-        live === "yes"
-          ? "the agent did not exit"
-          : "flume cannot tell whether the agent has exited",
-      );
+    if (ask)
+      await askForNote(job, "You will be restarted.", "restart --no-handover skips the note");
+    if (mine()) await typeExit(job, () => launchProblem(root, name));
+    if (mine()) await sessionOver(job);
     // It may have become done while we waited: do not launch it again.
-    if (readEntry(name)?.done === "true") return;
-    // The launcher is gone; the pane's shell may take a moment to be at its prompt.
-    const shell = tmuxPanes()?.get(pane)?.pid;
-    if (shell !== undefined)
-      await seenWithin(40, () => !hasChildren(shell) && typingRefusal(pane, "shell") === undefined);
-    if (relaunched()) return;
-    pane = launch(name, ws, { newWindow, auto });
+    if (!mine() || readEntry(name)?.done === "true") return;
+    const pane = launch(name, ws, { newWindow, auto });
+    mark.what = "start";
+    if (!(await cameUp(id, name, mark)))
+      throw new JobFailed(
+        `the launch command was typed in pane ${pane}, but the agent did not start`,
+      );
   } catch (e) {
-    return fail(e instanceof SessionError ? e.reason : (e as Error).message);
+    const printed = e instanceof JobFailed && e.printed;
+    if (mine() && !ended()) saveFailure(ws, name, "restart", e as Error, { auto, printed });
   } finally {
-    // Another restart of it may be the one that is under way.
-    if (marked) restarting.delete(id);
+    release(id, mark);
   }
-  if (await seenWithin(120, () => liveness(readEntry(name)) !== "no")) return;
-  fail(`the launch command was typed in pane ${pane}, but the agent did not start`);
 }
 
 /**
  * Restart an agent: replies at once, and the rest follows in the background (`restart`). What is
- * known not to work is refused before anything is ended (i-543e). One not running is just started.
+ * known not to work is refused before anything is ended (i-543e). One not running is just started,
+ * within the limit `max`.
  */
 export function restartAgent(
   name: string,
   cwd: string,
   root: string,
-  opts: { newWindow?: boolean; noHandover?: boolean; auto?: boolean } = {},
+  opts: { newWindow?: boolean; noHandover?: boolean; auto?: boolean; max?: number } = {},
 ): { name: string; pane: string; started: boolean; scheduled: boolean; asked: boolean } {
   const { newWindow = false, auto = false } = opts;
   const e = known(name);
   const nothing = { started: false, scheduled: false, asked: false };
+  const before = doing.get(key(cwd, name));
+  // The automatic restart leaves alone what a command is doing with the agent (ypqk).
+  if (auto && before) return { name, pane: "", ...nothing };
   if (!isRunning(e)) {
     // A done agent is not expected to restart: the automatic restart leaves it alone (fl-g8xa).
     if (auto && e.done === "true") return { name, pane: "", ...nothing };
-    return { ...begin(name, cwd, root, { newWindow, auto }), ...nothing, started: true };
+    // It takes a new place, like a start; one of which flume cannot tell may have its place already.
+    const max = auto || liveness(e) === "unknown" ? undefined : (opts.max ?? 12);
+    return { ...begin(name, cwd, root, { newWindow, auto, max }), ...nothing, started: true };
   }
+  if (before?.what === "end") throw beingEnded(name);
+  if (before?.what === "restart" && before.exiting) throw beingRestarted(name);
   const why = paneProblem(e) ?? launchProblem(root, name);
   if (why)
     throw new SessionError(
@@ -956,10 +1171,10 @@ export function restartAgent(
       `agent '${name}' was not restarted and is still running: ${why}.`,
       why,
     );
-  const ask = !opts.noHandover && !hasUnreadNote(root, name);
+  const ask = !opts.noHandover && !hasFreshNote(root, name);
   clearFailure(name);
   // Asked for after a stop: this is what the human wants now.
   if (!auto) endAsked.delete(key(cwd, name));
-  void restart(cwd, root, name, e.pane, { ask, newWindow, auto });
+  void restart(newJob(cwd, root, e, { what: "restart" }, auto), e, ask, newWindow);
   return { name, pane: e.pane, ...nothing, scheduled: true, asked: ask };
 }

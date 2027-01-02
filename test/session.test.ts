@@ -13,8 +13,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parse, stringify } from "yaml";
-import { processStart } from "../src/core/agents.ts";
+import { processStart, setLauncher } from "../src/core/agents.ts";
 import { type Daemon, startDaemon } from "../src/daemon/index.ts";
+import { dropAllWork } from "../src/daemon/sessions.ts";
 import {
   claudeScreen,
   claudeState,
@@ -60,11 +61,10 @@ afterEach(async () => {
   d = undefined;
   // What flume still does for this test's agents outlives the daemon: after typing to alpha it holds
   // back the next message for alpha, for up to 2 s, and the next test has an alpha too (g7ry). With no
-  // agent left, each such wait ends at its next look, so give them time for one. The fake tmux stays
-  // until then.
+  // agent left, each such wait ends at its next look. The fake tmux stays until then.
   rmSync(join(dir, "home"), { recursive: true, force: true });
   writeFileSync(join(dir, "st", "panes"), "");
-  await nap(2 * POLL_MS);
+  await dropAllWork();
   process.env.PATH = saved.PATH;
   process.env.HOME = saved.HOME;
   if (saved.POLL === undefined) delete process.env.FLUME_SESSION_POLL_MS;
@@ -329,7 +329,7 @@ describe("agent session management specs", () => {
     const r = await flume(["agent", "restart", "--name", "alpha", "--no-handover", ...args]);
     expect([r.code, r.err]).toEqual([0, ""]);
   };
-  /** NOTE of alpha in the list, and restart_failed in the JSON of list and show. */
+  /** NOTE of alpha in the list, and its reason in the JSON of list and show. */
   const note = async () => {
     const line = (await flume(["agent", "list"])).out
       .split("\n")
@@ -337,9 +337,14 @@ describe("agent session management specs", () => {
     const list = JSON.parse((await flume(["agent", "list", "--json"])).out);
     const show = JSON.parse((await flume(["agent", "show", "alpha", "--json"])).out);
     expect(list[0].restart_failed).toBe(show.restart_failed);
-    const text = show.restart_failed === null ? "-" : `restart failed: ${show.restart_failed}`;
+    expect(list[0].end_failed).toBe(show.end_failed);
+    const text = show.end_failed
+      ? `not ended: ${show.end_failed}`
+      : show.restart_failed
+        ? `restart failed: ${show.restart_failed}`
+        : "-";
     expect(line?.endsWith(` ${text}`), line).toBe(true);
-    return show.restart_failed;
+    return show.end_failed ?? show.restart_failed;
   };
   /** From now on ps gives no answer. */
   const noPs = () => {
@@ -591,7 +596,7 @@ describe("agent session management specs", () => {
     try {
       const { launcher } = await askedForNote();
       killFake(launcher);
-      expect(await failed()).toContain("in time and its session has ended");
+      expect(await failed()).toContain("no handover note and its session has ended");
       expect(await note()).not.toContain("running");
     } finally {
       delete process.env.FLUME_SESSION_IDLE_TIMEOUT_MS;
@@ -809,6 +814,385 @@ describe("agent session management specs", () => {
     expect(typed()[0]).toContain(REQ);
     expect(err).toHaveLength(1);
     expect(err[0]).toContain("it wrote no handover note in time");
+  });
+
+  const done = (...args: string[]) => flume(["agent", "done", "--name", "alpha", ...args]);
+  const isDone = async () => {
+    await until(() => readE("alpha").done === "true", 5000);
+    expect(readE("alpha").done).toBe("true");
+  };
+  /** The session of alpha ends, and its pane is back at its prompt. */
+  const sessionEnds = async (launcher: number) => {
+    screen(SHELL);
+    killFake(launcher);
+    await gone(launcher);
+  };
+  const requests = () => typed().filter((k) => k.includes(REQ));
+  const unread = async () =>
+    (await (await fetch(`${d?.url}/api/agents/alpha/handover`)).json()).note.read === "";
+  /** Alpha runs, was asked for its note by `done --handover`, and its turn is over. */
+  const askedByDone = async (idleMs = "5000") => {
+    process.env.FLUME_SESSION_IDLE_TIMEOUT_MS = idleMs;
+    const alpha = await alphaRuns();
+    const r = await done("--handover", "--json");
+    expect([r.code, JSON.parse(r.out).asked]).toEqual([0, true]);
+    await until(() => requests().length > 0);
+    await turn(alpha.claude);
+    return alpha;
+  };
+
+  describe("ending an agent with its note (ypqk)", () => {
+    afterEach(() => {
+      delete process.env.FLUME_SESSION_IDLE_TIMEOUT_MS;
+    });
+
+    it("s-1005e the note comes first", async () => {
+      const alpha = await alphaRuns();
+      const r = await done("--handover");
+      expect([r.code, r.err]).toEqual([0, ""]);
+      expect(r.out).toContain("asked for a handover note");
+      await until(() => typed().length > 0);
+      expect(typed()).toEqual([
+        "paste %1 Write your handover note now with `flume agent handover write`, then end your turn. Your session will be ended, and you go on from your note when you are started again.",
+      ]);
+      await turn(alpha.claude);
+      await nap(150);
+      expect(typed()).toHaveLength(1);
+      await writeNote();
+      await exits();
+      expect(readE("alpha").done).toBeUndefined();
+      await sessionEnds(alpha.launcher);
+      await isDone();
+      expect(await unread()).toBe(true);
+      expect(typed()).toHaveLength(2);
+    });
+
+    it("s-df01 no note in time means the agent goes on", async () => {
+      await askedByDone("300");
+      await until(() => readE("alpha").end_failed !== undefined, 5000);
+      expect(await note()).toBe(
+        "it wrote no handover note in time and is still running (done without --handover skips the note)",
+      );
+      expect(typed()).toHaveLength(1);
+      expect(readE("alpha").done).toBeUndefined();
+    });
+
+    it("s-f291 no note when the work is over", async () => {
+      const { launcher } = await alphaRuns();
+      const r = await done("--json");
+      expect([r.code, JSON.parse(r.out).asked]).toEqual([0, false]);
+      await exits();
+      await sessionEnds(launcher);
+      await isDone();
+      expect(typed()).toEqual([EXIT]);
+    });
+
+    it("s-6a54 a fresh note is there", async () => {
+      const { launcher } = await alphaRuns({ last_launch: "2026-01-01T00:00:00.000Z" });
+      await writeNote();
+      expect(JSON.parse((await done("--handover", "--json")).out).asked).toBe(false);
+      await exits();
+      await sessionEnds(launcher);
+      await isDone();
+      expect(typed()).toEqual([EXIT]);
+    });
+
+    for (const what of ["done", "restart"])
+      it(`s-41cf a note from before the last launch: ${what}`, async () => {
+        const alpha = await alphaRuns();
+        await writeNote();
+        patch("alpha", { last_launch: new Date(Date.now() + 1000).toISOString() });
+        const args = what === "done" ? ["--handover"] : [];
+        const r = await flume(["agent", what, "--name", "alpha", "--json", ...args]);
+        expect([r.code, JSON.parse(r.out).asked]).toEqual([0, true]);
+        await until(() => requests().length > 0);
+        await turn(alpha.claude);
+        await nap(150);
+        expect(typed()).toHaveLength(1);
+        await settle(alpha.launcher);
+      });
+
+    it("s-d00b the session ends by itself while flume waits for the note", async () => {
+      const { launcher } = await askedByDone();
+      await sessionEnds(launcher);
+      await isDone();
+      expect(typed()).toHaveLength(1);
+      expect(await note()).toBe(null);
+    });
+
+    it("s-50df done while a done waits for the note", async () => {
+      const { launcher } = await askedByDone();
+      expect((await done()).code).toBe(0);
+      await exits();
+      await nap(100);
+      await sessionEnds(launcher);
+      await isDone();
+      await nap(150);
+      expect(typed().filter((k) => k === EXIT)).toHaveLength(1);
+      expect(await note()).toBe(null);
+    });
+
+    it("s-d3d9 done while a restart waits for the note", async () => {
+      const alpha = await alphaRuns();
+      expect((await post("/api/agents/alpha/restart")).status).toBe(200);
+      await until(() => requests().length > 0);
+      await turn(alpha.claude);
+      expect((await done()).code).toBe(0);
+      await exits();
+      await sessionEnds(alpha.launcher);
+      await isDone();
+      await nap(300);
+      expect(typed().slice(1)).toEqual([EXIT]);
+      expect(await note()).toBe(null);
+    });
+
+    it("s-d3d9 done while a restart waits for the turn to end", async () => {
+      const alpha = await alphaRuns();
+      const err = stderr();
+      state(alpha.claude, "busy");
+      await restartNow();
+      expect((await done()).code).toBe(0);
+      await nap(100);
+      expect(typed()).toEqual([]);
+      state(alpha.claude, "idle");
+      await exits();
+      await sessionEnds(alpha.launcher);
+      await isDone();
+      await nap(300);
+      expect(typed()).toEqual([EXIT]);
+      expect(err).toEqual([]);
+      expect(await note()).toBe(null);
+    });
+
+    it("s-d3d9 done while the /exit of a restart is in the line, but not sent", async () => {
+      const alpha = await alphaRuns();
+      const err = stderr();
+      set("paste", "lost");
+      await restartNow();
+      await exits();
+      // A turn begins just after the paste.
+      state(alpha.claude, "busy");
+      set("line", "/exit");
+      set("paste");
+      expect((await done()).code).toBe(0);
+      await nap(100);
+      expect(sent()).toEqual([]);
+      state(alpha.claude, "idle");
+      await until(() => sent().length > 0, 5000);
+      await sessionEnds(alpha.launcher);
+      await isDone();
+      await nap(300);
+      expect(sent()).toEqual(["/exit"]);
+      expect(launches()).toEqual([]);
+      expect(err).toEqual([]);
+    });
+
+    it('s-0db7 done when a restart has typed "/exit"', async () => {
+      const alpha = await alphaRuns();
+      const err = stderr();
+      await restartNow();
+      await exits();
+      // Claude Code is ending: its input line is no longer there.
+      state(alpha.claude, "busy");
+      screen("logout\n");
+      const r = await done("--handover", "--json");
+      expect([r.code, JSON.parse(r.out).asked]).toEqual([0, false]);
+      await nap(150);
+      expect(readE("alpha").done).toBeUndefined();
+      await sessionEnds(alpha.launcher);
+      await isDone();
+      await nap(300);
+      expect(typed()).toEqual([EXIT]);
+      expect(err).toEqual([]);
+      expect(await note()).toBe(null);
+    });
+
+    it("s-6601 start and restart of an agent that is being ended", async () => {
+      const { launcher } = await alphaRuns();
+      const refused = async (what: string) => {
+        const r = await flume(["agent", what, "--name", "alpha"]);
+        expect(r.code).toBe(1);
+        expect(r.err).toContain(
+          "agent 'alpha' is being ended. Nothing was done; start it again once it has ended",
+        );
+      };
+      process.env.FLUME_SESSION_POLL_MS = "200";
+      expect((await done()).code).toBe(0);
+      await exits();
+      await refused("start");
+      await refused("restart");
+      screen("logout\n");
+      killFake(launcher);
+      await gone(launcher);
+      await refused("start");
+      await refused("restart");
+      screen(SHELL);
+      await isDone();
+      expect(launches()).toEqual([]);
+    });
+
+    for (const seen of [false, true])
+      it(`s-5236 launched by hand while flume ends it, the end seen before: ${seen}`, async () => {
+        const { launcher } = await alphaRuns();
+        expect((await done()).code).toBe(0);
+        await exits();
+        screen("logout\n");
+        killFake(launcher);
+        await gone(launcher);
+        // No pause is longer than 20 * POLL_MS, and flume waits twice as long for the prompt.
+        if (seen) await nap(20 * POLL_MS + 50);
+        await running("alpha", "%1", ws);
+        // Flume looks for the end for 120 * POLL_MS.
+        await nap(120 * POLL_MS + 800);
+        expect(readE("alpha").done).toBeUndefined();
+        expect(await note()).toBe(null);
+      }, 20_000);
+
+    it("s-b3af launched in the moment in which flume marks it done", async () => {
+      await alphaRuns();
+      const runs = readFileSync(entryPath("alpha"), "utf8");
+      agentEntry("alpha", "%1", undefined, ws);
+      // As flume takes the label away, the launcher records itself.
+      const tmux = join(dir, "bin", "tmux");
+      writeFileSync(join(dir, "runs.yaml"), runs);
+      writeFileSync(join(dir, "bin", "tmux-made-up"), readFileSync(tmux, "utf8"), { mode: 0o755 });
+      writeFileSync(
+        tmux,
+        `#!/bin/sh\ncase "$*" in "set-option -p -u"*) cp "${join(dir, "runs.yaml")}" "${entryPath("alpha")}" ;; esac\nexec "${join(dir, "bin", "tmux-made-up")}" "$@"\n`,
+      );
+      const r = await done();
+      expect(r.code).toBe(1);
+      expect(r.err).toContain("agent 'alpha' was just launched again");
+      expect(readFileSync(entryPath("alpha"), "utf8")).toBe(runs);
+      const options = readFileSync(join(dir, "st", "opts"), "utf8")
+        .trim()
+        .split("\n");
+      expect(options.filter((o) => o.includes("@flume_agent")).at(-1)).toBe(
+        "set-option -p -t %1 @flume_agent alpha",
+      );
+    });
+
+    it("s-0e51 done right after a start", async () => {
+      managed(true);
+      await start();
+      agentEntry("alpha", "%1", undefined, ws);
+      panes(`%1 ${await fakeProcess()} alpha`);
+      screen(SHELL);
+      expect((await flume(["agent", "start", "--name", "alpha"])).code).toBe(0);
+      panes(`%1 ${await fakeProcess("parent")} alpha`);
+      const r = await done("--handover", "--wait");
+      expect([r.code, r.err]).toEqual([
+        1,
+        "flume: agent 'alpha' is just being started in pane %1. Nothing was done; try again once it runs\n",
+      ]);
+      expect(readE("alpha").done).toBeUndefined();
+      // The launch has failed.
+      panes(`%1 ${await fakeProcess()} alpha`);
+      expect((await done("--wait")).code).toBe(0);
+      expect(readE("alpha").done).toBe("true");
+    });
+
+    for (const how of ["after stop", "by itself"])
+      it(`s-bb94 the launcher ends a moment after Claude Code: ${how}`, async () => {
+        const { launcher, claude } = await alphaRuns();
+        // Flume gives the launcher ten times as long.
+        process.env.FLUME_SESSION_POLL_MS = "100";
+        if (how === "after stop") {
+          expect((await flume(["agent", "stop", "--name", "alpha"])).code).toBe(0);
+          await exits();
+        } else state(claude, "busy");
+        expect((await done()).code).toBe(0);
+        // Claude Code has ended: it has taken its state away.
+        rmSync(join(dir, "home", ".claude", "sessions", `${claude}.json`));
+        screen("logout\n");
+        await nap(400);
+        expect(readE("alpha").done).toBeUndefined();
+        await sessionEnds(launcher);
+        await isDone();
+        expect(typed()).toEqual(how === "after stop" ? [EXIT] : []);
+        expect(await note()).toBe(null);
+      });
+
+    it("s-80b9 text in the input line", async () => {
+      await alphaRuns();
+      screen(claudeScreen("half-a-sentence"));
+      expect((await done()).code).toBe(0);
+      await until(() => readE("alpha").end_failed !== undefined, 5000);
+      expect(await note()).toBe("its input line has text in it");
+      expect(readE("alpha").done).toBeUndefined();
+      expect(typed()).toEqual([]);
+    });
+
+    for (const what of ["done", "restart", "stop", "a launch"])
+      it(`s-f0e0 the reason goes away: ${what}`, async () => {
+        const { launcher } = await alphaRuns({ end_failed: "no luck" });
+        expect(await note()).toBe("no luck");
+        if (what === "a launch") setLauncher("alpha", launcher);
+        else expect((await flume(["agent", what, "--name", "alpha"])).code).toBe(0);
+        expect(readE("alpha").end_failed).toBeUndefined();
+        await settle(launcher);
+      });
+
+    it("s-c83c wait until the agent has ended", async () => {
+      const { launcher } = await alphaRuns();
+      let back = false;
+      const r = done("--wait").then((x) => {
+        back = true;
+        return x;
+      });
+      await exits();
+      await nap(300);
+      expect(back).toBe(false);
+      await sessionEnds(launcher);
+      const { code, err, out } = await r;
+      expect([code, err]).toEqual([0, ""]);
+      expect(out).toContain("alpha: ended and marked done");
+      expect(readE("alpha").done).toBe("true");
+    });
+
+    it("s-a596 it ended without the note it was asked for", async () => {
+      const alpha = await alphaRuns();
+      const r = done("--handover", "--wait");
+      await until(() => requests().length > 0, 5000);
+      await turn(alpha.claude);
+      await sessionEnds(alpha.launcher);
+      const { code, out } = await r;
+      expect(code).toBe(0);
+      expect(out).toContain(
+        "alpha: ended and marked done; its pane %1 stays open. Its session ended before it wrote a handover note",
+      );
+    });
+
+    it("s-4743 wait for an agent that is not ended", async () => {
+      await alphaRuns();
+      screen(claudeScreen("half-a-sentence"));
+      const r = await done("--wait");
+      expect([r.code, r.err]).toEqual([
+        1,
+        "flume: alpha was not ended: its input line has text in it\n",
+      ]);
+    });
+
+    it("s-071b an agent cannot wait for its own end", async () => {
+      await alphaRuns();
+      for (const args of [[], ["--name", "alpha"]]) {
+        const r = await flume(["agent", "done", "--wait", ...args], { AGENT_NAME: "alpha" });
+        expect(r.code).toBe(2);
+        expect(r.err).toContain("its own end");
+      }
+      await nap(100);
+      expect(keys()).toEqual([]);
+    });
+
+    it("s-0b3f the daemon stops meanwhile", async () => {
+      const { claude } = await alphaRuns();
+      state(claude, "busy");
+      // Only the command's own waits are short: the daemon here never comes to an end.
+      const short = { FLUME_SESSION_IDLE_TIMEOUT_MS: "100", FLUME_SESSION_POLL_MS: "1" };
+      const r = await flume(["agent", "done", "--name", "alpha", "--wait"], short);
+      expect(r.code).toBe(1);
+      expect(r.err).toContain("alpha was not ended: it has not ended in time");
+    }, 60_000);
   });
 
   /** A daemon and alpha running in pane %1, between turns, showing `shows`; standard error is caught. */

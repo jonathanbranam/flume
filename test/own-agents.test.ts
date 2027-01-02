@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parse, stringify } from "yaml";
 import { processStart } from "../src/core/agents.ts";
 import { type Daemon, startDaemon } from "../src/daemon/index.ts";
+import { dropAllWork } from "../src/daemon/sessions.ts";
 import {
   claudeScreen,
   claudeState,
@@ -70,6 +71,10 @@ afterEach(async () => {
   for (const d of daemons.values()) await d.close();
   daemons.clear();
   killAllFakes();
+  // What flume still does for this test's agents outlives the daemons, and the next test has an alpha
+  // too. With no agent left, nothing more is typed (g7ry).
+  rmSync(join(dir, "home"), { recursive: true, force: true });
+  await dropAllWork();
   vi.restoreAllMocks();
   for (const k of KEYS) {
     if (saved[k] === undefined) delete process.env[k];
@@ -323,6 +328,23 @@ describe("a daemon's own work reaches only its workspace's agents", () => {
     expect(line).toMatch(/^alpha .* yes .* restart failed: no role tester /);
   });
 
+  it("s-91af the automatic restart of an agent that is being ended", async () => {
+    config(one, true);
+    await serve(one, 60_000);
+    await runningAlpha(one);
+    const r = await call(one, "POST", "/api/agents/alpha/done", { handover: true });
+    expect(r.body.asked).toBe(true);
+    await until(() => typed().length > 0);
+    await call(one, "POST", "/api/agents/alpha/context", { tokens: 2200, session: "sess-1" });
+    await until(() => typed().length > 1);
+    // The restart comes due after 0.3 s.
+    await nap(900);
+    expect(typed()).toHaveLength(2);
+    expect(typed()[1]).toContain(FINAL);
+    expect(entry("alpha")).not.toHaveProperty("restart_failed");
+    expect(stderr).toEqual([]);
+  });
+
   it("s-6c18 context of an agent of another workspace", async () => {
     config(one, true);
     config(two, true);
@@ -567,9 +589,18 @@ describe("commands refuse an agent of another workspace", () => {
   });
 });
 
-/** The line that refuses to start `name` in a workspace at its cap. */
-const atCap = (max: number, count: number, name: string) =>
-  `flume: this workspace's cap of ${max} agents (agents_max in .flume/config.yaml) is reached: ${count} of its agents are registered and not done, counting ${name}. Nothing was started. Make room with flume agent done (an agent that has finished) or flume agent prune (removes agents that are not running)\n`;
+/** The line that refuses a start in a workspace at its limit, where `who` run. */
+const atLimit = (max: number, who: string) =>
+  `flume: this workspace's limit of ${max} running agents (agents_max in .flume/config.yaml) is reached: ${who}. Nothing was started. Free a place by ending a flexible agent that has finished or only waits: flume agent done --name NAME, with --handover when its work may come back to it. An agent not marked flexible keeps its place: do not end it to make room\n`;
+/** An agent last launched in `folder` that runs. */
+const runs = async (name: string, folder: string) => {
+  const pid = await fakeProcess();
+  agentEntry(name, {
+    folder,
+    launcher_pid: String(pid),
+    launcher_start: processStart(pid) as string,
+  });
+};
 const stage = async (ws: string, name: string) =>
   expect((await flume(ws, ["agent", "stage", "--name", name, "--workspace", "go"])).code).toBe(0);
 const startIn = (ws: string, name: string) => flume(ws, ["agent", "start", "--name", name]);
@@ -579,16 +610,17 @@ describe("the agent limit counts only the workspace's agents", () => {
     config(one, true, undefined, 2);
     config(two, true);
     await serveBoth();
-    agentEntry("a", { folder: one });
-    for (const name of ["x", "y", "z"]) agentEntry(name, { folder: two });
+    await runs("a", one);
+    for (const name of ["x", "y", "z"]) await runs(name, two);
     await stage(one, "b");
     const b = await startIn(one, "b");
     expect([b.code, b.err]).toEqual([0, ""]);
+    await runs("b", one);
     await stage(one, "c");
     const before = typed();
     expect(before).toHaveLength(2);
     const r = await startIn(one, "c");
-    expect([r.code, r.out, r.err]).toEqual([1, "", atCap(2, 3, "c")]);
+    expect([r.code, r.out, r.err]).toEqual([1, "", atLimit(2, "a, b run")]);
     expect(typed()).toEqual(before);
   });
 
@@ -609,10 +641,9 @@ describe("the agent limit counts only the workspace's agents", () => {
     agentEntry("v");
     const u = await startIn(one, "u");
     expect([u.code, u.err]).toEqual([0, ""]);
-    agentEntry("a", { folder: one });
     const before = typed();
     const v = await startIn(one, "v");
-    expect([v.code, v.out, v.err]).toEqual([1, "", atCap(1, 2, "v")]);
+    expect([v.code, v.out, v.err]).toEqual([1, "", atLimit(1, "u runs")]);
     expect(typed()).toEqual(before);
   });
 });
@@ -643,7 +674,17 @@ describe("prune removes only the workspace's agents", () => {
 });
 
 describe("the list keeps to the workspace, and shows the whole computer when asked", () => {
-  const HEADER = ["NAME", "PANE", "PROJECT", "LIVE", "LAST-LAUNCH", "LAST-SEEN", "CONTEXT", "NOTE"];
+  const HEADER = [
+    "NAME",
+    "PANE",
+    "PROJECT",
+    "LIVE",
+    "LAST-LAUNCH",
+    "LAST-SEEN",
+    "CONTEXT",
+    "PLACE",
+    "NOTE",
+  ];
   const WIDE = ["NAME", "PANE", "WORKSPACE", ...HEADER.slice(2)];
   /** The table's lines as cells; no cell here holds a space. */
   const table = async (cwd: string, args: string[] = [], as?: string) => {

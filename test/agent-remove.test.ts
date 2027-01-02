@@ -239,6 +239,39 @@ describe("agent liveness unknown (fl-6wzr)", () => {
     expect(existsSync(entryPath("alpha"))).toBe(false);
   }, 30000);
 
+  it("s-761f s-2962 the note of an open task stays, and goes once the task is closed", async () => {
+    const repo = await project();
+    entry("old");
+    note(repo, "old");
+    entry("recent");
+    const id = assign(repo, "old");
+    for (const who of ["recent", "human"])
+      expect(flume(repo, ["task", "assign", id, who, "--force"]).status).toBe(0);
+    const prune = () => flume(repo, ["agent", "prune", "--json", "--all-projects"]).stdout;
+    expect(JSON.parse(prune())).toEqual({ dry_run: false, names: ["recent"], skipped_unknown: [] });
+    expect(flume(repo, ["agent", "handover", "show", "--name", "old"]).stdout).toContain("hello");
+    const r = flume(repo, ["agent", "remove", "old"]);
+    expect([r.status, r.stderr]).toEqual([
+      1,
+      `flume: agent 'old' has the handover note of open task ${id}; use --force to remove it anyway\n`,
+    ]);
+    expect(left()).toEqual(["old"]);
+    expect(flume(repo, ["task", "close", id]).status).toBe(0);
+    expect(JSON.parse(prune()).names).toEqual(["old"]);
+    expect(existsSync(notePath(repo, "old"))).toBe(false);
+  }, 30000);
+
+  it("s-2962 remove by force takes the note of an open task too", async () => {
+    const repo = await project();
+    entry("old");
+    note(repo, "old");
+    const id = assign(repo, "old");
+    expect(flume(repo, ["task", "assign", id, "human", "--force"]).status).toBe(0);
+    expect(flume(repo, ["agent", "remove", "old"]).status).toBe(1);
+    expect(flume(repo, ["agent", "remove", "old", "--force"]).status).toBe(0);
+    expect([left(), existsSync(notePath(repo, "old"))]).toEqual([[], false]);
+  }, 30000);
+
   it("s-4933 prune skips unknown", async () => {
     const repo = await projectNoPs();
     launched("alpha");

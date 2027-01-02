@@ -44,7 +44,12 @@ export function appendHistory(
 export function readHistory(root: string, ref: string): HistoryEntry[] {
   const e = resolveRef(listTaskFiles(root), ref);
   if (!e) throw new Error(`no task '${ref}'`);
-  const p = join(root, e.path, HISTORY_JSONL);
+  return historyIn(root, e.path);
+}
+
+/** The history in the task folder `folder` (relative to `root`), for whoever has found the task already. */
+export function historyIn(root: string, folder: string): HistoryEntry[] {
+  const p = join(root, folder, HISTORY_JSONL);
   if (!existsSync(p)) return [];
   return readFileSync(p, "utf8")
     .split("\n")

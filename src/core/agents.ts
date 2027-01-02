@@ -35,23 +35,39 @@ export interface Entry {
   model?: string;
   /** The first prompt a coordinator staged with `flume agent stage` (fl-dbja); used once by a launch. */
   staged_prompt?: string;
-  /** "true" once the agent ran `flume agent done` (fl-g8xa): it no longer counts toward the cap; any launch or stage clears it. */
+  /**
+   * "true" for a flexible agent (ypqk): when it comes back, any pane will do, and its old one is not
+   * kept for it. Absent: the agent keeps its place.
+   */
+  flexible?: string;
+  /** "true" once `flume agent done` has ended the agent (fl-g8xa): its work is over, and its pane is free; any launch or stage clears it. */
   done?: string;
   /** Why the agent's last restart did not bring it back (jbzp), on one line; removed once it runs. */
   restart_failed?: string;
+  /** Why the last `flume agent done` did not end the agent (ypqk), on one line; removed by the next launch. */
+  end_failed?: string;
 }
 
 /** The entry with its context as JSON-friendly fields: context_tokens a number, or null when none reported. */
 export function withContext(e: Entry): Omit<
   Entry,
-  "context_tokens" | "context_updated" | "staged_prompt" | "model" | "done" | "restart_failed"
+  | "context_tokens"
+  | "context_updated"
+  | "staged_prompt"
+  | "model"
+  | "done"
+  | "flexible"
+  | "restart_failed"
+  | "end_failed"
 > & {
   done: boolean;
+  flexible: boolean;
   model: string | null;
   context_tokens: number | null;
   context_updated: string | null;
   staged_prompt: string | null;
   restart_failed: string | null;
+  end_failed: string | null;
 } {
   const n = e.context_tokens === undefined ? Number.NaN : Number(e.context_tokens);
   const { context_session: _s, claude_session: _c, statusline_session: _l, ...rest } = e;
@@ -61,8 +77,10 @@ export function withContext(e: Entry): Omit<
     context_updated: e.context_updated ?? null,
     staged_prompt: e.staged_prompt ?? null,
     done: e.done === "true",
+    flexible: e.flexible === "true",
     model: e.model ?? null,
     restart_failed: e.restart_failed ?? null,
+    end_failed: e.end_failed ?? null,
   };
 }
 
@@ -199,12 +217,12 @@ export function otherAgentIn(name: string, pane: string): Entry | undefined {
   return listEntries().find((e) => e.name !== name && e.pane === pane && liveness(e) !== "no");
 }
 
-/** Record process `pid` as the agent's launcher. It runs, so a failed restart is over. */
+/** Record process `pid` as the agent's launcher. It runs, so a failed restart or end is over. */
 export function setLauncher(name: string, pid: number): void {
   const e = readEntry(name);
   const start = processStart(pid);
   if (!e || start === undefined) return;
-  const { restart_failed: _f, ...rest } = e;
+  const { restart_failed: _r, end_failed: _e, ...rest } = e;
   writeEntry({ ...rest, launcher_pid: String(pid), launcher_start: start });
 }
 

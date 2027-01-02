@@ -69,7 +69,7 @@ Task jbzp.
 
 - Rejected: the first title, "Flume does not end a session it cannot start again", as it reads as if a shutdown could be refused too.
 
-## i-c851 An agent comes back where it was, and new windows are the last resort
+## i-c851 An agent comes back where it was when it keeps its place, and new windows are the last resort
 
 Task jbzp.
 
@@ -79,6 +79,19 @@ Task jbzp.
 - Changes an earlier rule: fl-jhcr (2026-12) had start and restart never open a window on their own; with the pane gone or busy they stopped with an explanation. Now flume finds another pane itself, and opens a window only when the agents' windows are full, as fl-g8xa already does for an agent that was never launched.
 - Rejected: stopping and offering `--new-window`, which is how the unwanted window came about.
 
+Changed on task ypqk, title too.
+
+- The human, 2027-01-01 (to general-advisor), asked to approve the updated proposal with the three new items and the change
+  to i-c851, verbatim: "Yes, I approve the updates to YPQK with the intent items." General-advisor's proposals and readings named
+  below were part of what they approved.
+- The human, 2027-01-01 (to general-advisor), changing it: "we need to update the intent that talks about a new window and where
+  agents come back to, because for these agents that the dispatcher or that Flume is managing, they really don't have to come
+  back to the same pane." And: "Preferably, we keep things in the same window as much as possible, up to 6, so 6 in each
+  window, and then new windows. If there's a window that has agents that have already ended, then the new agent should just
+  come up in that window in an empty pane."
+- General-advisor's reading: this holds for a flexible agent of an epic too, so a full epic opens no new window while another
+  window that holds agents has an empty pane or room. On jbzp it does.
+
 ## i-2d82 An agent that failed to come back is visible
 
 Task jbzp.
@@ -87,3 +100,47 @@ Task jbzp.
 - What happened, 2026-12-31: the reason f53y-code did not come back went only to the output of `flume serve`.
 - The rule is general-advisor's, from the approved proposal, not the human's words.
 - Rejected for now: a message to whoever asked. Flume has no notifications yet; 25q3 can add it.
+
+## i-6748 Agents that only wait never hold up other work
+
+Task ypqk.
+
+- The human, 2027-01-01 (to general-advisor), asked to approve the updated proposal with the three new items and the change
+  to i-c851, verbatim: "Yes, I approve the updates to YPQK with the intent items." General-advisor's proposals and readings named
+  below were part of what they approved.
+- The human, 2027-01-01 (to general-advisor): "This has to be solvable within Flume without the human interacting. We need to
+  write a new task and new intents about this, and Flume should never be stuck in this situation." And: "My feeling is that
+  those coding agents are blocking reviews. That just means the coding agent should write itself a handover note and be shut
+  down".
+- The human, 2026-12-11 (fl-g8xa), on what the limit counts: "the cap is on total agents, not running agents and sometimes
+  they sit idle waiting for me". The item changes this for agents that are not running.
+- General-advisor's proposals: that an agent waiting for an answer gives up its place only when other work needs it, and that
+  an agent not running holds no place.
+- Rejected: a higher limit as the fix. The human raised it on 2027-01-01 "to get around this", and asked for a fix all the same.
+- Rejected: keeping the coder until its review is complete, as the dispatcher's instructions said until then.
+
+## i-3424 An agent is started either to keep its place or to be flexible
+
+Task ypqk.
+
+- The human, 2027-01-01 (to general-advisor), asked to approve the updated proposal with the three new items and the change
+  to i-c851, verbatim: "Yes, I approve the updates to YPQK with the intent items." General-advisor's proposals and readings named
+  below were part of what they approved.
+- The human, 2027-01-01 (to general-advisor): "I think we need to make a distinction here between these worker-type agents that
+  Flume is managing and the advisors and dispatchers that I particularly interact with. Maybe that's a flag or something about
+  the agent when it started: that it's flexible, doesn't really matter which pane it comes back up in, and that would be set
+  then for all of these launched agents."
+- General-advisor's proposals: that the same distinction decides who can be ended to make room, and that an agent nobody said
+  this of keeps its place.
+
+## i-10b9 An agent that was shut down can go on where it stopped
+
+Task ypqk.
+
+- The human, 2027-01-01 (to general-advisor), asked to approve the updated proposal with the three new items and the change
+  to i-c851, verbatim: "Yes, I approve the updates to YPQK with the intent items." General-advisor's proposals and readings named
+  below were part of what they approved.
+- The human, 2027-01-01 (to general-advisor): "The way around this is to use handover notes and restarts, and for the
+  dispatcher to coordinate this." And: "When the reviewer is done, if it needs to go back and forth, they could write a
+  handover note. If it's fully done, then it can just be shut down."
+- General-advisor's proposal: that the note is kept as long as the task is open.

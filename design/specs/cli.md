@@ -103,13 +103,13 @@ flume agent --help and flume agent stage --help SHALL each list --model and say 
 - **THEN** each holds "--model" and "saved", and the exit code is 0
 
 ### Requirement: Agent start and done help  {#r-f8e1}
-flume agent start --help SHALL list --task and --epic and say that flume picks a pane for an agent that has none or whose own cannot be used, and name the cap (agents_max, 12) and the ways out (flume agent done, flume agent prune); flume agent done --help SHALL say that the agent is finished, its pane stays open, and it stops counting toward the cap; flume agent --help SHALL list done among the commands. Ticket: fl-g8xa.
+flume agent start --help SHALL list --task and --epic and say that flume picks a pane for an agent that has none or whose own cannot be used, and name the limit on agents that run (agents_max, 12) and the way out (flume agent done, for a flexible agent); flume agent done --help SHALL say that the agent's pane stays open and its place becomes free, when to use --handover, and what --wait returns; flume agent --help SHALL list done among the commands. Ticket: fl-g8xa.
 
 #### Scenario: The help names start placement and done  {#s-f8e2}
 *Verification*: **executable**
 - **GIVEN** any folder
 - **WHEN** flume agent start --help, flume agent done --help and flume agent --help are run
-- **THEN** the first holds "--task", "--epic", "agents_max" and "flume agent prune", the second holds "stays open" and "cap", the third holds "done", and each exits 0
+- **THEN** the first holds "--task", "--epic", "agents_max" and "flume agent done" and not "prune", the second holds "stays open", "place", "--handover" and "--wait", the third holds "done", and each exits 0
 
 ### Requirement: Command help names the current rules  {#r-9ff2}
 flume check --help SHALL say that it validates the task files, workflow files, guides, roadmap and packs; flume guide --help SHALL say that it needs the daemon except with --layers; flume task new --help SHALL list the six task kinds; flume task update --help SHALL say that area, slug, project and parent rename or move the folder, and that a started task cannot become an epic; and the top-level help SHALL name flume help tasks and flume help workspace.

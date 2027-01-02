@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changed
+
+- Changed: agents_max counts only the agents that run, so more may run under the same number than before, and flume agent start fills empty panes in every window with agents before it opens one; restart each workspace's flume serve after updating (ypqk)
+
+### Added
+
+- Added: flexible agents (--flexible with flume agent and flume agent stage), which may come back in any pane, and flume agent done --handover --wait, which ends an agent once its note is written and returns when its place is free (ypqk)
+
 ## 0.56.0 - 2027-01-02
 
 - Changed: task IDs in task.yaml are always in double quotes, so other YAML readers take none for a number; flume serve migrates the files: first commit open changes and stop every flume serve on the tasks repo (49jt)

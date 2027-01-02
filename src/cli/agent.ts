@@ -34,6 +34,7 @@ import {
 import { isOwn, remoteControlOn, workspaceOf } from "../daemon/record.ts";
 import { removeCommands } from "./agent-remove.ts";
 import { stageCommand } from "./agent-stage.ts";
+import { FLEXIBLE_HELP } from "./flexible.ts";
 import { handoverCommand } from "./handover.ts";
 import { act, outcome, ScopeError, Usage } from "./program.ts";
 import { currentProject, defaultHelp, notBoth, registeredProjects } from "./project-scope.ts";
@@ -45,7 +46,7 @@ import { NO_HEADER, printTable } from "./table.ts";
 const NOTE = `Launch Claude Code as a named agent. Agents are expected to be launched from the workspace folder:
 best practice, not a requirement (launched there, Claude sees the whole workspace). The name comes only from --name, else from the tmux pane option @flume_agent. One bare argument is the prompt sent to the agent (quote it); with
 none, flume sends a short default. Before "--" flume accepts only --name, --project, --role, --model,
---workspace, --force, -h/--help and the prompt; any other option is an error (exit 2). Claude's options go
+--workspace, --flexible, --no-flexible, --force, -h/--help and the prompt; any other option is an error (exit 2). Claude's options go
 after "--", which flume passes to claude in order and checks only for conflicts (a second
 prompt, -n/--name, --append-system-prompt[-file], a repeated single-value option, an option
 missing its value) and exits 2 on one. The prime text always goes to claude with
@@ -60,6 +61,8 @@ workspace). --workspace launches it with no project, from inside a project's fol
 The model is --model <m> (before "--") or --model <m> after "--"; it is saved on the agent and passed
 to claude on every launch, including start and restart, until another is given. It does not check the
 value: claude does. --model default goes back to claude's default model.
+
+${FLEXIBLE_HELP} This is saved on the agent too.
 `;
 
 interface Parsed {
@@ -70,6 +73,8 @@ interface Parsed {
   /** The model came after "--", so it is already among the passthrough arguments. */
   modelAfterDash?: boolean;
   workspace: boolean;
+  /** --flexible or --no-flexible, the last one given. */
+  flexible?: boolean;
   force: boolean;
   prompt?: string;
   passthrough: string[];
@@ -142,6 +147,10 @@ function parse(args: string[]): Parsed | string {
     }
     if (!afterDash && a === "--force") {
       p.force = true;
+      continue;
+    }
+    if (!afterDash && (a === "--flexible" || a === "--no-flexible")) {
+      p.flexible = a === "--flexible";
       continue;
     }
     if (!afterDash && a === "--workspace") {
@@ -393,6 +402,7 @@ function list(o: {
       "LAST-LAUNCH",
       "LAST-SEEN",
       "CONTEXT",
+      "PLACE",
       "NOTE",
     ],
     entries.map((e) => [
@@ -404,7 +414,12 @@ function list(o: {
       e.last_launch,
       e.last_seen || "-",
       tokensText(e.context_tokens),
-      e.restart_failed ? `restart failed: ${e.restart_failed}` : "-",
+      e.flexible ? "flexible" : "kept",
+      e.end_failed
+        ? `not ended: ${e.end_failed}`
+        : e.restart_failed
+          ? `restart failed: ${e.restart_failed}`
+          : "-",
     ]),
     o.header,
   );
@@ -687,6 +702,8 @@ export async function agent(args: string[]): Promise<number> {
   delete entry.launcher_pid;
   delete entry.launcher_start;
   delete entry.done;
+  if (p.flexible === true) entry.flexible = "true";
+  else if (p.flexible === false) delete entry.flexible;
   // `folder` tells the workspace from now on (jvx5).
   delete entry.workspace;
   writeEntry(entry);
@@ -752,7 +769,7 @@ export function agentCommand(): CommandUnknownOpts {
       "launch Claude as a named agent; list, roles, show, stage, remove, prune, start, stop, restart, done, handover",
     )
     .usage(
-      "[--name <name>] [--project <p> | --workspace] [--role <r>] [--model <m>] [--force] [<prompt>] [-- <claude-arg>...]",
+      "[--name <name>] [--project <p> | --workspace] [--role <r>] [--model <m>] [--flexible | --no-flexible] [--force] [<prompt>] [-- <claude-arg>...]",
     )
     .addHelpText("after", `\n${NOTE}`)
     .helpOption(false)

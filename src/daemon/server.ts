@@ -34,6 +34,7 @@ import {
   type Handover,
   type HistoryData,
   handoverPath,
+  historyIn,
   listTaskFiles,
   markPlan,
   nextGroup,
@@ -278,8 +279,12 @@ export function startDaemon(opts: {
         return [200, started];
       }
       if (what === "stop") return [200, stopAgent(name, ws)];
-      if (what === "done") return [200, doneAgent(name, ws)];
-      return [200, restartAgent(name, ws, root, { newWindow, noHandover })];
+      if (what === "done") {
+        const { handover = false } = body;
+        if (typeof handover !== "boolean") throw new HttpError(400, "handover must be a boolean");
+        return [200, doneAgent(name, ws, root, { handover })];
+      }
+      return [200, restartAgent(name, ws, root, { newWindow, noHandover, max: agentsMax(ws) })];
     } catch (e) {
       if (e instanceof SessionError) throw new HttpError(e.status, e.message);
       throw e;
@@ -296,6 +301,30 @@ export function startDaemon(opts: {
           return [t.assignee ?? "", t.owner ?? ""];
         }),
     );
+
+  /**
+   * For agents by name: the open task an agent has held, by the tasks' histories, when it has a
+   * handover note (ypqk): it may come back to that task with the note. Each history is read once.
+   */
+  const noteTasks = () => {
+    let held: Map<string, string> | undefined;
+    const read = () => {
+      const found = new Map<string, string>();
+      for (const e of listTaskFiles(root)) {
+        if (e.state !== "open") continue;
+        for (const h of historyIn(root, e.path))
+          if (h.field === "assignee")
+            for (const who of [h.from, h.to])
+              if (typeof who === "string" && !found.has(who)) found.set(who, taskObject(e).id);
+      }
+      return found;
+    };
+    return (name: string): string | undefined => {
+      if (!existsSync(join(root, handoverPath(root, name)))) return undefined;
+      held ??= read();
+      return held.get(name);
+    };
+  };
 
   /** Delete an agent's entry and handover note; any failure is an HttpError naming the path. */
   const dropAgent = (name: string) => {
@@ -317,6 +346,7 @@ export function startDaemon(opts: {
     refuseForeign(e);
     if (!force) {
       const live = liveness(e);
+      const noteOf = noteTasks()(name);
       const why =
         live === "yes"
           ? "is live"
@@ -324,7 +354,9 @@ export function startDaemon(opts: {
             ? "may be live (its process could not be checked)"
             : busyNames().has(name)
               ? "holds an open task"
-              : "";
+              : noteOf
+                ? `has the handover note of open task ${noteOf}`
+                : "";
       if (why) throw new HttpError(409, `agent '${name}' ${why}; use --force to remove it anyway`);
     }
     dropAgent(name);
@@ -338,7 +370,7 @@ export function startDaemon(opts: {
   const agentStage = (method: string, name: string, body: Json): [number, unknown] => {
     if (!AGENT_NAME_RE.test(name)) throw new HttpError(400, `agent name '${name}' is not allowed`);
     if (method !== "POST") throw new HttpError(405, `${method} not allowed here`);
-    const { project, role, model, prompt, clear } = body;
+    const { project, role, model, prompt, clear, flexible } = body;
     for (const [k, v] of [
       ["project", project],
       ["role", role],
@@ -347,8 +379,12 @@ export function startDaemon(opts: {
     ] as const)
       if (v !== undefined && typeof v !== "string")
         throw new HttpError(400, `${k} must be a string`);
-    if (clear !== undefined && typeof clear !== "boolean")
-      throw new HttpError(400, "clear must be a boolean");
+    for (const [k, v] of [
+      ["clear", clear],
+      ["flexible", flexible],
+    ] as const)
+      if (v !== undefined && typeof v !== "boolean")
+        throw new HttpError(400, `${k} must be a boolean`);
     if (prompt !== undefined && (prompt as string).trim() === "")
       throw new HttpError(400, "prompt must not be empty");
     if (prompt === undefined && clear !== true)
@@ -376,6 +412,8 @@ export function startDaemon(opts: {
     };
     const m = (model as string | undefined) ?? old?.model;
     if (m) entry.model = m;
+    if (flexible === true) entry.flexible = "true";
+    else if (flexible === false) delete entry.flexible;
     if (clear !== true) entry.staged_prompt = prompt as string;
     // Never launched, so it has no folder that tells its workspace (jvx5).
     if (!entry.folder && opts.workspace) entry.workspace = real(opts.workspace);
@@ -400,6 +438,7 @@ export function startDaemon(opts: {
       throw new HttpError(400, "older_than_ms must be a non-negative number");
     const cutoff = age === undefined ? undefined : Date.now() - (age as number);
     const busy = busyNames();
+    const noteTask = noteTasks();
     const names: string[] = [];
     const skipped: string[] = [];
     const own = listEntries().filter(
@@ -409,6 +448,7 @@ export function startDaemon(opts: {
       if (live === "yes" || busy.has(e.name)) continue;
       const seen = Date.parse(e.last_seen ?? e.last_launch);
       if (cutoff !== undefined && !(seen < cutoff)) continue;
+      if (noteTask(e.name)) continue;
       if (live === "unknown") skipped.push(e.name);
       else names.push(e.name);
     }

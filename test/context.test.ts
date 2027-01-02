@@ -164,9 +164,9 @@ describe("context reporting specs", () => {
     await start();
     await report("alpha", 123456);
     const text = (await flume(["agent", "list"])).out.split("\n");
-    expect(text[0]).toMatch(/CONTEXT +NOTE$/);
-    expect(text.find((l) => l.startsWith("alpha"))).toMatch(/ 123k +-$/);
-    expect(text.find((l) => l.startsWith("beta"))).toMatch(/ - +-$/);
+    expect(text[0]).toMatch(/CONTEXT +PLACE +NOTE$/);
+    expect(text.find((l) => l.startsWith("alpha"))).toMatch(/ 123k +kept +-$/);
+    expect(text.find((l) => l.startsWith("beta"))).toMatch(/ - +kept +-$/);
     const json = JSON.parse((await flume(["agent", "list", "--json"])).out);
     expect(json.find((e: any) => e.name === "alpha").context_tokens).toBe(123456);
     expect(json.find((e: any) => e.name === "beta").context_tokens).toBeNull();

@@ -133,16 +133,14 @@ by enterprise policy; turn it off there. Agents are expected to be launched from
 
 With `agents: managed`, any agent may launch an agent it staged: `flume agent stage --name N ...`, then
 `flume agent start --name N --task <id>` (or `--epic <id>`). An agent comes back in its own pane. When it
-has none, or that is in use, flume picks another: a free shell pane in a window of the task's epic (with
-no epic, of this workspace's agents), else a split of one (6 panes at most), else a new window. At most
-`agents_max` (default 12) agents of this workspace may be registered and not done; others do not count:
-
-```yaml
-agents: managed
-agents_max: 12
-```
-
-Past that, `start` refuses and names `flume agent done` (the pane stays open) and `flume agent prune`.
+has none, or that is in use, flume picks another: a free shell pane in any window with this workspace's
+agents, those of the task's epic first; else a split of one (6 panes at most); else a new window. Stage an
+agent with `--flexible` when any pane will do: its old pane is not kept for it. At most `agents_max: 12`
+(a line in `.flume/config.yaml`; 12 is the default) agents of this workspace may run at a time. Past that,
+`start` refuses and names them. Free a place by ending a flexible agent that has finished or only waits:
+`flume agent done --name N` (the pane stays open), with `--handover` when its work may come back to it,
+and `--wait` to go on once the place is free. An agent not marked flexible keeps its place: do not end it
+to make room.
 
 ## Next
 

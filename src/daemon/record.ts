@@ -204,7 +204,7 @@ export function agentsManaged(ws: string): boolean {
   return readConfig(ws).agents === "managed";
 }
 
-/** The most agents that are not done (fl-g8xa): `agents_max` in config.yaml, default 12; an invalid value is the default. */
+/** The most agents that hold a place (fl-g8xa, ypqk): they run, or are being started: `agents_max` in config.yaml, default 12; an invalid value is the default. */
 export function agentsMax(ws: string | undefined): number {
   const v = ws ? readConfig(ws).agents_max : undefined;
   const n = typeof v === "string" && /^\d+$/.test(v) ? Number(v) : Number.NaN;

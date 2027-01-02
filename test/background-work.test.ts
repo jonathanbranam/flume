@@ -8,7 +8,7 @@ import { stringify } from "yaml";
 import { livenessOf, processStart, readEntry } from "../src/core/agents.ts";
 import { createContext } from "../src/daemon/context.ts";
 import { type Daemon, startDaemon } from "../src/daemon/index.ts";
-import { startAgent, stopAgent } from "../src/daemon/sessions.ts";
+import { doneAgent, startAgent, stopAgent } from "../src/daemon/sessions.ts";
 import { type Processes, standIns } from "./count-work.ts";
 import {
   claudeScreen,
@@ -242,6 +242,44 @@ describe("waiting for one agent (r-420c)", () => {
     const looks = processes.calls("ps").length;
     expect(looks).toBeGreaterThan(10);
     expect(looks).toBeLessThanOrEqual(80);
+  });
+
+  // `least` is the wait's own time: the idle limit for the note, 120 first pauses for the exit.
+  it.each([
+    {
+      handover: true,
+      poll: "5",
+      least: 6000,
+      looks: 80,
+      why: /^it wrote no handover note in time/,
+    },
+    { handover: false, poll: "20", least: 2400, looks: 40, why: /^the agent did not exit$/ },
+  ])("s-7582: looks less and less often for what does not come, handover $handover", async (c) => {
+    process.env.FLUME_SESSION_POLL_MS = c.poll;
+    process.env.FLUME_SESSION_IDLE_TIMEOUT_MS = "6000";
+    const fake = await fakeLauncher();
+    entry("alpha", { folder: ws, pane: "%1", ...launcher(fake.launcher) });
+    claudeState(join(top, "claude"), fake.claude, "idle");
+    st("panes", "%1 1 alpha\n");
+    st("screen", EMPTY);
+    vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    doneAgent("alpha", ws, root(), { handover: c.handover });
+    const wait = () => new Promise((r) => setTimeout(r, 10));
+    while (sentIn(join(top, "st")).length === 0) await wait();
+    const began = Date.now();
+    // Claude Code has taken the line: flume looks often for a moment until it sees that.
+    claudeState(join(top, "claude"), fake.claude, "busy");
+    await new Promise((r) => setTimeout(r, 50));
+    processes.clear();
+    while (readEntry("alpha")?.end_failed === undefined) await wait();
+    expect(readEntry("alpha")?.end_failed).toMatch(c.why);
+    // The wait begins a moment after Enter, and never before it.
+    const took = Date.now() - began;
+    expect(took).toBeGreaterThanOrEqual(c.least - 50);
+    expect(took).toBeLessThan(c.least + 3000);
+    const looks = processes.calls("ps").length;
+    expect(looks).toBeGreaterThan(5);
+    expect(looks).toBeLessThanOrEqual(c.looks);
   });
 
   it("s-cdb9: asks once what runs in the panes to choose one", async () => {

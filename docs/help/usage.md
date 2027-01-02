@@ -15,9 +15,8 @@ only that. The other topics answer the rest:
 - **The human** runs `flume init`, `clone`, `project`, `serve` and `serve stop`, decides which step
   of the workflow comes next, reads the task parts, and launches agents with `flume agent`.
   Only when the workspace says `agents: managed` (`.flume/config.yaml`) may any agent also launch
-  an agent it staged (`flume agent stage`, then `flume agent start --name <n> --task <id>`), at
-  most `agents_max` (default 12) agents at a time, and end an agent that is finished with
-  `flume agent done`.
+  an agent it staged (`flume agent stage`, then `flume agent start --name <n> --task <id>`), while
+  fewer than `agents_max` (default 12) run, and end one that has finished with `flume agent done`.
 - **Agents** run the `flume task ...` commands on the task they hold, `flume prime`, `flume guide`,
   `flume agent handover`, `flume check`, and `flume roadmap show` and `roadmap check`. Agents never
   run `flume serve`. `task claim` and `task assign` warn about open `blocked-by` tasks, but do not
@@ -66,10 +65,10 @@ flume agent --name scout [--project P | --workspace] [--role R] ["a prompt"]   #
 flume agent list [--all-workspaces]   # the workspace's agents, or all (--json too)
 flume agent show scout            # one agent's entry
 flume agent roles                 # the roles --role takes
-flume agent stage --name scout --project web "first task"   # pre-register an agent and its first prompt; launch with: flume agent --name scout
-flume agent remove scout [--force]   # delete an entry and its note; not if live or holding an open task
-flume agent prune [--older-than 7d] [--dry-run] [--json]   # remove the workspace's idle entries (needs the daemon)
-flume agent start|stop|restart [--name N] [--json] [--no-handover]   # session management, see below
+flume agent stage --name scout --project web [--flexible] "first task"   # register it and its first prompt
+flume agent remove scout [--force]   # delete an entry and its note; not if live or with an open task
+flume agent prune [--older-than 7d] [--dry-run]   # the same for all idle ones
+flume agent start|stop|restart|done [--name N]   # session management, see below
 flume prime --name scout          # print the prime text an agent starts with
 flume guide                       # list the guides (flume guide list is the same)
 flume guide <name>                # print one
@@ -102,8 +101,9 @@ unread. A note nobody has read is not replaced: read it, then `mark read`.
 
 Off unless the workspace's `.flume/config.yaml` has the line `agents: managed`. When on, the daemon
 types into an agent's tmux pane: `stop` types `/exit`, `start` the launch command, and `restart` both,
-asking first for a handover note when none is unread. An agent comes back in its own pane, else
-near the other agents. `flume agent list` shows why a restart failed. Flume types only
+asking first for a handover note when there is no fresh one. `done` ends an agent and frees its pane and
+place; with `--handover` it writes its note first, and `--wait` returns once it has ended. An agent comes back in its own pane, else near the others; a `--flexible` one may come back in any.
+`flume agent list` shows why one failed. Flume types only
 between turns, waiting up to ten minutes, and never while the agent waits for an answer, your text is
 in its input line, or flume cannot tell; `flume serve` then prints why. With management off they exit 1
 and say what to do by hand. They act on `--name N`, else `AGENT_NAME`, else the pane's.
@@ -138,6 +138,5 @@ reports links to no task and resolved tasks listed as upcoming.
 
 ## Getting help
 
-`flume --help` lists every command. `flume help` lists the guides. `flume help changelog` prints
-what changed in each version. `flume help bug` prints a bug-report template with front matter (its
-`found_in` is the release) to paste into an email.
+`flume --help` lists every command, `flume help` the guides. `flume help changelog` prints what
+changed in each version, `flume help bug` a bug-report template to paste into an email.

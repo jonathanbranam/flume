@@ -142,6 +142,39 @@ describe("flume agent specs", () => {
     expect(claudeRuns()[0]).toContain("AGENT_PROJECT=web");
   });
 
+  const placeOf = (name: string) => {
+    const line = flume(["agent", "list"])
+      .out.split("\n")
+      .find((l) => l.startsWith(`${name} `));
+    const list = JSON.parse(flume(["agent", "list", "--json"]).out);
+    const show = JSON.parse(flume(["agent", "show", name, "--json"]).out);
+    const listed = list.find((e: any) => e.name === name).flexible;
+    return [line?.trim().split(/\s+/).at(-2), listed, show.flexible];
+  };
+
+  it("s-ca67 an agent stays what it was started as", () => {
+    expect(flume(["agent", "--flexible", "--name", "alpha", "go"]).code).toBe(0);
+    expect(flume(["agent", "--name", "alpha"]).code).toBe(0);
+    expect(placeOf("alpha")).toEqual(["flexible", true, true]);
+    expect(entry("alpha").flexible).toBe("true");
+    // The option is flume's own: claude does not get it.
+    expect(claudeRuns().flat().join("\n")).not.toContain("--flexible");
+  });
+
+  it("s-0648 an agent nobody said it of keeps its place", () => {
+    expect(flume(["agent", "--name", "beta"]).code).toBe(0);
+    expect(placeOf("beta")).toEqual(["kept", false, false]);
+    expect(entry("beta")).not.toHaveProperty("flexible");
+  });
+
+  it("s-e252 a launch takes flexible away, and the last option counts", () => {
+    flume(["agent", "--flexible", "--name", "alpha"]);
+    expect(flume(["agent", "--name", "alpha", "--no-flexible"]).code).toBe(0);
+    expect(placeOf("alpha")).toEqual(["kept", false, false]);
+    expect(flume(["agent", "--no-flexible", "--flexible", "--name", "alpha"]).code).toBe(0);
+    expect(placeOf("alpha")).toEqual(["flexible", true, true]);
+  });
+
   it("s-a2c2 unrecognized arguments and double dash", () => {
     flume(["agent", "--name", "alpha", "--", "--model=opus", "--force", "-p"]);
     const run = args(claudeRuns()[0] as string[]);
@@ -575,7 +608,7 @@ describe("flume agent specs", () => {
     listEntry("a", "%1", "", await launcherOf("live"));
     const r = flume(["agent", "list"], env);
     expect(r.code).toBe(0);
-    expect(r.out.split("\n")[1]).toMatch(/^a\s+%1\s+-\s+-\s+yes\s+t-a\s+-\s+-\s+-$/);
+    expect(r.out.split("\n")[1]).toMatch(/^a\s+%1\s+-\s+-\s+yes\s+t-a\s+-\s+-\s+kept\s+-$/);
     const j = flume(["agent", "list", "--json"], env);
     expect(j.code).toBe(0);
     expect(JSON.parse(j.out)[0].live).toBe("yes");
@@ -585,14 +618,14 @@ describe("flume agent specs", () => {
     const empty = flume(["agent", "list"]);
     expect(empty.code).toBe(0);
     expect(empty.out).toBe(
-      "NAME  PANE  WORKSPACE  PROJECT  LIVE  LAST-LAUNCH  LAST-SEEN  CONTEXT  NOTE\n",
+      "NAME  PANE  WORKSPACE  PROJECT  LIVE  LAST-LAUNCH  LAST-SEEN  CONTEXT  PLACE  NOTE\n",
     );
     const nothing = flume(["agent", "list", "--no-header"]);
     expect([nothing.code, nothing.out]).toEqual([0, ""]);
     writeEntry("alpha", { name: "alpha", project: "", pane: "", created: "c", last_launch: "l" });
     const one = flume(["agent", "list", "--no-header"]);
     expect(one.code).toBe(0);
-    expect(one.out).toMatch(/^alpha +- +- +- +no +l +- +- +-\n$/);
+    expect(one.out).toMatch(/^alpha +- +- +- +no +l +- +- +kept +-\n$/);
   });
 
   it("s-b2c1 show", () => {
@@ -619,8 +652,10 @@ describe("flume agent specs", () => {
     );
     const lines = flume(["agent", "list"]).out.split("\n");
     expect(lines[0]).toContain("LAST-SEEN");
-    expect(lines.find((l) => l.startsWith("alpha"))).toMatch(/2026-11-17T10:00:00.000Z +- +-$/);
-    expect(lines.find((l) => l.startsWith("b"))).toMatch(/ -$/);
+    expect(lines.find((l) => l.startsWith("alpha"))).toMatch(
+      /2026-11-17T10:00:00.000Z +- +kept +-$/,
+    );
+    expect(lines.find((l) => l.startsWith("b"))).toMatch(/ l +- +- +kept +-$/);
   });
 
   it("s-b2c2 show as JSON", () => {

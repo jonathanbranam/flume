@@ -37,14 +37,54 @@ When a restart is asked for, or flume restarts an agent by itself, flume first c
 
 Why: a restart exists to bring the agent back. Ending the session first and finding the problem afterwards turns a working agent into a missing one. Someone who shuts an agent down does not want it back, so there it would only be in the way.
 
-## i-c851 An agent comes back where it was, and new windows are the last resort
+## i-c851 An agent comes back where it was when it keeps its place, and new windows are the last resort
 
-Starting or restarting an agent brings it back in its own pane. A wrong label does not prevent that when no other agent is running there; flume corrects the label. When its pane is gone or in use, flume takes a free pane among the agents' panes, or else adds a pane to a window that holds agents. It opens a new window by itself only when those windows are full, and does not suggest one while another way is open.
+An agent that keeps its place (i-3424) comes back in its own pane when it is started or restarted. A wrong label does not prevent
+that when no other agent is running there; flume corrects the label. When its pane is gone or in use, it goes where a flexible
+agent would.
 
-Why: the human arranges the agents' windows and finds each agent by its place. A window nobody asked for breaks that arrangement and has to be cleaned up by hand.
+A flexible agent, new or coming back, goes to an empty pane in a window that holds agents, such as one whose agent has ended.
+When there is none, flume adds a pane to such a window, up to six in each. Flume opens a new window by itself only when all of
+them are full, and does not suggest one while another way is open.
+
+Why: the human arranges the agents' windows, and finds the agents they talk with by their place. Where a worker runs does not
+matter to them, but a window nobody asked for does: it has to be cleaned up by hand, while panes of ended agents stand empty.
 
 ## i-2d82 An agent that failed to come back is visible
 
 When an agent's session was ended to restart it and it did not start again, the list of agents shows that and why, until the agent runs again. This holds whoever or whatever asked for the restart.
 
 Why: the failure comes after the command has answered, so nobody is waiting for it. An agent working alone would otherwise just be gone.
+
+## i-6748 Agents that only wait never hold up other work
+
+The number of agents that run at once is limited, and a place is for an agent that works. An agent that has done its step
+gives up its place, also when the work may come back to it, as with a coder during the review. An agent that waits for an
+answer in the middle of its step gives up its place as soon as other work needs it. An agent that is not running holds no
+place.
+
+So work waits for a place only while other agents work. Agents see to this by themselves: nobody has to ask the human to
+raise the limit or to choose an agent to end. This is about flexible agents; one that keeps its place (i-3424) is not ended for it.
+
+Why: a task can need several agents in turn. If each keeps its place until the whole task is done, they can fill every place
+while the one they all wait for cannot start, and then nothing moves until the human steps in. A higher limit only
+puts that off.
+
+## i-3424 An agent is started either to keep its place or to be flexible
+
+Flume tells two sorts of agent apart. One that the human talks with, such as an advisor or a dispatcher, keeps its place: it is
+not ended to make room, and it comes back in its own pane. One that is started to do a step of a task is flexible: it can be
+ended while it waits, and can come back in any pane. Whoever starts an agent says when it is flexible, and that stays so when
+it is started again. An agent nobody said this of keeps its place.
+
+Why: the human finds the agents they talk with by their place, and must not lose one in the middle of a talk. For an agent that
+works through a task by itself, neither matters, and holding its place would only be in the way of other work.
+
+## i-10b9 An agent that was shut down can go on where it stopped
+
+An agent whose work may come back to it is shut down only after it has written a handover note. The note is kept as long as
+its task is open. When the work comes back, the agent is started again with the note and goes on from there. An agent whose
+work is over needs no note.
+
+Why: shutting down an agent must not cost what it knows, or nobody would dare to free its place. A note is enough for that,
+and it also gives the agent a fresh start when its context was nearly full.

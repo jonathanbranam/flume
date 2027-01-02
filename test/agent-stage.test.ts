@@ -189,6 +189,32 @@ describe("flume agent stage", () => {
     expect(readFileSync(`${log}.m`, "utf8")).toBe("1\nopus\n");
   }, 40000);
 
+  it("s-e252 stage makes an agent flexible, leaves it so, and takes it away", async () => {
+    const { repo } = await project();
+    const stage = (...a: string[]) => {
+      const r = flume(repo, ["agent", "stage", "--name", "alpha", ...a]);
+      expect([r.status, r.stderr]).toEqual([0, ""]);
+      return show(repo, "alpha").flexible;
+    };
+    expect(stage("--flexible", "one")).toBe(true);
+    expect(stage("two")).toBe(true);
+    expect(stage("--no-flexible", "three")).toBe(false);
+    expect(stage("--flexible", "--clear")).toBe(true);
+    expect(stage("--flexible", "--no-flexible", "--clear")).toBe(false);
+  }, 40000);
+
+  it("s-b2c0 stage a flexible agent over HTTP", async () => {
+    const { url } = await project();
+    const stage = async (body: object) => {
+      const r = await post(url, "/api/agents/beta/stage", { clear: true, ...body });
+      return [r.status, parse(readFileSync(entryPath("beta"), "utf8")).flexible];
+    };
+    expect(await stage({ flexible: true })).toEqual([200, "true"]);
+    expect(await stage({})).toEqual([200, "true"]);
+    expect(await stage({ flexible: false })).toEqual([200, undefined]);
+    expect(await stage({ flexible: "yes" })).toEqual([400, undefined]);
+  }, 30000);
+
   it("s-dba4 refusals", async () => {
     const { repo } = await project();
     live("alpha");
