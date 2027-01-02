@@ -15,7 +15,7 @@ flume SHALL keep the record as a YAML list that is only ever added to, each entr
 *Verification*: **executable**
 - **GIVEN** a workspace whose tasks repository has committed tasks and no migrations.yaml
 - **WHEN** flume serve is run
-- **THEN** migrations.yaml holds an entry start with to 0.26.0 and no from, then an entry task-owner with from 0.26.0 and to 0.28.0 and an entry task-folders with from 0.28.0 and to 0.29.0 and an entry workflow-folders with from 0.29.0 and to 0.36.0, each with at and flume
+- **THEN** migrations.yaml holds an entry start with to 0.26.0 and no from, then an entry task-owner with from 0.26.0 and to 0.28.0 and an entry task-folders with from 0.28.0 and to 0.29.0 and an entry workflow-folders with from 0.29.0 and to 0.36.0 and an entry id-quotes with from 0.36.0 and to 0.56.0, each with at and flume
 
 ### Requirement: A record that cannot be trusted is refused  {#r-b4fd}
 When the record does not parse, does not begin with start, has a version that is not three numbers, has versions that do not rise from entry to entry, holds a migration this flume knows by that name with another to, or holds a name this flume does not know with a to in the range its own migrations cover, flume SHALL treat the record as damaged: flume serve and every command that reads or writes the flume root SHALL change nothing, name the file and the reason on standard error, and exit with code 1.
@@ -39,7 +39,7 @@ When flume init is run and the tasks repository is new (no flume.yaml, and no ta
 *Verification*: **executable**
 - **GIVEN** a git repository holding a README and a folder flume with a code file
 - **WHEN** flume init is run, and then flume check
-- **THEN** one commit is added, it holds flume.yaml and flume/migrations.yaml, the record is one start entry whose to is 0.36.0, and flume check exits with code 0
+- **THEN** one commit is added, it holds flume.yaml and flume/migrations.yaml, the record is one start entry whose to is 0.56.0, and flume check exits with code 0
 
 #### Scenario: Init on an existing repository  {#s-2a62}
 *Verification*: **executable**
@@ -69,7 +69,7 @@ When flume serve is run on a tasks repository in an older form, flume SHALL, aft
 *Verification*: **executable**
 - **GIVEN** a workspace whose tasks repository is in the form of 0.26.0, with a change outside the flume root already staged
 - **WHEN** flume serve is run, stopped, and run again
-- **THEN** the first run prints a line with task-owner, 0.26.0 and 0.28.0 a line with task-folders, 0.28.0 and 0.29.0, and a line with workflow-folders, 0.29.0 and 0.36.0, and adds one commit for each that holds only files in the flume root, the staged change is still staged, the second run adds no commit, and the first line on standard output is the version line both times
+- **THEN** the first run prints a line with task-owner, 0.26.0 and 0.28.0, a line with task-folders, 0.28.0 and 0.29.0, a line with workflow-folders, 0.29.0 and 0.36.0, and a line with id-quotes, 0.36.0 and 0.56.0, and adds one commit for each that holds only files in the flume root, the staged change is still staged, the second run adds no commit, and the first line on standard output is the version line both times
 
 ### Requirement: A migration does not start when git could not undo it  {#r-feff}
 Before it runs a migration, flume serve SHALL check the tasks repository, and SHALL change nothing, name the reason and the files on standard error and exit with code 1, when: the flume root or flume.yaml has uncommitted or untracked files (whatever the git configuration hides) or files marked assume-unchanged or skip-worktree; a merge, rebase, cherry-pick or revert is in progress; HEAD is detached; git has no identity to commit with; the new path of a file, or the record, is ignored by git; a folder to be moved, or a file to be changed, is or holds an ignored file; or a path to be changed is a symbolic link or in a submodule. A .DS_Store file SHALL never be such a reason.
@@ -175,3 +175,18 @@ The migration workflow-folders (from 0.29.0 to 0.36.0) SHALL move, in the worksp
 - **GIVEN** a tasks repository in the form of 0.29.0 whose workspace and a project each hold workflow.md and workflows/standard.md
 - **WHEN** flume serve is run
 - **THEN** it exits with code 1, standard error names all four files, and nothing has changed
+
+### Requirement: Migration id-quotes  {#r-51cf}
+The migration id-quotes (from 0.36.0 to 0.56.0) SHALL, in every task.yaml, open or resolved, of every project and of none, put in double quotes each ID in id, parent, blocked_by and related that is not in them, and each other text without quotes that YAML 1.2 (its core schema) reads as a number, true, false or null, and change no other byte; an empty value SHALL stay as it is, and a file that needs no quotes SHALL NOT be written. It SHALL change nothing and fail, naming every file concerned, when a task.yaml does not parse or is not UTF-8.
+
+#### Scenario: Files of every form  {#s-af44}
+*Verification*: **executable**
+- **GIVEN** a tasks repository in the form of 0.36.0 with open, lent and resolved tasks in the flume root and in a project, whose IDs are without quotes, in single quotes and in double quotes, in lists on one line and on several; with comments, CR LF line ends, a long line, an empty field and the titles 3.10 and yes; and one file that is already in the new form
+- **WHEN** flume serve is run, and then flume check
+- **THEN** every ID and the title 3.10 are in double quotes, every other byte of the files is as before, the title yes included, the file in the new form is not in the commit, the task IDs are the same, and flume check reports nothing
+
+#### Scenario: Files that do not parse  {#s-20a9}
+*Verification*: **executable**
+- **GIVEN** a tasks repository in the form of 0.36.0 in which two task.yaml files do not parse, one of them of a resolved task in a project
+- **WHEN** flume serve is run
+- **THEN** it exits with code 1, standard error names both files, and nothing has changed

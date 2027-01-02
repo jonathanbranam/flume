@@ -84,7 +84,8 @@ const current = (files: Record<string, string> = {}) =>
         t
           .replace(/^id: (\w+)\n.*\nkind: .*\n/, "$&area: misc\nslug: t-$1\n")
           .replace(/^assignee: scout.*\n/m, "$&owner: scout\n")
-          .replace("[[done-bbbb]]", "[[misc-t-bbbb-bbbb]]"),
+          .replace("[[done-bbbb]]", "[[misc-t-bbbb-bbbb]]")
+          .replace(/^(id: | {2}- )(\w{4})$/gm, '$1"$2"'),
       ]),
     ),
     [RECORD]: startText(),
@@ -160,12 +161,12 @@ describe("flume serve migrates", () => {
     const n = commits(d);
     const first = await served(d);
     expect(first.stderr).toMatch(
-      /task-owner.*0\.26\.0.*0\.28\.0.*\n.*task-folders.*0\.28\.0.*0\.29\.0.*\n.*workflow-folders.*0\.29\.0.*0\.36\.0/,
+      /task-owner.*0\.26\.0.*0\.28\.0.*\n.*task-folders.*0\.28\.0.*0\.29\.0.*\n.*workflow-folders.*0\.29\.0.*0\.36\.0.*\n.*id-quotes.*0\.36\.0.*0\.56\.0/,
     );
     expect(first.lines[0]).toBe(flume(d, "--version").stdout.trim());
-    expect(commits(d)).toBe(n + 3);
+    expect(commits(d)).toBe(n + 4);
     expect(changedIn(d).filter((p) => !p.startsWith("flume/"))).toEqual([]);
-    expect(changedIn(d, "HEAD~2")).toEqual([
+    expect(changedIn(d, "HEAD~3")).toEqual([
       "flume/archive/tasks/done-bbbb/task.yaml",
       RECORD,
       "flume/tasks/first-aaaa/task.yaml",
@@ -177,13 +178,14 @@ describe("flume serve migrates", () => {
       { name: "task-owner", from: "0.26.0", to: "0.28.0", flume: packageVersion() },
       { name: "task-folders", from: "0.28.0", to: "0.29.0", flume: packageVersion() },
       { name: "workflow-folders", from: "0.29.0", to: "0.36.0", flume: packageVersion() },
+      { name: "id-quotes", from: "0.36.0", to: "0.56.0", flume: packageVersion() },
     ]);
     expect(record[0].from).toBeUndefined();
     for (const e of record) expect(e.at).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
     const second = await served(d);
     expect(second.lines[0]).toBe(first.lines[0]);
     expect(second.stderr).toBe("");
-    expect(commits(d)).toBe(n + 3);
+    expect(commits(d)).toBe(n + 4);
   });
 
   it("s-8680 owners are written and nothing else changes", async () => {
@@ -338,7 +340,7 @@ describe("the migration task-folders", () => {
     const before = files(d);
     const n = commits(d);
     await served(d);
-    expect(commits(d)).toBe(n + 3);
+    expect(commits(d)).toBe(n + 4);
     expect(status(d)).toBe("");
     expect(Object.fromEntries(listTaskFiles(d).map((e) => [e.nameId, e.path]))).toEqual(
       Object.fromEntries(Object.entries(TASKS).map(([id, t]) => [id, t[2]])),
@@ -366,7 +368,7 @@ describe("the migration task-folders", () => {
     expect(a).toContain(
       "kind: feature\narea: misc\nslug: distinct-boxes\ncreated: 2026-11-20\n# why\n",
     );
-    expect(a).toContain("parent: eeee # the epic\n");
+    expect(a).toContain('parent: "eeee" # the epic\n');
     expect(after["flume/roadmap.md"]).toBe(linked(before["flume/roadmap.md"] as string));
     expect(after["flume/workspace/guides/g.md"]).toBe(before["flume/workspace/guides/g.md"]);
     // Every link to a task names a folder that exists.
@@ -495,6 +497,75 @@ describe("the migration workflow-folders", () => {
     const before = [head(d), files(d)];
     const said = refused(d);
     for (const p of both) expect(said).toContain(p);
+    expect([head(d), files(d)]).toEqual(before);
+  });
+});
+
+describe("the migration id-quotes", () => {
+  const DONE = "resolution: done\nresolved: 2026-11-21T10:00:00Z\n";
+  const body = (text: string) => `${text}kind: chore\narea: misc\n`;
+  /** The task's folder, its task.yaml in the form of 0.36.0, and in the new one. */
+  const TASKS: [string, string, string][] = [
+    [
+      "flume/tasks/misc-epic-plain-3e45",
+      `# why\n${body("id: 3e45 # the ID\ntitle: 3.10\n")}slug: plain\ncreated: 2026-11-20\nproject:\nextra: ${LONG}\nparent: eeee\nrelated:\n  - aaaa # first\n  - '6646'\n  - "bbbb"\n`,
+      `# why\n${body('id: "3e45" # the ID\ntitle: "3.10"\n')}slug: plain\ncreated: 2026-11-20\nproject:\nextra: ${LONG}\nparent: "eeee"\nrelated:\n  - "aaaa" # first\n  - "6646"\n  - "bbbb"\n`,
+    ],
+    [
+      "flume/tasks/misc-lent-aaaa",
+      `id: 'aaaa'\r\ntitle:   yes\r\nkind: chore\r\narea: misc\r\nslug: lent\r\ncreated: 2026-11-20\r\nowner: rook\r\nassignee: human\r\nasked_for: decision\r\nblocked_by: [ 3e45,bbbb, '6646' ]\r\n`,
+      `id: "aaaa"\r\ntitle:   yes\r\nkind: chore\r\narea: misc\r\nslug: lent\r\ncreated: 2026-11-20\r\nowner: rook\r\nassignee: human\r\nasked_for: decision\r\nblocked_by: [ "3e45","bbbb", "6646" ]\r\n`,
+    ],
+    [
+      "flume/archive/tasks/misc-gone-bbbb",
+      `${body("id: bbbb\ntitle: Gone\n")}slug: gone\ncreated: 2026-11-20\n${DONE}`,
+      `${body('id: "bbbb"\ntitle: Gone\n')}slug: gone\ncreated: 2026-11-20\n${DONE}`,
+    ],
+    [
+      "flume/projects/web/tasks/misc-epic-_epic-eeee",
+      'id: eeee\ntitle: Epic\nkind: epic\narea: misc\nslug: epic\ncreated: 2026-11-20\nproject: web\nold: "a"\nnote: null\n',
+      'id: "eeee"\ntitle: Epic\nkind: epic\narea: misc\nslug: epic\ncreated: 2026-11-20\nproject: web\nold: "a"\nnote: "null"\n',
+    ],
+    [
+      "flume/projects/web/archive/tasks/misc-old-6646",
+      `${body("id: 6646\ntitle: Old\n")}slug: old\ncreated: 2026-11-20\nproject: web\n${DONE}`,
+      `${body('id: "6646"\ntitle: Old\n')}slug: old\ncreated: 2026-11-20\nproject: web\n${DONE}`,
+    ],
+  ];
+  const NEW = "flume/tasks/misc-new-cccc";
+  const at36 = (more: Record<string, string> = {}) =>
+    old({
+      ".gitattributes": "* -text\n",
+      "flume.yaml": "dir: flume\nprojects:\n  web: {}\n",
+      [RECORD]: startText("0.36.0"),
+      ...Object.fromEntries(TASKS.map(([path, yaml]) => [`${path}/task.yaml`, yaml])),
+      ...Object.fromEntries([...TASKS.map((t) => t[0]), NEW].map((p) => [`${p}/body.md`, "# T\n"])),
+      [`${NEW}/task.yaml`]: `${body('id: "cccc"\ntitle: New\n')}slug: new\ncreated: 2026-11-20\nrelated:\n  - "aaaa"\n`,
+      ...more,
+    });
+
+  it("s-af44 IDs and misread texts get quotes, and every other byte stays", async () => {
+    const d = at36();
+    const before = files(d);
+    const n = commits(d);
+    const ids = listTaskFiles(d).map((e) => e.nameId);
+    await served(d);
+    expect(commits(d)).toBe(n + 1);
+    expect(status(d)).toBe("");
+    const after = files(d);
+    for (const [path, , yaml] of TASKS) expect(after[`${path}/task.yaml`]).toBe(yaml);
+    expect(changedIn(d)).toEqual([RECORD, ...TASKS.map((t) => `${t[0]}/task.yaml`)].sort());
+    expect(after[`${NEW}/task.yaml`]).toBe(before[`${NEW}/task.yaml`]);
+    expect(listTaskFiles(d).map((e) => e.nameId)).toEqual(ids);
+    expect(flume(d, "check")).toEqual({ status: 0, stdout: "", stderr: "" });
+  });
+
+  it("s-20a9 files that do not parse are all named, and nothing changes", () => {
+    const bad = ["flume/tasks/misc-lent-aaaa", "flume/projects/web/archive/tasks/misc-old-6646"];
+    const d = at36({ [`${bad[0]}/task.yaml`]: "id: [\n", [`${bad[1]}/task.yaml`]: "just text\n" });
+    const before = [head(d), files(d)];
+    const err = refused(d);
+    for (const path of bad) expect(err).toContain(`${path}/task.yaml`);
     expect([head(d), files(d)]).toEqual(before);
   });
 });
@@ -646,7 +717,7 @@ describe("a migration that fails", () => {
     } finally {
       process.env.PATH = path;
     }
-    expect(commits(d)).toBe(n + 3);
+    expect(commits(d)).toBe(n + 4);
     expect(status(d)).toBe("");
   });
 });
@@ -737,9 +808,9 @@ describe("the runner moves folders", () => {
     );
     const n = commits(d);
     migrate(d, quiet, set);
-    expect(commits(d)).toBe(n + 5);
+    expect(commits(d)).toBe(n + 6);
     expect(parse(readFileSync(join(d, RECORD), "utf8")).map((e: Migration) => e.name)).toEqual([
-      ...["start", "task-owner", "task-folders", "workflow-folders", "one", "two"],
+      ...["start", "task-owner", "task-folders", "workflow-folders", "id-quotes", "one", "two"],
     ]);
     expect(checkProject(d)).toEqual([]);
   });

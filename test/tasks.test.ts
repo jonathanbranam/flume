@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -10,7 +10,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { parse } from "yaml";
 import {
   addComment,
   checkProject,
@@ -26,8 +28,10 @@ import {
   resolveTask,
   retitleTask,
   serializeTaskYaml,
+  type TaskEntry,
 } from "../src/core/index.ts";
-import { currentForm } from "./layout-fixture.ts";
+import { startDaemon } from "../src/daemon/index.ts";
+import { currentForm, git } from "./layout-fixture.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
 let root: string;
@@ -54,7 +58,7 @@ const put = (state: string, name: string, yaml: string, body = "# T\n\n## The as
   writeFileSync(join(d, "body.md"), body);
 };
 const fm = (id: string, extra = "", kind = "feature") =>
-  `id: ${id}\ntitle: T ${id}\nkind: ${kind}\narea: a\nslug: a\ncreated: 2026-11-20\n${extra}`;
+  `id: "${id}"\ntitle: T ${id}\nkind: ${kind}\narea: a\nslug: a\ncreated: 2026-11-20\n${extra}`;
 const runCheck = () => {
   const r = spawnSync("node", [bin, "check"], { cwd: root, encoding: "utf8" });
   return { code: r.status, out: r.stdout.split("\n").filter(Boolean) };
@@ -141,19 +145,63 @@ describe("task files", () => {
   });
 
   it("s-9e99 IDs in task.yaml are bare", () => {
-    // Fixed IDs: a random ID is sometimes all digits, as 6646 is, and flume then quotes it.
-    for (const [id, line] of [
-      ["q3rp", "parent: q3rp"],
-      ["6646", 'parent: "6646"'],
+    put("open", "a-a-_epic-q3rp", fm("q3rp", "", "epic"));
+    const e = createTask(root, { title: "Part", kind: "feature", parent: "[[a-a-_epic-q3rp]]" });
+    expect(read(e, "task.yaml").split("\n")).toContain('parent: "q3rp"');
+  });
+
+  it("s-9611 every ID is in double quotes", () => {
+    put("open", "a-a-_epic-3e45", fm("3e45", "", "epic"));
+    put("open", "a-a-6646", fm("6646"));
+    put("open", "a-a-k7tm", fm("k7tm"));
+    const e = createTask(root, {
+      title: "Part",
+      kind: "feature",
+      parent: "3e45",
+      blockedBy: ["6646", "3e45"],
+      related: ["k7tm"],
+    });
+    const text = read(e, "task.yaml");
+    expect(text).toContain(`id: "${e.nameId}"\n`);
+    expect(text).toContain(
+      'parent: "3e45"\nblocked_by:\n  - "6646"\n  - "3e45"\nrelated:\n  - "k7tm"\n',
+    );
+    expect(parse(text)).toMatchObject({
+      id: e.nameId,
+      parent: "3e45",
+      blocked_by: ["6646", "3e45"],
+      related: ["k7tm"],
+    });
+  });
+
+  it("s-94d2 titles that YAML would misread", () => {
+    for (const [title, line] of [
+      ["3.10", 'title: "3.10"'],
+      ["1e3", 'title: "1e3"'],
+      ["true", 'title: "true"'],
+      ["null", 'title: "null"'],
+      ["yes", "title: yes"],
+      ["Add a roadmap", "title: Add a roadmap"],
     ] as const) {
-      put("open", `a-a-_epic-${id}`, fm(id, "", "epic"));
-      const e = createTask(root, {
-        title: "Part",
-        kind: "feature",
-        parent: `[[a-a-_epic-${id}]]`,
-      });
-      expect(read(e, "task.yaml").split("\n")).toContain(line);
+      const now = new Date("2026-11-20T10:00:00Z");
+      const e = createTask(root, { area: "misc", title, kind: "chore", now });
+      const text = read(e, "task.yaml");
+      expect(text.split("\n")).toEqual(expect.arrayContaining([line, "created: 2026-11-20"]));
+      expect(parse(text).title).toBe(title);
     }
+  });
+
+  it("s-e2a2 an ID typed without quotes", () => {
+    put("open", "a-a-6646", fm("6646"));
+    const typed = (title: string, id: string, blocker: string) =>
+      `# why\nid: ${id} # mine\ntitle: ${title}\nkind: bug\narea: a\nslug: a\ncreated: 2026-11-20\nblocked_by:\n  - ${blocker} # first\nextra: x\n`;
+    put("open", "a-a-3e45", typed("Old", "3e45", "6646"));
+    const e = resolveRef(listTaskFiles(root), "3e45") as TaskEntry;
+    const r = parseTaskYaml(e.yaml as string);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.file.doc.toJS()).toMatchObject({ id: "3e45", blocked_by: ["6646"] });
+    retitleTask(root, "3e45", "New");
+    expect(read(e, "task.yaml")).toBe(typed("New", '"3e45"', '"6646"'));
   });
 
   it("s-ad67 an unknown kind is refused", () => {
@@ -265,12 +313,44 @@ describe("flume check", () => {
     const p = join(root, e.path, "task.yaml");
     writeFileSync(
       p,
-      readFileSync(p, "utf8").replace(new RegExp(`id: "?${e.nameId}"?`), "id: zzzz"),
+      readFileSync(p, "utf8").replace(new RegExp(`id: "?${e.nameId}"?`), 'id: "zzzz"'),
     );
     const r = runCheck();
     expect(r.code).toBe(1);
     expect(r.out).toHaveLength(1);
     expect(r.out[0]).toMatch(new RegExp(`^${e.path}: id zzzz differs from the id`));
+  });
+
+  it("s-8749 IDs without double quotes", async () => {
+    put("open", "a-a-k7tm", fm("k7tm"));
+    put("open", "a-a-n3pq", fm("n3pq"));
+    const typed = fm("3e45", "blocked_by: [k7tm, n3pq]\n").replace('"3e45"', "3e45");
+    put("open", "a-a-3e45", typed);
+    const r = runCheck();
+    expect(r.code).toBe(1);
+    expect(r.out).toHaveLength(2);
+    expect(r.out[0]).toMatch(/^flume\/tasks\/a-a-3e45: id .*double quotes/);
+    expect(r.out[1]).toMatch(/^flume\/tasks\/a-a-3e45: blocked_by .*double quotes/);
+    // Show and update go through a daemon, which needs a git repository.
+    git(root, "init", "-q");
+    git(root, "config", "user.email", "t@example.com");
+    git(root, "config", "user.name", "t");
+    git(root, "add", "-A");
+    git(root, "commit", "-qm", "tasks");
+    const d = await startDaemon({ root });
+    try {
+      const env = { ...process.env, FLUME_URL: d.url };
+      const flume = async (...args: string[]) =>
+        (await promisify(execFile)("node", [bin, ...args], { cwd: root, env })).stdout;
+      expect(await flume("task", "show", "3e45")).toContain("id: 3e45\n");
+      await flume("task", "update", "k7tm", "title", "New");
+    } finally {
+      await d.close();
+    }
+    expect(readFileSync(join(root, "flume/tasks/a-a-k7tm/task.yaml"), "utf8")).toContain(
+      "title: New\n",
+    );
+    expect(readFileSync(join(root, "flume/tasks/a-a-3e45/task.yaml"), "utf8")).toBe(typed);
   });
 
   it("s-b0d8 duplicate IDs", () => {
@@ -284,7 +364,7 @@ describe("flume check", () => {
   });
 
   it("s-b427 a broken reference", () => {
-    put("open", "a-a-k7tm", fm("k7tm", "blocked_by: [mmmm]\n"), "# T\n\n[[no-such-task-abcd]]\n");
+    put("open", "a-a-k7tm", fm("k7tm", 'blocked_by: ["mmmm"]\n'), "# T\n\n[[no-such-task-abcd]]\n");
     const r = runCheck();
     expect(r.code).toBe(1);
     expect(r.out).toHaveLength(1);
@@ -310,8 +390,8 @@ describe("flume check", () => {
   });
 
   it("s-258c a dependency cycle", () => {
-    put("open", "a-a-k7tm", fm("k7tm", "blocked_by: [n3pq]\n"));
-    put("open", "a-a-n3pq", fm("n3pq", "blocked_by: [k7tm]\n"));
+    put("open", "a-a-k7tm", fm("k7tm", 'blocked_by: ["n3pq"]\n'));
+    put("open", "a-a-n3pq", fm("n3pq", 'blocked_by: ["k7tm"]\n'));
     const r = runCheck();
     expect(r.code).toBe(1);
     expect(r.out).toHaveLength(2);
@@ -354,9 +434,9 @@ describe("flume check", () => {
 
   it("reports missing files, kind, parent and field problems", () => {
     put("open", "a-k7tm", "id: [\n");
-    put("open", "b-n3pq", "id: n3pq\ntitle: x\n");
+    put("open", "b-n3pq", 'id: "n3pq"\ntitle: x\n');
     put("open", "c-d4ef", fm("d4ef", "", "idea"));
-    put("open", "d-g5hj", fm("g5hj", "parent: d4ef\n"));
+    put("open", "d-g5hj", fm("g5hj", 'parent: "d4ef"\n'));
     mkdirSync(join(root, "flume/tasks/e-m2np"));
     const text = checkProject(root).map(formatProblem).join("\n");
     expect(text).toContain("task.yaml not parsable");
@@ -371,7 +451,7 @@ describe("flume check", () => {
 describe("task file format", () => {
   it("round-trips without reordering", () => {
     const text =
-      'kind: bug\nid: k7tm\ntitle: "A: tricky"\nrelated:\n  - n3pq\ncreated: 2026-11-20\n';
+      'kind: bug\nid: "k7tm"\ntitle: "A: tricky"\nrelated:\n  - "n3pq"\ncreated: 2026-11-20\n';
     const r = parseTaskYaml(text);
     if (!r.ok) throw new Error(r.error);
     expect(serializeTaskYaml(r.file)).toBe(text);

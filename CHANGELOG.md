@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Changed: task IDs in task.yaml are always in double quotes, so other YAML readers take none for a number; flume serve migrates the files: first commit open changes and stop every flume serve on the tasks repo (49jt)
+
 ## 0.55.0 - 2027-01-02
 
 - Fixed: a plan may open with text before its first group, such as "Governed by:"; flume task next prints it with every group, and prints no comments (dxsa)

@@ -527,7 +527,7 @@ describe("through the daemon", () => {
     const old = "flume/tasks/an-old-long-name-k7tm";
     write(root, {
       [`${old}/task.yaml`]:
-        "id: k7tm\ntitle: An old long name\nkind: bug\ncreated: 2026-11-20\nproject: web\n",
+        'id: "k7tm"\ntitle: An old long name\nkind: bug\ncreated: 2026-11-20\nproject: web\n',
       [`${old}/body.md`]: "# An old long name\n",
     });
     commitAll();

@@ -1,4 +1,4 @@
-import { Document, isMap, type Pair, parseDocument, Scalar, YAMLSeq } from "yaml";
+import { Document, isMap, isScalar, isSeq, type Pair, parseDocument, Scalar, YAMLSeq } from "yaml";
 
 export const KINDS = ["feature", "bug", "chore", "docs", "research", "epic"] as const;
 export type Kind = (typeof KINDS)[number];
@@ -10,9 +10,15 @@ export interface TaskFile {
 
 export type ParseResult = { ok: true; file: TaskFile } | { ok: false; error: string };
 
-/** Parse task.yaml. Failsafe schema: every scalar stays a string. */
+/**
+ * Failsafe: every scalar stays a string. Compat core: a text that YAML 1.2 would read as a number,
+ * true, false or null is written in quotes.
+ */
+const OPTIONS = { schema: "failsafe", compat: "core" } as const;
+
+/** Parse task.yaml. */
 export function parseTaskYaml(text: string): ParseResult {
-  const doc = parseDocument(text, { schema: "failsafe" });
+  const doc = parseDocument(text, OPTIONS);
   if (doc.errors.length > 0) {
     return { ok: false, error: `task.yaml not parsable: ${doc.errors[0]?.message}` };
   }
@@ -20,20 +26,34 @@ export function parseTaskYaml(text: string): ParseResult {
   return { ok: true, file: { doc } };
 }
 
+/** The fields that hold task IDs: one ID, or a list of them. */
+const ID_FIELDS = { id: "one", parent: "one", blocked_by: "list", related: "list" } as const;
+
+/** The IDs in a task.yaml, by field. A value of another shape (flume check reports it) has none. */
+function idNodes({ doc }: TaskFile): [field: string, ids: Scalar[]][] {
+  return Object.entries(ID_FIELDS).map(([field, shape]) => {
+    const value = doc.get(field, true);
+    const nodes = shape === "one" ? [value] : isSeq(value) ? value.items : [];
+    return [field, nodes.filter((n) => isScalar(n))];
+  });
+}
+
+/** The fields that hold an ID not in double quotes; an empty value is none. */
+export function unquotedIdFields(file: TaskFile): string[] {
+  return idNodes(file)
+    .filter(([, ids]) => ids.some((n) => n.value !== "" && n.type !== Scalar.QUOTE_DOUBLE))
+    .map(([field]) => field);
+}
+
+/** The text of a task.yaml, with every task ID in double quotes. */
 export function serializeTaskYaml(file: TaskFile): string {
+  for (const [, ids] of idNodes(file)) for (const n of ids) n.type = Scalar.QUOTE_DOUBLE;
   return file.doc.toString();
 }
 
 /** Plain-JS view of the fields (strings, lists of strings). */
 export function fields(file: TaskFile): Record<string, unknown> {
   return (file.doc.toJS() ?? {}) as Record<string, unknown>;
-}
-
-/** An all-digit ID would read back as a number elsewhere, so quote it. */
-function scalar(v: string): Scalar {
-  const s = new Scalar(v);
-  if (/^[0-9]+$/.test(v)) s.type = Scalar.QUOTE_DOUBLE;
-  return s;
 }
 
 /** A new area or slug goes after kind: at the end, edits on two git branches would conflict. */
@@ -62,15 +82,19 @@ export function setField(file: TaskFile, key: string, value: string | string[]):
     const at = AFTER[key]
       .map((k) => items.findIndex((i) => String(i.key) === k))
       .find((i) => i >= 0);
-    items.splice(at === undefined ? items.length : at + 1, 0, doc.createPair(key, scalar(value)));
+    items.splice(
+      at === undefined ? items.length : at + 1,
+      0,
+      doc.createPair(key, new Scalar(value)),
+    );
     return;
   }
   if (Array.isArray(value)) {
     const seq = new YAMLSeq();
-    for (const v of value) seq.items.push(scalar(v));
+    for (const v of value) seq.items.push(new Scalar(v));
     file.doc.set(key, seq);
   } else {
-    file.doc.set(key, scalar(value));
+    file.doc.set(key, new Scalar(value));
   }
 }
 
@@ -79,5 +103,5 @@ export function deleteField(file: TaskFile, key: string): void {
 }
 
 export function newTaskFile(): TaskFile {
-  return { doc: new Document({}, { schema: "failsafe" }) };
+  return { doc: new Document({}, OPTIONS) };
 }

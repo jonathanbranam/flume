@@ -19,7 +19,7 @@ import { hasFolderId, nameProblem, type Row } from "./rename.ts";
 import { checkRoadmap } from "./roadmap.ts";
 import { checkSteps } from "./steps.ts";
 import { listTaskFiles, RESOLUTIONS, type TaskEntry } from "./store.ts";
-import { fields, KINDS, parseTaskYaml } from "./taskfile.ts";
+import { fields, KINDS, parseTaskYaml, unquotedIdFields } from "./taskfile.ts";
 import { checkWorkflowChoices } from "./workflows.ts";
 
 export interface Problem {
@@ -76,6 +76,8 @@ export function checkProject(root: string, { headings = true, names = true } = {
       add(e, r.error);
       continue;
     }
+    for (const field of unquotedIdFields(r.file))
+      add(e, `${field} has an ID not in double quotes: put its IDs in double quotes`);
     parsed.push({ entry: e, f: fields(r.file) });
   }
   if (names) {

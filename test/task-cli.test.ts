@@ -737,7 +737,7 @@ describe("flume check as JSON", () => {
     // The folder name ends in aaaa but the id in its task.yaml is bbbb.
     writeFileSync(
       join(repo, "flume/tasks/web-hello-aaaa/task.yaml"),
-      "id: bbbb\ntitle: Hello\nkind: feature\narea: web\nslug: hello\ncreated: 2026-11-16\n",
+      'id: "bbbb"\ntitle: Hello\nkind: feature\narea: web\nslug: hello\ncreated: 2026-11-16\n',
     );
     writeFileSync(join(repo, "flume/tasks/web-hello-aaaa/body.md"), "# Hello\n\nbody\n");
     const r = flume(repo, ["check", "--json"]);

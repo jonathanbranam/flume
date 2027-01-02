@@ -165,7 +165,7 @@ When flume renames a task's folder, it SHALL rewrite the links to it in roadmap.
 - **THEN** the first is refused naming roadmap.md and changes nothing, and the second gives the link the new name
 
 ### Requirement: task.yaml holds the task's fields  {#r-770c}
-A task folder's task.yaml SHALL be a flat YAML mapping with these fields: id, title, kind, area, slug, created (a date, YYYY-MM-DD, UTC), and optionally owner, assignee, asked_for, asked_by, asked_at (a UTC timestamp), asked_question, asked_document, asked_headings (a list) and asked_sha256 (the request of a lent task: the workflow spec, r-6400), agent, chosen_workflow (only before the task starts), workflow, workflow_from (task or kind; absent when the workflow is the default), step and complete (see the workflow spec), project (the name of the project the task belongs to), parent, blocked_by (a list of IDs), related (a list of IDs) resolved (a UTC timestamp, YYYY-MM-DDTHH:MM:SSZ) and resolution (done or dropped), where resolved and resolution are present only on a resolved task (a field flume does not use is ignored: the workflow spec); the state of a task is the folder it sits in and is not a field.
+A task folder's task.yaml SHALL be a flat YAML mapping with these fields: id, title, kind, area, slug, created (a date, YYYY-MM-DD, UTC), and optionally owner, assignee, asked_for, asked_by, asked_at (a UTC timestamp), asked_question, asked_document, asked_headings (a list) and asked_sha256 (the request of a lent task: the workflow spec, r-6400), agent, chosen_workflow (only before the task starts), workflow, workflow_from (task or kind; absent when the workflow is the default), step and complete (see the workflow spec), project (the name of the project the task belongs to), parent, blocked_by (a list of IDs), related (a list of IDs) resolved (a UTC timestamp, YYYY-MM-DDTHH:MM:SSZ) and resolution (done or dropped), where resolved and resolution are present only on a resolved task (a field flume does not use is ignored: the workflow spec); the state of a task is the folder it sits in and is not a field. flume SHALL write every task ID in it (in id, parent, blocked_by and related) in double quotes, and any other text that YAML 1.2 (its core schema) would read as a number, true, false or null in quotes too; an ID without quotes, such as one typed by hand, SHALL be read as the same ID.
 
 #### Scenario: A new task has only the minimal fields  {#s-3f1d}
 *Verification*: **executable**
@@ -178,7 +178,25 @@ A task folder's task.yaml SHALL be a flat YAML mapping with these fields: id, ti
 *Verification*: **executable**
 - **GIVEN** an open epic with ID q3rp
 - **WHEN** a task is created with parent q3rp
-- **THEN** its task.yaml has parent q3rp, not a link and not a path
+- **THEN** its task.yaml has parent "q3rp", in double quotes, not a link and not a path
+
+#### Scenario: Every ID is in double quotes  {#s-9611}
+*Verification*: **executable**
+- **GIVEN** an open epic with ID 3e45 and two open tasks with IDs 6646 and k7tm
+- **WHEN** a task is created with parent 3e45, blocked by 6646 and 3e45 and related to k7tm
+- **THEN** each ID in its id, parent, blocked_by and related is in double quotes, and a reader of YAML 1.2 that knows nothing of flume reads each as text
+
+#### Scenario: Titles that YAML would misread  {#s-94d2}
+*Verification*: **executable**
+- **GIVEN** a project with no tasks
+- **WHEN** tasks are created with the titles 3.10, 1e3, true, null, yes and Add a roadmap
+- **THEN** the titles 3.10, 1e3, true and null are in quotes in task.yaml, the titles yes and Add a roadmap and every created date are not, and a reader of YAML 1.2 that knows nothing of flume reads each title as text
+
+#### Scenario: An ID typed without quotes  {#s-e2a2}
+*Verification*: **executable**
+- **GIVEN** a task.yaml with comments whose id 3e45 and whose blocked_by ID 6646 were typed without quotes
+- **WHEN** the task is read, and then its title is changed
+- **THEN** it is read with the IDs 3e45 and 6646, and after the change both are in double quotes and the other fields and the comments are as before
 
 #### Scenario: A task with a project  {#s-ed18}
 *Verification*: **executable**
@@ -302,7 +320,7 @@ flume SHALL NOT check what a wiki link in any file of a task folder names, so su
 - **THEN** it prints no problems and exits with code 0
 
 ### Requirement: Check reports every problem in the task files  {#r-9fcb}
-When flume check runs, it SHALL examine every task folder, of every project and of none, and report each problem as a line holding the folder path and a message, covering: task.yaml or body.md missing or task.yaml not parsable; a required field (id, title, kind, created) missing; an ID not well formed; an ID in task.yaml that differs from the ID in the folder name; an area or slug that is missing or breaks the rules; an area other than the epic's; a folder whose name or place is not what its fields give (for these the message holds the flume task update command that corrects it); a project that is not a plain folder name; two folders with the same ID; a kind not in the list; a resolved or resolution field on an open task; a resolved task with no resolved field or no resolution field; a resolution other than done or dropped; a parent, blocked_by or related ID that names no task; a parent that is not an epic; and a task with an assignee, no owner and no asked_for (an older form, such as one a merge of an older branch brought in; the message says to add the owner).
+When flume check runs, it SHALL examine every task folder, of every project and of none, and report each problem as a line holding the folder path and a message, covering: task.yaml or body.md missing or task.yaml not parsable; a required field (id, title, kind, created) missing; an ID not well formed; an ID in task.yaml that differs from the ID in the folder name; an area or slug that is missing or breaks the rules; an area other than the epic's; a folder whose name or place is not what its fields give (for these the message holds the flume task update command that corrects it); a project that is not a plain folder name; two folders with the same ID; a kind not in the list; a resolved or resolution field on an open task; a resolved task with no resolved field or no resolution field; a resolution other than done or dropped; a parent, blocked_by or related ID that names no task; a parent that is not an epic; an ID in id, parent, blocked_by or related that is not in double quotes (one problem for each of these fields, naming it); and a task with an assignee, no owner and no asked_for (an older form, such as one a merge of an older branch brought in; the message says to add the owner).
 
 #### Scenario: A clean project  {#s-5496}
 *Verification*: **executable**
@@ -339,6 +357,12 @@ When flume check runs, it SHALL examine every task folder, of every project and 
 - **GIVEN** an open task whose task.yaml has resolution done added by hand, a resolved task with no resolution, and a resolved task with resolution maybe
 - **WHEN** flume check runs
 - **THEN** it exits with code 1 and prints one problem for each of the three folders naming the resolution
+
+#### Scenario: IDs without double quotes  {#s-8749}
+*Verification*: **executable**
+- **GIVEN** a task whose task.yaml has its id and two IDs in blocked_by without quotes, and another task
+- **WHEN** flume check and flume task show of the first are run, and the title of the other task is changed
+- **THEN** flume check exits with code 1 and prints two problems for the first folder, one naming id and one naming blocked_by, and the other two commands succeed
 
 #### Scenario: A task in an older form  {#s-a7b8}
 *Verification*: **executable**
