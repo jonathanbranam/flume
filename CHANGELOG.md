@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Fixed
+## 0.52.1 - 2027-01-02
 
 - Fixed: flume help install no longer tells users to check out release tags, which do not exist, or says that an update builds and pushes nothing (eb3w)
 - Fixed: the first steps in README.md now also build the web UI, with npm run build (eb3w)
