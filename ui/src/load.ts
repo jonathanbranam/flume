@@ -11,13 +11,13 @@ import {
   type Lookup,
 } from "./api.ts";
 import { splitFrontMatter } from "./frontmatter.tsx";
-import { folderAddress, type Place } from "./paths.ts";
+import { dirName, folderAddress, type Place } from "./paths.ts";
 import { targets } from "./targets.ts";
 
 export type Page =
   | { type: "repos"; recent: FileEntry[] }
   | { type: "folder"; folder: Folder; recent?: FileEntry[] }
-  | { type: "doc"; doc: Doc; found: Lookup }
+  | { type: "doc"; doc: Doc; found: Lookup; folder?: Folder }
   | { type: "error"; status: number; message: string };
 
 async function folderPage(repo: string, path: string): Promise<Page> {
@@ -63,8 +63,10 @@ async function read({ repo, path, folder }: Place): Promise<Page> {
   if (repo === undefined) return { type: "repos", recent: await getRecent() };
   if (folder) return folderPage(repo, path);
   try {
+    // Asked for at the same time; without an answer the file is shown alone.
+    const around = getFolder(repo, dirName(path)).catch(() => undefined);
     const doc = await getDoc(repo, path);
-    return { type: "doc", doc, found: await whereLinksLead(doc) };
+    return { type: "doc", doc, found: await whereLinksLead(doc), folder: await around };
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 404) throw error;
     // An address of a folder written without its last slash.

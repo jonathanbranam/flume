@@ -3,7 +3,7 @@ import type { Doc, FileEntry, Folder, Lookup, Repo } from "./api.ts";
 import { Contents } from "./Contents.tsx";
 import { FrontMatter, splitFrontMatter } from "./frontmatter.tsx";
 import { Markdown } from "./Markdown.tsx";
-import { Changed, fileLink, PathLine, RecentlyChanged } from "./parts.tsx";
+import { Changed, FileNav, fileLink, PathLine, RecentlyChanged } from "./parts.tsx";
 import { fileAddress, folderAddress } from "./paths.ts";
 
 export function ReposPage({ repos, recent }: { repos: Repo[]; recent: FileEntry[] }) {
@@ -59,15 +59,17 @@ const megabytes = (bytes: number) => `${(bytes / 1_048_576).toFixed(1)} MB`;
 /** Front matter is read in any text file but YAML, whose --- marks mean something else. */
 const hasFrontMatter = (doc: Doc) => doc.kind === "markdown" || !/\.ya?ml$/i.test(doc.path);
 
-export function DocPage({ doc, found }: { doc: Doc; found: Lookup }) {
+export function DocPage({ doc, found, folder }: { doc: Doc; found: Lookup; folder?: Folder }) {
   const { repo, path } = doc;
   const article = useRef<HTMLElement>(null);
   const context = useMemo(() => ({ repo, path, found }), [repo, path, found]);
   const text = doc.text ?? "";
   const { front, body } = hasFrontMatter(doc) ? splitFrontMatter(text) : { body: text };
+  const files = folder && <FileNav folder={folder} path={path} />;
   return (
     <>
       <PathLine repo={repo} path={path} />
+      {files}
       {doc.truncated && (
         <p className="note">This file is {megabytes(doc.size)}; only its first 1 MB is shown.</p>
       )}
@@ -90,6 +92,7 @@ export function DocPage({ doc, found }: { doc: Doc; found: Lookup }) {
           </a>
         </p>
       )}
+      {files}
     </>
   );
 }

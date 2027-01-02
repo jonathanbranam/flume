@@ -427,6 +427,7 @@ describe("what a page asks for (r-dc0e)", () => {
     await open("/docs/web/docs/page.md");
     expect(documents().map((r) => r.replace(/\?.*/, ""))).toEqual([
       "GET /api/documents/repos",
+      "GET /api/documents/folder",
       "GET /api/documents/file",
       "GET /api/documents/lookup",
     ]);
@@ -586,5 +587,183 @@ describe("finding a document", () => {
     await open("/docs/web/");
     await enter(await type("fl-yatv"));
     expect(location.pathname).toBe("/docs/root/flume/tasks/ui-picker-yatv/body.md");
+  });
+});
+
+/** The lines of Prev and Next on the page, each as its links' texts and tooltips. */
+const fileNavs = () =>
+  $$('nav[aria-label="Files of the folder"]').map((nav) =>
+    [...nav.querySelectorAll("a")].map((a) => [a.textContent, a.title]),
+  );
+
+/** Follows Next to the last file, and gives the names of the files passed, the first one too. */
+async function followNext(): Promise<string[]> {
+  const name = () => decodeURIComponent(location.pathname.split("/").at(-1) ?? "");
+  const passed = [name()];
+  for (let next = link("Next >"); next; next = link("Next >")) {
+    await click(next);
+    passed.push(name());
+  }
+  return passed;
+}
+
+describe("the previous and next file (r-5d08)", () => {
+  const files = ["guide.md", "other.md", "page.md", "pointer.md"];
+
+  it("s-259f: go through a folder in its order, past images and hidden files", async () => {
+    const hidden = join(top, "web/docs/.hidden.md");
+    const between = join(top, "web/docs/home.png");
+    writeFileSync(hidden, "# Hidden\n");
+    writeFileSync(between, "not really a picture");
+    try {
+      await open("/docs/web/docs/");
+      const [first, ...others] = files;
+      const listed = [first, "home.png", ...others, "shot.png"];
+      expect(texts(".list > li > a > :first-child")).toEqual(listed);
+      await open("/docs/web/docs/guide.md");
+      expect(await followNext()).toEqual(files);
+      for (const [n, file] of files.entries()) {
+        await open(`/docs/web/docs/${file}`);
+        const line = [];
+        if (n > 0) line.push(["< Prev", files[n - 1]]);
+        if (n < files.length - 1) line.push(["Next >", files[n + 1]]);
+        expect(fileNavs()).toEqual([line, line]);
+      }
+      await click(link("< Prev"));
+      expect(location.pathname).toBe("/docs/web/docs/page.md");
+    } finally {
+      rmSync(hidden);
+      rmSync(between);
+    }
+  });
+
+  it("s-c904: are left out where there is no other file", async () => {
+    const hidden = join(top, "web/docs/.hidden.md");
+    writeFileSync(hidden, "# Hidden\n");
+    try {
+      for (const file of ["src/main.ts", "docs/.hidden.md"]) {
+        await open(`/docs/web/${file}`);
+        expect($("main nav.path")).not.toBeNull();
+        expect(fileNavs()).toEqual([]);
+      }
+    } finally {
+      rmSync(hidden);
+    }
+  });
+
+  it("s-e4cb: lead back to the file where it was left", async () => {
+    await open("/docs/web/docs/guide.md");
+    window.scrollTo(0, 300);
+    await click(link("Next >"));
+    expect($(".markdown h1")?.textContent).toBe("Other");
+    expect(window.scrollY).toBe(0);
+    await move("back");
+    expect($(".markdown h1")?.textContent).toBe("Guide");
+    expect(window.scrollY).toBe(300);
+  });
+});
+
+describe("a task's parts (r-4435)", () => {
+  const TASKS = ["flume/tasks/open-abcd", "flume/archive/tasks/done-efgh"];
+  const PARTS = ["body", "design", "notes on tests", "plan", "comments"];
+  const folder = (task: string) => `/docs/root/${task}/`;
+  const part = (task: string, name: string) => folder(task) + encodeURIComponent(`${name}.md`);
+  const header = () => texts('nav[aria-label="Parts of the task"] a');
+  const marked = () => texts('nav[aria-label="Parts of the task"] a[aria-current="page"]');
+  const OPEN = TASKS[0] as string;
+
+  beforeAll(() => {
+    for (const task of TASKS) {
+      const files = PARTS.map((name) => [`${task}/${name}.md`, `# The ${name}\n`]);
+      write(join(top, "root"), {
+        ...Object.fromEntries(files),
+        [`${task}/task.yaml`]: "title: x\n",
+        [`${task}/history.jsonl`]: "{}\n",
+      });
+    }
+    write(join(top, "web"), { "other-tool/task.yaml": "a: 1\n", "other-tool/readme.md": "# R\n" });
+  });
+  afterAll(() => {
+    for (const task of TASKS) rmSync(join(top, "root", task), { recursive: true });
+    rmSync(join(top, "web/other-tool"), { recursive: true });
+  });
+
+  it("s-f6da: links to each part in order, on each part and on the task's folder", async () => {
+    for (const task of TASKS) {
+      await open(part(task, "body"));
+      for (const name of PARTS) {
+        await click($$(".parts a").find((a) => a.textContent === name));
+        expect(location.pathname).toBe(part(task, name));
+        expect($(".markdown h1")?.textContent).toBe(`The ${name}`);
+        expect(header()).toEqual(PARTS);
+        expect(marked()).toEqual([name]);
+      }
+      await open(folder(task));
+      expect(header()).toEqual(PARTS);
+      expect(marked()).toEqual([]);
+    }
+  });
+
+  it("has Prev and Next beside the header, in the order of the folder's page", async () => {
+    await open(folder(OPEN));
+    const listed = texts(".list > li > a > :first-child");
+    expect(listed).toEqual(expect.arrayContaining(["task.yaml", "history.jsonl"]));
+    await click(link(listed[0] as string));
+    const passed = await followNext();
+    expect(passed).toEqual(listed);
+    expect(header()).toEqual(PARTS);
+  });
+
+  it("s-023c: shows the header on a task's other files, and marks none", async () => {
+    for (const name of ["task.yaml", "history.jsonl"]) {
+      await open(folder(OPEN) + name);
+      expect($("pre.text")).not.toBeNull();
+      expect(header()).toEqual(PARTS);
+      expect(marked()).toEqual([]);
+    }
+  });
+
+  it("s-e194: shows no header in a folder that is not a task's", async () => {
+    for (const address of ["docs/", "docs/other.md", "other-tool/", "other-tool/readme.md"]) {
+      await open(`/docs/web/${address}`);
+      expect($("main nav.path")).not.toBeNull();
+      expect($(".parts")).toBeNull();
+    }
+  });
+
+  it("shows the file without the header when its folder cannot be read", async () => {
+    const query = new URLSearchParams({ repo: "root", path: OPEN });
+    elsewhere.set(`GET /api/documents/folder?${query}`, () => Response.json({}, { status: 500 }));
+    await open(part(OPEN, "plan"));
+    expect($(".markdown h1")?.textContent).toBe("The plan");
+    expect($(".parts")).toBeNull();
+    expect($('[role="alert"]')).toBeNull();
+  });
+
+  it("keeps the header while the next part loads, and drops it on the way elsewhere", async () => {
+    await open(part(OPEN, "body"));
+    /** Follows the link and looks at the page before the file's answer has come. */
+    const follow = async (link: Element | null | undefined, path: string, look: () => void) => {
+      let answer = (_: Response) => {};
+      const held = new Promise<Response>((done) => {
+        answer = done;
+      });
+      const query = new URLSearchParams({ repo: "root", path });
+      elsewhere.set(`GET /api/documents/file?${query}`, () => held);
+      await act(async () => (link as HTMLElement).click());
+      expect($("main")?.textContent).toContain("Loading...");
+      look();
+      answer(Response.json({ error: "no" }, { status: 500 }));
+      await settle();
+    };
+    await follow($$(".parts a").at(-1), `${OPEN}/comments.md`, () => {
+      expect(header()).toEqual(PARTS);
+      expect(marked()).toEqual(["comments"]);
+    });
+    await open(part(OPEN, "body"));
+    const out = $("main")?.appendChild(document.createElement("a"));
+    const other = "flume/tasks/ui-picker-yatv/body.md";
+    out?.setAttribute("href", `/docs/root/${other}`);
+    await follow(out, other, () => expect($(".parts")).toBeNull());
   });
 });

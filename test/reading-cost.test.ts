@@ -256,6 +256,7 @@ describe("a large repository (r-dc0e)", () => {
         for (const address of [
           "/docs/proj/docs/page.md",
           api("file", { repo: "proj", path: "docs/page.md" }),
+          api("folder", { repo: "proj", path: "docs" }),
           `/api/documents/lookup?repo=proj&${query}`,
         ])
           expect((await ask(address)).status).toBe(200);
@@ -272,7 +273,7 @@ describe("a large repository (r-dc0e)", () => {
     more(100, 10_000);
     const large = await visit();
     expect(large).toEqual(small);
-    expect(small.calls.length).toBeLessThanOrEqual(3);
+    expect(small.calls.length).toBeLessThanOrEqual(4);
     expect(small.opened).toContain(join(proj, "docs/page.md"));
     expect(small.opened.filter((f) => f.includes("/many/"))).toEqual([]);
   });

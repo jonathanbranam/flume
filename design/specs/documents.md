@@ -448,7 +448,7 @@ The daemon SHALL answer, with JSON and to GET and HEAD only: /api/documents/repo
 
 ### Requirement: What reading costs  {#r-dc0e}
 
-A request for a file, a folder or a lookup SHALL make flume look only at what was asked for: it starts one git process for a file, and one for a folder or a lookup, with one more for all symbolic links together that lead out of what was asked for, and none for a path that is not on disk. What it answers SHALL be the same as if the whole repo had been listed, as it is on disk at that time. The requests that list whole repos SHALL hold up no other request, and SHALL share their work: for each repo and kind of request, at most one run goes on and one waits, and a request that arrives during a run gets the one that starts after it. A document's page SHALL cause no work after it is shown.
+A request for a file, a folder or a lookup SHALL make flume look only at what was asked for: it starts one git process for a file, and one for a folder or a lookup, with one more for all symbolic links together that lead out of what was asked for, and none for a path that is not on disk. The top folder of a repo is the exception: it holds the whole repo, so flume looks at all of it, with one git process, and so does the page of a file at the top, which asks for that folder too. What it answers SHALL be the same as if the whole repo had been listed, as it is on disk at that time. The requests that list whole repos SHALL hold up no other request, and SHALL share their work: for each repo and kind of request, at most one run goes on and one waits, and a request that arrives during a run gets the one that starts after it. A document's page SHALL cause no work after it is shown.
 
 *Intent*: i-0c53, i-5cc2
 
@@ -472,9 +472,9 @@ A request for a file, a folder or a lookup SHALL make flume look only at what wa
 
 *Verification*: **executable**
 
-- **GIVEN** the same document, with links to files of its repo, in a repo of 100 files and in one of 10,000
+- **GIVEN** the same document, in a folder of its repo and with links to its files, in a repo of 100 files and in one of 10,000
 - **WHEN** its address is opened afresh in each
-- **THEN** flume starts the same number of processes for both, at most 3, and opens the same files
+- **THEN** flume starts the same number of processes for both, at most 4, and opens the same files
 
 #### Scenario: A page that is gone  {#s-b346}
 
@@ -623,6 +623,74 @@ A folder's page SHALL show a path line linking back to each level, its sub-folde
 - **GIVEN** a project with no file nowhere.md
 - **WHEN** its address is opened
 - **THEN** the page says Not found
+
+### Requirement: A task's parts  {#r-4435}
+
+A task's folder is one that holds task.yaml and body.md. Its own page, and the page of each file directly in it, SHALL have a header that links to the task's parts: every Markdown file directly in the folder that is not hidden, named without .md, with body first, comments last and the others by name between them. The part being read SHALL be marked. The header SHALL be one line that scrolls sideways when the parts do not fit, SHALL stay at the top while the page scrolls, and SHALL cover no heading that is jumped to. No other page SHALL have it, and when the folder cannot be read the file SHALL be shown without it.
+
+*Intent*: i-68ce, i-1b83
+
+#### Scenario: The parts in their order  {#s-f6da}
+
+*Verification*: **executable**
+
+- **GIVEN** an open and a closed task, each with body, comments, design and plan, and a document that no workflow names
+- **WHEN** each part is opened from the header, and then the task's folder
+- **THEN** every page has the same header, with body first, comments last and the others by name, the part being read is marked, and none is marked on the folder's page
+
+#### Scenario: Files that are not parts  {#s-023c}
+
+*Verification*: **executable**
+
+- **GIVEN** a task
+- **WHEN** its task.yaml and its history.jsonl are opened
+- **THEN** each page has the header, which names neither of them and marks no part
+
+#### Scenario: No header elsewhere  {#s-e194}
+
+*Verification*: **executable**
+
+- **GIVEN** a folder with neither task.yaml nor body.md, and one with task.yaml but no body.md
+- **WHEN** each folder and a file in it are opened
+- **THEN** none of the pages has the header
+
+#### Scenario: The header stays and covers no heading  {#s-9b33}
+
+*Verification*: **executable**
+
+- **GIVEN** the built UI
+- **WHEN** its styles are read
+- **THEN** the header stays at the top of the window, and a jump to a heading stops below it by the header's height
+
+### Requirement: The previous and next file  {#r-5d08}
+
+A file's page SHALL link to the file before and the file after it in its folder, in the order the folder's page lists them: `< Prev` on the left and `Next >` on the right, in a line above the text and again below it, which scroll with the page. Each link SHALL give the name of the file it leads to as its tooltip. Images, which open with no page around them, SHALL be passed over, and so SHALL what the folder's page does not list. Where there is no file on one side, that link SHALL be left out, and with none on either side the whole line.
+
+*Intent*: i-68ce, i-0c6d
+
+#### Scenario: Through a folder  {#s-259f}
+
+*Verification*: **executable**
+
+- **GIVEN** a folder of documents with an image between two of them and a hidden file
+- **WHEN** its first file is opened, and Next is followed until there is none
+- **THEN** the files come in the order of the folder's page, without the image and the hidden file; each page has the same links above and below the text, each with a tooltip naming its file; the first has no Prev and the last no Next
+
+#### Scenario: No neighbours  {#s-c904}
+
+*Verification*: **executable**
+
+- **GIVEN** a folder with a single file, and a hidden file in a folder with others
+- **WHEN** each file's address is opened
+- **THEN** neither page has Prev or Next
+
+#### Scenario: Back after Next  {#s-e4cb}
+
+*Verification*: **executable**
+
+- **GIVEN** a file that was scrolled down and left by Next
+- **WHEN** back is pressed
+- **THEN** the file is shown again where it was left
 
 ### Requirement: Markdown is rendered  {#r-6e57}
 

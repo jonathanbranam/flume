@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
-import { getLoggedIn, getRepos, logOut, type Repo } from "./api.ts";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type Folder, getLoggedIn, getRepos, logOut, type Repo } from "./api.ts";
+import { isTask } from "./folder.ts";
 import { failure, load, type Page } from "./load.ts";
 import { DocPage, FolderPage, ReposPage } from "./pages.tsx";
-import { folderAddress, homeAddress, type Place, parsePlace } from "./paths.ts";
+import { TaskParts } from "./parts.tsx";
+import { dirName, folderAddress, homeAddress, type Place, parsePlace } from "./paths.ts";
 import { type Location, savedPosition, useRouter } from "./router.ts";
 import { Search } from "./Search.tsx";
 import { ALL, addRecent, readChoice, writeChoice } from "./storage.ts";
@@ -55,6 +57,19 @@ function usePage(at: Location, place: Place | undefined): Page | undefined {
   return kept ?? (shown?.key === at.key ? shown.page : undefined);
 }
 
+/** The folder the page is in. While a page loads it is the last one, if the address is in that. */
+function useFolder(place: Place, page: Page | undefined): Folder | undefined {
+  const last = useRef<Folder>(undefined);
+  const at = place.folder ? place.path : dirName(place.path);
+  let folder: Folder | undefined;
+  if (page) folder = "folder" in page ? page.folder : undefined;
+  else if (last.current?.repo === place.repo && last.current?.path === at) folder = last.current;
+  useEffect(() => {
+    last.current = folder;
+  });
+  return folder;
+}
+
 /** Puts the page where it was left, or at the heading the address names, or at the top. */
 function useScroll(at: Location, ready: boolean) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: once for each page shown.
@@ -104,6 +119,7 @@ export function App() {
 
   const waiting = home && choice !== ALL;
   const page = usePage(at, waiting ? undefined : place) ?? failed;
+  const folder = useFolder(place, page);
   useScroll(at, page !== undefined);
 
   const title = place.path || place.repo;
@@ -121,6 +137,7 @@ export function App() {
 
   return (
     <>
+      {folder && isTask(folder) && <TaskParts folder={folder} path={place.path} />}
       <header className="top">
         <a className="brand" href={homeAddress}>
           flume
@@ -154,7 +171,7 @@ export function App() {
         ) : page.type === "folder" ? (
           <FolderPage key={at.key} folder={page.folder} recent={page.recent} />
         ) : page.type === "doc" ? (
-          <DocPage key={at.key} doc={page.doc} found={page.found} />
+          <DocPage key={at.key} doc={page.doc} found={page.found} folder={page.folder} />
         ) : (
           <div role="alert">
             <h1 className="section">{page.status === 404 ? "Not found" : "Cannot show this"}</h1>

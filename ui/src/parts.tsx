@@ -1,4 +1,6 @@
-import type { FileEntry } from "./api.ts";
+import { useLayoutEffect, useRef } from "react";
+import type { FileEntry, Folder } from "./api.ts";
+import { neighbours, taskParts } from "./folder.ts";
 import { baseName, dirName, fileAddress, folderAddress, homeAddress } from "./paths.ts";
 
 const sameYear = new Intl.DateTimeFormat("en-US", {
@@ -46,6 +48,56 @@ export function PathLine({ repo, path }: { repo: string; path: string }) {
           </span>
         );
       })}
+    </nav>
+  );
+}
+
+/** The parts of a task, on one line that stays at the top; the one at `path` is marked. */
+export function TaskParts({ folder, path }: { folder: Folder; path: string }) {
+  const line = useRef<HTMLElement>(null);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once for each part opened.
+  useLayoutEffect(() => {
+    const nav = line.current;
+    const marked = nav?.querySelector<HTMLElement>("[aria-current]");
+    if (!nav || !marked) return;
+    const { offsetLeft: left, offsetWidth: width } = marked;
+    const inView = left >= nav.scrollLeft && left + width <= nav.scrollLeft + nav.clientWidth;
+    // Not scrollIntoView, which may move the page too.
+    if (!inView) nav.scrollLeft = left - (nav.clientWidth - width) / 2;
+  }, [path]);
+
+  return (
+    <nav ref={line} className="parts" aria-label="Parts of the task">
+      {taskParts(folder).map((part) => (
+        <a
+          key={part.path}
+          href={fileAddress(folder.repo, part.path)}
+          aria-current={part.path === path ? "page" : undefined}
+        >
+          {part.name}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+/** Links to the files before and after the one at `path`; nothing when it has neither. */
+export function FileNav({ folder, path }: { folder: Folder; path: string }) {
+  const { previous, next } = neighbours(folder, path);
+  if (!previous && !next) return null;
+  return (
+    <nav className="files" aria-label="Files of the folder">
+      {previous && (
+        <a href={fileAddress(folder.repo, previous.path)} title={previous.name}>
+          {"< Prev"}
+        </a>
+      )}
+      {next && (
+        <a className="next" href={fileAddress(folder.repo, next.path)} title={next.name}>
+          {"Next >"}
+        </a>
+      )}
     </nav>
   );
 }

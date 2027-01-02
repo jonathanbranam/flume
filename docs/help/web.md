@@ -3,6 +3,10 @@
 The web UI shows the documents of the flume root and of every project in the workspace: Markdown
 rendered, other text and code as it is, images on their own. It only reads. `flume serve` serves it.
 
+On the pages of a task, a line that stays at the top links to the task's parts.
+On any file, `< Prev` and `Next >` lead to the files before and after it in its folder; images are
+passed over.
+
 On the computer flume runs on, open the address `flume serve` prints, with `/docs` added.
 
 ## Build it

@@ -20,6 +20,13 @@ beforeAll(() => {
 });
 afterAll(() => rmSync(out, { recursive: true, force: true }));
 
+/** What the built files with that ending hold. */
+const read = (end: string) =>
+  readdirSync(out)
+    .filter((name) => name.endsWith(end))
+    .map((name) => readFileSync(join(out, name), "utf8"))
+    .join("");
+
 describe("the built UI", () => {
   // s-802a
   it("has a page that loads only its own built files, with nothing inline", () => {
@@ -37,12 +44,18 @@ describe("the built UI", () => {
 
   // s-fc5e
   it("does not turn off selecting or copying text", () => {
-    const read = (end: string) =>
-      readdirSync(out)
-        .filter((name) => name.endsWith(end))
-        .map((name) => readFileSync(join(out, name), "utf8"))
-        .join("");
     expect(read(".css")).not.toMatch(/user-select\s*:\s*none/);
     expect(read(".js")).not.toMatch(/addEventListener\(\W(selectstart|copy|contextmenu)\W/);
+  });
+
+  it("s-9b33: keeps the header of a task's parts at the top, and headings below it", () => {
+    const css = read(".css");
+    const rule = (selector: string) =>
+      css.split(`${selector}{`)[1]?.split("}")[0]?.split(";") ?? [];
+    const header = rule("}.parts");
+    expect(header).toEqual(expect.arrayContaining(["position:sticky", "top:0"]));
+    const height = header.find((line) => line.startsWith("height:"))?.slice("height:".length);
+    expect(height).toMatch(/^[\d.]+rem$/);
+    expect(rule(":root:has(.parts)")).toEqual([`scroll-padding-top:${height}`]);
   });
 });

@@ -56,6 +56,39 @@ input {
   padding: 0 0.75rem;
 }
 
+/* The parts of a task: one line that stays at the top, above the text. */
+.parts {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 1.25rem;
+  height: 2.75rem;
+  /* It starts where the text starts, and may use the window up to its right edge. */
+  padding: 0 1rem 0 max(1rem, 50% - 23rem);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin; /* a mouse has no other way to the parts that do not fit */
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.parts a {
+  flex: none;
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+}
+.parts a[aria-current] {
+  color: var(--fg);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+/* Every jump to a heading stops below that line. */
+:root:has(.parts) {
+  scroll-padding-top: 2.75rem;
+}
+
 .top,
 main {
   max-width: 48rem;
@@ -158,6 +191,21 @@ h2.section {
   font-size: 0.9rem;
   color: var(--muted);
   overflow-wrap: anywhere;
+}
+.files {
+  display: flex;
+  margin: 0.25rem 0;
+}
+.files a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  text-decoration: none;
+}
+/* On the right also when it is alone. */
+.files .next {
+  margin-left: auto;
 }
 .note {
   border: 1px solid var(--line);
