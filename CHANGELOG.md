@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Fixed
+## 0.58.2 - 2027-01-02
 
 - Fixed: flume help install points to package.json and package-lock.json for the packages it installs, in place of a list that had fallen behind (26k8)
 
