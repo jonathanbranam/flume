@@ -17,6 +17,7 @@ import {
 import { cleanResult, saveResult } from "../core/doctor.ts";
 import { commitPaths, gitError, inRepo, rewritable } from "../core/git.ts";
 import {
+  type About,
   AGENT_NAME_RE,
   addComment,
   appendHistory,
@@ -48,6 +49,7 @@ import {
   readRoadmap,
   removePart,
   reopenTask,
+  requestOf,
   resolvedAmong,
   resolveRef,
   resolveTask,
@@ -79,7 +81,15 @@ import { type Caller, callerOf } from "./host.ts";
 import { createLogin } from "./login.ts";
 import { NoRole, primeAnswer } from "./prime.ts";
 import { pushFacts, startPusher } from "./push.ts";
-import { agentsManaged, agentsMax, foreignRefusal, isOwn, real, uiHost } from "./record.ts";
+import {
+  agentsManaged,
+  agentsMax,
+  foreignRefusal,
+  isOwn,
+  real,
+  uiAddress,
+  uiHost,
+} from "./record.ts";
 import { doneAgent, restartAgent, SessionError, startAgent, stopAgent } from "./sessions.ts";
 import { createWholeRepo } from "./whole-repo.ts";
 
@@ -411,10 +421,17 @@ export function startDaemon(opts: {
     if (!e) throw new HttpError(404, `no task ${ref}`);
     return e;
   };
-  /** The task object as the list carries it: also which of its blockers are resolved. */
+  /** Where the human opens the UI: `ui_url`, else this daemon's own address. */
+  const address = () =>
+    uiAddress(opts.workspace) ?? `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  /** The task object as the list carries it: also which blockers are resolved, and the request. */
   const listed = (e: TaskEntry, entries: TaskEntry[]) => {
     const t = taskObject(e);
-    return { ...t, blocked_by_resolved: resolvedAmong(entries, t.blocked_by) };
+    return {
+      ...t,
+      blocked_by_resolved: resolvedAmong(entries, t.blocked_by),
+      request: t.asked_for === "" ? null : requestOf(root, e, address()),
+    };
   };
   /** The task object as a reply about one task carries it: also the workflow it follows. */
   const view = (e: TaskEntry) => ({
@@ -924,19 +941,31 @@ export function startDaemon(opts: {
         let change: string;
         let u: TaskEntry;
         if (c === "ask") {
-          const { assignee, for: forWhat } = body;
+          const { assignee, for: forWhat, document, headings, standalone } = body;
           if (typeof assignee !== "string") throw new HttpError(400, "assignee is required");
           if (typeof forWhat !== "string") throw new HttpError(400, "for is required");
           if (details !== undefined && typeof details !== "string")
             throw new HttpError(400, "details must be a string");
-          text = typeof details === "string" && details.trim() !== "" ? details : undefined;
-          const r = bad(() => askTask(root, ref, assignee, forWhat, who));
+          if (document !== undefined && (typeof document !== "string" || document === ""))
+            throw new HttpError(400, "document must be the name of a part");
+          if (
+            headings !== undefined &&
+            (!Array.isArray(headings) || headings.some((h) => typeof h !== "string"))
+          )
+            throw new HttpError(400, "headings must be a list of strings");
+          if (standalone !== undefined && typeof standalone !== "boolean")
+            throw new HttpError(400, "standalone must be true or false");
+          const about = { question: details, document, headings, standalone } as About;
+          const r = bad(() => askTask(root, ref, assignee, forWhat, who, about));
           u = r.entry;
+          text = r.comment === "" ? undefined : r.comment;
           log(u, "ask", {
             field: "assignee",
             from: was.assignee,
             to: assignee,
             asked_for: r.askedFor,
+            ...(r.document !== "" ? { document: r.document } : {}),
+            ...(r.headings.length > 0 ? { headings: r.headings } : {}),
           });
           change = `ask ${assignee} for ${r.askedFor}`;
         } else {

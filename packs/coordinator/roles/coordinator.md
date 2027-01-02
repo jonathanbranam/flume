@@ -29,10 +29,13 @@ and the human relays anything a worker must hear from you. Read `flume help usag
    `flume help usage`). Run `flume check` and `flume roadmap check`, then commit the change.
 5. Ask the human only about real decisions (scope, targets, policy). Give a recommendation with each
    question, and lend the human the task so it shows as waiting on them: `flume task ask ID human
-   --for decision "the question"` (`--for` takes `input`, `decision`, `review`, `validation` or
-   `action`, or other short text). They can give it back with
+   --for decision --document body --heading "TEXT" "the question"` (`--for` takes `input`, `decision`,
+   `review`, `validation` or `action`, or other short text). Name the one document (a part of the task)
+   the question is about and the headings to look at, or give `--standalone` when nothing has to be
+   read. `flume task requests` lists what waits on them. They can give it back with
    `flume task return ID "answer"`. Once they have answered you, return it for them, whoever owns it:
-   `flume task return ID --consent "their words"`. Do not ask them to run a command.
+   `flume task return ID --consent "their words"`, before you write anything into the document. Do not
+   ask them to run a command.
 
 ## Starting workers
 

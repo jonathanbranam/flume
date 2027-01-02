@@ -7,13 +7,19 @@ Assumptions (recorded on fl-47b8): paths start with /api; requests with a body a
 ## Requirements
 
 ### Requirement: Ask and return are POST requests  {#r-bc93}
-When POST /api/tasks/{id}/ask is requested with assignee and for (required), details (optional) and actor (optional, the agent making the request), and when POST /api/tasks/{id}/return is requested with one of result and consent (a string, as RESULT and --consent TEXT of the command) and actor (optional), the daemon SHALL apply the rules of the workflow spec (r-6400 and r-da49), answer 200 with the task object and make the change, the comment and the history lines one commit; a request the rules refuse, or that lacks a required field or has both result and consent, SHALL answer 400 and change nothing; an unknown task SHALL answer 404. Ticket: fl-jde4.
+When POST /api/tasks/{id}/ask is requested with assignee and for (required), details (optional), document (optional, a part), headings (optional, a list of strings), standalone (optional, true or false) and actor (optional, the agent making the request), and when POST /api/tasks/{id}/return is requested with one of result and consent (a string, as RESULT and --consent TEXT of the command) and actor (optional), the daemon SHALL apply the rules of the workflow spec (r-6400 and r-da49), answer 200 with the task object and make the change, the comment and the history lines one commit; a request the rules refuse, or that lacks a required field, has one of another type, has both result and consent, both document and standalone true, or headings and no document, SHALL answer 400 and change nothing; an unknown task SHALL answer 404. Ticket: fl-jde4, 64pz.
 
 #### Scenario: Ask and return over the API  {#s-7531}
 *Verification*: **executable**
 - **GIVEN** a running daemon and a task owned by scout
 - **WHEN** POST ask is requested with actor scout, assignee rook and for review, then POST ask with actor rook again, then POST return with actor rook and no result, then with result done, and POST ask for an unknown task
 - **THEN** the statuses are 200, 400, 400, 200 and 404, the task ends with assignee scout and no asked_for, and the git history gained exactly two commits
+
+#### Scenario: Ask about a document over the API  {#s-aceb}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task owned by scout with a design
+- **WHEN** POST ask is requested with actor scout, assignee human, for decision and details, and with no document and no standalone, a document that is not a string, headings that are not a list of strings, a standalone that is not true or false, document and standalone together, headings alone, and then with document design and a heading of it
+- **THEN** all but the last answer 400 and change nothing, and the last answers 200 with the task object, whose request names the document and the heading
 
 #### Scenario: Return with consent over the API  {#s-baa3}
 *Verification*: **executable**
@@ -108,7 +114,7 @@ When POST /api/tasks is requested with title (required), kind (default feature),
 - **THEN** both requests answer 400, no task folder is written and the git history gained no commit
 
 ### Requirement: Read a task  {#r-0645}
-When GET /api/tasks/{id} is requested, the daemon SHALL answer 200 with the task object, which holds area and slug (empty when the task has none) and workflow, step (empty when it has none) and complete (a list), and follows: null where flume task show has no line follows: (cli spec), else an object with workflow, from (task, kind or default), started (true or false) and, when the workflow cannot be worked out, problem, workflow and from then being empty, finding it among the open and resolved tasks of every project and of none, and 404 when no task has that ID.
+When GET /api/tasks/{id} is requested, the daemon SHALL answer 200 with the task object, which holds area and slug (empty when the task has none) and workflow, step (empty when it has none) and complete (a list), request (what a lent task asks for, null for one that is not lent: the workflow spec) and follows: null where flume task show has no line follows: (cli spec), else an object with workflow, from (task, kind or default), started (true or false) and, when the workflow cannot be worked out, problem, workflow and from then being empty, finding it among the open and resolved tasks of every project and of none, and 404 when no task has that ID.
 
 #### Scenario: Read a resolved task  {#s-34d3}
 *Verification*: **executable**

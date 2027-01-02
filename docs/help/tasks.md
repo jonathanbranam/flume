@@ -68,33 +68,32 @@ shows every task from anywhere, and `--project <p>` one project's.
 
 ## States and holding a task
 
-- A task is either open or resolved. `flume task close <id>` resolves it as done;
-  `flume task close <id> --dropped "why"` as dropped; `flume task reopen <id>` reverses either.
-  Closing moves the folder to the `archive/tasks/` beside its `tasks/`.
-- The first claim or assign starts a task: it records its workflow and step, which `flume task step
-  <id>` prints. In `flume task show`, `follows:` names the workflow and what chose it: the task, its
-  kind or the default (`flume help layers`).
+- A task is open or resolved. `flume task close <id>` resolves it as done, with `--dropped "why"`
+  as dropped; `flume task reopen <id>` reverses either. Closing moves the folder to `archive/tasks/`.
+- The first claim or assign starts a task: it records its workflow and step (`flume task step
+  <id>`). In `flume task show`, `follows:` names the workflow and what chose it (`flume help layers`).
 - Until the start anyone can choose it: `flume task new ... --workflow light`, or `flume task update
   <id> workflow light` ("" for no choice). After it a change needs the human's approval and
   restarts it at the new workflow's first step.
 - An agent gives the human's words with `--consent "TEXT"` to change a started task's workflow,
   `return` a task lent to them, `step go`, or `close` with steps left. They become a comment.
-- `flume task claim <id>` takes a task for yourself. `flume task assign <id> [name]` holds it for
-  NAME (default: yourself). Yourself is `$AGENT_NAME`; an agent with no name is `agent-` and the
-  first 8 characters of its session ID; the human is `human`.
+- `flume task claim <id>` takes a task for yourself; `flume task assign <id> [name]` holds it for
+  NAME. Yourself is `$AGENT_NAME`; an agent with no name is `agent-` and the first 8 characters of
+  its session ID; the human is `human`.
 - `flume task assign <id> human` hands it to the human for good; to wait on them, lend it.
 - `flume task new ... --assignee NAME` creates the task held by NAME, same rules.
 - An agent needs `--force` to take a task held by another, or a lent one, even to itself.
-- A task has an owner (responsible for it) and an assignee (who has it now), usually the same:
-  claim and assign make NAME both. `flume task ask <id> <name> --for <what> ["details"]` lends
-  it: the assignee becomes NAME, the owner stays, and details become a comment. `<what>` is one line
-  of at most 40 characters: `input` (a fact or thoughts), `decision` (a go or no-go, or a pick),
-  `review` (findings), `validation` (does it do what was asked) or `action` (a step only they can
-  do). Other short text works, such as `<kind>-review`.
-- `flume task return <id> "result"` gives a lent task back to its owner, with the result as a
-  comment. Only who has it, the human, or an agent with `--consent` does this. A lent task is not
-  lent on: its owner asks the next one. A task with no owner can be lent too; returned, it has no
-  holder. Closing a lent task ends the loan.
+- A task has an owner (responsible for it) and an assignee (who has it now), usually the same.
+  `flume task ask <id> <name> --for <what> ["details"]` lends it: the assignee becomes NAME, the
+  owner stays, details become a comment. `<what>` is at most 40 characters: `input`, `decision`,
+  `review`, `validation`, `action` or other short text (`flume task ask --help`).
+- An agent asking the human names one document of the task, or says that nothing has to be read:
+  `flume task ask <id> human --for decision --document design --heading "Risks" "Do you agree?"`, or
+  `--standalone "question"`. `flume task requests` lists what waits on the human, with addresses.
+- `flume task return <id> "result"` gives a lent task back to its owner, with a comment. Only who
+  has it, the human, or an agent with `--consent` does this, before it edits the document. A lent
+  task is not lent on. One with no owner can be lent; returned, it has no holder. Closing ends the
+  loan.
 - `flume task list` shows "human, for decision" in ASSIGNEE for a lent task, and an OWNER column;
   `--assignee NAME` lists what one holder has.
 

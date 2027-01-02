@@ -178,8 +178,7 @@ describe("prime prints the instructions", () => {
       " ",
     );
     for (const text of [
-      "Ask the human about a task once, on the task (`flume task ask ID human --for",
-      "and not in your session as well.",
+      "Ask the human about a task once, on the task, and not in your session as well: `flume task ask ID human --for",
       "When the human answers you about a task, whoever asked, record it on that task: the question, and their own words.",
       '`flume task return ID --consent "their words"`',
       "Record only what the human told you yourself.",

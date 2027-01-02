@@ -3,7 +3,10 @@ import { Command } from "@commander-js/extra-typings";
 import { historyColumns } from "../core/history.ts";
 import { guideBlocks } from "../core/plan-guides.ts";
 import { xmlBlock } from "../core/prime.ts";
+import { headingList, type TaskRequest } from "../core/requests.ts";
 import type { Follows, StepView, TaskWorkflow } from "../core/task-steps.ts";
+import { withoutFields } from "../core/taskfile.ts";
+import { commentTime } from "../core/update.ts";
 import { actorName, isAgent } from "../daemon/actor.ts";
 import { daemonUrl, findWorkspace, noDaemon, request } from "../daemon/index.ts";
 import { act, Usage } from "./program.ts";
@@ -71,6 +74,9 @@ interface Opts {
   text?: string;
   force?: boolean;
   for?: string;
+  document?: string;
+  heading?: string[];
+  standalone?: boolean;
   comment?: string;
   next?: string;
   workflow?: string;
@@ -106,6 +112,10 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
     if (sub === "return" && (pos[1] === undefined) === (o.consent === undefined))
       throw new Usage("return needs either RESULT or --consent TEXT");
     if (sub === "ask" && o.for === undefined) throw new Usage("ask needs --for WHAT");
+    if (o.heading !== undefined && o.document === undefined)
+      throw new Usage("--heading needs --document NAME, the document it is in");
+    if (o.standalone && o.document !== undefined)
+      throw new Usage("use --document or --standalone, not both");
     if (sub === "new" && (pos[0] as string).trim() === "") throw new Usage("the title is empty");
 
     // Read any input before talking to the daemon.
@@ -132,6 +142,8 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       const root = findWorkspace(cwd) ? undefined : (await call("GET", "/api/status")).root;
       return currentProject(cwd, { project, workspace: o.workspace, root, changes });
     };
+    /** The project whose tasks a list shows, "" for every task. */
+    const listedProject = async () => (o.allProjects ? "" : await scope());
 
     if (sub === "new") {
       const payload: Record<string, unknown> = {
@@ -161,10 +173,11 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       const t = await call("GET", `/api/tasks/${enc(pos[0] as string)}`);
       if (json) out(JSON.stringify(t));
       else {
-        process.stdout.write(`${t.fields}\nparts: ${t.parts.join(", ")}\n`);
+        const stored = t.request ? withoutFields(t.fields, SHOWN_BELOW) : t.fields;
+        process.stdout.write(`${stored}\nparts: ${t.parts.join(", ")}\n`);
         if (t.follows) out(`follows: ${followsText(t.follows)}`);
         if (t.blocked_by_resolved?.length > 0) out(`blocked-by: ${blockedByText(t)}`);
-        if (t.asked_for) out(`waiting-on: ${waitingText(t)} (owner: ${t.owner || "none"})`);
+        if (t.request) out(requestText(t));
       }
     } else if (sub === "write") {
       const base = `/api/tasks/${enc(pos[0] as string)}/parts/${enc(pos[1] as string)}`;
@@ -206,10 +219,8 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
       if (o.assignee !== undefined) q.set("assignee", o.assignee);
       if (o.blockedBy !== undefined) q.set("blocked_by", o.blockedBy);
       let list: Task[] = await call("GET", `/api/tasks?${q}`);
-      if (!o.allProjects) {
-        const only = await scope();
-        if (only) list = list.filter((t) => t.project === only);
-      }
+      const only = await listedProject();
+      if (only) list = list.filter((t) => t.project === only);
       if (json) out(JSON.stringify(list));
       else {
         // The column is there only when a listed task has a blocker.
@@ -246,6 +257,18 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
           o.header,
         );
       }
+    } else if (sub === "requests") {
+      const all: Task[] = await call("GET", "/api/tasks?assignee=human");
+      const only = await listedProject();
+      // A request with no recorded time is older than every other: "" sorts first.
+      const key = (t: Task) => `${t.request.since} ${t.id}`;
+      const list = all
+        .filter((t) => t.request && (!only || t.project === only))
+        .sort((a, b) => (key(a) < key(b) ? -1 : 1));
+      if (json) out(JSON.stringify(list));
+      else if (list.length === 0)
+        out(`No request waits on the human${only ? ` in project ${only}` : ""}.`);
+      else out(list.map((t) => `${t.id}  ${t.title}\n${requestText(t)}`).join("\n\n"));
     } else if (sub === "history") {
       const list: Task[] = await call("GET", `/api/tasks/${enc(pos[0] as string)}/history`);
       if (json) out(JSON.stringify(list));
@@ -291,6 +314,9 @@ export async function task(cwd: string, sub: string, pos: string[], o: Opts): Pr
         assignee: pos[1],
         for: o.for,
         ...(pos[2] !== undefined ? { details: pos[2] } : {}),
+        ...(o.document !== undefined ? { document: o.document } : {}),
+        ...(o.heading !== undefined ? { headings: o.heading } : {}),
+        ...(o.standalone ? { standalone: true } : {}),
         ...(isAgent() ? { actor: actorName() } : {}),
       });
       if (json) out(JSON.stringify(t));
@@ -399,6 +425,37 @@ function followsText(f: Follows): string {
 const waitingText = (t: Task): string =>
   t.asked_for ? `${t.assignee}, for ${t.asked_for}` : t.assignee;
 
+/** The fields of task.yaml that requestText says in words: task show leaves them out above it. */
+const SHOWN_BELOW = [
+  "asked_by",
+  "asked_at",
+  "asked_question",
+  "asked_document",
+  "asked_headings",
+  "asked_sha256",
+];
+
+/** The whole request of a lent task, for people. A line with nothing to say is left out. */
+function requestText(t: Task): string {
+  const r: TaskRequest = t.request;
+  const at = new Date(r.since);
+  const since = Number.isNaN(at.getTime()) ? r.since : commentTime(at);
+  const named = r.headings.length > 0 ? `, ${headingList(r.headings)}` : "";
+  const change = { "": "", changed: " (changed since it was asked)", removed: GONE }[r.change];
+  const gone = r.change === "removed" ? [] : r.missing_headings;
+  return [
+    `waiting-on: ${waitingText(t)} (owner: ${t.owner || "none"})`,
+    ...(r.by || since ? [`asked by: ${[r.by, since].filter(Boolean).join(", ")}`] : []),
+    ...(r.document ? [`about: ${r.document}${named}${change}`] : []),
+    ...gone.map((h) => `no longer in ${r.document}: "${h}"`),
+    ...(r.since ? [] : [`question: in the task's comments (flume task show ${t.id} comments)`]),
+    `open: ${r.url}`,
+    ...(r.question ? ["", ...r.question.trimEnd().split(/\r?\n/).map(indented)] : []),
+  ].join("\n");
+}
+const GONE = " (gone since it was asked)";
+const indented = (line: string): string => (line === "" ? "" : `  ${line}`);
+
 /** A task's blockers for people: each ID, marked when that task is resolved. */
 const blockedByText = (t: Task): string =>
   (t.blocked_by as string[])
@@ -432,6 +489,17 @@ returns it for them, with their words: flume task return ID --consent "TEXT". Ne
 a task that is lent cannot be lent on; it is returned and its owner asks the next one. A task with
 no owner can be lent too (to human: "needs the human's go"). An agent can lend only a task it owns,
 and cannot ask itself. The human is never refused.
+
+An agent that asks the human gives a question in [details], and says what to look at:
+  flume task ask ID human --for decision --document design --heading "Decisions" "Do you agree?"
+  flume task ask ID human --for action --standalone "Please run npm login on this computer."
+--document is a part of the task (flume task show ID lists them; not comments), and --heading a
+heading of it, as it stands there; with none the whole document is meant. --standalone says that
+the question stands by itself and nothing has to be read. One request is about one document and
+gets one answer; it can name several headings. Another document is another request. When the human
+has answered, return the task before you write anything into the document, such as that it was
+approved: a change before that is recorded as made while they were asked.
+flume task requests prints every request that waits on the human.
 
 Ask the human once, on the task, and not in your own session as well.
 
@@ -507,7 +575,7 @@ ${CONSENT}`,
 /** The `flume task` group: every subcommand declares its arguments and options here. */
 export function taskCommand(): Command {
   const group = new Command("task").description(
-    "new, show, list, update, comment, assign, claim, ask, return, write, step, ...",
+    "new, show, list, requests, update, comment, assign, claim, ask, return, write, step, ...",
   );
   group.addHelpText(
     "after",
@@ -620,6 +688,17 @@ export function taskCommand(): Command {
     .action(function (o) {
       return run(this, "list", [], o);
     });
+  sub("requests", "print every request that waits on the human: what is asked, and what to look at")
+    .addHelpText(
+      "after",
+      "\nThe one that has waited longest comes first. The projects are those of flume task list, which also\nlists the tasks the human simply holds.",
+    )
+    .option("--project <p>", "only this project's requests, from any folder")
+    .option("--all-projects", "every project's requests, and those of no project, from any folder")
+    .option(J, "print the task objects as JSON; the request of each is under request")
+    .action(function (o) {
+      return run(this, "requests", [], o);
+    });
   sub(
     "update",
     "set a field: title, kind, area, slug, project, parent, blocked-by, related or workflow",
@@ -673,8 +752,15 @@ export function taskCommand(): Command {
   sub("ask", "lend the task to NAME, asking for something (the owner stays)")
     .argument("<id>")
     .argument("<name>", "an agent name, or human")
-    .argument("[details]", "more about the ask, added as a comment")
+    .argument("[details]", "the question, or more about the ask; added as a comment")
     .requiredOption("--for <what>", "what you ask for: one line, 40 characters at most")
+    .option("--document <name>", "the document of the task it is about: a part, such as design")
+    .option(
+      "--heading <text>",
+      "a heading of that document to look at; give it again for another",
+      (v: string, all: string[] | undefined) => [...(all ?? []), v],
+    )
+    .option("--standalone", "the question stands by itself: no document has to be read")
     .option(J, JD)
     .addHelpText("after", ASK_HELP)
     .action(function (id, name, details, o) {

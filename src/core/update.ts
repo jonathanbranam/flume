@@ -1,16 +1,20 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   askedForOf,
   checkAskedFor,
   checkAssigneeName,
+  clearLoan,
+  endLoan,
   holdTask,
   ownerOf,
   refuseOtherProject,
 } from "./assignee.ts";
 import { checkProject } from "./check.ts";
+import { headings } from "./headings.ts";
 import { validProjectName } from "./projects.ts";
 import { type MayRewrite, type Renamed, settle } from "./rename.ts";
+import { aboutText, fileHash, findHeading, lentText, requestOf } from "./requests.ts";
 import { areaError, slugError } from "./slug.ts";
 import { chosenOf, hasStarted, recordStart, type Start, startOf } from "./steps.ts";
 import {
@@ -271,10 +275,48 @@ export function assignTask(
   return { ...p, entry };
 }
 
+/** What an ask may say beside what is asked for: the question, and what to look at. */
+export interface About {
+  question?: string;
+  document?: string;
+  headings?: string[];
+  standalone?: boolean;
+}
+
+/** The headings as they stand in the document: refuses a document or a heading that is not there. */
+function checkAbout(root: string, e: TaskEntry, document: string, wanted: string[]): string[] {
+  if (document === "comments")
+    throw new Error(
+      "comments cannot be the document of a request, as every new comment changes them: put what matters in the question",
+    );
+  if (!e.parts.includes(document))
+    throw new Error(
+      `task ${e.nameId} has no document '${document}'; it has: ${e.parts.filter((p) => p !== "comments").join(", ")}`,
+    );
+  const text = readFileSync(join(root, e.path, `${document}.md`), "utf8");
+  const found = wanted.map((words) => {
+    const r = findHeading(text, words);
+    if ("heading" in r) return r.heading;
+    if (r.problem === "several")
+      throw new Error(
+        `the heading '${words}' stands in ${document} more than once: name the one above it`,
+      );
+    const all = headings(text)
+      .filter((h) => h.words !== "")
+      .map((h) => `\n  ${h.words}`);
+    throw new Error(
+      `${document} has no heading '${words}'; ${all.length > 0 ? `its headings are:${all.join("")}` : "it has no headings: leave --heading out"}`,
+    );
+  });
+  return [...new Set(found)];
+}
+
 /**
- * Lend the task (fl-jde4): the assignee becomes `to`, the owner stays, asked_for is set. Every
- * check runs before anything is written. An agent may lend only a task it owns that is not lent,
- * or a task with no owner; it cannot ask the owner or itself. The human is never refused.
+ * Lend the task (fl-jde4): the assignee becomes `to`, the owner stays, asked_for and the request
+ * are set. Every check runs before anything is written. An agent may lend only a task it owns that
+ * is not lent, or a task with no owner; it cannot ask the owner or itself; and when it asks the
+ * human it gives a question, and a document or that the question stands by itself. The human is
+ * never refused for these. `comment` is the text of the comment, added by the caller in the same change.
  */
 export function askTask(
   root: string,
@@ -282,7 +324,15 @@ export function askTask(
   to: string,
   askedFor: string,
   actor: string | undefined,
-): { entry: TaskEntry; from: string; askedFor: string } {
+  about: About = {},
+): {
+  entry: TaskEntry;
+  from: string;
+  askedFor: string;
+  document: string;
+  headings: string[];
+  comment: string;
+} {
   checkAssigneeName(to);
   const what = checkAskedFor(askedFor);
   const e = load(root, ref);
@@ -301,12 +351,39 @@ export function askTask(
       throw new Error(`task ${e.nameId} is owned by ${owner}: only its owner can lend it`);
     if (to === actor) throw new Error(`you cannot ask yourself: use flume task claim ${e.nameId}`);
   }
+  const { document = "", standalone = false } = about;
+  const question = (about.question ?? "").trim() === "" ? "" : (about.question as string);
+  if (document !== "" && standalone) throw new Error("give a document or standalone, not both");
+  if (document === "" && (about.headings ?? []).length > 0)
+    throw new Error("a heading needs the document it is in");
+  if (actor !== undefined && to === "human") {
+    const ask = `flume task ask ${e.nameId} human --for "${what}"`;
+    if (document === "" && !standalone)
+      throw new Error(
+        `a request to the human names what to look at: ${ask} --document NAME --heading "TEXT" "QUESTION"; or, when the question stands by itself, --standalone in place of both`,
+      );
+    if (question === "")
+      throw new Error(
+        `a request to the human needs a question: ${ask} ${standalone ? "--standalone" : `--document ${document}`} "QUESTION"`,
+      );
+  }
+  const wanted = document === "" ? [] : checkAbout(root, e, document, about.headings ?? []);
   const entry = editYaml(root, ref, (file) => {
+    clearLoan(file); // the human may lend a lent task again
     if (owner !== "") setField(file, "owner", owner);
     setField(file, "assignee", to);
     setField(file, "asked_for", what);
+    setField(file, "asked_by", actor ?? "human");
+    setField(file, "asked_at", `${new Date().toISOString().slice(0, 19)}Z`);
+    if (question !== "") setField(file, "asked_question", question);
+    if (document === "") return;
+    setField(file, "asked_document", document);
+    if (wanted.length > 0) setField(file, "asked_headings", wanted);
+    setField(file, "asked_sha256", fileHash(join(root, e.path, `${document}.md`)));
   });
-  return { entry, from, askedFor: what };
+  const line = `Asked ${to} for ${what}${aboutText(document, wanted)}.`;
+  const comment = [document === "" ? "" : line, question].filter((x) => x !== "").join("\n\n");
+  return { entry, from, askedFor: what, document, headings: wanted, comment };
 }
 
 /**
@@ -347,13 +424,12 @@ export function returnTask(
         : "the result must not be empty: say what you are giving back",
     );
   const owner = ownerName(e);
-  const entry = editYaml(root, ref, (file) => {
-    if (owner !== "") setField(file, "assignee", owner);
-    else deleteField(file, "assignee");
-    deleteField(file, "asked_for");
-  });
-  const line = `Returned${owner === "" ? "" : ` to ${owner}`}, with the human's consent. It was lent to the human for ${askedFor}.`;
-  return { entry, from, to: owner, comment: consent ? `${line}\n\n${text}` : text };
+  const named = (requestOf(root, e, "")?.document ?? "") !== "";
+  const lent = lentText(root, e);
+  const entry = editYaml(root, ref, endLoan);
+  const line = `Returned${owner === "" ? "" : ` to ${owner}`}${consent ? ", with the human's consent" : ""}. ${lent}`;
+  const comment = consent || named ? `${line}\n\n${text}` : text;
+  return { entry, from, to: owner, comment };
 }
 
 /** Local time with its UTC offset, minutes precision: 2026-11-17 14:05 -05:00. */

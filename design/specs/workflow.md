@@ -115,7 +115,7 @@ When flume task claim or flume task assign succeeds on a task whose blocked_by l
 - **THEN** standard output is only the JSON object that flume task show --json then prints for B, and the warning is on standard error
 
 ### Requirement: A task has an owner and can be lent  {#r-7af4}
-A task SHALL have an owner (who is responsible for it) and an assignee (who has it now), usually the same name: assign, claim, task new --assignee and agent start --task SHALL make the name both and clear asked_for; ask SHALL lend the task, so that the assignee is the one asked and the owner stays, and asked_for (what the assignee is asked to give) is set; a task is lent exactly when asked_for is set; owner SHALL be only what the owner field says (an assignee with no owner and no asked_for is an older form, which the migration task-owner brings up to date); and a task lent while it has no owner SHALL stay without one until an agent sends it back. Sending a task back can also set the owner, or the owner and the assignee (r-895f). Ticket: fl-jde4.
+A task SHALL have an owner (who is responsible for it) and an assignee (who has it now), usually the same name: assign, claim, task new --assignee and agent start --task SHALL make the name both and end a loan; ask SHALL lend the task, so that the assignee is the one asked and the owner stays, and asked_for (what the assignee is asked to give) is set; a task is lent exactly when asked_for is set; when a loan ends, however it ends, asked_for and every other field of the request (r-6400) SHALL be removed together; owner SHALL be only what the owner field says (an assignee with no owner and no asked_for is an older form, which the migration task-owner brings up to date); and a task lent while it has no owner SHALL stay without one until an agent sends it back. Sending a task back can also set the owner, or the owner and the assignee (r-895f). Ticket: fl-jde4.
 
 #### Scenario: Assign and claim make the name owner and assignee  {#s-d99e}
 *Verification*: **executable**
@@ -124,7 +124,13 @@ A task SHALL have an owner (who is responsible for it) and an assignee (who has 
 - **THEN** after the claim owner, assignee and agent are scout, after the assign owner and assignee are human and agent is still scout, and asked_for is empty both times
 
 ### Requirement: Ask lends a task  {#r-6400}
-When flume task ask ID NAME --for WHAT [DETAILS] is run, flume SHALL make NAME the assignee, keep the owner, set asked_for to WHAT, add DETAILS (when given) as a comment, append an ask line and then, for DETAILS, a comment line to the task's history, and make all of it one commit; an agent SHALL be refused, with exit code 1, a message naming the reason and no change at all (no task file, history line or commit), when the task is lent (whoever has it cannot lend it on: the message names flume task return, with --consent when the task is lent to the human), when the task has an owner who is not that agent, or when NAME is the agent itself (the owner asking itself included; the message names flume task claim); an agent MAY ask for a task that has no owner; the human SHALL never be refused for who holds the task, and may lend a lent task again, which keeps the owner. A name SHALL follow the name rule of assign. WHAT SHALL be required, trimmed, on one line and at most 40 characters; the help and the agents' text list the common words input, decision, review, validation and action, and say that any other short text is accepted. Ticket: fl-jde4.
+When flume task ask ID NAME --for WHAT [DETAILS] is run, with --document NAME and --heading TEXT (which may be given again) or with --standalone as the request needs, flume SHALL make NAME the assignee, keep the owner, set asked_for to WHAT, add DETAILS (when given) as a comment, append an ask line and then, for a comment, a comment line to the task's history, and make all of it one commit; an agent SHALL be refused, with exit code 1, a message naming the reason and no change at all (no task file, history line or commit), when the task is lent (whoever has it cannot lend it on: the message names flume task return, with --consent when the task is lent to the human), when the task has an owner who is not that agent, or when NAME is the agent itself (the owner asking itself included; the message names flume task claim); an agent MAY ask for a task that has no owner; the human SHALL never be refused for who holds the task, and may lend a lent task again, which keeps the owner. A name SHALL follow the name rule of assign. WHAT SHALL be required, trimmed, on one line and at most 40 characters; the help and the agents' text list the common words input, decision, review, validation and action, and say that any other short text is accepted.
+
+Flume SHALL record the request in task.yaml: who asked (asked_by, an agent's name or human), when (asked_at, UTC), DETAILS as given (asked_question), and, when a document is named, its name (asked_document), the headings as they stand in it (asked_headings) and the SHA-256 of its file (asked_sha256). When a document is named, the comment SHALL begin with a line by flume, "Asked NAME for WHAT, about DOCUMENT." or, with headings, "Asked NAME for WHAT, about DOCUMENT: "ONE", "TWO" and "THREE".", then an empty line and DETAILS (the line alone without DETAILS).
+
+An agent that asks human SHALL be refused, as above, when it gives neither a document nor --standalone, and when it gives no DETAILS or blank ones; the human, and an agent that asks an agent, may leave all of them out. Whoever asks SHALL be refused, as above, for: a document the task does not have (the message names those it has); comments as the document (the message says to put what matters in the question); a heading the document does not have (the message lists its headings), where upper and lower case and spaces at the ends do not matter and a line in a code block is no heading; and a heading that stands in the document more than once (the message says to name the one above it). Ticket: fl-jde4, 64pz.
+
+*Intent*: i-5f01
 
 #### Scenario: An agent lends a task to another agent and gets it back  {#s-479f}
 *Verification*: **executable**
@@ -135,13 +141,13 @@ When flume task ask ID NAME --for WHAT [DETAILS] is run, flume SHALL make NAME t
 #### Scenario: An agent lends a task to the human and gets it back  {#s-353a}
 *Verification*: **executable**
 - **GIVEN** a running daemon and a task owned by scout
-- **WHEN** scout asks human for decision with no details, and the human runs flume task return with the result "go"
-- **THEN** after the ask the assignee is human, the owner is scout, and flume task list says "human, for decision"; after the return the assignee is scout, the comment is "go" alone, and each step was one commit
+- **WHEN** scout asks human for decision with a question and --standalone, and the human runs flume task return with the result "go"
+- **THEN** after the ask the assignee is human, the owner is scout, and flume task list says "human, for decision"; after the return the assignee is scout, the comment of the return is "go" alone, and each step was one commit
 
 #### Scenario: A task with no owner is lent to the human  {#s-aabd}
 *Verification*: **executable**
 - **GIVEN** a running daemon and a task with no assignee
-- **WHEN** scout asks human for decision, and the human returns it with the result "go"
+- **WHEN** scout asks human for decision with a question and --standalone, and the human returns it with the result "go"
 - **THEN** after the ask the assignee is human and the owner is empty, after the return the task has no assignee and no owner, and scout can then claim it without --force
 
 #### Scenario: Ask refusals change nothing  {#s-0b97}
@@ -159,11 +165,49 @@ When flume task ask ID NAME --for WHAT [DETAILS] is run, flume SHALL make NAME t
 #### Scenario: The asked-for text has limits  {#s-efc5}
 *Verification*: **executable**
 - **GIVEN** a running daemon and a task owned by scout
-- **WHEN** scout asks human for a text of 41 characters, an empty text, a text on two lines, and then a text of 40 characters
+- **WHEN** scout asks human, each time with a question and --standalone, for a text of 41 characters, an empty text, a text on two lines, and then a text of 40 characters
 - **THEN** the first three exit with code 1 and change nothing, and the last exits with code 0
 
+#### Scenario: A request names a document and headings  {#s-d206}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task owned by scout with a design that has the headings Decisions and Risks
+- **WHEN** scout asks human for decision about design with a question on several lines that holds a colon and a #, and with the headings " decisions " and RISKS, and asks the same on other tasks with one heading and with none
+- **THEN** task.yaml holds asked_by scout, the time in UTC, the question unchanged, asked_document design, asked_headings Decisions and Risks as they stand there, and the SHA-256 of the file; each comment is flume's line, with two headings, one or none, an empty line and the question; the ask line of the history holds the document and the headings; and each ask is one commit
+
+#### Scenario: A request that is not clear is refused  {#s-8b8b}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task owned by scout with a design that has the heading Notes twice and a heading in a code block
+- **WHEN** scout asks human for decision about a part the task does not have, about comments, about a heading design does not have, about the one in the code block, about Notes, with neither --document nor --standalone, and with no question or a blank one
+- **THEN** every command exits with code 1 and its message says what is missing (the documents of the task, the question, the headings of design, the heading above, the options), and no task file, history line or commit changes
+
+#### Scenario: A question that stands by itself  {#s-8c6d}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task owned by scout
+- **WHEN** scout asks human for action with --standalone and a question
+- **THEN** the exit code is 0, the task is lent to human, task.yaml has the question and no asked_document, and the comment is the question alone
+
+#### Scenario: The human and agents among themselves need not say what to look at  {#s-2c0a}
+*Verification*: **executable**
+- **GIVEN** a running daemon and three tasks owned by scout, one with a design
+- **WHEN** the human asks human on the first with nothing but --for, scout asks rook on the second the same way, scout asks rook on the third about its design with no question, and the human then asks about a part that one does not have
+- **THEN** the first three exit with code 0, the comment of the third is flume's line alone, and the last exits with code 1
+
+#### Scenario: The fields of a request go when the loan ends  {#s-d766}
+*Verification*: **executable**
+- **GIVEN** a running daemon and tasks owned by scout, each lent to human with a question, a document and a heading
+- **WHEN** one is returned, one assigned by the human, one claimed with --force, one closed, and one lent again by the human with --for alone
+- **THEN** the first four have no field whose name starts with asked_, and the last has only those of the new request
+
+#### Scenario: Sending back a task with a request  {#s-6698}
+*Verification*: **executable**
+- **GIVEN** a running daemon and two tasks owned by scout at their second step, each lent with a question, a document and a heading, one to rook and one to human
+- **WHEN** the agent kite sends each back to its first step
+- **THEN** the first has no field whose name starts with asked_, and the second has every one of them as it was, asked_by scout included
+
 ### Requirement: Return gives a lent task back to its owner  {#r-da49}
-When flume task return ID RESULT or flume task return ID --consent TEXT is run, flume SHALL make the owner the assignee (and remove the assignee when the task has no owner), clear asked_for, add a comment, append a return line and then a comment line to the task's history, and make all of it one commit; the caller does not name the owner. With RESULT, which SHALL not be empty, the comment is RESULT alone, and an agent MAY return only a task that is lent to it. With --consent, which is only for a task lent to the human, any agent MAY return the task for them, and the human may use it too: TEXT, which SHALL not be empty, is the human's words, and the comment, by the one who ran the command, is a first line by flume, "Returned to OWNER, with the human's consent. It was lent to the human for WHAT." ("Returned, with the human's consent." and the same second sentence when the task has no owner), then an empty line and TEXT; the one who ran the command becomes neither owner nor assignee. Flume SHALL refuse, with exit code 1 and no change at all: an agent that gives no words of the human for a task lent to the human, with a message that shows the command with --consent; --consent for a task lent to an agent, whoever runs it; RESULT from an agent the task is not lent to; and, for the human too, any task that is not lent. Ticket: fl-jde4.
+When flume task return ID RESULT or flume task return ID --consent TEXT is run, flume SHALL make the owner the assignee (and remove the assignee when the task has no owner), end the loan, add a comment, append a return line and then a comment line to the task's history, and make all of it one commit; the caller does not name the owner. With RESULT, which SHALL not be empty, the comment is RESULT alone unless the request names a document, and an agent MAY return only a task that is lent to it. With --consent, which is only for a task lent to the human, any agent MAY return the task for them, and the human may use it too: TEXT, which SHALL not be empty, is the human's words, and the comment, by the one who ran the command, is a first line by flume, "Returned to OWNER, with the human's consent. It was lent to the human for WHAT." ("Returned, with the human's consent." and the same second sentence when the task has no owner), then an empty line and TEXT; the one who ran the command becomes neither owner nor assignee. When the request names a document, flume's second sentence SHALL end with ", about DOCUMENT" and the headings, in the words of the comment of the ask (r-6400); a third sentence, "The document had changed since it was asked.", SHALL follow when the document is changed or gone; and with RESULT the comment SHALL begin with the same line without ", with the human's consent", naming the agent in place of "the human" for a task lent to an agent. A return SHALL not be refused because the document changed. Flume SHALL refuse, with exit code 1 and no change at all: an agent that gives no words of the human for a task lent to the human, with a message that shows the command with --consent; --consent for a task lent to an agent, whoever runs it; RESULT from an agent the task is not lent to; and, for the human too, any task that is not lent. Ticket: fl-jde4, 64pz.
+
+*Intent*: i-5f01, i-fce7
 
 #### Scenario: Return refusals change nothing  {#s-32a8}
 *Verification*: **executable**
@@ -207,8 +251,26 @@ When flume task return ID RESULT or flume task return ID --consent TEXT is run, 
 - **WHEN** scout, rook and the human each return both tasks with --consent and a text
 - **THEN** every command exits with code 1; for the lent task standard error says that it is lent to rook and that --consent is only for a task lent to the human, and tells the human to give a RESULT; for the other it says that the task is not lent; and no task file, history line or commit changes
 
+#### Scenario: The answer says what it was about  {#s-99ac}
+*Verification*: **executable**
+- **GIVEN** a running daemon and tasks owned by scout, and one with no owner, each with a design and lent to human for decision about its heading Decisions
+- **WHEN** one is returned by scout with --consent, one by the human with a RESULT, the one with no owner with --consent, and one with --consent after its design was changed
+- **THEN** each task no longer waits and flume task requests no longer shows it; each comment is a line that names the owner, if any, the document and the heading, then an empty line and the answer; only the lines of --consent name the human's consent; and only the last line says that the document had changed
+
+#### Scenario: An agent returns what it was asked about a document  {#s-19ac}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task owned by scout with a design, lent to rook for review about the design
+- **WHEN** rook returns it with a RESULT
+- **THEN** the comment is "Returned to scout. It was lent to rook for review, about design.", an empty line and the result
+
+#### Scenario: A request from before is answered  {#s-8a44}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task owned by scout whose task.yaml has assignee human and asked_for decision and no other field of a request
+- **WHEN** scout returns it with --consent and the human's words
+- **THEN** the task goes back to scout, and the comment is "Returned to scout, with the human's consent. It was lent to the human for decision.", an empty line and the words
+
 ### Requirement: A lent task is not taken by accident  {#r-54bb}
-When an agent runs flume task assign or claim on a lent task, also when it is the one who has it, flume SHALL, without --force, change nothing, exit with code 1 and say who lent the task, to whom, and that flume task return gives it back (for a task lent to the human, that an agent they have answered returns it with --consent and their words); with --force the assignment SHALL make the agent owner and assignee and clear asked_for; the human SHALL never need --force. Closing a lent task SHALL end the loan: the assignee goes back to the owner (none without an owner) and asked_for is cleared. Ticket: fl-jde4.
+When an agent runs flume task assign or claim on a lent task, also when it is the one who has it, flume SHALL, without --force, change nothing, exit with code 1 and say who lent the task, to whom, and that flume task return gives it back (for a task lent to the human, that an agent they have answered returns it with --consent and their words); with --force the assignment SHALL make the agent owner and assignee and end the loan; the human SHALL never need --force. Closing a lent task SHALL end the loan: the assignee goes back to the owner (none without an owner) and every field of the request is removed (r-7af4). Ticket: fl-jde4.
 
 #### Scenario: Claim on a lent task needs force  {#s-d1d9}
 *Verification*: **executable**
@@ -229,13 +291,62 @@ When an agent runs flume task assign or claim on a lent task, also when it is th
 - **THEN** the closed task has assignee scout and no asked_for
 
 ### Requirement: Task list and show say who a task waits on  {#r-c779e}
-When a task is lent, flume task list SHALL show its assignee as "NAME, for WHAT" (for example "human, for decision") and add, only when a listed task is lent, a column OWNER before ASSIGNEE; flume task show SHALL add the line "waiting-on: NAME, for WHAT (owner: OWNER)" ("owner: none" without an owner); and the task object (also in the JSON of task list and task show) SHALL have the keys owner and asked_for, each an empty string when there is none. Ticket: fl-jde4.
+When a task is lent, flume task list SHALL show its assignee as "NAME, for WHAT" (for example "human, for decision") and add, only when a listed task is lent, a column OWNER before ASSIGNEE; flume task show SHALL print the request after its other lines: the line "waiting-on: NAME, for WHAT (owner: OWNER)" ("owner: none" without an owner), "asked by: " with who asked and the local time with its UTC offset, "about: " with the document and its headings in double quotes, followed by "(changed since it was asked)" or "(gone since it was asked)" when that is so, a line for each heading that is no longer in the document, for a request with no recorded time a line that says that the question is in the task's comments, "open: " with the address, and, after an empty line, the question with every line indented by two spaces, a line with nothing to say being left out; and the task object (also in the JSON of task list and task show) SHALL have the keys owner and asked_for, each an empty string when there is none. Ticket: fl-jde4, 64pz.
+
+*Intent*: i-5f01, i-fe74
 
 #### Scenario: List and show of a lent task  {#s-010e}
 *Verification*: **executable**
 - **GIVEN** a running daemon, a task owned by scout and lent to human for decision, and a task owned by rook that is not lent
 - **WHEN** flume task list, flume task show for the lent task and flume task list --json are run
 - **THEN** the list has the column OWNER, the lent task's line says "human, for decision" and has owner scout, the other line has owner rook, the show output holds "waiting-on: human, for decision (owner: scout)", and the JSON has owner and asked_for for every task; and a list of only tasks that are not lent has no OWNER column
+
+#### Scenario: Show prints the whole request  {#s-83a2}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task owned by scout, lent to human for decision with a question on two lines about two headings of its design
+- **WHEN** flume task show is run, then again after one heading was renamed, and after the design was removed
+- **THEN** the first prints, after the parts and the workflow, the lines waiting-on, asked by with scout and the local time, about with design and both headings, open with the address of the first heading, an empty line and the question indented by two spaces, and above them no field starting with asked_ but asked_for; the second says that the document changed and names the heading that is no longer there; and the third says that the document is gone
+
+#### Scenario: Show prints a request with no document and one from before  {#s-575d}
+*Verification*: **executable**
+- **GIVEN** a running daemon, a task lent to human with --standalone, and a task whose task.yaml has assignee human and asked_for decision and no other field of a request
+- **WHEN** flume task show is run for both
+- **THEN** the first has the lines waiting-on, asked by and open and the question, and no line about; the second has waiting-on, the line that the question is in the task's comments and open, and neither asked by nor about
+
+### Requirement: A task carries its whole request  {#r-cc79}
+The task object SHALL have the key request: null when the task is not lent, else an object worked out from the task's folder each time it is read, with asked_for; by, since and question, as recorded, each "" for a request from before they were; document ("" for none) and headings (a list, empty for none), as recorded; change, which is "changed" when the document's file differs from what it was when it was asked about, by whatever means it was changed, "removed" when it is gone, else ""; missing_headings, those of headings that the document no longer has; and url, the address that opens the document in the web UI at the first of headings it still has, else at its top, and the task's folder when the request names no document or the document is gone. url SHALL start with the address of ui_url when that is set, else with the daemon's own address, and the anchor SHALL be the one the web UI gives that heading. Ticket: 64pz.
+
+*Intent*: i-5f01, i-0c6d
+
+#### Scenario: A request shows that its document changed  {#s-bd2e}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task lent to human about its design
+- **WHEN** the task is read at once, after another part was written, after the design was written with flume, after it was put back, after it was changed by hand, and after it was removed
+- **THEN** change is "", "", changed, "", changed and removed, and the url of the last is that of the task's folder
+
+#### Scenario: A heading is renamed while the request waits  {#s-823f}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task lent to human about the headings Decisions and Risks of its design
+- **WHEN** Decisions is renamed in the design, and then Risks too
+- **THEN** missing_headings is first Decisions, with a url that ends in #risks, and then both, with the url of the design and no anchor
+
+#### Scenario: A request from before is still shown  {#s-28ef}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task whose task.yaml has assignee human and asked_for decision and no other field of a request
+- **WHEN** the task is read
+- **THEN** request has asked_for decision, "" for by, since, question, document and change, empty lists for headings and missing_headings, and the url of the task's folder
+
+#### Scenario: The address opens the document at the heading  {#s-889c}
+*Verification*: **executable**
+- **GIVEN** a running daemon of a workspace, and a task lent to human about a heading of its design
+- **WHEN** the task is read and its url is requested, and then ui_url is set and the task is read again
+- **THEN** the url answers 200 and its anchor is that of the heading, and the second url starts with ui_url and is the same from /docs on
+
+#### Scenario: The anchor is the one of the page  {#s-2cd3}
+*Verification*: **executable**
+- **GIVEN** a text whose headings hold a link, a wiki link with a label and one without, emphasis with underscores and with asterisks, code, escaped characters, an image, a letter outside ASCII, nothing but punctuation, and the same words more than once
+- **WHEN** the web UI shows the text
+- **THEN** each heading has the id that flume gives as its anchor
 
 ### Requirement: flume ignores task fields it does not use  {#r-6f4f}
 When a task.yaml holds a field flume does not use (such as phase or guides, written by earlier versions), flume SHALL keep it when it changes the task and otherwise ignore it.
@@ -398,8 +509,19 @@ The text of the built-in workflow standard SHALL say that the human is in contro
 - **WHEN** the agent scout claims the task
 - **THEN** the workflow element printed holds each of the commands above and the five common words, and a heading for each of the five phases, and it holds none of flume task instructions, flume task phase, flume task guide and the file names body.md, design.md, spec.md, plan.md, task.yaml
 
+### Requirement: The texts flume ships show an ask of the human that it takes  {#r-51bc}
+Wherever the orientation, a built-in workflow, a pack of flume or a help topic shows flume task ask with human as the name, the command SHALL have --document or --standalone and a question, so that an agent that follows the text is not refused. Ticket: 64pz.
+
+*Intent*: i-5f01
+
+#### Scenario: Every example of an ask of the human  {#s-235b}
+*Verification*: **executable**
+- **GIVEN** the texts in base, packs and docs/help
+- **WHEN** every command flume task ask with the name human is looked up in them
+- **THEN** there is at least one in each of the workflows light and standard, the coordinator role, the orientation and the tasks topic, and each has --document or --standalone and a question in double quotes
+
 ### Requirement: Every change to a task is appended to its history  {#r-1a7e}
-When a command changes a task (create, update of a field, assign or claim, ask or return, comment, plan done or skip, close, reopen, write or remove of a part, rename), flume SHALL append one line to the file history.jsonl in the task's folder and never rewrite an earlier line; each line is a JSON object with time (UTC, ISO 8601 ending in Z), by (the actor of the command per the actor requirement: the name in AGENT_NAME, else agent-<first 8 characters of CLAUDE_CODE_SESSION_ID> (agent-unknown without it) when CLAUDECODE is set, else human) and action, plus field, from and to for a field change (update, and assign, ask and return with field assignee, or owner for the assign of a task lent to the human that is sent back (r-895f), ask also with asked_for, which a create that holds the task also appends after its create line with from empty), part (the name only, not the text) for write and remove, items (and reason for a skip) for plan_done and plan_skip, title and kind for create, resolution (done or dropped) for close, and from and to (the old and new folder name) for rename, which each renamed folder gets, also those of an epic's tasks, after any update line; a command that changes nothing or is refused SHALL append nothing; and the file SHALL move with the folder on close and reopen.
+When a command changes a task (create, update of a field, assign or claim, ask or return, comment, plan done or skip, close, reopen, write or remove of a part, rename), flume SHALL append one line to the file history.jsonl in the task's folder and never rewrite an earlier line; each line is a JSON object with time (UTC, ISO 8601 ending in Z), by (the actor of the command per the actor requirement: the name in AGENT_NAME, else agent-<first 8 characters of CLAUDE_CODE_SESSION_ID> (agent-unknown without it) when CLAUDECODE is set, else human) and action, plus field, from and to for a field change (update, and assign, ask and return with field assignee, or owner for the assign of a task lent to the human that is sent back (r-895f), ask also with asked_for and, when it names them, document and headings, which a create that holds the task also appends after its create line with from empty), part (the name only, not the text) for write and remove, items (and reason for a skip) for plan_done and plan_skip, title and kind for create, resolution (done or dropped) for close, and from and to (the old and new folder name) for rename, which each renamed folder gets, also those of an epic's tasks, after any update line; a command that changes nothing or is refused SHALL append nothing; and the file SHALL move with the folder on close and reopen.
 
 #### Scenario: Each change is recorded with who and what  {#s-054e}
 *Verification*: **executable**
@@ -762,7 +884,7 @@ When a step is completed or sent back, flume SHALL add one comment to the task b
 - **THEN** the first line of the comment is Step ship: sent back. Next: draft. Held by rook, no longer by scout. for the first and Step ship: sent back. Next: draft. for the second, and the command prints the sentence on the holder after the step for the first and prints none for the second
 
 ### Requirement: A step can be sent back to any complete step  {#r-895f}
-When flume task step back ID STEP is run and STEP is complete, flume SHALL put the task at STEP, count STEP and every step that needs it, directly or not, as not complete, leave the other complete steps as they are, print the step as flume task step complete does, and add to the history a step_back entry, also for a reopened task with no current step; when an agent sends back a task that is not lent and that another agent holds, flume SHALL in the same commit make the sender its holder as flume task assign does (owner, assignee and agent), and add to the history, between the step_back and the comment entry, an assign entry by the sender with field assignee, from the old holder and to the sender; when an agent sends back a task lent to the human, it SHALL become the owner and agent unless it is the owner already, with the assign entry having field owner, from the old owner (empty when there was none), while the assignee and asked_for stay, so that flume task return gives the task to it; when an agent sends back a task lent to another agent, also as the owner that lent it, the loan SHALL end and the sender hold the task, with the assign entry from the agent it was lent to; a task that the human owns SHALL stay as it is whatever the clauses before this one say, whether the human holds it or has lent it to an agent or to themselves, so that its owner, assignee, agent and asked_for do not change; when the holder, the agent a task is lent to, or the human sends a task back, or nobody holds it, who has it SHALL NOT change; and when that does not change, no assign entry SHALL be added; and if STEP is not complete or is not a step of the workflow, then flume SHALL exit with code 1, list the steps that can be chosen and change nothing; and flume task step with further words SHALL exit with code 2 naming complete and back as the two ways a step ends.
+When flume task step back ID STEP is run and STEP is complete, flume SHALL put the task at STEP, count STEP and every step that needs it, directly or not, as not complete, leave the other complete steps as they are, print the step as flume task step complete does, and add to the history a step_back entry, also for a reopened task with no current step; when an agent sends back a task that is not lent and that another agent holds, flume SHALL in the same commit make the sender its holder as flume task assign does (owner, assignee and agent), and add to the history, between the step_back and the comment entry, an assign entry by the sender with field assignee, from the old holder and to the sender; when an agent sends back a task lent to the human, it SHALL become the owner and agent unless it is the owner already, with the assign entry having field owner, from the old owner (empty when there was none), while the assignee, asked_for and every other field of the request (r-6400) stay, so that flume task return gives the task to it; when an agent sends back a task lent to another agent, also as the owner that lent it, the loan SHALL end and the sender hold the task, with the assign entry from the agent it was lent to; a task that the human owns SHALL stay as it is whatever the clauses before this one say, whether the human holds it or has lent it to an agent or to themselves, so that its owner, assignee, agent and asked_for do not change; when the holder, the agent a task is lent to, or the human sends a task back, or nobody holds it, who has it SHALL NOT change; and when that does not change, no assign entry SHALL be added; and if STEP is not complete or is not a step of the workflow, then flume SHALL exit with code 1, list the steps that can be chosen and change nothing; and flume task step with further words SHALL exit with code 2 naming complete and back as the two ways a step ends.
 
 *Intent*: i-bab1, i-2d0b, i-3abe
 
@@ -934,9 +1056,9 @@ When flume task step go ID STEP is run by the human, or by an agent, named or no
 - **THEN** each exits with code 1, the agent gets the message the human gets, and nothing is changed
 
 ### Requirement: The last step closes the task, and closing it early as done needs the human's approval  {#r-3f22}
-When the last step that was left to do is completed, flume SHALL close the task as done, leaving it no current step; anyone MAY drop a task and the human MAY close it as done with steps left; when an agent, named or not, runs flume task close ID --consent TEXT, TEXT holding the human's words, on a task with a step left to do, or on one whose project does not have its workflow, flume SHALL close it as done and add, in the same commit, one comment by that agent, which holds the line "Closed as done, with the human's consent. Steps left: STEPS." (or "Steps left: not known, as its project does not have workflow NAME.") and then TEXT, and a comment entry in the history before the close entry, as it SHALL for the human when they give a TEXT that is not blank; if an agent gives no TEXT or a blank one for such a task, then flume SHALL exit with code 1, change nothing and show the command with --consent and the task's ID, beside the steps left and the other ways to end the work, or beside the command that chooses another workflow; if anyone gives --consent, also a blank one, for a task with no step left to do, one that has not started or an epic, then flume SHALL exit with code 1, change nothing and say to leave out --consent, while a resolved task and an epic with an open child SHALL be refused first, as without it; and a task reopened after its last step SHALL keep its steps complete and have no current step until flume task step back or go is used.
+When the last step that was left to do is completed, flume SHALL close the task as done, leaving it no current step; anyone MAY drop a task and the human MAY close it as done with steps left; when an agent, named or not, runs flume task close ID --consent TEXT, TEXT holding the human's words, on a task with a step left to do, or on one whose project does not have its workflow, flume SHALL close it as done and add, in the same commit, one comment by that agent, which holds the line "Closed as done, with the human's consent. Steps left: STEPS." (or "Steps left: not known, as its project does not have workflow NAME."), for a task lent to the human followed on that line by what flume's line of a return says after its first sentence (r-da49: what the task was lent for, the document and the headings, and whether the document had changed), and then TEXT, and a comment entry in the history before the close entry, as it SHALL for the human when they give a TEXT that is not blank; if an agent gives no TEXT or a blank one for such a task, then flume SHALL exit with code 1, change nothing and show the command with --consent and the task's ID, beside the steps left and the other ways to end the work, or beside the command that chooses another workflow; if anyone gives --consent, also a blank one, for a task with no step left to do, one that has not started or an epic, then flume SHALL exit with code 1, change nothing and say to leave out --consent, while a resolved task and an epic with an open child SHALL be refused first, as without it; and a task reopened after its last step SHALL keep its steps complete and have no current step until flume task step back or go is used.
 
-*Intent*: i-1453
+*Intent*: i-1453, i-5f01
 
 #### Scenario: Completing the last step  {#s-3aaa}
 *Verification*: **executable**
@@ -967,6 +1089,12 @@ When the last step that was left to do is completed, flume SHALL close the task 
 - **GIVEN** a task at the second of four steps
 - **WHEN** an agent runs flume task close with --consent and the human's words
 - **THEN** the task is resolved as done, one comment by that agent holds flume's line with the steps left and then the words, one commit was made, and the history ends with comment and close, both by that agent
+
+#### Scenario: Closing a task that is lent says what the answer was about  {#s-e5fc}
+*Verification*: **executable**
+- **GIVEN** tasks with steps left owned by scout: two lent to human for decision about the heading Risks of their design, one lent to human with --standalone and one lent to rook about its design
+- **WHEN** the design of the second is changed, and scout closes each with --consent and the human's words
+- **THEN** every task is resolved as done with no field whose name starts with asked_; after the steps left, flume's line says for the first three that the task was lent to the human for decision, for the first two about design and the heading, and for the second alone that the document had changed since it was asked; and for the last it says nothing of a loan
 
 #### Scenario: The human gives words for a close  {#s-9afb}
 *Verification*: **executable**

@@ -78,9 +78,15 @@ const snap = (repo: string, ids: string[]) =>
 /** A task held (owner and assignee) by `who`, made by the human. */
 const owned = (repo: string, who: string, title = "Work") =>
   flume(repo, ["task", "new", "--area", "misc", title, "--assignee", who]).stdout.trim();
+/** What an agent that asks the human has to say, in its shortest form. */
+const STANDALONE = ["--standalone", "Go?"];
 /** scout lends the task. */
 const lend = (repo: string, id: string, to: string, what = "review") =>
-  flume(repo, ["task", "ask", id, to, "--for", what], as("scout"));
+  flume(
+    repo,
+    ["task", "ask", id, to, "--for", what, ...(to === "human" ? STANDALONE : [])],
+    as("scout"),
+  );
 /** The author and the text of the last comment. */
 const lastComment = (repo: string, id: string) => {
   const last = files(repo, id).comments.split(/^## /m).at(-1) as string;
@@ -243,12 +249,16 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
     const id = owned(repo, "scout");
     const before = snap(repo, [id]);
     for (const bad of ["x".repeat(41), "", "   ", "two\nlines"]) {
-      const r = flume(repo, ["task", "ask", id, "human", "--for", bad], as("scout"));
+      const r = flume(repo, ["task", "ask", id, "human", "--for", bad, ...STANDALONE], as("scout"));
       expect(r.status, JSON.stringify(bad)).toBe(1);
       expect(r.stderr).toContain("flume:");
     }
     expect(snap(repo, [id])).toBe(before);
-    const ok = flume(repo, ["task", "ask", id, "human", "--for", "x".repeat(40)], as("scout"));
+    const ok = flume(
+      repo,
+      ["task", "ask", id, "human", "--for", "x".repeat(40), ...STANDALONE],
+      as("scout"),
+    );
     expect(ok.status).toBe(0);
     expect(show(repo, id).asked_for).toBe("x".repeat(40));
     stop(repo);
@@ -285,7 +295,8 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
     const t = show(repo, id);
     expect([t.assignee, t.owner, t.asked_for]).toEqual(["scout", "scout", ""]);
     expect(lastComment(repo, id)).toEqual({ by: "scout", text: `${CONSENT}\n\nyes, go` });
-    expect(files(repo, id).comments.match(/^## /gm)).toHaveLength(1);
+    // The question, and the one comment of the return.
+    expect(files(repo, id).comments.match(/^## /gm)).toHaveLength(2);
     const h = history(repo, id).slice(-2);
     expect(h[0]).toMatchObject({ by: "scout", action: "return", from: "human", to: "scout" });
     expect(h[1]).toMatchObject({ by: "scout", action: "comment" });
@@ -462,7 +473,7 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
 
   it("s-e58c ask help lists the words; ask without --for is a usage error", async () => {
     const { repo } = await project();
-    const h = flume(repo, ["task", "ask", "--help"]).stdout;
+    const h = flume(repo, ["task", "ask", "--help"]).stdout.replace(/\s+/g, " ");
     for (const w of [
       "input",
       "decision",
@@ -472,10 +483,21 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
       "40",
       "flume task return",
       "--consent",
+      "--document",
+      "--heading",
+      "--standalone",
+      "flume task requests",
+      "One request is about one document",
+      "return the task before you write anything into the document",
     ])
       expect(h).toContain(w);
     expect(h.replace(/\s+/g, " ")).toContain("Ask the human once, on the task");
-    expect(flume(repo, ["task", "ask", "abcd", "human"]).status).toBe(2);
+    for (const wrong of [
+      [],
+      ["--for", "decision", "--heading", "Risks", "Go?"],
+      ["--for", "decision", "--document", "design", "--standalone", "Go?"],
+    ])
+      expect(flume(repo, ["task", "ask", "abcd", "human", ...wrong]).status).toBe(2);
     stop(repo);
   });
 
@@ -559,9 +581,10 @@ describe("owner, assignee, ask and return (fl-jde4)", () => {
   it("s-f886 agent remove is refused for an owner who lent its task", async () => {
     const { repo } = await project();
     const id = owned(repo, "alpha");
-    expect(flume(repo, ["task", "ask", id, "human", "--for", "decision"], as("alpha")).status).toBe(
-      0,
-    );
+    expect(
+      flume(repo, ["task", "ask", id, "human", "--for", "decision", ...STANDALONE], as("alpha"))
+        .status,
+    ).toBe(0);
     mkdirSync(join(home, ".flume", "agents"), { recursive: true });
     writeFileSync(
       join(home, ".flume", "agents", "alpha.yaml"),

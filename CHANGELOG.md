@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changed
+
+- Changed: an agent that asks the human (flume task ask ID human) gives a question and --document NAME, with --heading TEXT for the part to look at, or --standalone; a workspace's own texts that show the old form have to be changed by hand (64pz)
+
+### Added
+
+- Added: flume task requests and flume task show print the whole request that waits on the human, with the address that opens the document and whether it changed since; the recorded answer names what it was about (64pz)
+
 ## 0.52.2 - 2027-01-02
 
 - Internal: the check fails when an acceptance scenario has no test (szbs)

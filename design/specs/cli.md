@@ -651,7 +651,7 @@ When any flume task command is given --json, flume SHALL print the daemon's JSON
 - **THEN** both print a usage message to standard error and exit with code 2
 
 ### Requirement: Task show prints the task  {#r-c36b}
-When flume task show is run with an ID, flume SHALL print the task's task.yaml exactly as stored, then a blank line, then the line "parts: " and the names of the parts the task has, separated by a comma and a space, to standard output, followed by a line "follows: " with the workflow of the task and, in brackets, what it came from (chosen for this task, from its kind, or the default) with ", once it starts" after that while the task has not started, or why it cannot be worked out (no such line for an epic or a task closed before it started), and, when a blocked_by entry names a resolved task, by a line "blocked-by: " and the entries as in task list's BLOCKED-BY column, and exit with code 0; for an ID that names no task it SHALL print a message to standard error and exit with code 1. (The text of one part: see the workflow spec.)
+When flume task show is run with an ID, flume SHALL print the task's task.yaml exactly as stored, but without the fields asked_by, asked_at, asked_question, asked_document, asked_headings and asked_sha256 of a lent task, which the request below it says (the workflow spec, r-c779e), then a blank line, then the line "parts: " and the names of the parts the task has, separated by a comma and a space, to standard output, followed by a line "follows: " with the workflow of the task and, in brackets, what it came from (chosen for this task, from its kind, or the default) with ", once it starts" after that while the task has not started, or why it cannot be worked out (no such line for an epic or a task closed before it started), and, when a blocked_by entry names a resolved task, by a line "blocked-by: " and the entries as in task list's BLOCKED-BY column, and exit with code 0; for an ID that names no task it SHALL print a message to standard error and exit with code 1. (The text of one part: see the workflow spec.)
 
 #### Scenario: Show a task by bare ID  {#s-8c13}
 *Verification*: **executable**
@@ -687,13 +687,15 @@ Flume SHALL print every list of records as text as a header row naming each colu
 - **THEN** the output is a header line ID, KIND, AREA, PROJECT, STATE, ASSIGNEE, TITLE and two task lines, with each column starting at the same position on all three lines and no line ending in a space
 
 ### Requirement: Task ask and return are commands  {#r-24a9}
-Flume SHALL provide flume task ask ID NAME --for WHAT [DETAILS] and flume task return with ID RESULT or ID --consent TEXT (behaviour: the workflow spec, r-6400 and r-da49), each also taking --json to print the task object as one JSON document and nothing else, and print nothing else on success without it; ask without --for, and return with both RESULT and --consent or with neither, SHALL be a usage error (exit 2) and change nothing; flume task ask --help SHALL list the common words input, decision, review, validation and action with a short meaning of each, say that any other text of one line and at most 40 characters is accepted and that review, or the kind followed by -review, is the one to use when the kind matters, and say that the task's owner stays and that flume task return gives it back, which an agent the human has answered does for them with --consent, and say to ask the human once, on the task, and not in the agent's own session as well; flume task return --help SHALL say that the caller need not know the owner, and that an agent the human has answered returns a task lent to them with --consent and their words. Ticket: fl-jde4.
+Flume SHALL provide flume task ask ID NAME --for WHAT [DETAILS], with --document NAME, --heading TEXT (which may be given again) and --standalone, and flume task return with ID RESULT or ID --consent TEXT (behaviour: the workflow spec, r-6400 and r-da49), each also taking --json to print the task object as one JSON document and nothing else, and print nothing else on success without it; ask without --for, with --heading but no --document, or with both --document and --standalone, and return with both RESULT and --consent or with neither, SHALL be a usage error (exit 2) and change nothing; flume task ask --help SHALL list the common words input, decision, review, validation and action with a short meaning of each, say that any other text of one line and at most 40 characters is accepted and that review, or the kind followed by -review, is the one to use when the kind matters, and say that the task's owner stays and that flume task return gives it back, which an agent the human has answered does for them with --consent; it SHALL also say that an agent that asks the human gives a question and either a document or --standalone, that a request is about one document, and that the task is returned before anything is written into the document, name flume task requests, and say to ask the human once, on the task, and not in the agent's own session as well; flume task return --help SHALL say that the caller need not know the owner, and that an agent the human has answered returns a task lent to them with --consent and their words. Ticket: fl-jde4, 64pz.
+
+*Intent*: i-5f01, i-733d
 
 #### Scenario: Ask help lists the words  {#s-e58c}
 *Verification*: **executable**
 - **GIVEN** any folder
-- **WHEN** flume task ask --help is run, and flume task ask with a task and a name but no --for
-- **THEN** the help lists input, decision, review, validation and action, says 40 characters, names flume task return and --consent and says to ask the human once, on the task, and the second command exits with code 2
+- **WHEN** flume task ask --help is run, and flume task ask with a task and a name but no --for, with --heading and no --document, and with --document and --standalone
+- **THEN** the help lists input, decision, review, validation and action, says 40 characters, names flume task return, --consent, --document, --heading, --standalone and flume task requests, and says that one request is about one document and to return the task before writing into the document and to ask the human once, on the task; and the other commands exit with code 2
 
 #### Scenario: Ask and return print the task as JSON  {#s-7898}
 *Verification*: **executable**
@@ -706,6 +708,29 @@ Flume SHALL provide flume task ask ID NAME --for WHAT [DETAILS] and flume task r
 - **GIVEN** a running daemon and a task owned by scout and lent to human for decision
 - **WHEN** scout runs flume task return with the ID alone, then with a result and --consent, then flume task return --help, and then flume task return with --consent and --json
 - **THEN** the first two exit with code 2 and change nothing; the help names --consent and the human's words; and the last prints one JSON object, with assignee scout and asked_for empty, and nothing else on standard output
+
+### Requirement: Task requests prints what waits on the human  {#r-6f43}
+When flume task requests is run, flume SHALL print every open task that is lent to human, each as a line with its ID and title and then its request as flume task show prints it (the workflow spec, r-c779e), with an empty line between two tasks, the one that has waited longest first: one with no recorded time before all others, and equal times by ID. A task the human holds and is not asked about, and a task lent to an agent, SHALL not be printed. It SHALL cover the projects that flume task list covers in the same folder (r-741f), and take --project and --all-projects as that does, both together being a usage error (exit 2). When nothing waits it SHALL print one line that says so, naming the project when it covers one. With --json it SHALL print the task objects, in the same order, as one JSON list, empty when nothing waits. Ticket: 64pz.
+
+*Intent*: i-5f01, i-733d, i-fe74
+
+#### Scenario: What waits on the human  {#s-3ce9}
+*Verification*: **executable**
+- **GIVEN** a running daemon, a task lent to human about a heading of its design, one lent before it with --standalone, one from before requests were recorded, one the human holds, and one lent to rook
+- **WHEN** flume task requests is run, with and without --json
+- **THEN** it prints the three that are lent to human, the one from before first and then by the time of the ask, each with its ID and title, what is asked for, the question when one is recorded, who asked and the address, and the one about a design also with that and the heading; and the JSON is a list of the same three task objects in that order
+
+#### Scenario: The requests of a project  {#s-e211}
+*Verification*: **executable**
+- **GIVEN** a workspace with two projects, each with a task lent to human, and one such task of no project
+- **WHEN** flume task requests is run in the folder of the first project, in the workspace folder, with --project for the second, with --all-projects in the first's folder, and with both options
+- **THEN** the first prints the first project's, the second all three, the third the second project's, the fourth all three, and the last exits with code 2
+
+#### Scenario: Nothing waits on the human  {#s-d9da}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a task that is not lent
+- **WHEN** flume task requests is run, and again with --json
+- **THEN** the first prints one line that says that no request waits, the second [], and both exit with code 0
 
 ### Requirement: Task list prints one line per task  {#r-1a8b}
 When flume task list is run, it SHALL print a list with the columns ID, KIND, AREA, PROJECT, STATE, ASSIGNEE and TITLE, one line per task, ordered by created date and then ID, holding the ID, kind, area, project (empty when none), state (open or resolved), assignee (empty when none) and title, with a column STEP after STATE when a listed task is at a step (empty for one that is not), a column OWNER before ASSIGNEE when a listed task is lent (the workflow spec, r-c779e), followed, only when a listed task has a blocked_by entry, by a column BLOCKED-BY holding the task's blocked_by IDs separated by a comma and a space, each naming a resolved task followed by " (resolved)"; it SHALL list open tasks unless --closed (resolved only) or --all (both) is given, and --kind K, --area AREA, --parent ID and --blocked-by ID (the tasks that list ID in blocked_by) SHALL keep only matching tasks, together with each other (more filters: the workflow spec; which projects are listed: r-741f).

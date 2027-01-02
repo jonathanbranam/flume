@@ -25,10 +25,14 @@ so finish the whole task and say what you did and how you checked it.
 - **Question or blocker:** comment on the task with what is blocked and what you need
   (`flume task comment ID --text "..."`), then stop and tell the human. The human relays it to your
   coordinator. Don't guess. To wait on the human or another agent, lend the task:
-  `flume task ask ID NAME --for input` (`input`, `decision`, `review`, `validation` or `action`);
+  `flume task ask ID NAME --for input "the question"` (`input`, `decision`, `review`, `validation` or
+  `action`). To ask the human, also name the document of the task and the headings to look at, as in
+  `flume task ask ID human --for decision --document design --heading "TEXT" "the question"`, or give
+  `--standalone` when nothing has to be read;
   when you are the one asked, give it back with `flume task return ID "result"`.
   Once the human has answered you, return the task for them, whoever owns it:
-  `flume task return ID --consent "their words"`. Do not ask them to run a command.
+  `flume task return ID --consent "their words"`, before you write anything into the document. Do not
+  ask them to run a command.
 - **Finish:** merge your branch into the local main in the main checkout (`git merge --no-ff BRANCH`,
   run there), resolve any conflicts, and run the checks again. Then remove your worktree and branch
   (`git worktree remove`, `git branch -d`). Comment on the task with what you did, the commit, and the

@@ -117,6 +117,17 @@ says so too: the human is never asked to run a command only to hand a task back.
 Why: the human answers in the conversation they are in, with whichever agent asked. What matters is their answer, and that
 it is on record, not who types the command. A task that waits for the typing alone stands still for no reason.
 
+## i-5f01 A request to the human says exactly what to look at
+
+When an agent asks the human for something, the request names the one document it is about and the part of it to look at, and
+leads the human straight there. It can cover several things in that document, and gets one answer; what concerns another
+document is another request. Only a question that stands by itself names no document, and the agent has to say that it does.
+Flume refuses a request that does neither. When the text changes while the request waits, the request shows that.
+The recorded answer says what it was about.
+
+Why: many agents ask the human at once. Finding the task, the file and the part that is meant took the human longer than the
+answer. And an approval counts only for the text that the human saw.
+
 ## i-1453 The human's approval counts for every agent once it is on the task
 
 The human gives an answer about a task once, to any agent. That agent records on the task what they were asked and their own words.

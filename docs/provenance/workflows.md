@@ -158,6 +158,15 @@ Where each intent item in [workflows](../intent/workflows.md) came from. For ref
 - Rejected: agents taking the task over with --force, as today. It changes the owner when another agent does it, and nothing
   asks for the human's words.
 
+## i-5f01 A request to the human says exactly what to look at
+
+- The human, 2027-01-01 (to ui-advisor): "I have to go from the Claude chat, open the ticket, find the right file, look at it, figure out which part I need to review, and then come back and respond to it."
+- The human, 2027-01-01 (to ui-advisor), asked whether to answer each item of a request or the whole request once: "one answer for a request that is about the same file or document. E.g. 'approve intents A and B for task 1234' separately 'approve or respond to design questions 1-2 on task 1234'".
+- The human, 2027-01-01 (to ui-advisor), asked to approve the proposal: "Yes, the main thing is to show the relevant text/section as much as possible and link to the full text in the UI for me. There should be several buttons: 'approve', 'approve with these comments', and then a button for 'submit comments' that is not an approval."
+- From the approved proposal, written by ui-advisor: flume refuses a request that names no document unless the agent says that the question stands by itself; a request shows that its text changed.
+- The human, 2027-01-01 (to ui-advisor), shown the full text of the item and asked to approve it: "yes approve 5f01".
+- Rejected: an answer for each item of a request. Flume would have to keep track of requests that are partly approved.
+
 ## i-1453 The human's approval counts for every agent once it is on the task
 
 - The human, 2026-12-31 (to kinds-advisor): "if I tell an agent to change the task workflow, the agent can do it on my behalf by

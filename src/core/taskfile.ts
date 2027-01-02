@@ -39,6 +39,22 @@ function scalar(v: string): Scalar {
 /** A new area or slug goes after kind: at the end, edits on two git branches would conflict. */
 const AFTER: Record<string, string[]> = { area: ["kind"], slug: ["area", "kind"] };
 
+/** The text of a task.yaml without the fields `names`, every other line as it stands. */
+export function withoutFields(text: string, names: readonly string[]): string {
+  const { contents } = parseDocument(text, { schema: "failsafe" });
+  if (!isMap(contents)) return text;
+  let out = "";
+  let end = 0;
+  for (const { key, value } of contents.items as Pair<Scalar, Scalar | YAMLSeq | null>[]) {
+    const from = key.range?.[0];
+    const to = value?.range?.[2] ?? key.range?.[2];
+    if (from === undefined || to === undefined || !names.includes(String(key))) continue;
+    out += text.slice(end, from);
+    end = to;
+  }
+  return out + text.slice(end);
+}
+
 export function setField(file: TaskFile, key: string, value: string | string[]): void {
   const { doc } = file;
   if (AFTER[key] && !Array.isArray(value) && !doc.has(key) && isMap(doc.contents)) {

@@ -170,7 +170,8 @@ const without = (id: string, ...keys: string[]) => {
 /** As atShip, and then lent by scout to `to` for `what`. */
 const lentAtShip = (to: string, what: string) => {
   const id = atShip();
-  ok(["task", "ask", id, to, "--for", what], scout);
+  const alone = to === "human" ? ["--standalone", "Go?"] : [];
+  ok(["task", "ask", id, to, "--for", what, ...alone], scout);
   return id;
 };
 /** An agent entry of project `of` in the temporary home. */
@@ -1049,7 +1050,7 @@ describe("a task's step", () => {
   it("s-f427 an agent puts a task at any step for the human", () => {
     const id = claimed("four");
     complete(id);
-    ok(["task", "ask", id, "human", "--for", "decision"], scout);
+    ok(["task", "ask", id, "human", "--for", "decision", "--standalone", "Go?"], scout);
     const had = comments(id);
     const before = commits();
     ok(["task", "step", "go", id, "land", "--consent", "Yes, land it.\n"], rook);

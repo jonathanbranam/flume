@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { type HolderChange, holdSentBack } from "./assignee.ts";
 import { documentText } from "./documents.ts";
 import { templateFor } from "./parts.ts";
+import { lentText } from "./requests.ts";
 import {
   chosenOf,
   firstStep,
@@ -24,7 +25,7 @@ import {
   type TaskEntry,
 } from "./store.ts";
 import { deleteField, fields, serializeTaskYaml, setField, type TaskFile } from "./taskfile.ts";
-import { addComment } from "./update.ts";
+import { addComment, assigneeOf } from "./update.ts";
 import {
   checkWorkflowName,
   lostWorkflow,
@@ -256,7 +257,10 @@ export function closeComment(
   const which = lost
     ? `not known, as its project does not have workflow ${t.workflow}`
     : left.join(", ");
-  return `Closed as done, with the human's consent. Steps left: ${which}.\n\n${text}`;
+  // The answer to a request says what it was about; closing ends the loan, and its fields go.
+  const lent = assigneeOf(e) === "human" ? lentText(root, e) : "";
+  const line = `Closed as done, with the human's consent. Steps left: ${which}.`;
+  return `${lent === "" ? line : `${line} ${lent}`}\n\n${text}`;
 }
 
 function save(root: string, t: Loaded, step: string, complete: string[]): void {

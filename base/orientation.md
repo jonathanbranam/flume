@@ -8,10 +8,12 @@
 - Read and change tasks only with flume commands. Never read or edit task
   files directly.
 - Discuss a task on the task, not in messages: a comment (`flume task comment ID`) or a document of the task, such as a review. A message may only point to it.
-- Ask the human about a task once, on the task (`flume task ask ID human --for
-  WHAT "question"`), and not in your session as well.
+- Ask the human about a task once, on the task, and not in your session as well:
+  `flume task ask ID human --for WHAT --document NAME --heading "TEXT" "question"`,
+  or `--standalone` in place of both when nothing has to be read.
 - When the human answers you about a task, whoever asked, record it on that task:
-  the question, and their own words. If the task is lent to them, return it:
+  the question, and their own words. If the task is lent to them, return it,
+  before you write anything into the document:
   `flume task return ID --consent "their words"`. Record only what the human told
   you yourself.
 - An answer of the human that is recorded on a task counts for every agent. Act on

@@ -14,6 +14,7 @@ export * from "./plan-guides.ts";
 export * from "./prime.ts";
 export * from "./projects.ts";
 export * from "./rename.ts";
+export * from "./requests.ts";
 export * from "./roadmap.ts";
 export * from "./slug.ts";
 export * from "./steps.ts";

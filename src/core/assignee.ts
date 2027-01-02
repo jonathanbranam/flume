@@ -10,15 +10,31 @@ export function checkAssigneeName(assignee: unknown): void {
     throw new Error("the assignee must be an agent name or human");
 }
 
+/** The fields of a loan: what is asked for, and the request (requests.ts). They go together. */
+export const LOAN_FIELDS = [
+  "asked_for",
+  "asked_by",
+  "asked_at",
+  "asked_question",
+  "asked_document",
+  "asked_headings",
+  "asked_sha256",
+] as const;
+
+/** Remove every field of a loan, however it ends. */
+export function clearLoan(file: TaskFile): void {
+  for (const k of LOAN_FIELDS) deleteField(file, k);
+}
+
 /**
- * Hold the task: set owner and assignee to the name (and clear asked_for), and agent too unless
+ * Hold the task: set owner and assignee to the name (and end a loan), and agent too unless
  * the assignee is human. Shared by assign and create, so a new task reads the same as one
  * assigned afterwards.
  */
 export function holdTask(file: TaskFile, assignee: string): void {
   setField(file, "owner", assignee);
   setField(file, "assignee", assignee);
-  deleteField(file, "asked_for");
+  clearLoan(file);
   if (assignee !== "human") setField(file, "agent", assignee);
 }
 
@@ -103,11 +119,11 @@ export function checkAskedFor(v: unknown): string {
   return t;
 }
 
-/** Closing a lent task ends the loan: the assignee goes back to the owner (none when it has no owner). */
+/** End the loan, as when the task is returned or closed: the assignee goes back to the owner (none when it has no owner). */
 export function endLoan(file: TaskFile): void {
   const f = fields(file);
   if (askedForOf(f) === "") return;
   if (typeof f.owner === "string" && f.owner !== "") setField(file, "assignee", f.owner);
   else deleteField(file, "assignee");
-  deleteField(file, "asked_for");
+  clearLoan(file);
 }

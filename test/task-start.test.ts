@@ -169,7 +169,13 @@ describe("agent start --task assigns the task (fl-jde4)", () => {
   it("s-0f60 an owner that lent the task keeps the loan", async () => {
     stage("alpha");
     const id = await task("alpha");
-    await api(`/api/tasks/${id}/ask`, { assignee: "human", for: "decision", actor: "alpha" });
+    await api(`/api/tasks/${id}/ask`, {
+      assignee: "human",
+      for: "decision",
+      actor: "alpha",
+      details: "Go?",
+      standalone: true,
+    });
     const before = commits();
     const r = await flume(["agent", "start", "--name", "alpha", "--task", id]);
     expect(r.code).toBe(0);
