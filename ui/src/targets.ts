@@ -2,7 +2,7 @@
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { type Asks, linkAsks, wikiAsks } from "./links.ts";
-import { remarkPlugins } from "./plugins.ts";
+import { type Lines, remarkPlugins } from "./plugins.ts";
 
 type Node = {
   type: string;
@@ -11,16 +11,18 @@ type Node = {
   children?: Node[];
 };
 
-const parser = unified().use(remarkParse).use(remarkPlugins);
+const parser = unified().use(remarkParse);
+
+export type Targets = { paths: string[]; names: string[] };
 
 /** Every link into the repo is written with one of these. */
 const MAY_LINK = /\]\(|\]:|\[\[/;
 
 /**
  * The paths and names that the links and images of the Markdown `text` (without its front matter)
- * may mean; `path` is the document's own.
+ * may mean, or those in `parts` of it; `path` is the document's own.
  */
-export function targets(text: string, path: string): { paths: string[]; names: string[] } {
+export function targets(text: string, path: string, parts?: Lines[]): Targets {
   const paths = new Set<string>();
   const names = new Set<string>();
   const add = (asks: Asks | undefined) => {
@@ -34,6 +36,9 @@ export function targets(text: string, path: string): { paths: string[]; names: s
       add(linkAsks(node.url ?? "", path));
     node.children?.forEach(walk);
   };
-  if (MAY_LINK.test(text)) walk(parser.runSync(parser.parse(text)) as Node);
+  if (MAY_LINK.test(text)) {
+    const reader = parser().use(remarkPlugins(parts));
+    walk(reader.runSync(reader.parse(text)) as Node);
+  }
   return { paths: [...paths], names: [...names] };
 }

@@ -257,11 +257,24 @@ function following<T>(
   return look(new Set([...paths, ...repoPaths(dir, [...missing])]));
 }
 
-/** The file at `path`, when it can be shown. Git is asked about that path only. */
-export function fileAt(dir: string, path: string): Shown | undefined {
-  const at = onDisk(dir, path);
-  return at?.is === "file" ? shownFile(dir, repoPaths(dir, at.asks), path) : undefined;
+/** Those of the files at `paths` that can be shown, by path. Git is asked about all of them at once. */
+export function filesAt(dir: string, paths: string[]): Map<string, Shown> {
+  const files = paths.flatMap((path) => {
+    const at = onDisk(dir, path);
+    return at?.is === "file" ? [{ path, asks: at.asks }] : [];
+  });
+  const listed = repoPaths(dir, [...new Set(files.flatMap(({ asks }) => asks))]);
+  return new Map(
+    files.flatMap(({ path }) => {
+      const shown = shownFile(dir, listed, path);
+      return shown ? [[path, shown] as const] : [];
+    }),
+  );
 }
+
+/** The file at `path`, when it can be shown. Git is asked about that path only. */
+export const fileAt = (dir: string, path: string): Shown | undefined =>
+  filesAt(dir, [path]).get(path);
 
 /** The most names that are looked at to find a folder's sample. */
 const SAMPLE_LIMIT = 200;

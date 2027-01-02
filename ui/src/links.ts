@@ -2,7 +2,13 @@ import type { Kind, Lookup } from "./api.ts";
 import { baseName, dirName, fileAddress, folderAddress, joinPath } from "./paths.ts";
 
 /** Where the links of one document lead: its repo, its path and what its links ask about. */
-export type Context = { repo: string; path: string; found: Lookup };
+export type Context = {
+  repo: string;
+  path: string;
+  found: Lookup;
+  /** For a text shown outside its own page: where its full document is, "" when there is none. */
+  full?: string;
+};
 
 /** What a link has to ask the daemon about: paths, and the name of a Markdown file anywhere. */
 export type Asks = { paths: string[]; name?: string };
@@ -20,6 +26,13 @@ export type Target =
   | { type: "missing" };
 
 const missing: Target = { type: "missing" };
+
+/** A heading of the document itself: on this page, in the full document, or nowhere. */
+function toHeading(hash: string, { full }: Context): Target {
+  if (full === undefined) return { type: "anchor", href: hash };
+  return full === "" ? missing : { type: "page", href: full + hash };
+}
+
 const SCHEME = /^([a-z][a-z0-9+.-]*:|\/\/)/i;
 
 const toFile = (repo: string, path: string, kind: Kind, hash: string): Target => ({
@@ -81,10 +94,11 @@ export function wikiAsks(target: string, path: string): Asks {
 }
 
 /** A Markdown link or image address: a URL, a relative path or a path from the repo's top. */
-export function resolveLink(href: string, { repo, path, found }: Context): Target {
+export function resolveLink(href: string, context: Context): Target {
+  const { repo, path, found } = context;
   if (href === "") return missing;
   if (SCHEME.test(href)) return { type: "external", href };
-  if (href.startsWith("#")) return { type: "anchor", href };
+  if (href.startsWith("#")) return toHeading(href, context);
   const link = linkPaths(href, path);
   if (!link) return missing;
   for (const candidate of link.paths) {
@@ -106,7 +120,7 @@ export function resolveLink(href: string, { repo, path, found }: Context): Targe
 export function resolveWiki(target: string, context: Context): Target {
   const { repo, path, found } = context;
   const { paths, name, hash } = wikiPaths(target, path);
-  if (name === "") return hash ? { type: "anchor", href: hash } : missing;
+  if (name === "") return hash ? toHeading(hash, context) : missing;
   for (const candidate of paths) {
     const kind = kindOf(found, candidate);
     if (kind) return toFile(repo, candidate, kind, hash);

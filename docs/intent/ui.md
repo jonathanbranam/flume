@@ -52,3 +52,13 @@ with a word that it is gone. Only what is on screen is looked at, and only while
 
 Why: agents change files while the human reads them, and a decision about an old text is worth nothing. The human reads on
 a phone, where finding the place again is work.
+
+## i-7145 What waits on the human is in one place, and gone once it is answered
+
+The web UI has one page with everything in the workspace that waits on the human. Each request stands there with the text it
+is about, so that the human can judge it without looking for anything, and with a way to the full document. The page always
+shows how the tasks stand now: a request is there while its task waits on the human, and gone once the answer is recorded, in
+whichever way it was given. Flume keeps no messages to the human that have to be read, marked or cleared.
+
+Why: many agents ask the human at once, each in its own chat. In another tool of theirs the
+requests came as messages in an inbox, which built up because they stayed there after the human had approved the work.

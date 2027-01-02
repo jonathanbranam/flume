@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { askedForOf } from "./assignee.ts";
 import { headings } from "./headings.ts";
-import { parseOrThrow, type TaskEntry } from "./store.ts";
+import { openTasksWith, parseOrThrow, type TaskEntry } from "./store.ts";
 import { fields } from "./taskfile.ts";
 
 /** What a lent task asks for. The keys are those of the task object of the API. */
@@ -87,11 +87,18 @@ export function headingAnchors(text: string): { words: string; anchor: string }[
   });
 }
 
-/** A task's document: its path in the flume root, and its text, undefined when there is none. */
+/**
+ * A task's document: its path in the flume root, whether it is there, and its text, undefined when
+ * there is none or it cannot be read.
+ */
 function documentOf(root: string, e: TaskEntry, document: string) {
   const path = `${e.path}/${document}.md`;
   const file = join(root, path);
-  return { path, file, text: existsSync(file) ? readFileSync(file, "utf8") : undefined };
+  let text: string | undefined;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch {}
+  return { path, file, there: text !== undefined || existsSync(file), text };
 }
 
 /**
@@ -126,8 +133,9 @@ export function requestOf(root: string, e: TaskEntry, address: string): TaskRequ
   const now = document === "" ? undefined : documentOf(root, e, document);
   const there = new Set(headings(now?.text ?? "").map((h) => plain(h.words)));
   let change: TaskRequest["change"] = "";
-  if (now && now.text === undefined) change = "removed";
-  else if (now && fileHash(now.file) !== text("asked_sha256")) change = "changed";
+  if (now && !now.there) change = "removed";
+  else if (now?.text !== undefined && fileHash(now.file) !== text("asked_sha256"))
+    change = "changed";
   return {
     asked_for: askedFor,
     by: text("asked_by"),
@@ -136,9 +144,81 @@ export function requestOf(root: string, e: TaskEntry, address: string): TaskRequ
     document,
     headings: wanted,
     change,
-    missing_headings: wanted.filter((h) => !there.has(plain(h))),
+    // Of a document that is there and cannot be read, nobody knows.
+    missing_headings:
+      now?.there && now.text === undefined ? [] : wanted.filter((h) => !there.has(plain(h))),
     url: `${address}${requestPath(root, e, document, wanted)}`,
   };
+}
+
+/** A request that waits on the human, with the task it is of. */
+export interface WaitingRequest {
+  id: string;
+  title: string;
+  /** "" for a task of the workspace. */
+  project: string;
+  request: Omit<TaskRequest, "url">;
+  /** Where the UI opens the task's folder and the document, from /docs on. */
+  folder: string;
+  address: string;
+  /** The document's path in the flume root, "" for none. */
+  path: string;
+  /** The hash of the document's file, "" when there is none or it cannot be read. */
+  sha256: string;
+}
+
+/**
+ * Every request that waits on the human, the longest waiting first; one from before the time was
+ * recorded is older than all others. A task that cannot be read is left out: flume check reports it.
+ */
+export function waitingRequests(root: string): WaitingRequest[] {
+  const out: WaitingRequest[] = [];
+  for (const e of openTasksWith(root, "asked_for")) {
+    try {
+      const { assignee, title, project } = fields(parseOrThrow(e));
+      const asked = assignee === "human" ? requestOf(root, e, "") : null;
+      if (asked === null) continue;
+      const { url: address, ...request } = asked;
+      const { document } = request;
+      const about = document === "" ? undefined : documentOf(root, e, document);
+      out.push({
+        id: e.nameId,
+        title: typeof title === "string" ? title : "",
+        project: typeof project === "string" ? project : "",
+        request,
+        folder: requestPath(root, e, ""),
+        address,
+        path: about?.path ?? "",
+        sha256: about?.text === undefined ? "" : fileHash(about.file),
+      });
+    } catch {}
+  }
+  const order = (r: WaitingRequest) => `${r.request.since} ${r.id}`;
+  return out.sort((a, b) => (order(a) < order(b) ? -1 : 1));
+}
+
+/** Lines of a text, the first being 1, both ends included. */
+export interface Lines {
+  from_line: number;
+  to_line: number;
+}
+
+/**
+ * The lines of each heading of `wanted` that `text` has, in the order of the text: up to the next
+ * heading of its level or above. What lies in another is left out.
+ */
+export function sectionsOf(text: string, wanted: string[]): Lines[] {
+  const all = headings(text);
+  const end = text.replace(/\n$/, "").split("\n").length;
+  const found = new Set(wanted.map((w) => all.findIndex((h) => plain(h.words) === plain(w))));
+  const out: Lines[] = [];
+  for (const at of [...found].sort((a, b) => a - b)) {
+    const heading = all[at];
+    if (!heading || heading.line < (out.at(-1)?.to_line ?? 0)) continue;
+    const next = all.slice(at + 1).find((h) => h.level <= heading.level);
+    out.push({ from_line: heading.line + 1, to_line: next?.line ?? end });
+  }
+  return out;
 }
 
 /** The headings to look at, in words: "One", "Two" and "Three". */

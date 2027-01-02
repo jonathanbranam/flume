@@ -69,6 +69,22 @@ describe("links of a document", () => {
   });
 });
 
+describe("links of a text outside its own page", () => {
+  const full = "/docs/web/docs/design/daemon.md";
+
+  it("open the full document at a heading, or are text where there is none", () => {
+    const at = { ...context, full };
+    expect(resolveLink("#part", at)).toEqual({ type: "page", href: `${full}#part` });
+    expect(resolveWiki("#The Ask", at)).toEqual({ type: "page", href: `${full}#the-ask` });
+    expect(resolveLink("cli.md", at)).toEqual(resolveLink("cli.md", context));
+    for (const target of [
+      resolveLink("#part", { ...context, full: "" }),
+      resolveWiki("#The Ask", { ...context, full: "" }),
+    ])
+      expect(target.type).toBe("missing");
+  });
+});
+
 describe("what a document's links ask about", () => {
   const ask = (text: string) => targets(text, "docs/design/daemon.md");
 
@@ -84,6 +100,13 @@ describe("what a document's links ask about", () => {
       names: ["cli"],
     });
     expect(ask("[[notes/cli]]").names).toEqual([]);
+  });
+
+  it("is only what the parts hold, when only parts are shown", () => {
+    const text = "[a](/a.md)\n\n## B\n\n[b](/b.md) [c][c]\n\n## D\n\n[[d]]\n\n[c]: /c.md\n";
+    const part = targets(text, "x.md", [{ from_line: 3, to_line: 6 }]);
+    expect(part).toEqual({ paths: ["b.md", "c.md"], names: [] });
+    expect(targets(text, "x.md", []).names).toEqual(["d"]);
   });
 
   it("is nothing in code, and nothing for links that leave the repo or stay on the page", () => {
@@ -108,6 +131,8 @@ describe("what a document's links ask about", () => {
 describe("addresses", () => {
   it("reads the repo, the path and whether it is a folder", () => {
     expect(parsePlace("/docs")).toEqual({ path: "", folder: true });
+    expect(parsePlace("/waiting")).toEqual({ path: "", folder: true, waiting: true });
+    expect(parsePlace("/docs/waiting")).toMatchObject({ repo: "waiting", path: "" });
     expect(parsePlace("/docs/web")).toEqual({ repo: "web", path: "", folder: true });
     expect(parsePlace("/docs/web/docs/")).toEqual({ repo: "web", path: "docs", folder: true });
     expect(parsePlace("/docs/web/a%20b.md")).toEqual({

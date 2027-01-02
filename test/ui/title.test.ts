@@ -36,5 +36,6 @@ describe("pageTitle", () => {
     expect(title("/docs/web/design/specs/")).toBe("specs/ - web - flume");
     expect(title("/docs/web/")).toBe("web - flume");
     expect(title("/docs")).toBe("flume");
+    expect(title("/waiting")).toBe("Waiting on you - flume");
   });
 });

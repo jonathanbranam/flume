@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The pages, driven in a simulated browser against a real daemon in a temporary workspace.
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
-import { mkdirSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -11,6 +11,7 @@ import { browser } from "../../ui/src/api.ts";
 import { type Processes, standIns } from "../count-work.ts";
 import { register, repo, sandbox, write } from "../layout-fixture.ts";
 import { serveAddress } from "../serve-ready.ts";
+import { resultIsOld } from "../waiting-fixture.ts";
 import { stopClock, type TestClock } from "./clock.ts";
 
 const DOCUMENT = `---
@@ -185,6 +186,9 @@ async function open(address: string) {
   await settle();
 }
 
+/** The question for the number of waiting requests alone. */
+const NUMBER = "GET /api/changes?waiting=1";
+
 /** Lets a page that is open ask once whether something changed, and show it. */
 async function ask() {
   await act(async () => time.advance(5000));
@@ -347,6 +351,20 @@ describe("the login of another device (r-3d22)", () => {
     expect(reload).toHaveBeenCalled();
     expect(location.pathname).toBe(OTHER);
     expect($('[role="alert"]')).toBeNull();
+
+    // The list of projects has no file to ask about: the question for the number finds it out.
+    elsewhere.clear();
+    reload.mockReset();
+    await open("/docs");
+    await choose("Project", "*");
+    elsewhere.set("*", answers(401, { error: "log in first" }));
+    await act(async () => time.advance(29_999));
+    await settle();
+    expect(reload).not.toHaveBeenCalled();
+    await act(async () => time.advance(1));
+    await settle();
+    expect(reload).toHaveBeenCalledOnce();
+    expect($('[role="alert"]')).toBeNull();
   });
 });
 
@@ -491,6 +509,13 @@ describe("what a page asks for (r-dc0e)", () => {
         requests: [question, question],
         calls: [],
       });
+      requests = [];
+      create();
+      for (let i = 0; i < 6; i++) await ask();
+      for (const name of names) rmSync(name);
+      const withNumber = requests.filter((r) => r === `${question}&waiting=1`);
+      expect([requests.length, withNumber.length]).toEqual([6, 1]);
+      expect(processes.calls()).toEqual([]);
 
       writeFileSync(join(many, "first.md"), "x\n");
       await open("/docs/web/burst/");
@@ -534,6 +559,18 @@ describe("what a page asks for (r-dc0e)", () => {
         requests: Array(4).fill(question),
         calls: [],
       });
+      requests = [];
+      for (let i = 0; i < 8; i++) await ask();
+      // 30 seconds after the page was opened the number is asked for too, in the same question.
+      expect({ requests, calls: processes.calls() }).toEqual({
+        requests: [
+          `${question}&waiting=1`,
+          ...Array(5).fill(question),
+          `${question}&waiting=1`,
+          question,
+        ],
+        calls: [],
+      });
     } finally {
       writeFileSync(page, DOCUMENT);
       utimesSync(page, day(12), day(12));
@@ -558,6 +595,22 @@ describe("an open page follows the disk (r-2a64)", () => {
   const OTHER = "/docs/web/docs/other.md";
   const change = (text: string) => writeFileSync(inWeb("docs/other.md"), text);
   afterEach(() => putBack("docs/other.md"));
+
+  it("follows a file that back leads to and that was not shown before, as after a reload", async () => {
+    const path = "docs/unseen.md";
+    writeFileSync(inWeb(path), "# Unseen\n");
+    try {
+      history.pushState(null, "", `/docs/web/${path}`);
+      await open(OTHER);
+      await move("back");
+      expect(heading()).toBe("Unseen");
+      writeFileSync(inWeb(path), "# Changed\n");
+      await ask();
+      expect(heading()).toBe("Changed");
+    } finally {
+      rmSync(inWeb(path));
+    }
+  });
 
   it("s-6c50: an open file, whoever changes it", async () => {
     const tasks = join(top, "root");
@@ -779,7 +832,8 @@ describe("an open page follows the disk (r-2a64)", () => {
       await act(async () => time.advance(30_000));
       await settle();
       await ask();
-      expect([heading(), requests]).toEqual(["Back on the network", []]);
+      const load = requests.filter((r) => r !== NUMBER);
+      expect([heading(), load]).toEqual(["Back on the network", []]);
       await ask();
       expect(heading()).toBe("After a lost load");
     } finally {
@@ -850,10 +904,517 @@ describe("an open page follows the disk (r-2a64)", () => {
   });
 });
 
+/** Runs flume in the tasks repo: as the agent scout, or as the human. */
+const flumeAs = (who: "scout" | "human", ...args: string[]) =>
+  execFileSync("node", [bin, ...args], {
+    cwd: join(top, "root"),
+    env: who === "human" ? env : { ...env, AGENT_NAME: who },
+    encoding: "utf8",
+  });
+/** A new task of scout's; gives its ID and its folder. */
+function newTask(slug: string): { id: string; folder: string } {
+  flumeAs("scout", "task", "new", "--area", "ui", "--slug", slug, `Task ${slug}`);
+  const tasks = join(top, "root/flume/tasks");
+  const folder = readdirSync(tasks).find((name) => name.includes(slug)) as string;
+  const id = folder.slice(-4);
+  flumeAs("scout", "task", "claim", id);
+  return { id, folder: join(tasks, folder) };
+}
+const askHuman = (id: string, question: string, ...about: string[]) =>
+  flumeAs(
+    ...["scout" as const, "task", "ask", id, "human", "--for", "decision"],
+    ...(about.length > 0 ? about : ["--standalone"]),
+    question,
+  );
+const answerFor = (id: string) => flumeAs("scout", "task", "return", id, "--consent", "yes");
+/** The number in the header, "" for none. */
+const number = () => $("header .waiting .count")?.textContent ?? "";
+
+describe("the number of waiting requests (r-b19b)", () => {
+  const OTHER = "/docs/web/docs/other.md";
+  const give = (body: unknown) => () => Response.json(body);
+  /** Lets the daemon forget its last look at the requests, and then the page ask again. */
+  const askAfter = async (ms: number) => {
+    await resultIsOld();
+    await act(async () => time.advance(ms));
+    await settle();
+  };
+
+  it("s-c3ac: shows the link on every page, and no number when nothing waits", async () => {
+    for (const address of ["/docs/web/docs/other.md", "/docs/web/docs/", "/docs/web/nowhere.md"]) {
+      await open(address);
+      expect($("header .waiting")?.getAttribute("href")).toBe("/waiting");
+      expect([$("header .waiting")?.getAttribute("aria-label"), number()]).toEqual([
+        "Waiting on you",
+        "",
+      ]);
+    }
+    await choose("Project", "*");
+    expect([$("header .waiting")?.textContent, number()]).toEqual(["Waiting", ""]);
+  });
+
+  it("s-9312: follows requests and answers on a document, and at once when shown again", async () => {
+    const { id, folder } = newTask("counted");
+    let visible = true;
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => (visible ? "visible" : "hidden"),
+    });
+    const show = (yes: boolean) => {
+      visible = yes;
+      return act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+    };
+    try {
+      await open(OTHER);
+      expect(number()).toBe("");
+      askHuman(id, "Go?");
+      await askAfter(30_000);
+      expect(number()).toBe("1");
+      expect($("header .waiting")?.getAttribute("aria-label")).toBe("Waiting on you, 1");
+      answerFor(id);
+      await askAfter(35_000);
+      expect(number()).toBe("");
+      await show(false);
+      askHuman(id, "Again?");
+      await resultIsOld();
+      await show(true);
+      await settle();
+      expect(number()).toBe("1");
+    } finally {
+      Reflect.deleteProperty(document, "visibilityState");
+      rmSync(folder, { recursive: true });
+    }
+  });
+
+  it("s-d5be: is asked for on opening and every 30 seconds, whatever the page shows", async () => {
+    await open(OTHER);
+    await choose("Project", "*");
+    for (const go of [async () => {}, () => open("/docs/web/nowhere.md")]) {
+      requests = [];
+      await go();
+      const asked = () => requests.filter((r) => r.includes("/api/changes"));
+      const before = asked().length;
+      await act(async () => time.advance(29_999));
+      await settle();
+      expect(asked()).toHaveLength(before);
+      await act(async () => time.advance(1));
+      await settle();
+      expect(asked().slice(before)).toEqual([NUMBER]);
+    }
+    await open(OTHER);
+    expect(requests.filter((r) => r === NUMBER)).not.toHaveLength(0);
+    requests = [];
+    for (let i = 0; i < 6; i++) await ask();
+    const question = "GET /api/changes?repo=web&file=docs%2Fother.md";
+    expect(requests).toEqual([...Array(5).fill(question), `${question}&waiting=1`]);
+  });
+
+  it("s-94fd: stays from page to page until another one is there", async () => {
+    elsewhere.set(NUMBER, give({ waiting: 3, waiting_version: "x" }));
+    await open(OTHER);
+    expect(number()).toBe("3");
+    const answers: [() => Response | Promise<Response>, string][] = [
+      [() => Promise.reject(new TypeError("no network")), "3"],
+      [() => Response.json({ error: "another form" }, { status: 409 }), "3"],
+      [give({}), "3"],
+      [give({ waiting: 2, waiting_version: "y" }), "2"],
+      [give({ waiting: 0, waiting_version: "z" }), ""],
+    ];
+    for (const [answer, expected] of answers) {
+      const shown = number();
+      let release = () => {};
+      const held = new Promise<void>((done) => {
+        release = done;
+      });
+      elsewhere.set(NUMBER, async () => {
+        await held;
+        return answer();
+      });
+      const to = location.pathname === OTHER ? "docs" : "other.md";
+      await act(async () => link(to).click());
+      await vi.waitFor(async () => {
+        await act(() => new Promise<void>((done) => setTimeout(done, 5)));
+        expect($("main")?.textContent).not.toContain("Loading...");
+      });
+      expect(number()).toBe(shown);
+      release();
+      await settle();
+      expect(number()).toBe(expected);
+    }
+    elsewhere.set(NUMBER, give({}));
+    await open(OTHER);
+    expect([number(), heading()]).toEqual(["", "Other"]);
+  });
+});
+
+describe("waiting on you (r-5e26)", () => {
+  // s-f5fe
+  it("loads the requests once when one changed, and then only asks", async () => {
+    const { folder, title } = request("once", "Go?", "# Design\n\nOld.\n");
+    request("still", "Go?");
+    await open("/waiting");
+    writeFileSync(join(folder, "design.md"), "# Design\n\nNew.\n");
+    await resultIsOld();
+    requests = [];
+    await ask();
+    expect(requests).toEqual([NUMBER, "GET /api/waiting"]);
+    expect(part(title)?.textContent).toBe("Design\nNew.");
+    requests = [];
+    processes.clear();
+    for (let i = 0; i < 8; i++) await ask();
+    await act(async () => time.advance(4999));
+    await settle();
+    expect({ requests, calls: processes.calls() }).toEqual({
+      requests: Array(8).fill(NUMBER),
+      calls: [],
+    });
+  });
+
+  const requestsShown = () => $$(".request");
+  const shown = (title: string) =>
+    requestsShown().find((one) => one.getAttribute("aria-label") === title) as HTMLElement;
+  const notes = (title: string) =>
+    [...shown(title).querySelectorAll(".note")].map((one) => one.textContent);
+  const part = (title: string) => shown(title).querySelector(".text-part .markdown");
+  const hrefs = (element: Element | null, selector = "a") =>
+    [...(element?.querySelectorAll(selector) ?? [])].map((a) => a.getAttribute("href"));
+  const made: string[] = [];
+  /** A task with a design, which asks the human something about it. */
+  function request(slug: string, question: string, design = "", ...headings: string[]) {
+    const { id, folder } = newTask(slug);
+    made.push(folder);
+    if (design === "") askHuman(id, question);
+    else {
+      writeFileSync(join(folder, "design.md"), design);
+      const named = headings.flatMap((heading) => ["--heading", heading]);
+      askHuman(id, question, "--document", "design", ...named);
+    }
+    const address = `/docs/root/flume/tasks/${folder.split("/").at(-1)}/`;
+    return { id, folder, address, title: `Task ${slug}` };
+  }
+  /** Says in a task.yaml when it was asked; requests made in one second have no order of their own. */
+  const since = ({ folder }: { folder: string }, hour: number) => {
+    const file = join(folder, "task.yaml");
+    const yaml = readFileSync(file, "utf8");
+    const at = `asked_at: 2026-12-0${hour}T12:00:00Z`;
+    writeFileSync(file, yaml.replace(/^asked_at: .*$/m, at));
+  };
+  afterEach(() => {
+    for (const folder of made.splice(0)) rmSync(folder, { recursive: true, force: true });
+  });
+
+  it("s-8bb7: lists every request, and leads to the task and back", async () => {
+    const second = request("second", "Is **this** right?");
+    const first = request("first", "Go?");
+    since(second, 2);
+    since(first, 1);
+    const yaml = readFileSync(join(first.folder, "task.yaml"), "utf8");
+    writeFileSync(join(first.folder, "task.yaml"), `${yaml}project: web\n`);
+    const lent = newTask("lent");
+    made.push(lent.folder);
+    flumeAs("scout", "task", "ask", lent.id, "helper", "--for", "review", "Look?");
+
+    await open("/docs/web/docs/other.md");
+    await click($("header .waiting"));
+    expect([location.pathname, picker()]).toEqual(["/waiting", "web"]);
+    expect(requestsShown().map((one) => one.getAttribute("aria-label"))).toEqual([
+      first.title,
+      second.title,
+    ]);
+    expect(shown(first.title).textContent).toContain("web");
+    const text = shown(second.title).textContent?.replace(/\s+/g, " ");
+    expect(text).toMatch(/scout asks for decision, since Dec 2(, 2026|, \d+:00 [AP]M)/);
+    expect(shown(second.title).querySelector(".question strong")?.textContent).toBe("this");
+    await click(link(second.title));
+    expect(location.pathname).toBe(second.address);
+    await move("back");
+    expect([location.pathname, requestsShown().length]).toEqual(["/waiting", 2]);
+  });
+
+  it("s-aec6: shows all that stands under the named heading, and nothing else", async () => {
+    const design = [
+      ...["# Design", "", "Before.", "", "## Risks", "", "See [there] and a note[^n].", ""],
+      ...["| a | b |", "|---|---|", "| 1 | 2 |", "", "### Under it", "", "Deep.", ""],
+      ...["<script>window.ran = true</script>", "", "## Later", "", "After.", ""],
+      ...["[there]: https://example.com/there", "[^n]: The note.", ""],
+    ].join("\n");
+    const { title, address } = request("part", "Go?", design, "Risks");
+    await open("/waiting");
+    const text = part(title)?.textContent;
+    for (const words of ["Risks", "Under it", "Deep.", "window.ran", "The note."])
+      expect(text).toContain(words);
+    for (const words of ["Before.", "Later", "After."]) expect(text).not.toContain(words);
+    expect(part(title)?.querySelector("table th")).not.toBeNull();
+    expect(part(title)?.querySelector("script")).toBeNull();
+    expect((window as any).ran).toBeUndefined();
+    expect(hrefs(part(title))).toContain("https://example.com/there");
+    expect([notes(title), number()]).toEqual([[], "1"]);
+    await click(link("Open design in full"));
+    expect(location.pathname + location.hash).toBe(`${address}design.md#risks`);
+    expect(heading()).toBe("Design");
+  });
+
+  it("s-580d: folds a long text, which opens by the button and by the keyboard", async () => {
+    const long = request("long", "Go?", "# Design\n\nLong, with [a link](body.md).\n");
+    const short = request("short", "Go?", "# Design\n\nShort.\n");
+    const height = (of: number) =>
+      function (this: Element) {
+        return this.classList.contains("text-part") && this.textContent?.includes("Long") ? of : 50;
+      };
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(height(900));
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockImplementation(height(600));
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      return new DOMRect(0, 0, 100, this.classList.contains("text-part") ? 600 : 800);
+    });
+    const button = (title: string) => shown(title).querySelector("button");
+    const folded = (title: string) => shown(title).querySelector(".folded") !== null;
+    try {
+      await open("/waiting");
+      expect([folded(long.title), button(short.title)]).toEqual([true, null]);
+      await click(button(long.title));
+      expect([folded(long.title), button(long.title)]).toEqual([false, null]);
+      await click(link(short.title));
+      await move("back");
+      expect(folded(long.title)).toBe(false);
+
+      // Asked anew it is another request, and folded.
+      since(long, 3);
+      await open("/waiting");
+      expect(folded(long.title)).toBe(true);
+      await act(async () => part(long.title)?.querySelector("a")?.focus());
+      expect(folded(long.title)).toBe(false);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("s-8968: says what became of the text", async () => {
+    const design = "# Design\n\n## Risks\n\nOld.\n";
+    const changed = request("changed", "Go?", design, "Risks");
+    const renamed = request("renamed", "Go?", design, "Risks");
+    const deleted = request("deleted", "Go?", design, "Risks");
+    writeFileSync(join(changed.folder, "design.md"), design.replace("Old.", "New."));
+    writeFileSync(join(renamed.folder, "design.md"), "# Design\n\nWhole.\n\n## Dangers\n");
+    rmSync(join(deleted.folder, "design.md"));
+    await open("/waiting");
+    const after = "This text changed after the agent asked.";
+    expect(notes(changed.title)).toEqual([after]);
+    expect(part(changed.title)?.textContent).toBe("Risks\nNew.");
+    expect(notes(renamed.title)).toEqual([after, 'No longer in the document: "Risks"']);
+    expect(part(renamed.title)?.textContent).toBe("Design\nWhole.\nDangers");
+    expect(notes(deleted.title)).toEqual(["The document is gone."]);
+    expect(part(deleted.title)).toBeNull();
+    expect(shown(deleted.title).textContent).not.toContain("in full");
+  });
+
+  it("s-3992: shows a question alone, and where an older one is", async () => {
+    const alone = request("alone", "Blue or green?");
+    const older = request("older", "Never shown");
+    const file = join(older.folder, "task.yaml");
+    const yaml = readFileSync(file, "utf8");
+    writeFileSync(file, yaml.replace(/^asked_(by|at|question): .*\n/gm, ""));
+    await open("/waiting");
+    expect(shown(alone.title).textContent).toContain("Blue or green?");
+    expect(hrefs(shown(alone.title))).toEqual([alone.address]);
+    expect(part(alone.title)).toBeNull();
+    expect(shown(older.title).textContent).toContain("The question is in the task's comments");
+    expect(shown(older.title).textContent).not.toContain("since");
+    expect(hrefs(shown(older.title))).toEqual([older.address, `${older.address}comments.md`]);
+    expect(requestsShown()[0]).toBe(shown(older.title));
+  });
+
+  it("s-ceec: says that nothing waits", async () => {
+    await open("/waiting");
+    expect($("main")?.textContent).toContain("Nothing is waiting on you.");
+    expect([requestsShown(), number(), document.title]).toEqual([[], "", "Waiting on you - flume"]);
+  });
+
+  it("s-cb54: leads where the links lead in the document", async () => {
+    const text = "# D\n\n[b](body.md) [h](#d) [gone](gone.md) note[^1]\n\n[^1]: N.\n";
+    const one = request("links", "See [body](body.md) and [it](#d).", text);
+    const two = request("notes", "Look [there](#d).", "# D\n\nnote[^1]\n\n[^1]: M.\n");
+    const none = request("nowhere", "See [it](#d) and [body](body.md).");
+    await open("/waiting");
+    const full = `${one.address}design.md#d`;
+    expect(hrefs(part(one.title), "p a").slice(0, 2)).toEqual([`${one.address}body.md`, full]);
+    expect(part(one.title)?.querySelector(".missing")?.textContent).toBe("gone");
+    expect(hrefs(shown(one.title).querySelector(".question"))).toEqual([
+      `${one.address}body.md`,
+      full,
+    ]);
+    expect(hrefs(shown(none.title).querySelector(".question"))).toEqual([`${none.address}body.md`]);
+    for (const { title } of [one, two]) {
+      const note = part(title)?.querySelector("sup a")?.getAttribute("href") ?? "";
+      const at = document.getElementById(note.slice(1));
+      expect([at !== null, part(title)?.contains(at)]).toEqual([true, true]);
+    }
+    const ids = $$("[id]").map((element) => element.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(requests.filter((r) => r.includes("/lookup"))).toHaveLength(1);
+  });
+
+  /** Lets the daemon forget its last look, and the page ask once more. */
+  const askAnew = async () => {
+    await resultIsOld();
+    await ask();
+  };
+  const titles = () => requestsShown().map((one) => one.getAttribute("aria-label"));
+  const say = (text: string) => $("main")?.textContent?.includes(text);
+
+  it("s-af4a: takes a request away once it is answered, whoever records it", async () => {
+    const one = request("one", "Go?");
+    const two = request("two", "Go?");
+    since(one, 1);
+    since(two, 2);
+    await open("/waiting");
+    expect([titles(), number()]).toEqual([[one.title, two.title], "2"]);
+    answerFor(one.id);
+    await askAnew();
+    expect([titles(), number()]).toEqual([[two.title], "1"]);
+    flumeAs("human", "task", "return", two.id, "Yes.");
+    await askAnew();
+    expect([titles(), number()]).toEqual([[], ""]);
+    expect(say("Nothing is waiting on you.")).toBe(true);
+  });
+
+  it("s-da78: shows a new request and a new text, and leaves the others as they are", async () => {
+    const one = request("one", "See [b](body.md).", "# Design\n\nOld [b](body.md).\n");
+    const two = request("two", "See [b](body.md).");
+    since(one, 1);
+    since(two, 2);
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(900);
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(600);
+    try {
+      await open("/waiting");
+      await click(shown(one.title).querySelector("button"));
+      const kept = shown(two.title);
+      const drawn = vi.fn();
+      const watcher = new MutationObserver(drawn);
+      watcher.observe(kept, { subtree: true, childList: true, characterData: true });
+      const three = request("three", "Go?");
+      writeFileSync(join(one.folder, "design.md"), "# Design\n\nNew.\n");
+      requests = [];
+      await askAnew();
+      expect([titles(), number()]).toEqual([[one.title, two.title, three.title], "3"]);
+      expect(part(one.title)?.textContent).toBe("Design\nNew.");
+      expect(notes(one.title)).toEqual(["This text changed after the agent asked."]);
+      expect(shown(one.title).querySelector(".folded")).toBeNull();
+      expect(shown(two.title)).toBe(kept);
+      watcher.disconnect();
+      expect(drawn).not.toHaveBeenCalled();
+      expect(requests.filter((r) => r.includes("/lookup"))).toHaveLength(1);
+      expect(requests.find((r) => r.includes("/lookup"))).not.toContain("two");
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("s-f23e: says that it may be out of date while the daemon does not answer", async () => {
+    const { title } = request("one", "Go?");
+    await open("/waiting");
+    elsewhere.set("*", () => Promise.reject(new TypeError("no network")));
+    await ask();
+    expect([titles(), number(), say("may be out of date")]).toEqual([[title], "1", true]);
+    elsewhere.clear();
+    await ask();
+    expect(say("may be out of date")).toBe(true);
+    await ask();
+    expect([titles(), say("may be out of date")]).toEqual([[title], false]);
+  });
+
+  it("s-9866: brings a request up to date when the selection moves to another", async () => {
+    const one = request("one", "First question");
+    const two = request("two", "Second question");
+    since(one, 1);
+    since(two, 2);
+    await open("/waiting");
+    const selection = document.getSelection() as Selection;
+    const select = async (title: string) => {
+      await act(async () => {
+        selection.selectAllChildren(shown(title).querySelector(".question p") as Element);
+        document.dispatchEvent(new Event("selectionchange"));
+      });
+      await settle();
+    };
+    await select(one.title);
+    answerFor(one.id);
+    await askAnew();
+    expect([titles(), number()]).toEqual([[one.title, two.title], "1"]);
+    requests = [];
+    await select(two.title);
+    expect([titles(), selection.toString()]).toEqual([[two.title], "Second question"]);
+    expect(requests).toEqual([]);
+    selection.removeAllRanges();
+  });
+
+  it("s-e882: recovers by itself when the requests could not be loaded at first", async () => {
+    const LOAD = "GET /api/waiting";
+    const noNetwork = () => Promise.reject(new TypeError("no network"));
+    const error = () => Response.json({ error: "broken" }, { status: 500 });
+    const alert = () => $('[role="alert"]') !== null;
+    const { id, title } = request("one", "Go?");
+    await resultIsOld();
+    for (const failing of [noNetwork, error]) {
+      // At the next question that is answered.
+      elsewhere.set(LOAD, failing);
+      await open("/waiting");
+      expect([alert(), titles(), number()]).toEqual([true, [], "1"]);
+      elsewhere.clear();
+      await ask();
+      expect([alert(), titles(), say("may be out of date")]).toEqual([false, [title], false]);
+
+      // At once when the network is back.
+      elsewhere.set("*", failing);
+      await open("/waiting");
+      expect(alert()).toBe(true);
+      elsewhere.clear();
+      await act(async () => void window.dispatchEvent(new Event("online")));
+      await settle();
+      expect([alert(), titles()]).toEqual([false, [title]]);
+    }
+
+    // At once when it is reached by back.
+    close();
+    elsewhere.set(LOAD, noNetwork);
+    await open("/docs/web/docs/other.md");
+    await click($("header .waiting"));
+    await click(link("Back to the documents"));
+    elsewhere.clear();
+    await move("back");
+    expect([location.pathname, alert(), titles()]).toEqual(["/waiting", false, [title]]);
+    // And it follows from then on.
+    answerFor(id);
+    await askAnew();
+    expect([titles(), number()]).toEqual([[], ""]);
+
+    // Also when nothing waits.
+    elsewhere.set(LOAD, noNetwork);
+    await open("/waiting");
+    expect(alert()).toBe(true);
+    elsewhere.clear();
+    await ask();
+    expect([alert(), say("Nothing is waiting on you.")]).toEqual([false, true]);
+  });
+
+  it("s-4b5a: shows the requests to a device that logged in, and the login when that ended", async () => {
+    const { title } = request("away", "Go?");
+    elsewhere.set("GET /api/login", () => Response.json({ logged_in: true }));
+    await open("/waiting");
+    expect(shown(title)).toBeDefined();
+    expect(texts("header button")).toEqual(["Log out"]);
+    elsewhere.set("*", () => Response.json({ error: "log in first" }, { status: 401 }));
+    await open("/waiting");
+    expect(reload).toHaveBeenCalled();
+    expect($('[role="alert"]')).toBeNull();
+  });
+});
+
 describe("the reader is not disturbed (r-ca4c)", () => {
   const ROW = 20;
   const ROWS =
-    "main .path, main .note, main .files, main .markdown > :not(ul), main li, main pre, .parts";
+    "main .path, main .note, main .files, main .markdown > :not(ul), main li, main pre, .parts, main .request > :is(h2, p)";
 
   /** A layout in which each line of the page is one row high, under the page's scroll position. */
   function layOut() {
@@ -887,6 +1448,7 @@ describe("the reader is not disturbed (r-ca4c)", () => {
     document.getSelection()?.removeAllRanges();
     window.scrollTo(0, 0);
     putBack("docs/other.md");
+    for (const folder of made.splice(0)) rmSync(folder, { recursive: true, force: true });
   });
 
   const numbered = (from: number, to: number) =>
@@ -941,6 +1503,114 @@ describe("the reader is not disturbed (r-ca4c)", () => {
       rmSync(inWeb(log), { force: true });
       rmSync(folder, { recursive: true, force: true });
     }
+  });
+
+  const made: string[] = [];
+  /** A request with a document of so many lines. */
+  const request = (slug: string, hour: number, lines = 20) => {
+    const { id, folder } = newTask(slug);
+    made.push(folder);
+    writeFileSync(
+      join(folder, "design.md"),
+      numbered(0, lines)
+        .map((l) => `${slug} ${l}`)
+        .join("\n\n"),
+    );
+    askHuman(id, `Is ${slug} right?`, "--document", "design");
+    const file = join(folder, "task.yaml");
+    const yaml = readFileSync(file, "utf8");
+    const at = `asked_at: 2026-12-0${hour}T12:00:00Z`;
+    writeFileSync(file, yaml.replace(/^asked_at: .*$/m, at));
+    return { id, folder, title: `Task ${slug}` };
+  };
+  const askAnew = async () => {
+    await resultIsOld();
+    await ask();
+  };
+  const titles = () => $$(".request").map((one) => one.getAttribute("aria-label"));
+  const line = (text: string) => $$(".markdown p").find((p) => p.textContent === text);
+
+  it("s-d448: keeps the place and the selected requests while others come and go", async () => {
+    layOut();
+    const one = request("one", 1);
+    const two = request("two", 2);
+    const three = request("three", 3);
+    await open("/waiting");
+    const top = (line("two line 7")?.getBoundingClientRect().top ?? 0) + window.scrollY;
+    window.scrollTo(0, top);
+    answerFor(one.id);
+    await askAnew();
+    expect(titles()).toEqual([two.title, three.title]);
+    expect(line("two line 7")?.getBoundingClientRect().top).toBe(0);
+    expect(window.scrollY).toBeLessThan(top);
+
+    const selection = document.getSelection() as Selection;
+    const from = line("two line 9") as Element;
+    await act(async () => {
+      selection.setBaseAndExtent(from, 0, line("three line 2") as Element, 1);
+      document.dispatchEvent(new Event("selectionchange"));
+    });
+    const selected = selection.toString();
+    expect(selected).toContain("three line 1");
+    const four = request("four", 4);
+    answerFor(two.id);
+    writeFileSync(join(three.folder, "design.md"), "Another text.\n");
+    await askAnew();
+    expect(titles()).toEqual([two.title, three.title, four.title]);
+    expect([number(), selection.toString(), line("two line 9")]).toEqual(["2", selected, from]);
+    expect(line("Another text.")).toBeUndefined();
+
+    requests = [];
+    await act(async () => {
+      selection.removeAllRanges();
+      document.dispatchEvent(new Event("selectionchange"));
+    });
+    await settle();
+    expect(titles()).toEqual([three.title, four.title]);
+    expect(line("Another text.")).toBeDefined();
+    expect(requests).toEqual([]);
+  });
+
+  it("s-bffd: keeps what is read in place when the request above it goes", async () => {
+    layOut();
+    const selection = document.getSelection() as Selection;
+    const topOf = (text: string) => line(text)?.getBoundingClientRect().top as number;
+    /** Scrolls a line to the top of the window, and gives how far two others move when two goes. */
+    const moves = async (lines: number, atTop: string, below: number, selected?: string) => {
+      const one = request("one", 1);
+      const two = request("two", 2, lines);
+      const three = request("three", 3);
+      await open("/waiting");
+      window.scrollTo(0, 0);
+      window.scrollTo(0, topOf(atTop) + below * ROW);
+      const texts = ["one line 19", "three line 3"];
+      const before = texts.map(topOf);
+      expect(before[1]).toBeGreaterThan(0);
+      expect(before[1]).toBeLessThan(window.innerHeight);
+      if (selected) {
+        await act(async () => {
+          selection.selectAllChildren(line(selected) as Element);
+          document.dispatchEvent(new Event("selectionchange"));
+        });
+      }
+      answerFor(two.id);
+      await askAnew();
+      expect(titles()).toEqual([one.title, three.title]);
+      expect(selection.toString()).toBe(selected ?? "");
+      const moved = texts.map((text, n) => topOf(text) - (before[n] as number));
+      selection.removeAllRanges();
+      close();
+      for (const folder of made.splice(0)) rmSync(folder, { recursive: true, force: true });
+      return moved;
+    };
+    // Its last lines are in view: the last of its text, and the link to the document below that.
+    for (const below of [0, 1]) {
+      expect((await moves(20, "two line 19", below))[1]).toBe(0);
+      expect((await moves(20, "two line 19", below, "three line 3"))[1]).toBe(0);
+    }
+    // All of a short one is in view, and the end of the first above it.
+    expect((await moves(3, "one line 19", 0))[0]).toBe(0);
+    expect((await moves(3, "one line 19", 0, "three line 3"))[1]).toBe(0);
   });
 
   it("s-e2d3: keeps a selection, and shows the new text once it is gone", async () => {
@@ -1236,6 +1906,8 @@ describe("the title of a page (r-6a7f)", () => {
     await choose("Project", "*");
     expect(location.pathname).toBe("/docs");
     expect(document.title).toBe("flume");
+    await open("/waiting");
+    expect(document.title).toBe("Waiting on you - flume");
   });
 
   it("has the title its address gives where there is nothing to show", async () => {

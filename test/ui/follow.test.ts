@@ -1,14 +1,20 @@
 // @vitest-environment jsdom
-// When an open page asks whether something changed, and when it draws what it loaded.
+// When an open page asks whether something changed and how many requests wait on the human, and when it
+// draws what it loaded.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { follow, type Load } from "../../ui/src/follow.ts";
+import { type About, type Following, follow, type Load } from "../../ui/src/follow.ts";
 import { stopClock, type TestClock } from "./clock.ts";
 
 let time: TestClock;
 let visible = true;
 let stop = () => {};
 /** The questions so far, and how to answer the last one. */
-let asked: { signal: AbortSignal; answer: (load?: Load) => void; fail: () => void }[];
+let asked: {
+  about: About;
+  signal: AbortSignal;
+  answer: (load?: Load) => void;
+  fail: () => void;
+}[];
 
 const turns = async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
@@ -51,6 +57,7 @@ function show(yes: boolean) {
 beforeEach(() => {
   time = stopClock();
   asked = [];
+  numberAnswered = false;
   visible = true;
   Object.defineProperty(document, "visibilityState", {
     configurable: true,
@@ -64,21 +71,40 @@ afterEach(() => {
   Reflect.deleteProperty(document, "visibilityState");
 });
 
-function start(atOnce = false) {
-  stop = follow(
-    (signal) =>
-      new Promise((done, failed) => {
+let page: Following;
+/** Whether questions for the number alone are answered at once and left out of `asked`. */
+let numberAnswered = false;
+function open(kept: boolean, numberPause?: number) {
+  page = follow(
+    (about, signal) => {
+      if (numberAnswered && !about.page) return Promise.resolve(undefined);
+      return new Promise((done, failed) => {
         const fail = () => failed(new Error("no answer"));
         signal.addEventListener("abort", fail);
-        asked.push({ signal, answer: done, fail });
-      }),
-    atOnce,
+        asked.push({ about, signal, answer: done, fail });
+      });
+    },
+    { kept, numberPause },
   );
+  stop = page.stop;
 }
+
+/** Starts a page that shows a file, `kept` from before or just loaded: `asked` has what is asked about that. */
+async function start(kept = false) {
+  numberAnswered = true;
+  open(kept);
+  if (kept) return;
+  await turns();
+  page.join();
+}
+
+/** What each question was about. */
+const about = () =>
+  asked.map(({ about }) => [about.number && "number", about.page && "page"].filter(Boolean).join());
 
 describe("when a page asks", () => {
   it("asks 5 seconds after the last answer, one question at a time", async () => {
-    start();
+    await start();
     await pass(4999);
     expect(asked).toHaveLength(0);
     await pass(1);
@@ -89,13 +115,13 @@ describe("when a page asks", () => {
     expect(await pause()).toBe(5);
   });
 
-  it("asks at once for a page that was kept", () => {
-    start(true);
+  it("asks at once for a page that was kept", async () => {
+    await start(true);
     expect(asked).toHaveLength(1);
   });
 
   it("gives up a question after 10 seconds", async () => {
-    start(true);
+    await start(true);
     await pass(9999);
     expect(last().signal.aborted).toBe(false);
     await pass(1);
@@ -104,7 +130,7 @@ describe("when a page asks", () => {
   });
 
   it("gives up a load after 30 seconds, as a failure, and asks again", async () => {
-    start(true);
+    await start(true);
     const given: AbortSignal[] = [];
     await pass(9000);
     await answer(unanswered(given));
@@ -123,7 +149,7 @@ describe("when a page asks", () => {
   });
 
   it("gives up a load when the page is hidden", async () => {
-    start(true);
+    await start(true);
     const given: AbortSignal[] = [];
     await answer(unanswered(given));
     show(false);
@@ -134,7 +160,7 @@ describe("when a page asks", () => {
   });
 
   it("waits longer after each failure in a row, and 5 seconds again after an answer", async () => {
-    start(true);
+    await start(true);
     const pauses: number[] = [];
     for (let i = 0; i < 4; i++) {
       await fail();
@@ -148,7 +174,7 @@ describe("when a page asks", () => {
   });
 
   it("waits ten times as long as a load took, from 5 to 30 seconds", async () => {
-    start(true);
+    await start(true);
     for (const [took, expected] of [
       [0, 5],
       [400, 5],
@@ -173,7 +199,7 @@ describe("when a page asks", () => {
   });
 
   it("asks nothing while hidden, and at once when shown again", async () => {
-    start();
+    await start();
     show(false);
     await pass(60_000);
     expect(asked).toHaveLength(0);
@@ -204,7 +230,7 @@ describe("when a page asks", () => {
   });
 
   it("asks at once when back on the network, and when the browser brings the page back", async () => {
-    start(true);
+    await start(true);
     await fail();
     window.dispatchEvent(new Event("online"));
     expect(asked).toHaveLength(2);
@@ -222,7 +248,7 @@ describe("when a page asks", () => {
   });
 
   it("does nothing after it is stopped", async () => {
-    start(true);
+    await start(true);
     let drawn = 0;
     const { answer: late } = last();
     stop();
@@ -233,6 +259,146 @@ describe("when a page asks", () => {
     window.dispatchEvent(new Event("online"));
     await pass(60_000);
     expect([asked.length, drawn, time.waiting()]).toEqual([1, 0, []]);
+  });
+});
+
+describe("the number of waiting requests (r-b19b)", () => {
+  /** Answers each question at once for so many seconds, and gives when each came and what it was about. */
+  async function watch(seconds: number, how: () => Promise<void> = answer) {
+    const seen: string[] = [];
+    let done = 0;
+    for (let s = 0; s <= seconds; s++) {
+      if (s > 0) await pass(1000);
+      for (; done < asked.length; done++) {
+        seen.push(`${s} ${about()[done]}`);
+        await how();
+      }
+    }
+    return seen;
+  }
+  const select = (yes: boolean) => {
+    const selection = document.getSelection() as Selection;
+    if (yes) selection.selectAllChildren(document.querySelector("main p") as Element);
+    else selection.removeAllRanges();
+    document.dispatchEvent(new Event("selectionchange"));
+  };
+
+  it("is asked for at once, before the page is there, and then every 30 seconds", async () => {
+    open(false);
+    expect(about()).toEqual(["number"]);
+    await answer();
+    await pass(29_999);
+    expect(asked).toHaveLength(1);
+    await pass(1);
+    expect(about()).toEqual(["number", "number"]);
+  });
+
+  it("is asked for every 5 seconds where the page says so", async () => {
+    open(false, 5000);
+    await answer();
+    expect(await pause()).toBe(5);
+    await answer();
+    expect(await pause()).toBe(5);
+  });
+
+  it("goes in one question with the page's own", async () => {
+    open(true);
+    expect(about()).toEqual(["number,page"]);
+    await answer();
+    asked = [];
+    const both = await watch(65);
+    expect(both.filter((one) => one.includes("number"))).toEqual([
+      "30 number,page",
+      "60 number,page",
+    ]);
+    expect(both).toHaveLength(13);
+  });
+
+  it("waits for the page's question for up to 5 seconds, and no longer", async () => {
+    for (const [loaded, expected] of [
+      [28, "33 number,page"],
+      [20, "30 number,page"],
+    ] as const) {
+      open(false);
+      await answer();
+      await pass(loaded * 1000);
+      page.join();
+      asked = [];
+      const times = await watch(15);
+      const first = times.find((one) => one.includes("number")) as string;
+      expect(first.replace(/^\d+/, (s) => `${Number(s) + loaded}`)).toBe(expected);
+      stop();
+      asked = [];
+    }
+    // A load that took long puts the page's next question off for 30 seconds.
+    open(true);
+    await answer(async () => {
+      await pass(6000);
+      return () => {};
+    });
+    await turns();
+    asked = [];
+    expect(await watch(34)).toEqual(["24 number", "30 page"]);
+  });
+
+  it("goes on while text is selected, alone", async () => {
+    open(true);
+    await answer();
+    select(true);
+    asked = [];
+    expect(await watch(65)).toEqual(["30 number", "60 number"]);
+    select(false);
+    expect(about().at(-1)).toBe("page");
+  });
+
+  it("asks nothing while hidden, and for all at once when shown again", async () => {
+    open(true);
+    await answer();
+    show(false);
+    await pass(120_000);
+    expect(asked).toHaveLength(1);
+    show(true);
+    expect(about()).toEqual(["number,page", "number,page"]);
+    stop();
+    open(false);
+    await answer();
+    asked = [];
+    show(false);
+    show(true);
+    expect(about()).toEqual(["number"]);
+  });
+
+  it("never waits longer than 30 seconds after failures, which count for both", async () => {
+    open(false);
+    for (let i = 0; i < 4; i++) {
+      await fail();
+      expect(await pause()).toBe(30);
+    }
+    stop();
+    asked = [];
+    open(true);
+    expect(await watch(130, fail)).toEqual([
+      ...["0 number,page", "10 page", "30 number,page", "60 number,page"],
+      ...["90 number,page", "120 number,page"],
+    ]);
+  });
+
+  it("does not make the page's own question wait less when only that fails", async () => {
+    open(true);
+    const failing = () =>
+      asked.at(-1)?.about.page
+        ? answer(() => Promise.reject(new Error("the load fails")))
+        : answer();
+    const pages = (await watch(100, failing)).filter((one) => one.includes("page"));
+    expect(pages.map((one) => Number.parseInt(one, 10))).toEqual([0, 10, 30, 60, 90]);
+  });
+
+  it("drops the question under way when the reader leaves", async () => {
+    open(false);
+    stop();
+    expect(last().signal.aborted).toBe(true);
+    await pass(60_000);
+    expect(asked).toHaveLength(1);
   });
 });
 
@@ -247,7 +413,7 @@ describe("when a page draws", () => {
   };
 
   it("asks nothing while text of the page is selected, and at once when that ends", async () => {
-    start();
+    await start();
     select("main p");
     await pass(60_000);
     expect(asked).toHaveLength(0);
@@ -263,7 +429,7 @@ describe("when a page draws", () => {
     const main = document.querySelector("main") as Element;
     main.innerHTML = "<h1>Title</h1>\n<p>some text</p>";
     const selection = document.getSelection() as Selection;
-    start();
+    await start();
     selection.collapse(main, 1);
     selection.extend(main, 2);
     document.dispatchEvent(new Event("selectionchange"));
@@ -277,7 +443,7 @@ describe("when a page draws", () => {
   });
 
   it("drops what it loaded when text was selected meanwhile", async () => {
-    start(true);
+    await start(true);
     let drawn = 0;
     const load: Load = async () => {
       select("main p");
@@ -290,8 +456,33 @@ describe("when a page draws", () => {
     expect(asked).toHaveLength(2);
   });
 
+  it("says whether a question failed only once the page stands still", async () => {
+    const said: boolean[] = [];
+    page = follow(
+      (about, signal) =>
+        new Promise((done, failed) => {
+          asked.push({ about, signal, answer: done, fail: () => failed(new Error("no answer")) });
+        }),
+      { kept: true, onAnswer: (failed) => said.push(failed) },
+    );
+    stop = page.stop;
+    const scroll = () => window.dispatchEvent(new Event("scroll"));
+    scroll();
+    await fail();
+    await pass(199);
+    expect(said).toEqual([]);
+    await pass(1);
+    expect(said).toEqual([true]);
+    await pause();
+    scroll();
+    await answer();
+    expect(said).toEqual([true]);
+    await pass(200);
+    expect(said).toEqual([true, false]);
+  });
+
   it("draws 200 ms after the page stood still", async () => {
-    start(true);
+    await start(true);
     let drawn = 0;
     const scroll = () => window.dispatchEvent(new Event("scroll"));
     scroll();

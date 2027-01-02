@@ -1,7 +1,7 @@
 import { type ComponentProps, memo } from "react";
 import ReactMarkdown, { type Components, type ExtraProps } from "react-markdown";
 import { type Context, resolveLink, resolveWiki, type Target } from "./links.ts";
-import { rehypeHeadingIds, remarkPlugins } from "./plugins.ts";
+import { type Lines, rehypeHeadingIds, rehypeOwnFootnotes, remarkPlugins } from "./plugins.ts";
 
 type AnchorProps = ComponentProps<"a"> & ExtraProps & { "data-wiki"?: string };
 
@@ -25,7 +25,10 @@ function Linked({ to, children, ...props }: ComponentProps<"a"> & { to: Target }
 function components(context: Context): Components {
   return {
     a({ node, href, "data-wiki": wiki, ...props }: AnchorProps) {
-      // Footnote links carry ids of their own.
+      // A footnote's links stay on the page, whatever a link to a heading does.
+      if ("data-footnote-ref" in props || "data-footnote-backref" in props) {
+        return <a {...props} href={href} />;
+      }
       const target =
         wiki === undefined ? resolveLink(href ?? "", context) : resolveWiki(wiki, context);
       return <Linked {...props} to={target} />;
@@ -47,18 +50,22 @@ function components(context: Context): Components {
   };
 }
 
-/** The whole text of a document, parsed once and never cut up (bridle-ui's bug). */
-export const Markdown = memo(function Markdown({
-  text,
-  context,
-}: {
+type MarkdownProps = {
   text: string;
   context: Context;
-}) {
+  /** Shows only these parts of the text. */
+  parts?: Lines[];
+  /** For one of several texts on a page: its ids begin with this, and its headings have none. */
+  prefix?: string;
+};
+
+/** The whole text of a document, parsed once and never cut up (bridle-ui's bug). */
+export const Markdown = memo(function Markdown({ text, context, parts, prefix }: MarkdownProps) {
   return (
     <ReactMarkdown
-      remarkPlugins={remarkPlugins}
-      rehypePlugins={[rehypeHeadingIds]}
+      remarkPlugins={remarkPlugins(parts)}
+      remarkRehypeOptions={prefix === undefined ? {} : { clobberPrefix: prefix }}
+      rehypePlugins={prefix === undefined ? [rehypeHeadingIds] : [[rehypeOwnFootnotes, prefix]]}
       components={components(context)}
     >
       {text}

@@ -81,3 +81,13 @@ Task bnkg.
 - From the approved proposal, written by ui-advisor: the reader's place and selection are kept, and the text of a file that is gone stays.
 - Rejected: looking at whole repositories to notice a change, which made the human's meta-notes-ui slow.
 - Rejected: 30 seconds, the pace of the number of waiting requests (umn9), as too slow for the open file.
+
+## i-7145 What waits on the human is in one place, and gone once it is answered
+
+Task umn9.
+
+- The human, 2027-01-01 (to ui-advisor): "What I'd prefer to do is to have this in the UI itself and have it managed by agents through the UI. This can't get stale. One of the problems we've had before on bridle is sending me messages in my inbox that just build up and don't get cleaned up after I've approved things. Everything needs to be tracked through flume and tracked in such a way that if I approve it with an agent, if I approve it through the UI, both get updated, and there's nothing left. There's no message in an inbox sitting there."
+- The human, 2027-01-01 (to ui-advisor), when approving 64pz: "the main thing is to show the relevant text/section as much as possible and link to the full text in the UI for me."
+- The human, 2027-01-01 (to ui-advisor), asked to approve the proposal: "approve".
+- The human, 2027-01-01 (to ui-advisor), shown the full text of the item and asked to approve it: "yes approved".
+- Rejected: an inbox of messages, which goes stale, as in bridle.

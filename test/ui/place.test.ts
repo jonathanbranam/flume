@@ -40,6 +40,15 @@ describe("where the text in view went", () => {
     expect(went("h a = b *= c t", "h n a = b = c m t")).toEqual([0, 5, "="]);
   });
 
+  it("looks first for those that are to be held before it", () => {
+    const [before, after] = [
+      ["a", "b", "c", "d"],
+      ["a", "d"],
+    ];
+    expect(whereIs(before, 1, after, [1, 2, 3])).toEqual({ was: 3, is: 1 });
+    expect(whereIs(before, 1, after, [1, 2])).toEqual({ was: 0, is: 0 });
+  });
+
   it("has nothing to find in an empty page", () => {
     expect(whereIs([], -1, ["a"])).toBeUndefined();
   });

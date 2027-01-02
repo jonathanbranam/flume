@@ -2,7 +2,7 @@
 
 The daemon lets the human read the documents of the workspace's repositories, and lets the host of ui_url do that and nothing else, after a login when the workspace has one; the pages show them in a browser. Tickets: fl-vfyf and fl-hpcm (parts of fl-yatv), and htdj (the login).
 
-Words used here. The repos are the flume root and each project that the root's flume.yaml names and that is a git repository in the workspace folder; a repo's name is the root's folder name or the project's name. A local request is one whose Host header is 127.0.0.1 or localhost with the daemon's port and that carries no proxy header (Forwarded, or a name starting X-Forwarded- or Tailscale-). A UI-host request is one that is not local and whose Host header names the host of ui_url, with any port or none, where that host does not name this computer. The reading addresses are /, /docs and below, /ui and below, /api/documents/repos, folder, file, lookup, recent and files, and /api/changes; the page addresses among them are / and /docs and below.
+Words used here. The repos are the flume root and each project that the root's flume.yaml names and that is a git repository in the workspace folder; a repo's name is the root's folder name or the project's name. A local request is one whose Host header is 127.0.0.1 or localhost with the daemon's port and that carries no proxy header (Forwarded, or a name starting X-Forwarded- or Tailscale-). A UI-host request is one that is not local and whose Host header names the host of ui_url, with any port or none, where that host does not name this computer. The reading addresses are /, /docs and below, /waiting, /ui and below, /api/documents/repos, folder, file, lookup, recent and files, /api/changes and /api/waiting; the page addresses among them are /, /docs and below, and /waiting.
 
 The login is what the file .flume/.env of the workspace folder says of the web UI: FLUME_UI_USERNAME, a username, and FLUME_UI_PASSWORD_HASH, a hash that flume ui hash-password made. No login is set when there is no such file, or no name in it starts with FLUME_UI_. When a name is there more than once, its last line counts. It is set when both are there and can be read. Else it is wrong: one is missing or empty, another name starts with FLUME_UI_, the hash is not one, or the file cannot be read. A UI-host request is logged in when a login is set and the request carries the cookie of a session that counts (below). A request is from its own page when its Origin header names the same host and port as its Host header.
 
@@ -73,7 +73,7 @@ With no login set, and to a request that is logged in, the daemon SHALL answer a
 *Verification*: **executable**
 
 - **GIVEN** a running daemon with a built UI and a ui_url, with no login set, and then with one and a device that is logged in
-- **WHEN** GET and HEAD of /docs, a file of the built UI and /api/documents/repos are requested with that host
+- **WHEN** GET and HEAD of /docs, /waiting, a file of the built UI, /api/documents/repos, /api/changes and /api/waiting are requested with that host
 - **THEN** each status is 200
 
 #### Scenario: Everything else is forbidden  {#s-96e5}
@@ -81,7 +81,7 @@ With no login set, and to a request that is logged in, the daemon SHALL answer a
 *Verification*: **executable**
 
 - **GIVEN** a running daemon with a ui_url, a task, and a registered agent owed a notice; with no login set, with one and a device that has not logged in, and with that device logged in
-- **WHEN** that host requests other API paths, POST, PATCH, PUT, DELETE and OPTIONS of the tasks, the documents and /, and /api/stop, with the agent's headers
+- **WHEN** that host requests other API paths, paths that only begin like a reading address, POST, PATCH, PUT, DELETE and OPTIONS of the tasks, the documents and /, and /api/stop, with the agent's headers
 - **THEN** each status is 403, the tasks repo and the agent's entry are unchanged, the daemon still runs, and the agent's next command gets the notice
 
 #### Scenario: Agent headers are ignored when reading  {#s-f7a7}
@@ -103,8 +103,8 @@ While a login is set, the daemon SHALL answer a UI-host request for a reading ad
 *Verification*: **executable**
 
 - **GIVEN** a login, and a device that has not logged in
-- **WHEN** it asks with GET and HEAD for a document, a folder, an image and a missing file under /docs, and for a built file, the list of files, a file's text and a missing file
-- **THEN** each status is 401, each reply is the login page under /docs and a JSON error elsewhere, and the reply is the same for what is there and what is not
+- **WHEN** it asks with GET and HEAD for a document, a folder, an image and a missing file under /docs, for /waiting, and for a built file, the list of files, a file's text, a missing file, the requests that wait on the human and their number
+- **THEN** each status is 401, each reply is the login page under /docs and at /waiting and a JSON error elsewhere, and the reply is the same for what is there and what is not
 
 #### Scenario: With no login set, reading is as before  {#s-761a}
 
@@ -155,8 +155,8 @@ The login page SHALL be one page with no script and nothing of the built UI, who
 *Verification*: **executable**
 
 - **GIVEN** a login, and a device that has not logged in
-- **WHEN** it opens a file's address with a query and posts the right username and password there
-- **THEN** the answer is 303 to that address with a cookie, and with the cookie the address shows the file's page
+- **WHEN** it opens a file's address with a query, or /waiting, and posts the right username and password there
+- **THEN** the answer is 303 to that address with a cookie, and with the cookie the address shows its page
 
 #### Scenario: A wrong username or password  {#s-ff70}
 
@@ -443,16 +443,18 @@ The daemon SHALL answer, with JSON and to GET and HEAD only: /api/documents/repo
 *Verification*: **executable**
 
 - **GIVEN** a running daemon
-- **WHEN** POST /api/documents/repos is requested locally
+- **WHEN** POST of /api/documents/repos, /api/changes, /api/waiting or /waiting is requested locally
 - **THEN** the status is 405
 
 ### Requirement: Whether something changed  {#r-3817}
 
-To GET and HEAD of /api/changes the daemon SHALL answer, with JSON, versions of what is on disk: for ?repo=R&file=P with {file, names}, and for ?repo=R&folder=P with {folder}. A version is a short text that stays the same while nothing changed, and differs when something did: file when the file's text, size or time on disk changed or another file took its place; names when a name of a file that is not hidden came to P's folder or left it; folder when a file or sub-folder that is not hidden came to P or left it, when a file in P changed, or when files came to a sub-folder or left it. The reply of /api/documents/file SHALL give the version that file had, and that of /api/documents/folder the versions that folder and names had, just before what it holds was read, so that a change during the reading is seen at the next question. Versions SHALL count only until the daemon is started again.
+To GET and HEAD of /api/changes the daemon SHALL answer, with JSON, versions of what is on disk: for ?repo=R&file=P with {file, names}, and for ?repo=R&folder=P with {folder}. With waiting=1 the answer SHALL also have waiting, how many requests wait on the human, and waiting_version, the version that /api/waiting would give now (What waits on the human); waiting=1 without a repo SHALL be answered with these two alone. A version is a short text that stays the same while nothing changed, and differs when something did: file when the file's text, size or time on disk changed or another file took its place; names when a name of a file that is not hidden came to P's folder or left it; folder when a file or sub-folder that is not hidden came to P or left it, when a file in P changed, or when files came to a sub-folder or left it. The reply of /api/documents/file SHALL give the version that file had, and that of /api/documents/folder the versions that folder and names had, just before what it holds was read, so that a change during the reading is seen at the next question. Versions SHALL count only until the daemon is started again.
 
-What is not there, is outside the repo, is under .git or is ignored SHALL have a version like any other, with status 200, so that one answer does not tell whether anything is there or whether git ignores it. Several answers do tell something: who asks again and again about a path they guessed sees when a file there comes, changes or goes, though never its text, size or name. A repo that is not there, and a question with neither file nor folder, SHALL answer 404. A question SHALL start no process and open no file of the repo, but for flume.yaml of the flume root, which names the repos. Flume SHALL keep nothing between two questions.
+What is not there, is outside the repo, is under .git or is ignored SHALL have a version like any other, with status 200, so that one answer does not tell whether anything is there or whether git ignores it. Several answers do tell something: who asks again and again about a path they guessed sees when a file there comes, changes or goes, though never its text, size or name. A repo that is not there SHALL answer 404, and so SHALL a question with neither file nor folder, unless it asks for the number alone. A question SHALL start no process and open no file of the repo, but for flume.yaml of the flume root, which names the repos. A question for the number SHALL also open, in the flume root only, the record of the files' form, the task.yaml of each open task and the documents that requests name; its result SHALL be used again for 1 second. Flume SHALL keep nothing else between two questions.
 
-*Intent*: i-6644, i-0c53, i-5cc2
+When the files of the flume root are in an older or newer form than this flume reads, a question for the number alone SHALL answer 409 with an error that names no folder, and one that also names a file or folder SHALL be answered for that, without waiting and waiting_version.
+
+*Intent*: i-6644, i-7145, i-0c53, i-5cc2
 
 #### Scenario: Each change gives another version  {#s-5246}
 
@@ -478,9 +480,75 @@ What is not there, is outside the repo, is under .git or is ignored SHALL have a
 - **WHEN** it is asked whether a file, a folder and the top folder of a project have changed
 - **THEN** flume starts no process and opens no file of the project
 
+### Requirement: What waits on the human  {#r-ca47}
+
+To GET and HEAD of /api/waiting the daemon SHALL answer, with JSON, {version, requests}: every open task of the flume root, of any project or none, that is lent to the human, worked out from the tasks at each request. The one that has waited longest SHALL be first; a request with no recorded time, from before these were recorded, before all others; equal times by the task's ID. A task lent to an agent, and one whose task.yaml cannot be read, SHALL be left out; one whose document cannot be read SHALL not. Each request SHALL have:
+
+| Key | Holds |
+|---|---|
+| id, title, project | the task; project is "" for a task of the workspace |
+| request | the request as the task object of the API has it (design/specs/workflow.md), without url |
+| folder, address | the task's folder, and the document at the first named heading that is still there, or the folder when there is no document; both are addresses of the pages from /docs on, with no host |
+| repo, path | the flume root's name, and the document's path in it; path is "" when the request names no document |
+| text, truncated | the document's text as /api/documents/file gives it; no text when there is no document, or when it is gone or cannot be shown |
+| sections | a list of {from_line, to_line}: the lines of each named heading that is in the text, the first line being 1, up to the line before the next heading of its level or above. One that lies in another is left out. An empty list stands for the whole document |
+| sha256 | the SHA-256 of the document's file, "" when there is no text |
+
+The version SHALL differ from the one before when a request came, went or changed, and when the document of one changed, by whatever means, and SHALL stay the same otherwise; it SHALL count only until the daemon is started again. Git SHALL be asked once for all the documents together. When the files are in an older or newer form than this flume reads, the answer SHALL be 409 with an error that says to restart flume serve and names no folder.
+
+*Intent*: i-7145, i-5f01, i-0c53
+
+#### Scenario: Every request of the workspace  {#s-2a10}
+
+*Verification*: **executable**
+
+- **GIVEN** tasks of two projects and one of no project that are lent to the human at different times, two at the same time, one with no recorded time, a task lent to an agent, a task that was lent and then resolved, and a task.yaml that cannot be read
+- **WHEN** /api/waiting is requested
+- **THEN** it lists the tasks lent to the human and no others: first the one with no time, then the others, the longest waiting first and equal times by ID, each with its task, its request without url, and its addresses
+
+#### Scenario: The lines of a heading  {#s-3fa1}
+
+*Verification*: **executable**
+
+- **GIVEN** a document with front matter, headings of several levels and a line that starts with ## in a block of code, and requests that name one heading, a heading and another inside it, two apart, and one that is gone by now
+- **WHEN** /api/waiting is requested
+- **THEN** each part starts at its heading and ends before the next heading of its level or above, the one inside another is left out, the line in the code ends no part, and the request whose heading is gone has an empty list
+
+#### Scenario: A document that cannot be shown  {#s-fa0c}
+
+*Verification*: **executable**
+
+- **GIVEN** requests about a document that is deleted, one that git ignores, one that cannot be read, and one over 1 MB with a named heading beyond its first 1 MB
+- **WHEN** /api/waiting is requested
+- **THEN** the first three have no text and no sha256, only the first says that the document was removed, and the last has the first 1 MB, says that it is truncated, and has no lines for that heading
+
+#### Scenario: When the version changes  {#s-e405}
+
+*Verification*: **executable**
+
+- **GIVEN** a request that waits
+- **WHEN** another comes, one goes, one is asked anew, and a document of one is changed by hand
+- **THEN** each time the version differs from the one before, without a change it stays the same, and /api/changes gives the same version and the number of requests
+
+#### Scenario: What a look at the requests costs  {#s-a0dc}
+
+*Verification*: **executable**
+
+- **GIVEN** 1 request that waits, and then 20, each about a document, among other open tasks
+- **WHEN** the number is asked for, 20 times at once, and then /api/waiting is requested
+- **THEN** the number starts no process and each open task.yaml is opened once for the 20 questions, and /api/waiting starts git once, with 1 request and with 20
+
+#### Scenario: Files in another form  {#s-013d}
+
+*Verification*: **executable**
+
+- **GIVEN** a request that waits, and files that are then in an older form, and in a newer one
+- **WHEN** /api/waiting, the number alone, and the number together with a file are asked for
+- **THEN** the first two answer 409 with an error that names no folder, and the third answers 200 with the file's versions and without the number
+
 ### Requirement: What reading costs  {#r-dc0e}
 
-A request for a file, a folder or a lookup SHALL make flume look only at what was asked for: it starts one git process for a file, and one for a folder or a lookup, with one more for all symbolic links together that lead out of what was asked for, and none for a path that is not on disk. The top folder of a repo is asked about in the same way, never by listing the whole repo: git is asked once about the top's own files and one file of each sub-folder, and once more about the sub-folders where that file is missing or cannot be shown, with one more process for links. Paths that do not fit on one command line SHALL be asked about in several calls. What flume answers SHALL be the same as if the whole repo had been listed, as it is on disk at that time. The requests that list whole repos SHALL hold up no other request, and SHALL share their work: for each repo and kind of request, at most one run goes on and one waits, and a request that arrives during a run gets the one that starts after it. After a page is shown it SHALL only ask its regular question (An open page follows the disk), which starts no process, except for the one request for a task's title on coming to a task (The title of a page).
+A request for a file, a folder or a lookup SHALL make flume look only at what was asked for: it starts one git process for a file, and one for a folder or a lookup, with one more for all symbolic links together that lead out of what was asked for, and none for a path that is not on disk. The top folder of a repo is asked about in the same way, never by listing the whole repo: git is asked once about the top's own files and one file of each sub-folder, and once more about the sub-folders where that file is missing or cannot be shown, with one more process for links. Paths that do not fit on one command line SHALL be asked about in several calls. What flume answers SHALL be the same as if the whole repo had been listed, as it is on disk at that time. The requests that list whole repos SHALL hold up no other request, and SHALL share their work: for each repo and kind of request, at most one run goes on and one waits, and a request that arrives during a run gets the one that starts after it. After a page is shown it SHALL only ask its regular question (An open page follows the disk, The number of waiting requests), which starts no process, except for the one request for a task's title on coming to a task (The title of a page).
 
 *Intent*: i-0c53, i-5cc2
 
@@ -544,20 +612,20 @@ A request for a file, a folder or a lookup SHALL make flume look only at what wa
 
 *Verification*: **executable**
 
-- **GIVEN** a document open in a browser
-- **WHEN** the document is changed once, and then another file of its folder
-- **THEN** the page loads the document once; after that, until the next change, it only asks its regular question, every 5 seconds, which starts no process and makes it load nothing, and the other file causes nothing more
+- **GIVEN** a document open in a browser, and then /waiting with two requests
+- **WHEN** the document is changed once, and then another file of its folder; and on /waiting one request is changed once
+- **THEN** the page loads the document once, and /waiting the requests once; after that, until the next change, it only asks its regular question, every 5 seconds and every 30 with the number, which starts no process and makes it load nothing, and the other file causes nothing more
 
 ### Requirement: The pages  {#r-00b8}
 
-GET and HEAD of /docs and of /docs/REPO/PATH, each segment percent-encoded, SHALL answer with the built UI's page; the address of an image that can be shown answers with the image itself; and an address that cannot be shown gets the same page with status 404. GET and HEAD of /ui/FILE SHALL answer with that file of the built UI. When the built UI is missing or older than its source, flume serve SHALL still start and the API SHALL work, and the pages SHALL answer 503 (404 for an address that cannot be shown) with a page naming the commands npm ci --omit=dev and npm run build.
+GET and HEAD of /docs, of /docs/REPO/PATH, each segment percent-encoded, and of /waiting SHALL answer with the built UI's page; the address of an image that can be shown answers with the image itself; and an address that cannot be shown gets the same page with status 404. GET and HEAD of /ui/FILE SHALL answer with that file of the built UI. When the built UI is missing or older than its source, flume serve SHALL still start and the API SHALL work, and the pages SHALL answer 503 (404 for an address that cannot be shown) with a page naming the commands npm ci --omit=dev and npm run build.
 
 #### Scenario: Pages for repos, folders and files  {#s-c349}
 
 *Verification*: **executable**
 
 - **GIVEN** a running daemon with a built UI and a project with a folder, a Markdown file and a file with a space in its name
-- **WHEN** /docs, the project, its folder with and without a trailing slash, its files and a missing file are requested
+- **WHEN** /docs, /waiting, the project, its folder with and without a trailing slash, its files and a missing file are requested
 - **THEN** each answers the UI's page, with status 404 for the missing file only
 
 #### Scenario: Built files  {#s-1a94}
@@ -740,7 +808,7 @@ The page SHALL ask at once when it is shown again, when the device is back on th
 
 When the open file or folder is no longer there, or git now ignores it, what was shown SHALL stay, under a line that says that it is gone. Prev and Next SHALL go with the file, which has no place in its folder any more, and the parts of the task when the folder is gone too. When something can be shown there again, the page SHALL show it, without the line.
 
-These do not follow: the files changed most recently, the list of all projects, and an address that had nothing to show when it was opened.
+These are not followed: the files changed most recently, the list of all projects, and an address that had nothing to show when it was opened. They SHALL stay as they were shown, while the number in the header goes on (The number of waiting requests).
 
 *Intent*: i-6644, i-0c53
 
@@ -802,7 +870,7 @@ These do not follow: the files changed most recently, the list of all projects, 
 
 ### Requirement: The reader is not disturbed  {#r-ca4c}
 
-When a page follows the disk, what the reader is reading SHALL stay where it is on the screen: the first paragraph, heading, list item, table row or line of code that is wholly in view, or in a folder the first file or sub-folder, also when text, a header or a line above it comes or goes, and also at the very top of the page. When that itself is gone, the nearest one before it that is still there SHALL stay. While text of the page is selected, the page SHALL ask nothing and draw nothing; it SHALL ask at once when the selection ends. A new text SHALL be drawn only when the page has not scrolled for 200 ms.
+When a page follows the disk, what the reader is reading SHALL stay where it is on the screen: the first paragraph, heading, list item, table row or line of code that is wholly in view, or in a folder the first file or sub-folder, also when text, a header or a line above it comes or goes, and also at the very top of the page. When that itself is gone, the nearest one before it that is still there SHALL stay. While text of the page is selected, the page SHALL ask nothing about the file or folder and draw nothing of it; it SHALL ask at once when the selection ends. The number in the header goes on. A new text SHALL be drawn only when the page has not scrolled for 200 ms.
 
 *Intent*: i-6644, i-0c6d
 
@@ -820,7 +888,187 @@ When a page follows the disk, what the reader is reading SHALL stay where it is 
 
 - **GIVEN** an open document with selected text
 - **WHEN** the document changes, and later the selection is given up
-- **THEN** while there is a selection the page asks nothing and the selected text stays; then it asks at once and shows the new text
+- **THEN** while there is a selection the page asks nothing about the document and the selected text stays; then it asks at once and shows the new text
+
+### Requirement: The number of waiting requests  {#r-b19b}
+
+The header of every page SHALL have the link Waiting, which leads to /waiting, with the number of requests that wait on the human beside it when that is not 0; its name for screen readers SHALL be "Waiting on you", with the number. A page that cannot be shown, the list of all projects and a page that still loads SHALL have it too.
+
+A visible page SHALL ask for the number at once when it is opened, also by a link inside the UI or by back and forward, when it is shown again and when the device is back on the network, and then every 30 seconds, on /waiting every 5. It SHALL ask in one question with the file or folder that it shows when both are due, and SHALL wait up to 5 seconds for that question, so that the two go together; there is never more than one question under way. A hidden page SHALL ask nothing. Selected text SHALL not hold the number up. A failure SHALL count for the whole page as under An open page follows the disk, and SHALL never make a pause of 30 seconds longer.
+
+The last number SHALL stay in the header from page to page, after a failure and after an answer without a number, until another one is there. A page that never had a number SHALL show none.
+
+*Intent*: i-7145, i-0c53
+
+#### Scenario: A new request and an open document  {#s-9312}
+
+*Verification*: **executable**
+
+- **GIVEN** an open document, and a request that waits
+- **WHEN** an agent asks the human for something else, and later the request is answered; and another time while the page is hidden
+- **THEN** the number in the header is one more, and then one less, after at most about 30 seconds, and at once when the hidden page is shown again
+
+#### Scenario: No page shows a number when nothing waits  {#s-c3ac}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace in which nothing waits on the human
+- **WHEN** a document, a folder, the list of all projects and an address with nothing to show are opened
+- **THEN** each has the link Waiting, and none shows a number
+
+#### Scenario: The pace of the number  {#s-d5be}
+
+*Verification*: **executable**
+
+- **GIVEN** a document, the list of all projects and an address with nothing to show, each open
+- **WHEN** time passes, the page is hidden and shown again, text is selected, and the daemon does not answer for a while
+- **THEN** each asks for the number when it is opened and every 30 seconds, and not in between; the document asks for it together with the file; the hidden page asks nothing, and at once when it is shown; with text selected only the number is asked for; and without answers the pause is never longer than 30 seconds
+
+#### Scenario: The number stays from page to page  {#s-94fd}
+
+*Verification*: **executable**
+
+- **GIVEN** a page that shows a number
+- **WHEN** a link is followed while the daemon has not answered yet, and when the answer has no number or there is none
+- **THEN** the number stays as it was, and a page opened afresh without an answer shows none
+
+### Requirement: Waiting on you  {#r-5e26}
+
+The page /waiting SHALL show every request of /api/waiting, in its order. Each SHALL have, in this order:
+
+1. the task's title, which links to the task's folder, and its project;
+2. who asks, what for, and since when, as in "ui-advisor asks for decision, since Jan 1, 2:02 PM";
+3. the question, rendered as Markdown; a request with no recorded question SHALL say that the question is in the task's comments, with a link there;
+4. a line for each of these that applies: the text changed after the agent asked; the document is gone; it cannot be shown; a named heading is no longer in it, with that heading; only its first 1 MB is read;
+5. the text of the named headings and no other part, or the whole document when none is named or none is left; and a link that opens the full document at the address the request gives.
+
+The text SHALL be rendered as on the document's own page (Markdown is rendered, Nothing from a document runs), with link definitions and footnotes that stand elsewhere in the document. Its links SHALL lead where they lead there, those of the question as from the task's folder; a link to a heading SHALL open the full document at that heading, and be plain text when there is no document; a footnote SHALL stay on the page, and lead to its own request's note. A text taller than 80% of the window SHALL be cut off there, with a button Show all that opens it in place; it SHALL open by itself when the keyboard or a jump moves into the part that is cut off, and SHALL stay open while the page is open and when the reader comes back to it by back or forward.
+
+The page SHALL follow by itself: 5 seconds after each answer it asks for the number and the version, and when the version is another one it loads the requests, and where the links of those lead that are new or changed. A request that did not change SHALL not be drawn again, and the header SHALL have the number of the newest answer. The pauses, a hidden page, failures and the place of what is being read SHALL be as under An open page follows the disk and The reader is not disturbed, but for a selection: it stops neither the questions nor the drawing. While text is selected, only the requests that the selection touches SHALL stay as they are shown, also when they changed or are gone, and each SHALL be brought up to date as soon as the selection no longer touches it, because it ended or moved. What stays where it is on the screen SHALL be, when a line of selected text is in view, that line; else the first line in view that is still there; and only when none in view is, the nearest one before. When the daemon does not answer, the page SHALL keep what it shows and say that it may be out of date, until the next answer. When the requests could not be loaded as the page was opened, it SHALL say so and ask on at the same pauses, load them at the next question that is answered, and ask at once when it is shown again, when the network is back, and when it is reached by back or forward.
+
+With nothing waiting, the page SHALL say "Nothing is waiting on you." It picks no project, fits a phone, and is reached from a link of the UI, by back and by forward as the other pages are.
+
+*Intent*: i-7145, i-5f01, i-68ce
+
+#### Scenario: Everything that waits  {#s-8bb7}
+
+*Verification*: **executable**
+
+- **GIVEN** a request of a project's task, one of a task of the workspace, and a task lent to an agent
+- **WHEN** the link Waiting is tapped, a request's title is tapped, and back is pressed
+- **THEN** the page lists the two requests and not the third, the longest waiting first, each with its title, project, who asks, what for, since when and the question rendered; the title opens the task's folder; and back shows the page again
+
+#### Scenario: The text is there  {#s-aec6}
+
+*Verification*: **executable**
+
+- **GIVEN** a request that names a heading of a document, whose text has a table, a script written as HTML, a footnote and a link defined elsewhere in the document
+- **WHEN** the page is opened
+- **THEN** it shows all under that heading, rendered, with its footnote and link, and no other part; the script is text; and the link to the full document opens it at that heading
+
+#### Scenario: A long text is folded  {#s-580d}
+
+*Verification*: **executable**
+
+- **GIVEN** two requests, one with a text taller than 80% of the window
+- **WHEN** the page is opened, Show all is pressed, the page is left and back is pressed; and another time the keyboard moves to a link in the part that is cut off
+- **THEN** only the long text has the button, both ways open it in place, and it is still open after back
+
+#### Scenario: The text changed  {#s-8968}
+
+*Verification*: **executable**
+
+- **GIVEN** requests whose document was changed, lost the named heading, and was deleted
+- **WHEN** the page is opened
+- **THEN** the first shows the new text and says that it changed after the agent asked; the second also names the heading that is gone, and shows the whole document; the third says that the document is gone, and has no link to it
+
+#### Scenario: A question that stands by itself  {#s-3992}
+
+*Verification*: **executable**
+
+- **GIVEN** a request that names no document, and one from before requests had a question
+- **WHEN** the page is opened
+- **THEN** the first shows its question and the way to its task, and no text; the second says that the question is in the task's comments, and links there
+
+#### Scenario: Nothing waits  {#s-ceec}
+
+*Verification*: **executable**
+
+- **GIVEN** a workspace in which no task waits on the human
+- **WHEN** the page is opened
+- **THEN** it says "Nothing is waiting on you." and shows no number
+
+#### Scenario: Links of a request  {#s-cb54}
+
+*Verification*: **executable**
+
+- **GIVEN** a request with a relative link, a link to a heading, a link to a missing file and a footnote in its text, and a relative link and a link to a heading in its question, and another request with a footnote of the same name
+- **WHEN** the page is opened
+- **THEN** the relative links lead to the files they name, the links to a heading to the full document, the missing one is text, and each footnote leads to the note of its own request; where there is no document, a link to a heading is text
+
+#### Scenario: An answer given elsewhere  {#s-af4a}
+
+*Verification*: **executable**
+
+- **GIVEN** the page open with two requests
+- **WHEN** an agent records the human's answer to one, and the human returns the other with their own command
+- **THEN** each time the request is gone after the next question, unless the reader has selected text in it, and the number in the header is one less, with nothing done on the page; then the page says that nothing waits
+
+#### Scenario: A new request and an open page  {#s-da78}
+
+*Verification*: **executable**
+
+- **GIVEN** the page open, with a long text that was opened
+- **WHEN** an agent asks the human for something, and the document of the first request changes
+- **THEN** after the next question the new request is there and the number is one more; the new text is shown with the line that it changed, and is still open; a request that did not change keeps its elements, and its links are not looked up again
+
+#### Scenario: Reading on while requests come and go  {#s-d448}
+
+*Verification*: **executable**
+
+- **GIVEN** the page scrolled to the middle of its second request of three
+- **WHEN** the first request goes; text in the second and third is selected, and another comes, the second goes and the third changes; and the selection ends
+- **THEN** what is read stays where it is on the screen; while text is selected the new request is there, and the second and third stay as they were with the selected text, though the number tells how the tasks stand; and when the selection ends they are brought up to date, with no new question
+
+#### Scenario: The request above the one being read goes  {#s-bffd}
+
+*Verification*: **executable**
+
+- **GIVEN** the page scrolled so that the last lines of its second request of three are at the top of the window and the third is being read below them; or so that the end of the first, a short second one and the start of the third are in view
+- **WHEN** the second request goes, with no text selected, or with text selected in the third
+- **THEN** in the first case the third stays where it is on the screen, with a selection or without; in the other case the selected text stays where it is, and without a selection the end of the first does
+
+#### Scenario: A selection that moves to another request  {#s-9866}
+
+*Verification*: **executable**
+
+- **GIVEN** the page open with two requests and text selected in the first, which was answered meanwhile and stays
+- **WHEN** the selection moves into the second, with no moment without one
+- **THEN** the first is gone, with no new question, and the text in the second stays selected
+
+#### Scenario: The requests cannot be loaded at first  {#s-e882}
+
+*Verification*: **executable**
+
+- **GIVEN** the page opened while the daemon does not answer, or answers the requests with an error, and a request that waits, or none
+- **WHEN** the daemon answers again and nothing is done on the page; the network comes back; or another page is opened and back is pressed
+- **THEN** the page says that it cannot show this, and then shows what waits: after the next question, at once, and at once
+
+#### Scenario: The daemon does not answer  {#s-f23e}
+
+*Verification*: **executable**
+
+- **GIVEN** the page open with a request
+- **WHEN** the daemon does not answer, and then answers again
+- **THEN** the request stays, under a line that the page may be out of date, and the line goes with the answer
+
+#### Scenario: The page on another device  {#s-4b5a}
+
+*Verification*: **executable**
+
+- **GIVEN** a device that logs in at /waiting
+- **WHEN** the page is opened after the login, and another time the login has ended meanwhile
+- **THEN** it shows the requests and the "Log out" button, and the page is loaded again with no error shown
 
 ### Requirement: The title of a page  {#r-6a7f}
 
@@ -835,6 +1083,7 @@ A page's title SHALL be short, and SHALL begin with what sets the page apart, as
 | Any other folder | its name and the project's: `specs/ - web - flume` |
 | The top of a project | `web - flume` |
 | All projects | `flume` |
+| What waits on the human | `Waiting on you - flume` |
 
 A page that cannot be shown SHALL have the title its address gives. The task's title is the one in its `task.yaml`. Until it is there, and where it cannot be read, the name of the task's folder SHALL stand in its place. The page SHALL NOT wait for it. It SHALL be asked for once on coming to a task, and not again until the reader has left the task.
 
@@ -861,7 +1110,7 @@ A page that cannot be shown SHALL have the title its address gives. The task's t
 *Verification*: **executable**
 
 - **GIVEN** a project with a file in a folder and a file at its top
-- **WHEN** each file, the folder with and without its last slash, the top of the project and All projects are opened
+- **WHEN** each file, the folder with and without its last slash, the top of the project, All projects and /waiting are opened
 - **THEN** each has the title of the table, and the folder has the same one both times
 
 #### Scenario: Moving between the parts of a task  {#s-4e2c}
@@ -1070,7 +1319,7 @@ The pages SHALL show a "Log out" button in their header when /api/login says tha
 
 - **GIVEN** an open page on a device whose login has ended
 - **WHEN** a link to another document is followed
-- **THEN** the page is loaded again at the new address, and no error is shown
+- **THEN** the page is loaded again at the new address, and no error is shown; so it is, with nothing done on it, when the question for the number finds the login ended on a page that shows no file
 
 ### Requirement: The build  {#r-7403}
 

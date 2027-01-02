@@ -1,5 +1,6 @@
 // When an open page asks the daemon whether what it shows has changed, and when it may draw what it
-// loaded: design/specs/documents.md, "An open page follows the disk". One timer for each page.
+// loaded, and how many requests wait on the human: design/specs/documents.md, "An open page follows
+// the disk" and "The number of waiting requests". One timer for each page, and one question at a time.
 
 /** The browser's clock. The tests replace it. */
 export const clock = {
@@ -8,7 +9,12 @@ export const clock = {
   clear: (id: unknown) => clearTimeout(id as number),
 };
 
-const PAUSE = 5_000;
+/** When something is asked about that is not there, or must not be drawn now. */
+const NEVER = Number.POSITIVE_INFINITY;
+/** The pace of what the page shows, and how long the number waits to go with its question. */
+export const PAUSE = 5_000;
+/** The pace of the number, but for the page of the requests themselves. */
+export const NUMBER_PAUSE = 30_000;
 const LONGEST_PAUSE = 30_000;
 /** A question without an answer ends after this. */
 const QUESTION_LIMIT = 10_000;
@@ -20,8 +26,34 @@ const STILL = 200;
 /** Loads what has changed, and gives what draws it. */
 export type Load = (signal: AbortSignal) => Promise<() => void>;
 
-/** Asks whether what is shown has changed: gives how to load it when it has. */
-export type Ask = (signal: AbortSignal) => Promise<Load | undefined>;
+/** What one question is about: the number, what the page shows, or both. */
+export type About = { number: boolean; page: boolean };
+
+/** Asks, and gives how to load what the page shows when that has changed. */
+export type Ask = (about: About, signal: AbortSignal) => Promise<Load | undefined>;
+
+export type Options = {
+  /** What the page shows was kept from before, and is asked about at once too. */
+  kept?: boolean;
+  /** How long after an answer the number is asked for again. */
+  numberPause?: number;
+  /**
+   * Given by a page that draws around what is selected: a selection stops nothing there. Each change
+   * of it, and its end, calls this, to draw what is no longer held back.
+   */
+  onSelection?: () => void;
+  /**
+   * Called after each question of the page's own, and each failure, with whether it failed, once the
+   * page stands still.
+   */
+  onAnswer?: (failed: boolean) => void;
+};
+
+export type Following = {
+  /** What the page shows is there now: it is asked about from a pause later on. */
+  join: () => void;
+  stop: () => void;
+};
 
 const isHidden = () => document.visibilityState === "hidden";
 
@@ -37,68 +69,112 @@ function selectionInPage(): Selection | undefined {
 const holdsText = (selection: Selection) => selection.toString().trim() !== "";
 
 /** Whether text of the page is selected: drawing would take that away from the reader. */
-function isSelecting(): boolean {
+export function isSelecting(): boolean {
   const selection = selectionInPage();
   return selection !== undefined && holdsText(selection);
 }
 
-/** Asks in turn until the function it returns is called; the first time at once, or after a pause. */
-export function follow(ask: Ask, atOnce: boolean): () => void {
+/**
+ * Asks in turn until it is stopped. The number is asked for at once and then every `numberPause`.
+ * What the page shows joins later, when it is there.
+ */
+export function follow(ask: Ask, options: Options = {}): Following {
+  const { kept, numberPause = NUMBER_PAUSE, onSelection, onAnswer } = options;
+  const mustWait = () => !onSelection && isSelecting();
+  let stopped = false;
   /** The question and load under way. What comes of one that is no longer this is dropped. */
   let turn: AbortController | undefined;
   let timer: unknown;
+  /** Failures in a row, whatever was asked. */
   let failures = 0;
   let moved = Number.NEGATIVE_INFINITY;
   let selecting = isSelecting();
+  /** When each is to be asked about next. */
+  const due = { number: clock.now(), page: kept ? clock.now() : NEVER };
 
-  const wait = (ms: number) => {
-    clock.clear(timer);
-    timer = clock.set(next, ms);
-  };
+  const after = (pause: number) => clock.now() + Math.min(pause, LONGEST_PAUSE);
 
   async function within<T>(ms: number, mine: AbortController, run: (s: AbortSignal) => Promise<T>) {
     const limit = clock.set(() => mine.abort(), ms);
     return run(mine.signal).finally(() => clock.clear(limit));
   }
 
-  async function askAndLoad(mine: AbortController) {
-    const load = await within(QUESTION_LIMIT, mine, ask);
-    if (!load || turn !== mine) return PAUSE;
-    const from = clock.now();
-    const draw = await within(LOAD_LIMIT, mine, load);
-    const pause = Math.min(Math.max((clock.now() - from) * 10, PAUSE), LONGEST_PAUSE);
-    for (let left = STILL; turn === mine; ) {
-      left = moved + STILL - clock.now();
-      if (left <= 0) break;
+  /** Waits until the page stands still, or until nobody waits for that any more. */
+  async function still(isWanted: () => boolean) {
+    while (isWanted()) {
+      const left = moved + STILL - clock.now();
+      if (left <= 0) return;
       await new Promise<void>((done) => clock.set(done, left));
     }
+  }
+
+  /** Loads and draws, and gives the pause after it. */
+  async function loadAndDraw(load: Load, mine: AbortController) {
+    const from = clock.now();
+    const draw = await within(LOAD_LIMIT, mine, load);
+    const pause = Math.max((clock.now() - from) * 10, PAUSE);
+    await still(() => turn === mine);
     // With text selected it is dropped: the next question finds the same change.
-    if (turn === mine && !isSelecting()) {
+    if (turn === mine && !mustWait()) {
       // A selection without text may hold some once the page is drawn, which the reader never selected.
-      selectionInPage()?.removeAllRanges();
+      if (!isSelecting()) selectionInPage()?.removeAllRanges();
       draw();
     }
     return pause;
   }
 
-  async function next() {
-    clock.clear(timer);
-    if (turn || isHidden()) return;
-    if (isSelecting()) return wait(PAUSE);
+  async function tell(failed: boolean, mine: AbortController) {
+    if (!onAnswer) return;
+    await still(() => turn === mine);
+    if (turn === mine) onAnswer(failed);
+  }
+
+  async function askNow(about: About) {
     const mine = new AbortController();
     turn = mine;
-    let pause: number;
+    /** What has no answer yet. */
+    const open = { ...about };
     try {
-      pause = await askAndLoad(mine);
-      failures = 0;
+      const load = await within(QUESTION_LIMIT, mine, (signal) => ask(about, signal));
+      if (turn !== mine) return;
+      if (about.number) due.number = after(numberPause);
+      open.number = false;
+      const pause = load ? await loadAndDraw(load, mine) : PAUSE;
+      if (turn !== mine) return;
+      if (about.page) due.page = after(pause);
+      // The number alone does not tell that the page's own question works again.
+      if (about.page || due.page === NEVER) failures = 0;
+      if (about.page) await tell(false, mine);
     } catch {
-      if (turn === mine) failures++;
-      pause = Math.min(PAUSE * 2 ** failures, LONGEST_PAUSE);
+      if (turn !== mine) return;
+      failures++;
+      if (open.number) due.number = after(numberPause * 2 ** failures);
+      if (open.page) due.page = after(PAUSE * 2 ** failures);
+      await tell(true, mine);
     }
     if (turn !== mine) return;
     turn = undefined;
-    wait(pause);
+    next();
   }
+
+  /** Asks about what is due, or waits for it. */
+  function next() {
+    clock.clear(timer);
+    if (turn || isHidden()) return;
+    const page = mustWait() ? NEVER : due.page;
+    // The number waits for the page's question when that comes soon.
+    const at = page <= due.number + PAUSE ? page : due.number;
+    const now = clock.now();
+    if (at > now) timer = clock.set(next, at - now);
+    else void askNow({ number: due.number <= now, page: page <= now });
+  }
+
+  /** Asks at once about everything there is. */
+  const askAll = () => {
+    due.number = clock.now();
+    if (due.page !== NEVER) due.page = due.number;
+    next();
+  };
 
   const drop = () => {
     const dropped = turn;
@@ -107,37 +183,51 @@ export function follow(ask: Ask, atOnce: boolean): () => void {
     dropped?.abort();
   };
 
-  const onVisibility = () => (isHidden() ? drop() : void next());
+  const onVisibility = () => (isHidden() ? drop() : askAll());
   const onOnline = () => {
     drop(); // What was asked before has no answer to come.
-    void next();
+    askAll();
   };
   const onPageShow = (event: PageTransitionEvent) => {
-    if (event.persisted) void next();
+    if (event.persisted) askAll();
   };
-  const onSelection = () => {
+  const onSelectionChange = () => {
     const was = selecting;
     selecting = isSelecting();
-    if (was && !selecting) void next();
+    if (!was || due.page === NEVER) return;
+    if (onSelection) {
+      void still(() => !stopped).then(() => {
+        if (!stopped) onSelection();
+      });
+      return;
+    }
+    if (selecting) return;
+    due.page = clock.now();
+    next();
   };
   const onScroll = () => {
     moved = clock.now();
   };
   document.addEventListener("visibilitychange", onVisibility);
-  document.addEventListener("selectionchange", onSelection);
+  document.addEventListener("selectionchange", onSelectionChange);
   window.addEventListener("online", onOnline);
   window.addEventListener("pageshow", onPageShow);
   window.addEventListener("scroll", onScroll, { passive: true });
 
-  if (atOnce) void next();
-  else wait(PAUSE);
+  next();
 
-  return () => {
+  const join = () => {
+    due.page = after(PAUSE);
+    next();
+  };
+  const stop = () => {
+    stopped = true;
     drop();
     document.removeEventListener("visibilitychange", onVisibility);
-    document.removeEventListener("selectionchange", onSelection);
+    document.removeEventListener("selectionchange", onSelectionChange);
     window.removeEventListener("online", onOnline);
     window.removeEventListener("pageshow", onPageShow);
     window.removeEventListener("scroll", onScroll);
   };
+  return { join, stop };
 }

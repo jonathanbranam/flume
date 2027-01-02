@@ -1,5 +1,5 @@
-// What the web UI reads (fl-vfyf, design/specs/documents.md): /, /docs, /ui, /api/documents
-// and /api/changes.
+// What the web UI reads (fl-vfyf, design/specs/documents.md): /, /docs, /waiting, /ui,
+// /api/documents, /api/changes and /api/waiting.
 // Everything here only reads, and is all that the host of ui_url may ask for (host.ts).
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
@@ -15,6 +15,7 @@ import {
   type Shown,
 } from "../core/showable.ts";
 import { fileVersion, folderVersion, namesVersion } from "./changes.ts";
+import { OTHER_FORM, type Waiting } from "./waiting.ts";
 import type { WholeRepo } from "./whole-repo.ts";
 
 /** The UI's source folder in the flume repo; its build is in dist/ inside it. */
@@ -47,7 +48,10 @@ export type ReadRoute =
   | { at: "docs"; rest: string[] }
   | { at: "ui"; rest: string[] }
   | { at: "api"; what: ApiRead }
-  | { at: "changes" };
+  | { at: "changes" }
+  /** The page of what waits on the human, and its data. */
+  | { at: "waiting" }
+  | { at: "requests" };
 
 type ApiRead = "repos" | "folder" | "file" | "lookup" | "recent" | "files";
 
@@ -60,6 +64,8 @@ const API = /^\/api\/documents\/(repos|folder|file|lookup|recent|files)$/;
 export function readRoute(path: string): ReadRoute | undefined {
   if (path === "/") return { at: "home" };
   if (path === "/api/changes") return { at: "changes" };
+  if (path === "/waiting") return { at: "waiting" };
+  if (path === "/api/waiting") return { at: "requests" };
   const api = API.exec(path);
   if (api) return { at: "api", what: api[1] as ApiRead };
   const [empty, first, ...rest] = path.split("/");
@@ -167,6 +173,7 @@ export interface Workspace {
   workspace?: string | undefined;
   uiDir: string;
   wholeRepo: WholeRepo;
+  waiting: Waiting;
 }
 
 /** /docs and below: the UI's page, or an image itself. */
@@ -240,17 +247,36 @@ function api(
   return json(200, { repo: repo.name, ...facts(file), ...content, version });
 }
 
-/** Whether what a page shows has changed: the versions of a file and its folder's names, or a folder's. */
+const otherForm = () => json(409, { error: OTHER_FORM });
+
+/**
+ * Whether what a page shows has changed: the versions of a file and its folder's names, or a folder's;
+ * and how many requests wait, when that is asked for.
+ */
 function changes(ws: Workspace, query: URLSearchParams): DocumentReply {
+  const withNumber = query.get("waiting") === "1";
+  if (withNumber && !query.has("repo")) {
+    const number = ws.waiting.number();
+    return number ? json(200, number) : otherForm();
+  }
   const repo = listRepos(ws.root, ws.workspace).find((r) => r.name === query.get("repo"));
   const file = query.get("file");
   const folder = query.get("folder");
-  if (!repo) return gone();
+  if (!repo || (file === null && folder === null)) return gone();
+  // In another form of the files the page still follows its file, without the number.
+  const number = withNumber ? ws.waiting.number() : undefined;
   if (file !== null) {
     const around = file.slice(0, Math.max(0, file.lastIndexOf("/")));
-    return json(200, { file: fileVersion(repo.dir, file), names: namesVersion(repo.dir, around) });
+    const versions = { file: fileVersion(repo.dir, file), names: namesVersion(repo.dir, around) };
+    return json(200, { ...versions, ...number });
   }
-  return folder === null ? gone() : json(200, { folder: folderVersion(repo.dir, folder) });
+  return json(200, { folder: folderVersion(repo.dir, folder as string), ...number });
+}
+
+/** Every request that waits on the human, with its text. */
+function requests(ws: Workspace): DocumentReply {
+  const all = ws.waiting.all(listRepos(ws.root, undefined)[0] as Repo);
+  return all ? json(200, all) : otherForm();
 }
 
 /** Answer one GET or HEAD of a reading address: a promise where whole repos are looked at. */
@@ -263,6 +289,8 @@ export function answerRead(
     return reply(302, "text/plain; charset=utf-8", "", { location: "/docs" });
   if (route.at === "ui") return builtFile(ws.uiDir, route.rest);
   if (route.at === "docs") return document(ws, route.rest);
+  if (route.at === "waiting") return page(ws.uiDir, 200);
+  if (route.at === "requests") return requests(ws);
   if (route.at === "changes") return changes(ws, query);
   return api(ws, route.what, query);
 }

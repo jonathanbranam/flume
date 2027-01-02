@@ -12,7 +12,7 @@ const KEY = randomBytes(32);
  * A version made from what was found. The path is always in it, also when nothing was found: equal
  * versions of two paths would tell that neither is there.
  */
-const version = (...found: unknown[]) =>
+export const version = (...found: unknown[]) =>
   createHmac("sha256", KEY).update(JSON.stringify(found)).digest("base64url").slice(0, 22);
 
 /** The real place of `path` ("" is the top); undefined when it is not there, outside or under .git. */

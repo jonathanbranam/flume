@@ -15,7 +15,7 @@ const otherYear = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 });
 
-/** When a file last changed on disk, in the device's time zone. */
+/** A time, such as when a file last changed on disk, in the device's time zone. */
 export function Changed({ at }: { at: string }) {
   const date = new Date(at);
   if (Number.isNaN(date.getTime())) return null;

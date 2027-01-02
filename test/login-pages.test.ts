@@ -101,7 +101,10 @@ async function loggedIn() {
 }
 
 const LOGIN_PAGE = /<form method="post">/;
-const READING = ["/docs", DOC, "/docs/proj/docs/", "/docs/proj/pic.svg", "/docs/proj/none.md"];
+const READING = [
+  ...["/docs", DOC, "/docs/proj/docs/", "/docs/proj/pic.svg", "/docs/proj/none.md"],
+  "/waiting",
+];
 const DATA = [
   "/ui/assets/app.js",
   "/ui/none.js",
@@ -115,6 +118,8 @@ const DATA = [
   "/api/documents/file?repo=proj&path=none.md",
   "/api/changes?repo=proj&file=docs/one.md",
   "/api/changes?repo=proj&folder=none",
+  "/api/changes?waiting=1",
+  "/api/waiting",
 ];
 
 describe("before logging in (r-4903)", () => {
@@ -145,6 +150,8 @@ describe("before logging in (r-4903)", () => {
       "/api/documents/recent",
       "/api/documents/lookup?repo=proj&path=docs/one.md&name=one",
       "/api/changes?repo=proj&file=docs/one.md",
+      "/api/changes?waiting=1",
+      "/api/waiting",
     ];
     for (const path of reads) expect((await phone(path)).status, path).toBe(200);
     dotEnv(lines());
@@ -293,7 +300,7 @@ describe("a login that is wrong (r-c7a2)", () => {
 describe("logging in (r-4534)", () => {
   it("s-41d4: leads to the page asked for", async () => {
     dotEnv(lines());
-    for (const path of [`${DOC}?a=b%20c&d`, "/docs", "/", "/docs/proj/pic.svg"]) {
+    for (const path of [`${DOC}?a=b%20c&d`, "/docs", "/", "/docs/proj/pic.svg", "/waiting"]) {
       const one = device();
       expect((await one.go(path)).status).toBe(401);
       const a = await one.logIn(USER, PASSWORD, path);

@@ -25,8 +25,45 @@ export type Doc = {
 
 /** What a page asks about: the file or the folder that it shows. */
 export type Asked = { repo: string; file: string } | { repo: string; folder: string };
-/** The versions of what was asked about: of a file and of the names in its folder, or of a folder. */
-export type Changes = { file?: string; names?: string; folder?: string };
+/**
+ * The versions of what was asked about: of a file and of the names in its folder, or of a folder; and
+ * how many requests wait on the human, where that was asked and the daemon can tell.
+ */
+export type Changes = {
+  file?: string;
+  names?: string;
+  folder?: string;
+  waiting?: number;
+  waiting_version?: string;
+};
+
+/** A request that waits on the human: design/specs/documents.md, "What waits on the human". */
+export type WaitingRequest = {
+  id: string;
+  title: string;
+  project: string;
+  request: {
+    asked_for: string;
+    by: string;
+    since: string;
+    question: string;
+    document: string;
+    headings: string[];
+    change: "" | "changed" | "removed";
+    missing_headings: string[];
+  };
+  folder: string;
+  address: string;
+  repo: string;
+  path: string;
+  text?: string;
+  truncated: boolean;
+  /** The lines of the text to show; none for all of it. */
+  sections: { from_line: number; to_line: number }[];
+  /** What the human saw: an answer names it. */
+  sha256: string;
+};
+export type WaitingRequests = { version: string; requests: WaitingRequest[] };
 
 /** Which of the paths asked about can be shown, and every Markdown file with a name asked about. */
 export type Lookup = { files: { path: string; kind: Kind }[]; folders: string[] };
@@ -75,9 +112,10 @@ export const getDoc = (repo: string, path: string, signal?: AbortSignal) =>
   get<Doc>("documents/file", { repo, path }, signal);
 export const getLookup = (query: URLSearchParams, signal?: AbortSignal) =>
   get<Lookup>("documents/lookup", query, signal);
-/** Whether what a page shows has changed: each version differs when that did. */
-export const getChanges = (asked: Asked, signal: AbortSignal) =>
-  get<Changes>("changes", asked, signal);
+/** Whether what a page shows has changed: each version differs when that did. Also the number, or only it. */
+export const getChanges = (asked: Asked | undefined, number: boolean, signal: AbortSignal) =>
+  get<Changes>("changes", { ...asked, ...(number && { waiting: "1" }) }, signal);
+export const getWaiting = (signal?: AbortSignal) => get<WaitingRequests>("waiting", {}, signal);
 /** The files changed last, newest first, of one repo, or of all when `repo` is undefined. */
 export const getRecent = (repo?: string) =>
   get<FileEntry[]>("documents/recent", repo === undefined ? {} : { repo });

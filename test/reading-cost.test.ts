@@ -27,6 +27,7 @@ import { startText } from "../src/migrations/format.ts";
 import { filesOpened, type Processes, standIns } from "./count-work.ts";
 import { asker, builtUi } from "./documents-fixture.ts";
 import { git, register, repo, sandbox, write } from "./layout-fixture.ts";
+import { resultIsOld } from "./waiting-fixture.ts";
 
 const { top } = sandbox("flume-reading-");
 const path = process.env.PATH;
@@ -377,6 +378,37 @@ describe("whether something changed (r-3817)", () => {
         expect((await ask(`/api/changes?repo=proj&${query}`)).status).toBe(200);
     });
     expect({ opened, calls: processes.calls() }).toEqual({ opened: [], calls: [] });
+  });
+
+  it("s-a0dc: looks at the tasks once for 20 questions, and asks git once for all texts", async () => {
+    const root = join(ws, "raft-flume");
+    const task = (id: string, more = "") =>
+      write(root, {
+        [`flume/tasks/t-${id}/task.yaml`]: `id: "${id}"\ntitle: T\n${more}`,
+        [`flume/tasks/t-${id}/body.md`]: "# T\n",
+        [`flume/tasks/t-${id}/design.md`]: "# D\n",
+      });
+    const lent = "assignee: human\nasked_for: decision\nasked_document: design\n";
+    for (let i = 0; i < 5; i++) task(`aaa${i}`);
+    let made = 0;
+    for (const count of [1, 20]) {
+      for (; made < count; made++) task(`b${made + 100}`, lent);
+      await resultIsOld();
+      processes.clear();
+      const opened = await filesOpened(root, async () => {
+        const all = await Promise.all(
+          Array.from({ length: 20 }, () => ask("/api/changes?waiting=1")),
+        );
+        for (const a of all) expect([a.status, a.json.waiting]).toEqual([200, count]);
+      });
+      expect(processes.calls()).toEqual([]);
+      const yamls = opened.filter((file) => file.endsWith("task.yaml"));
+      expect([yamls.length, new Set(yamls).size]).toEqual([count + 5, count + 5]);
+      expect(opened.filter((file) => file.endsWith("body.md"))).toEqual([]);
+      const { requests } = (await ask("/api/waiting")).json;
+      expect(requests.map((r: any) => r.text)).toEqual(Array(count).fill("# D\n"));
+      expect(processes.calls()).toHaveLength(1);
+    }
   });
 });
 

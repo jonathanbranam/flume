@@ -11,6 +11,10 @@ An open file or folder follows the disk: a change shows within a few seconds, an
 stays where it is on the screen. While text is selected the page waits. When the file is gone, its last
 text stays under a line that says so. The files changed most recently do not follow.
 
+"Waiting" at the top of every page leads to what waits on you: each request of an agent to you, in any
+project, with the text it is about and a link to the whole document. The number beside it says how many
+there are. An answered request goes away by itself, wherever you answered; you still answer in the chat.
+
 On the computer flume runs on, open the address `flume serve` prints, with `/docs` added.
 
 ## Build it

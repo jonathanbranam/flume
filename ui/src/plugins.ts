@@ -1,5 +1,6 @@
 // Changes to the parsed document, made after the whole text is parsed (never before).
 import remarkGfm from "remark-gfm";
+import type { PluggableList } from "unified";
 import { slugify } from "./links.ts";
 
 type Node = {
@@ -10,7 +11,11 @@ type Node = {
   data?: { hProperties?: Record<string, unknown> };
   properties?: Record<string, unknown>;
   children?: Node[];
+  position?: { start: { line: number } };
 };
+
+/** The lines of a part of a text, the first line of the text being 1, both ends included. */
+export type Lines = { from_line: number; to_line: number };
 
 const WIKI = /\[\[([^[\]|\n]+?)(?:\|([^[\]\n]+?))?\]\]/g;
 
@@ -62,11 +67,52 @@ export function remarkHtmlAsText() {
   return walk;
 }
 
-/** What a document is parsed with, to show it and to find where its links lead. */
-export const remarkPlugins = [remarkGfm, remarkWikiLinks, remarkHtmlAsText];
+const isDefinition = (node: Node) =>
+  node.type === "definition" || node.type === "footnoteDefinition";
+
+const definitionsIn = (node: Node): Node[] =>
+  isDefinition(node) ? [node] : (node.children ?? []).flatMap(definitionsIn);
+
+/**
+ * Keeps the blocks that start in one of the parts, and of the others only what links and footnotes
+ * are defined with. With no parts the whole text stays.
+ */
+export function remarkParts(parts: Lines[]) {
+  return (tree: Node) => {
+    if (parts.length === 0) return;
+    const isIn = ({ position }: Node) =>
+      position !== undefined &&
+      parts.some((p) => position.start.line >= p.from_line && position.start.line <= p.to_line);
+    tree.children = tree.children?.flatMap((node) => (isIn(node) ? [node] : definitionsIn(node)));
+  };
+}
+
+/**
+ * What a document is parsed with, to show it, or only some parts of it, and to find where its links
+ * lead. The parts come first: raw HTML has no lines any more once it is text.
+ */
+export const remarkPlugins = (parts: Lines[] = []): PluggableList => [
+  remarkGfm,
+  [remarkParts, parts],
+  remarkWikiLinks,
+  remarkHtmlAsText,
+];
 
 const textOf = (node: Node): string =>
   node.type === "text" ? (node.value ?? "") : (node.children ?? []).map(textOf).join("");
+
+const NOTES_LABEL = "footnote-label";
+
+/** The heading over the footnotes has the same id in every text: here it gets one of its own. */
+export function rehypeOwnFootnotes(prefix: string) {
+  const walk = (node: Node) => {
+    const { properties } = node;
+    if (properties?.id === NOTES_LABEL) properties.id = prefix + NOTES_LABEL;
+    if (properties?.ariaDescribedBy) properties.ariaDescribedBy = [prefix + NOTES_LABEL];
+    node.children?.forEach(walk);
+  };
+  return walk;
+}
 
 /** Gives each heading an id, so that #section links and the Contents sheet can reach it. */
 export function rehypeHeadingIds() {

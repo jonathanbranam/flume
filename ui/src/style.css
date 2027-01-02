@@ -104,9 +104,31 @@ main {
   gap: 1rem;
   padding-top: 0.5rem;
 }
+/* The picker gives way where the line is narrow. */
 .top select {
+  flex: 0 1 auto;
   min-width: 0;
   max-width: 70%;
+}
+.top .waiting {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.count {
+  min-width: 1.4rem;
+  padding: 0 0.4rem;
+  border-radius: 0.7rem;
+  background: var(--link);
+  color: var(--bg);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.4rem;
+  text-align: center;
 }
 .top button {
   flex: none;
@@ -214,6 +236,37 @@ h2.section {
   border-radius: 0.5rem;
   padding: 0.5rem 0.75rem;
   background: var(--soft);
+}
+
+/* What waits on the human: each request, with the text it is about. */
+.request {
+  margin: 1rem 0 2rem;
+  padding-top: 0.75rem;
+  border-top: 2px solid var(--line);
+}
+.request > h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.request > p {
+  margin: 0.4rem 0;
+}
+.request .question {
+  margin: 0.75rem 0;
+}
+.text-part {
+  padding-left: 0.75rem;
+  border-left: 0.25rem solid var(--line);
+}
+.text-part.folded {
+  max-height: 80vh;
+  overflow: hidden;
+}
+.show-all {
+  width: 100%;
+  margin-top: 0.5rem;
 }
 
 .front {

@@ -235,6 +235,9 @@ describe("the host of ui_url only reads (r-64d1)", () => {
         "/ui/assets/app.js",
         "/api/documents/repos",
         "/api/changes?repo=proj&file=docs/one.md",
+        "/api/changes?waiting=1",
+        "/api/waiting",
+        "/waiting",
       ])
         expect(await statusOf(phone(path, { method }))).toBe(200);
   });
@@ -265,6 +268,10 @@ describe("the host of ui_url only reads (r-64d1)", () => {
       "//evil.example/api/documents/repos",
       `${d.url}/api/status`,
       "/x/../docs",
+      "/waiting/",
+      "/waitingx",
+      "/api/waiting/x",
+      "/api/waiting/",
     ];
     for (const path of forbidden)
       expect([path, await statusOf(phone(path, { headers: agent }))]).toEqual([path, 403]);
@@ -567,7 +574,13 @@ describe("the documents API (r-4808)", () => {
   });
 
   it("s-4e64: takes GET and HEAD only", async () => {
-    for (const path of ["/api/documents/repos", "/api/changes?repo=proj&folder="]) {
+    for (const path of [
+      "/api/documents/repos",
+      "/api/changes?repo=proj&folder=",
+      "/api/changes?waiting=1",
+      "/api/waiting",
+      "/waiting",
+    ]) {
       expect(await statusOf(ask(path, { method: "POST" }))).toBe(405);
       expect(await statusOf(ask(path, { method: "HEAD" }))).toBe(200);
     }
@@ -663,6 +676,7 @@ describe("the pages (r-00b8, r-e41a)", () => {
     for (const path of [
       "/docs",
       "/docs/",
+      "/waiting",
       "/docs/proj",
       "/docs/proj/",
       "/docs/proj/docs",

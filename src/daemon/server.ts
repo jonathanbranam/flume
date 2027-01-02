@@ -92,6 +92,7 @@ import {
   uiHost,
 } from "./record.ts";
 import { doneAgent, restartAgent, SessionError, startAgent, stopAgent } from "./sessions.ts";
+import { createWaiting } from "./waiting.ts";
 import { createWholeRepo } from "./whole-repo.ts";
 
 /**
@@ -1155,6 +1156,7 @@ export function startDaemon(opts: {
     workspace: opts.workspace,
     uiDir: opts.uiDir ?? UI_DIR,
     wholeRepo,
+    waiting: createWaiting(root),
   };
   const login = createLogin(opts.workspace, say, opts.wrongPasswordWaitMs);
 
@@ -1189,7 +1191,7 @@ export function startDaemon(opts: {
     // The host of ui_url gets the reading addresses, after the login if there is one, and nothing
     // else; it never reaches handle.
     if (caller !== "local") {
-      const page = route?.at === "home" || route?.at === "docs";
+      const page = ["home", "docs", "waiting"].includes(route?.at ?? "");
       const asked = `${method} ${path}`;
       const own =
         asked === "GET /api/login"

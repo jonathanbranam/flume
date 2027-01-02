@@ -1,6 +1,7 @@
 // Every move to a folder or file is a new entry of the browser's history, and back and forward
 // return to the scroll position the entry was left at.
 import { useCallback, useEffect, useState } from "react";
+import { waitingAddress } from "./paths.ts";
 
 export type Location = {
   pathname: string;
@@ -93,7 +94,7 @@ export function useRouter() {
         // A heading of the same page is not a move to another file.
         event.preventDefault();
         document.getElementById(decodeURIComponent(href.slice(1)))?.scrollIntoView();
-      } else if (/^\/docs(\/|#|$)/.test(href)) {
+      } else if (/^\/docs(\/|#|$)/.test(href) || href === waitingAddress) {
         event.preventDefault();
         go(href);
       }

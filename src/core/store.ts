@@ -67,15 +67,18 @@ export const taskPlace = (root: string, state: State, project = ""): string =>
 const readOr = <T>(file: string, fallback: T): string | T =>
   existsSync(file) ? readFileSync(file, "utf8") : fallback;
 
+/** A task folder by its place alone: nothing in it has been read. */
+type TaskFolder = Pick<TaskEntry, "state" | "path" | "stem" | "nameId">;
+
 /**
- * Every task folder, open ones first: those of no project, then those of each folder in projects/,
- * whatever flume.yaml lists and whatever the task folders are named. Missing folders count as empty.
+ * Every task folder in `states`, in their order: those of no project, then those of each folder in
+ * projects/, whatever flume.yaml lists and whatever the task folders are named. Missing folders count
+ * as empty.
  */
-export function listTaskFiles(root: string): TaskEntry[] {
-  const out: TaskEntry[] = [];
+function* taskFolders(root: string, states: readonly State[]): Generator<TaskFolder> {
   const projectsDir = join(root, rel(root, "projects"));
   const projects = existsSync(projectsDir) ? readdirSync(projectsDir).sort() : [];
-  const places = (["open", "resolved"] as const).flatMap((state) =>
+  const places = states.flatMap((state) =>
     ["", ...projects].map((project) => ({ state, project })),
   );
   for (const { state, project } of places) {
@@ -83,22 +86,42 @@ export function listTaskFiles(root: string): TaskEntry[] {
     const dir = join(root, base);
     if (!existsSync(dir)) continue;
     for (const name of readdirSync(dir).sort()) {
-      const folder = join(dir, name);
       // The folder may have been renamed since the listing, when another process reads.
-      if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) continue;
-      out.push({
-        state,
-        path: `${base}/${name}`,
-        stem: name,
-        nameId: name.length >= 4 ? name.slice(-4) : "",
-        yaml: readOr(join(folder, TASK_YAML), undefined),
-        body: readOr(join(folder, BODY_MD), undefined),
-        comments: readOr(join(folder, COMMENTS_MD), "") as string,
-        parts: listParts(folder),
-      });
+      if (!statSync(join(dir, name), { throwIfNoEntry: false })?.isDirectory()) continue;
+      const nameId = name.length >= 4 ? name.slice(-4) : "";
+      yield { state, path: `${base}/${name}`, stem: name, nameId };
     }
   }
-  return out;
+}
+
+/** Every task, open ones first, with all its files read. */
+export function listTaskFiles(root: string): TaskEntry[] {
+  return [...taskFolders(root, ["open", "resolved"])].map((at) => {
+    const folder = join(root, at.path);
+    return {
+      ...at,
+      yaml: readOr(join(folder, TASK_YAML), undefined),
+      body: readOr(join(folder, BODY_MD), undefined),
+      comments: readOr(join(folder, COMMENTS_MD), "") as string,
+      parts: listParts(folder),
+    };
+  });
+}
+
+/**
+ * The open tasks with `words` in their task.yaml, which is all that is read of them: the entries have
+ * no body, comments or parts. A file that cannot be read, or is gone meanwhile, is passed over.
+ */
+export function* openTasksWith(root: string, words: string): Generator<TaskEntry> {
+  for (const at of taskFolders(root, ["open"])) {
+    let yaml: string;
+    try {
+      yaml = readFileSync(join(root, at.path, TASK_YAML), "utf8");
+    } catch {
+      continue;
+    }
+    if (yaml.includes(words)) yield { ...at, yaml, body: undefined, comments: "", parts: [] };
+  }
 }
 
 /** Find a task by bare ID, file stem, or [[stem]] / [[stem|label]] link text. */

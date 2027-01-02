@@ -10,13 +10,20 @@ import {
   getFolder,
   getLookup,
   getRecent,
+  getWaiting,
   type Lookup,
+  type WaitingRequest,
 } from "./api.ts";
 import { splitFrontMatter } from "./frontmatter.tsx";
-import { dirName, folderAddress, type Place } from "./paths.ts";
-import { targets } from "./targets.ts";
+import { dirName, folderAddress, type Place, parsePlace } from "./paths.ts";
+import type { Lines } from "./plugins.ts";
+import { type Targets, targets } from "./targets.ts";
+
+/** A request and where its links lead. */
+export type Waiting = { request: WaitingRequest; found: Lookup };
 
 export type Page =
+  | { type: "waiting"; version: string; requests: Waiting[] }
   | { type: "repos"; recent: FileEntry[] }
   /** `gone`: nothing is there any more, and this is what was there last. */
   | { type: "folder"; folder: Folder; recent?: FileEntry[]; gone?: boolean }
@@ -39,9 +46,13 @@ const QUERY_LIMIT = 8 * 1024;
 /** Where the links of a document lead; nothing is asked when none leads into its repo. */
 async function whereLinksLead(doc: Doc, signal?: AbortSignal): Promise<Lookup> {
   const { kind, repo, path, text } = doc;
+  if (kind !== "markdown") return { files: [], folders: [] };
+  return lookUp(repo, targets(splitFrontMatter(text ?? "").body, path), signal);
+}
+
+/** Which of these the repo has, asked for in as few requests as it takes. */
+async function lookUp(repo: string, { paths, names }: Targets, signal?: AbortSignal) {
   const found: Lookup = { files: [], folders: [] };
-  if (kind !== "markdown") return found;
-  const { paths, names } = targets(splitFrontMatter(text ?? "").body, path);
   const ask = async (query: URLSearchParams) => {
     const { files, folders } = await getLookup(query, signal);
     const known = new Set(found.files.map((file) => file.path));
@@ -64,7 +75,82 @@ async function whereLinksLead(doc: Doc, signal?: AbortSignal): Promise<Lookup> {
   return found;
 }
 
-async function read({ repo, path, folder }: Place): Promise<Page> {
+/** The document of a request without its front matter, and the lines of its parts in what is left. */
+export function bodyOf({ text = "", sections }: WaitingRequest) {
+  const { front, body } = splitFrontMatter(text);
+  const above = text.slice(0, text.length - body.length).split("\n").length - 1;
+  const parts: Lines[] = sections.map((one) => ({
+    from_line: one.from_line - above,
+    to_line: one.to_line - above,
+  }));
+  return { front, body, parts };
+}
+
+/** The path of a request's comments in the flume root: its question is read as from there. */
+export const commentsOf = (request: WaitingRequest) =>
+  `${parsePlace(request.folder).path}/comments.md`;
+
+/** The requests with where their links lead, which is asked for all of them together. */
+async function withLinks(requests: WaitingRequest[], signal?: AbortSignal): Promise<Waiting[]> {
+  const all = requests.flatMap((request) => {
+    const { body, parts } = bodyOf(request);
+    const question = targets(request.request.question, commentsOf(request));
+    return [targets(body, request.path, parts), question];
+  });
+  const paths = [...new Set(all.flatMap((one) => one.paths))];
+  const names = [...new Set(all.flatMap((one) => one.names))];
+  const repo = requests[0]?.repo ?? "";
+  const found = await lookUp(repo, { paths, names }, signal);
+  return requests.map((request) => ({ request, found }));
+}
+
+type WaitingPage = Extract<Page, { type: "waiting" }>;
+
+/** Stands for requests that could not be loaded: no version is its own, so the next answer loads them. */
+export const NOT_LOADED: WaitingPage = { type: "waiting", version: "", requests: [] };
+
+/** The requests as they are now. Those of `shown` that did not change stay the same objects. */
+async function waitingPage(shown: Waiting[] = [], signal?: AbortSignal): Promise<WaitingPage> {
+  const { version, requests } = await getWaiting(signal);
+  const was = new Map(shown.map((one) => [JSON.stringify(one.request), one]));
+  const same = requests.map((request) => was.get(JSON.stringify(request)));
+  const others = await withLinks(
+    requests.filter((_, n) => !same[n]),
+    signal,
+  );
+  return {
+    type: "waiting",
+    version,
+    requests: same.map((one) => one ?? (others.shift() as Waiting)),
+  };
+}
+
+/** Names a request: a task that is asked about anew is another one. */
+export const keyOf = ({ request }: Waiting) => `${request.id}-${request.request.since}`;
+
+/**
+ * What to draw of the page `now` while `shown` is on the screen: a request whose key is in `held`
+ * stays as it is shown, in its place, whether it changed or is gone.
+ */
+export function holdingBack(shown: Following, now: Following, held: Set<string>): Following {
+  if (shown.type !== "waiting" || now.type !== "waiting" || held.size === 0) return now;
+  const requests = [...now.requests];
+  shown.requests.forEach((one, n) => {
+    if (!held.has(keyOf(one))) return;
+    const at = requests.findIndex((other) => keyOf(other) === keyOf(one));
+    if (at >= 0) requests[at] = one;
+    else {
+      // After the nearest one before it that is still there.
+      const before = shown.requests.slice(0, n).map(keyOf);
+      const after = requests.findLastIndex((other) => before.includes(keyOf(other)));
+      requests.splice(after + 1, 0, one);
+    }
+  });
+  return { ...now, requests };
+}
+
+async function read({ repo, path, folder, waiting }: Place): Promise<Page> {
+  if (waiting) return waitingPage();
   if (repo === undefined) return { type: "repos", recent: await getRecent() };
   if (folder) return folderPage(repo, path);
   try {
@@ -94,16 +180,21 @@ export const failure = (error: unknown): Page => ({
 export const load = (place: Place): Promise<Page> => read(place).catch(failure);
 
 /** A page that follows the disk. The others are not asked about once they are shown. */
-export type Following = Extract<Page, { type: "folder" | "doc" }>;
+export type Following = Extract<Page, { type: "folder" | "doc" | "waiting" }>;
 
 export const isFollowing = (page: Page | undefined): page is Following =>
-  page?.type === "folder" || page?.type === "doc";
+  page?.type === "folder" || page?.type === "doc" || page?.type === "waiting";
 
-/** From what is shown, not from the address: a folder's may have been written without its last slash. */
-export const askAbout = (page: Following): Asked =>
-  page.type === "folder"
+/**
+ * From what is shown, not from the address: a folder's may have been written without its last slash.
+ * Nothing for the requests: the answer with their number tells whether they changed.
+ */
+export function askAbout(page: Following): Asked | undefined {
+  if (page.type === "waiting") return undefined;
+  return page.type === "folder"
     ? { repo: page.folder.repo, folder: page.folder.path }
     : { repo: page.doc.repo, file: page.doc.path };
+}
 
 const orGone = <T>(asked: Promise<T>): Promise<T | "gone"> =>
   asked.catch((error) => {
@@ -167,6 +258,10 @@ export function loadAgain(
   page: Following,
   now: Changes,
 ): ((signal: AbortSignal) => Promise<Following>) | undefined {
+  if (page.type === "waiting") {
+    const same = now.waiting_version === undefined || now.waiting_version === page.version;
+    return same ? undefined : (signal) => waitingPage(page.requests, signal);
+  }
   if (page.type === "folder") {
     return now.folder === page.folder.version
       ? undefined
@@ -180,7 +275,7 @@ const listed = (folder?: Folder) =>
   folder && [folder.folders, folder.files.map(({ name, kind, changed }) => [name, kind, changed])];
 
 /** What the reader sees of a page, without the text and where its links lead. */
-const seenOf = (page: Following) => {
+const seenOf = (page: Exclude<Following, WaitingPage>) => {
   if (page.type === "folder") return [page.gone ?? false, listed(page.folder)];
   const { kind, truncated, size } = page.doc;
   return [page.gone ?? false, listed(page.folder), kind, truncated && size];
@@ -188,6 +283,11 @@ const seenOf = (page: Following) => {
 
 /** Whether the two look the same, so that nothing has to be drawn. */
 export function looksSame(a: Following, b: Following): boolean {
+  if (a.type === "waiting") {
+    if (b.type !== "waiting" || a.requests.length !== b.requests.length) return false;
+    return a.requests.every((one, n) => one === b.requests[n]);
+  }
+  if (b.type === "waiting") return false;
   if (a.type === "doc" && b.type === "doc") {
     if (a.doc.text !== b.doc.text || a.found !== b.found) return false;
   }

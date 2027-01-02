@@ -9,6 +9,7 @@ import { baseName, dirName, joinPath, type Place } from "./paths.ts";
 /** `task`: the folder of the task the page belongs to, and the task's title once it is known. */
 export function pageTitle(place: Place, task?: { path: string; title?: string }): string {
   const { repo, path } = place;
+  if (place.waiting) return "Waiting on you - flume";
   if (repo === undefined) return "flume";
   const nameOf = (folder: string) => baseName(folder) || repo;
   const named = (...names: string[]) => [...names, "flume"].join(" - ");
