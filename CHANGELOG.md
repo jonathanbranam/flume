@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Changed
+## 0.58.4 - 2027-01-02
 
 - Changed: starting an agent asks once which agents run, however many there are (e5mr)
 
