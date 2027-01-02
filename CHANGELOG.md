@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed: a suggestion of Claude Code's in an agent's input line no longer keeps flume from stopping, ending, restarting or notifying the agent when the cursor stands on its first letter (qssc)
+
 ## 0.58.2 - 2027-01-02
 
 - Fixed: flume help install points to package.json and package-lock.json for the packages it installs, in place of a list that had fallen behind (26k8)

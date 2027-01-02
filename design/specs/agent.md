@@ -2315,7 +2315,7 @@ When a restart does not bring the agent back after the command has answered, who
 
 ### Requirement: Typing is guarded  {#r-5e30}
 
-flume SHALL type to an agent only between its turns and never over the human's words, for whatever it types to a running agent (a notice, the request for a handover note, "/exit"). Whether the agent is in a turn SHALL be judged by the state that Claude Code itself records for the agent's session, not by what its screen shows: in a turn flume waits until it is over, for at most the ten minutes of the requirement "Start, stop and restart"; when the turn is over, also when a command still runs in the background, flume goes on to the input line; when the agent waits for an answer (a permission prompt or a dialog), and when flume cannot tell (no state, one it does not know, or one left over from before the agent was launched), flume SHALL type nothing and SHALL NOT wait. flume SHALL type nothing while the human has typed text in the agent's input line, on any line of it; a hint or a suggestion that Claude Code shows there is not such text, but the same words typed by the human are; and when flume does not recognize the input line (there is none, or it is in shell mode) it SHALL type nothing. Messages for one agent SHALL be typed one at a time: one that waits behind another is typed only after the turn that the other started, and a message that is refused does not hold up those behind it. What flume types to an agent SHALL arrive whole and as text, in whatever mode the human left the input line (with Claude Code's vim mode: INSERT, NORMAL or VISUAL) and without vim mode, with nothing before or after it. It SHALL be sent only once the input line holds exactly that text; when the line does not, flume SHALL NOT send it, and SHALL leave the line as it is. When a turn begins, or the agent comes to wait for an answer, after the text was put in the line and before it is sent, flume SHALL NOT send it then: it SHALL leave the text in the line until the agent is between turns again, within the same ten minutes, and then send it only if the line still holds exactly that text. When the line holds the text and the agent does not take it as a message, flume SHALL take it out again, but only while the line holds nothing else. Each time flume does not type to an agent, or what it typed is not sent or not taken, it SHALL say why in one line on the daemon's standard error; stop and restart have replied already. flume SHALL NOT type into a shell whose last line is not an empty prompt: such a pane is in use, and start and restart take another (the requirement "Start, stop and restart").
+flume SHALL type to an agent only between its turns and never over the human's words, for whatever it types to a running agent (a notice, the request for a handover note, "/exit"). Whether the agent is in a turn SHALL be judged by the state that Claude Code itself records for the agent's session, not by what its screen shows: in a turn flume waits until it is over, for at most the ten minutes of the requirement "Start, stop and restart"; when the turn is over, also when a command still runs in the background, flume goes on to the input line; when the agent waits for an answer (a permission prompt or a dialog), and when flume cannot tell (no state, one it does not know, or one left over from before the agent was launched), flume SHALL type nothing and SHALL NOT wait. flume SHALL type nothing while the human has typed text in the agent's input line, on any line of it; a hint or a suggestion that Claude Code shows there is not such text, also when the cursor stands on the suggestion, but the same words typed by the human are, and when flume cannot tell the two apart, it SHALL count them as typed; and when flume does not recognize the input line (there is none, or it is in shell mode) it SHALL type nothing. Messages for one agent SHALL be typed one at a time: one that waits behind another is typed only after the turn that the other started, and a message that is refused does not hold up those behind it. What flume types to an agent SHALL arrive whole and as text, in whatever mode the human left the input line (with Claude Code's vim mode: INSERT, NORMAL or VISUAL) and without vim mode, with nothing before or after it. It SHALL be sent only once the input line holds exactly that text; when the line does not, flume SHALL NOT send it, and SHALL leave the line as it is. When a turn begins, or the agent comes to wait for an answer, after the text was put in the line and before it is sent, flume SHALL NOT send it then: it SHALL leave the text in the line until the agent is between turns again, within the same ten minutes, and then send it only if the line still holds exactly that text. When the line holds the text and the agent does not take it as a message, flume SHALL take it out again, but only while the line holds nothing else. Each time flume does not type to an agent, or what it typed is not sent or not taken, it SHALL say why in one line on the daemon's standard error; stop and restart have replied already. flume SHALL NOT type into a shell whose last line is not an empty prompt: such a pane is in use, and start and restart take another (the requirement "Start, stop and restart").
 
 *Intent*: i-8eb8
 
@@ -2327,11 +2327,28 @@ flume SHALL type to an agent only between its turns and never over the human's w
 - **WHEN** a context notice for alpha comes
 - **THEN** the notice is typed
 
+#### Scenario: A suggestion under the cursor is not typed text  {#s-01e0}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on and agent alpha running, between turns, its input line showing only a suggestion of Claude Code's, with the cursor on its first letter
+- **WHEN** a context notice for alpha comes
+- **THEN** the notice is typed
+
 #### Scenario: Typed text holds flume back  {#s-5e31}
 
 *Verification*: **executable**
 
 - **GIVEN** a running daemon, management on and agent alpha running, between turns, its input line holding "half a sentence" that the human typed
+- **WHEN** the user runs flume agent stop --name alpha
+- **THEN** nothing is typed
+- **AND** the daemon's standard error says that alpha's input line has text in it
+
+#### Scenario: One typed letter under the cursor  {#s-4f22}
+
+*Verification*: **executable**
+
+- **GIVEN** a running daemon, management on and agent alpha running, between turns, its input line holding one letter that the human typed, with the cursor on it
 - **WHEN** the user runs flume agent stop --name alpha
 - **THEN** nothing is typed
 - **AND** the daemon's standard error says that alpha's input line has text in it

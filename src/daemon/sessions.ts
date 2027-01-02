@@ -58,39 +58,65 @@ async function seenWithin(polls: number, seen: () => boolean, wait = sleep): Pro
   return true;
 }
 
-/** Whether `params` of a styling sequence (ESC [ params m) leave text dim; `dim` is how it was before. */
-function dimAfter(params: string, dim: boolean): boolean {
+/** How text is shown: dim, and inverted, as Claude Code shows the letter under its cursor. */
+interface Style {
+  dim: boolean;
+  inverse: boolean;
+}
+
+/** The style after `params` of a styling sequence (ESC [ params m); `before` is how it was until then. */
+function styleAfter(params: string, before: Style): Style {
+  let { dim, inverse } = before;
   const codes = params.split(";");
   for (let i = 0; i < codes.length; i++) {
     const code = Number(codes[i]);
-    // A colour's own numbers follow it (38;5;N or 38;2;R;G;B): a 2 among them is not "dim".
+    // A colour's own numbers follow it (38;5;N or 38;2;R;G;B): a 2 or 7 among them is no style.
     if (code === 38 || code === 48 || code === 58) i += Number(codes[i + 1]) === 5 ? 2 : 4;
     else if (code === 2) dim = true;
-    else if (code === 0 || code === 22) dim = false;
+    else if (code === 22) dim = false;
+    else if (code === 7) inverse = true;
+    else if (code === 27) inverse = false;
+    else if (code === 0) dim = inverse = false;
   }
-  return dim;
+  return { dim, inverse };
 }
 
-/** The lines of a capture with styling (`capture-pane -e`): all the text, and the text that is not dim. */
-function styledLines(capture: string): { all: string; bright: string }[] {
+/**
+ * A line of a capture with styling (`capture-pane -e`). All three are equally long: in `bright` what
+ * is dim is blank, and in `inverted` all but the inverted text that is not dim.
+ */
+interface StyledLine {
+  all: string;
+  bright: string;
+  inverted: string;
+}
+
+function styledLines(capture: string): StyledLine[] {
   let all = "";
   let bright = "";
-  let dim = false;
+  let inverted = "";
+  let style: Style = { dim: false, inverse: false };
   const [first = "", ...rest] = capture.split("\u001b");
   const add = (text: string) => {
+    const blank = text.replace(/[^\n]/g, " ");
     all += text;
-    bright += dim ? text.replace(/[^\n]/g, "") : text;
+    bright += style.dim ? blank : text;
+    inverted += style.inverse && !style.dim ? text : blank;
   };
   add(first);
   for (const part of rest) {
     const styling = /^\[([\d;:]*)m/.exec(part);
-    if (styling) dim = dimAfter(styling[1] as string, dim);
+    if (styling) style = styleAfter(styling[1] as string, style);
     // Any other sequence is only taken out: a link (ESC ] ... ESC \), or one that ends with a letter.
     if (part.startsWith("]")) continue;
     add(part.replace(/^(\[[\d;:?]*[A-Za-z]|\\)/, ""));
   }
-  const brightLines = bright.split("\n");
-  return all.split("\n").map((line, i) => ({ all: line, bright: brightLines[i] ?? "" }));
+  const [brightLines, invertedLines] = [bright.split("\n"), inverted.split("\n")];
+  return all.split("\n").map((line, i) => ({
+    all: line,
+    bright: brightLines[i] ?? "",
+    inverted: invertedLines[i] ?? "",
+  }));
 }
 
 /** Claude Code's input box, as the pane shows it. */
@@ -105,6 +131,26 @@ interface InputBox {
   cut: boolean;
   /** The lines below the box. */
   below: string[];
+}
+
+/**
+ * Whether the input box `box` shows only a suggestion of Claude Code's with the cursor on its first
+ * letter (qssc). That letter is inverted and not dim, so it looks typed; the rest is dim. Claude Code
+ * shows no dim text behind a single typed letter that has the cursor on it, so the letter belongs to
+ * a suggestion when it stands right after the prompt sign and its blank, nothing else in the box is
+ * bright, and dim text follows it on its line. Anything else counts as typed.
+ */
+function onlySuggestion(box: StyledLine[]): boolean {
+  const first = box[0];
+  if (!first?.all.startsWith(PROMPT)) return false;
+  const start = PROMPT.length + 1;
+  const [letter = ""] = first.inverted.slice(start);
+  const bright = box.map((l) => l.bright).join("");
+  return (
+    letter.trim() !== "" &&
+    bright.replace(PROMPT, "").trim() === letter &&
+    first.all.slice(start + letter.length).trim() !== ""
+  );
 }
 
 /**
@@ -123,8 +169,9 @@ function inputBox(pane: string): InputBox | undefined {
   const [upper, lower] = cut ? [last, lines.length] : rules.slice(-2);
   if (upper === undefined || lower === undefined) return undefined;
   const box = lines.slice(upper + 1, lower);
+  const typed = box.map((l, i) => (i === 0 ? l.bright.replace(PROMPT, "") : l.bright));
   return {
-    typed: box.map((l, i) => (i === 0 ? l.bright.replace(PROMPT, "") : l.bright)),
+    typed: onlySuggestion(box) ? typed.map(() => "") : typed,
     prompt: box[0]?.all.startsWith(PROMPT) === true,
     hidden: hides(upper),
     cut,

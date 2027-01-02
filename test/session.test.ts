@@ -1389,17 +1389,22 @@ describe("agent session management specs", () => {
   const TEXT = "its input line has text in it";
   const UNKNOWN = "flume cannot tell whether it is working";
 
-  it("s-d28f a hint is not typed text", async () => {
-    const { err } = await guarded(claudeScreen("hint"));
-    await context(210_000);
-    await until(() => typed().length > 0);
-    expect(typed()).toHaveLength(1);
-    expect(typed()[0]).toContain(NOTICE);
-    expect(err).toEqual([]);
-  });
+  for (const [id, what, name] of [
+    ["s-d28f", "a hint is not typed text", "hint"],
+    ["s-01e0", "a suggestion under the cursor is not typed text", "suggestion"],
+  ] as const)
+    it(`${id} ${what}`, async () => {
+      const { err } = await guarded(claudeScreen(name));
+      await context(210_000);
+      await until(() => typed().length > 0);
+      expect(typed()).toHaveLength(1);
+      expect(typed()[0]).toContain(NOTICE);
+      expect(err).toEqual([]);
+    });
 
   for (const [id, what, name] of [
     ["s-5e31", "typed text holds flume back", "half-a-sentence"],
+    ["s-4f22", "one typed letter under the cursor", "one-letter"],
     ["s-fdf9", "typed text that reads like a hint", "hint-words-typed"],
     ["s-7831", "typed text on the second line only", "second-line"],
   ] as const)
@@ -1407,6 +1412,28 @@ describe("agent session management specs", () => {
       const { err } = await guarded(claudeScreen(name));
       await refuses(err, TEXT);
     });
+
+  it("typed text that looks almost like a suggestion holds flume back (qssc)", async () => {
+    const { err } = await guarded();
+    // What follows the prompt sign and its blank. The first five are as Claude Code 2.1.358 shows them.
+    for (const shown of [
+      "\u001b[7m/\u001b[0m",
+      "\u001b[7m\u6f22\u001b[0m",
+      "\u001b[7m/\u001b[0mcomp",
+      "\u001b[7m/\u001b[0mcompact \u001b[38;5;248m<optional instructions>\u001b[39m",
+      "hi /comp\u001b[7ma\u001b[0;2mct\u001b[0m",
+      // A letter before the cursor, no cursor, and text on the second line.
+      "O\u001b[7mn\u001b[0;2mce fixed\u001b[0m",
+      "O\u001b[2mnce fixed\u001b[0m",
+      "\u001b[7mO\u001b[27mn\u001b[2mce fixed\u001b[0m",
+      "\u001b[7mO\u001b[0;2mnce fixed\u001b[0m\n  more",
+      // The 7 is a colour's own number, not the cursor.
+      "\u001b[38;5;7mO\u001b[0;2mnce fixed\u001b[0m",
+    ]) {
+      screen(claudeScreen("one-letter").replace("\u001b[7mO\u001b[0m", () => shown));
+      await refuses(err, TEXT);
+    }
+  });
 
   it("s-dd74 an input line flume does not recognize", async () => {
     const { err } = await guarded("some output\n> \n");
