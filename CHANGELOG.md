@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Added
+## 0.58.0 - 2027-01-02
 
 - Added: in the web UI, an open file or folder shows changes by itself within a few seconds, and what you are reading stays in place (bnkg)
 - Added: in the web UI, the last text of an open file that was deleted or moved stays, under a line that says it is gone (bnkg)
