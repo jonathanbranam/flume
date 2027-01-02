@@ -904,6 +904,41 @@ describe("a task's parts (r-4435)", () => {
     }
   });
 
+  it("s-8116: shows the whole of a link that the keyboard reaches, and leaves the line for a click", async () => {
+    await open(part(OPEN, "design"));
+    const nav = $(".parts") as HTMLElement;
+    const links = $$(".parts a");
+    // jsdom has no layout: a line 250 px wide, on links of 100 px side by side.
+    Object.defineProperty(nav, "clientWidth", { value: 250 });
+    links.forEach((a, n) => {
+      Object.defineProperty(a, "offsetLeft", { value: n * 100 });
+      Object.defineProperty(a, "offsetWidth", { value: 100 });
+    });
+    /** Where the line stands after the nth link has the focus, from `start`. */
+    const focus = async (n: number, start: number, by: "keyboard" | "mouse") => {
+      // Nothing has the focus first: jsdom matches :focus-visible only when Tab came from elsewhere.
+      (document.activeElement as HTMLElement | null)?.blur();
+      const event =
+        by === "keyboard"
+          ? new KeyboardEvent("keydown", { key: "Tab", bubbles: true })
+          : new MouseEvent("mousedown", { bubbles: true });
+      nav.scrollLeft = start;
+      await act(async () => {
+        (by === "keyboard" ? document.body : links[n])?.dispatchEvent(event);
+        links[n]?.focus();
+      });
+      expect(document.activeElement).toBe(links[n]);
+      return nav.scrollLeft;
+    };
+    const wholly = (n: number, at: number) => at <= n * 100 && at + 250 >= (n + 1) * 100;
+
+    // A link of its own for each: jsdom keeps its first answer on :focus-visible for an element.
+    expect(wholly(2, await focus(2, 20, "keyboard"))).toBe(true); // cut off on the right
+    expect(wholly(1, await focus(1, 120, "keyboard"))).toBe(true); // cut off on the left
+    expect(await focus(4, 270, "keyboard")).toBe(270); // in view
+    expect(await focus(3, 320, "mouse")).toBe(320); // cut off, and left so
+  });
+
   it("shows the file without the header when its folder cannot be read", async () => {
     const query = new URLSearchParams({ repo: "root", path: OPEN });
     elsewhere.set(`GET /api/documents/folder?${query}`, () => Response.json({}, { status: 500 }));

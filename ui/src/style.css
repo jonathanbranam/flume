@@ -74,6 +74,8 @@ input {
 }
 .parts a {
   flex: none;
+  /* Out of the strip that the scroll padding below keeps free: else Tab scrolls the page. */
+  scroll-margin-top: -2.75rem;
   display: flex;
   align-items: center;
   text-decoration: none;

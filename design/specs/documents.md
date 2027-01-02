@@ -626,7 +626,7 @@ A folder's page SHALL show a path line linking back to each level, its sub-folde
 
 ### Requirement: A task's parts  {#r-4435}
 
-A task's folder is one that holds task.yaml and body.md. Its own page, and the page of each file directly in it, SHALL have a header that links to the task's parts: every Markdown file directly in the folder that is not hidden, named without .md, with body first, comments last and the others by name between them. The part being read SHALL be marked. The header SHALL be one line that scrolls sideways when the parts do not fit, SHALL stay at the top while the page scrolls, and SHALL cover no heading that is jumped to. No other page SHALL have it, and when the folder cannot be read the file SHALL be shown without it.
+A task's folder is one that holds task.yaml and body.md. Its own page, and the page of each file directly in it, SHALL have a header that links to the task's parts: every Markdown file directly in the folder that is not hidden, named without .md, with body first, comments last and the others by name between them. The part being read SHALL be marked. The header SHALL be one line that scrolls sideways when the parts do not fit, SHALL stay at the top while the page scrolls, and SHALL cover no heading that is jumped to. Going through its links with the keyboard SHALL NOT scroll the page, and SHALL show the whole of the link reached. No other page SHALL have it, and when the folder cannot be read the file SHALL be shown without it.
 
 *Intent*: i-68ce, i-1b83
 
@@ -660,7 +660,15 @@ A task's folder is one that holds task.yaml and body.md. Its own page, and the p
 
 - **GIVEN** the built UI
 - **WHEN** its styles are read
-- **THEN** the header stays at the top of the window, and a jump to a heading stops below it by the header's height
+- **THEN** the header stays at the top of the window, and a jump to a heading stops below it by the header's height; going through the header's links with the keyboard does not scroll the page
+
+#### Scenario: A link cut off at the side is reached with the keyboard  {#s-8116}
+
+*Verification*: **executable**
+
+- **GIVEN** a header whose parts do not fit, with a link partly out of view at the left or the right
+- **WHEN** that link is reached with the keyboard
+- **THEN** the header scrolls sideways until the whole link is in view; it does not scroll for a link already in view, nor for one that is clicked
 
 ### Requirement: The previous and next file  {#r-5d08}
 

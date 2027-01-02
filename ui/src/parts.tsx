@@ -52,6 +52,14 @@ export function PathLine({ repo, path }: { repo: string; path: string }) {
   );
 }
 
+/** Scrolls the line sideways to put the link in its middle, unless the whole link is in view. */
+function bringIntoView(line: HTMLElement, link: HTMLElement) {
+  const { offsetLeft: left, offsetWidth: width } = link;
+  const inView = left >= line.scrollLeft && left + width <= line.scrollLeft + line.clientWidth;
+  // Not scrollIntoView, which may move the page too.
+  if (!inView) line.scrollLeft = left - (line.clientWidth - width) / 2;
+}
+
 /** The parts of a task, on one line that stays at the top; the one at `path` is marked. */
 export function TaskParts({ folder, path }: { folder: Folder; path: string }) {
   const line = useRef<HTMLElement>(null);
@@ -60,15 +68,19 @@ export function TaskParts({ folder, path }: { folder: Folder; path: string }) {
   useLayoutEffect(() => {
     const nav = line.current;
     const marked = nav?.querySelector<HTMLElement>("[aria-current]");
-    if (!nav || !marked) return;
-    const { offsetLeft: left, offsetWidth: width } = marked;
-    const inView = left >= nav.scrollLeft && left + width <= nav.scrollLeft + nav.clientWidth;
-    // Not scrollIntoView, which may move the page too.
-    if (!inView) nav.scrollLeft = left - (nav.clientWidth - width) / 2;
+    if (nav && marked) bringIntoView(nav, marked);
   }, [path]);
 
   return (
-    <nav ref={line} className="parts" aria-label="Parts of the task">
+    <nav
+      ref={line}
+      className="parts"
+      aria-label="Parts of the task"
+      onFocus={({ currentTarget, target }) => {
+        // The browser leaves a link that is partly in view cut off. A click must not move the line.
+        if (target.matches("a:focus-visible")) bringIntoView(currentTarget, target);
+      }}
+    >
       {taskParts(folder).map((part) => (
         <a
           key={part.path}

@@ -57,5 +57,7 @@ describe("the built UI", () => {
     const height = header.find((line) => line.startsWith("height:"))?.slice("height:".length);
     expect(height).toMatch(/^[\d.]+rem$/);
     expect(rule(":root:has(.parts)")).toEqual([`scroll-padding-top:${height}`]);
+    // Takes the links out of the strip that the padding keeps free, so Tab leaves the page still.
+    expect(rule("}.parts a")).toContain(`scroll-margin-top:-${height}`);
   });
 });

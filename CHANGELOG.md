@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed: in the web UI, going through the links at the top of a task's page with the Tab key no longer scrolls the page, and shows the whole of each link (w84n)
+
 ## 0.54.0 - 2027-01-02
 
 - Changed: in the web UI, a page's title starts with what sets it apart: a task's page has the part and the task's title, any other page its own name and its folder's or project's (pfcg)
