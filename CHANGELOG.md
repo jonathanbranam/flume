@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Fixed
+## 0.55.0 - 2027-01-02
 
 - Fixed: a plan may open with text before its first group, such as "Governed by:"; flume task next prints it with every group, and prints no comments (dxsa)
 - Fixed: marking a plan item done or skipped changes only that item; comments and blank lines stay, and no title is added (dxsa)
