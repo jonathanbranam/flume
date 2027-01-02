@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed: flume help install points to package.json and package-lock.json for the packages it installs, in place of a list that had fallen behind (26k8)
+
 ## 0.58.1 - 2027-01-02
 
 - Fixed: when flume agent stop could not end an agent, flume agent list says so and why in NOTE, until the agent has ended; the reason is no longer shown for an agent that has ended (k8yw)

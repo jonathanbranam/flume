@@ -22,9 +22,10 @@ npm ci --omit=dev
 npm run build
 ```
 
-This installs `commander`, `@commander-js/extra-typings` and `yaml`, which flume runs on, and `vite`,
-`react`, `react-dom`, `react-markdown` and `remark-gfm`, which the web UI is built from. The build
-writes `ui/dist/`. Run both again after every clone or update.
+This installs the packages flume runs on and those its web UI is built from. `package.json` lists them
+under `dependencies`; `package-lock.json` has every package that is fetched, with its version (those
+marked `dev` are not installed). The build writes `ui/dist/`. Run both again after every clone or
+update.
 
 ## 3. Put flume on your PATH
 
