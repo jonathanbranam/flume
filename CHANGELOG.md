@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Fixed
+## 0.58.1 - 2027-01-02
 
 - Fixed: when flume agent stop could not end an agent, flume agent list says so and why in NOTE, until the agent has ended; the reason is no longer shown for an agent that has ended (k8yw)
 - Fixed: flume agent stop during a restart ends the restart too, so the agent does not come back, and flume agent restart right after a stop brings the agent back (k8yw)
