@@ -42,3 +42,13 @@ in. On this computer itself the CLI, the agents and the browser need no login.
 
 Why: flume has one user, who reads and answers from the phone; typing a password often there is a burden. A lost device
 must be easy to shut out, and a mistake in the settings must not open flume to others.
+
+## i-6644 An open page shows what is on disk now, and does not disturb the reader
+
+An open file or folder shows what is on disk: when that changes, the page follows by itself within a few seconds, whoever
+made the change and whether or not flume had a part in it. Following never takes the reader's place away: what they are
+reading stays where it is on the screen, text they have selected stays selected, and the text of a file that is gone stays,
+with a word that it is gone. Only what is on screen is looked at, and only while it is seen.
+
+Why: agents change files while the human reads them, and a decision about an old text is worth nothing. The human reads on
+a phone, where finding the place again is work.

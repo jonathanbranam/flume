@@ -2,11 +2,14 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 
 type Heading = { id: string; level: number; text: string };
 
-/** A button on a document that opens a sheet of its headings. */
-export function Contents({ article }: { article: RefObject<HTMLElement | null> }) {
+type Props = { article: RefObject<HTMLElement | null>; text: string };
+
+/** A button on a document that opens a sheet of its headings. `text`: what the article shows. */
+export function Contents({ article, text }: Props) {
   const [headings, setHeadings] = useState<Heading[]>([]);
   const sheet = useRef<HTMLDialogElement>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another text has other headings.
   useEffect(() => {
     const found = article.current?.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6") ?? [];
     setHeadings(
@@ -16,7 +19,7 @@ export function Contents({ article }: { article: RefObject<HTMLElement | null> }
         text: heading.textContent ?? "",
       })),
     );
-  }, [article]);
+  }, [article, text]);
 
   if (headings.length === 0) return null;
   const top = Math.min(...headings.map((heading) => heading.level));

@@ -2,7 +2,7 @@
 
 The daemon lets the human read the documents of the workspace's repositories, and lets the host of ui_url do that and nothing else, after a login when the workspace has one; the pages show them in a browser. Tickets: fl-vfyf and fl-hpcm (parts of fl-yatv), and htdj (the login).
 
-Words used here. The repos are the flume root and each project that the root's flume.yaml names and that is a git repository in the workspace folder; a repo's name is the root's folder name or the project's name. A local request is one whose Host header is 127.0.0.1 or localhost with the daemon's port and that carries no proxy header (Forwarded, or a name starting X-Forwarded- or Tailscale-). A UI-host request is one that is not local and whose Host header names the host of ui_url, with any port or none, where that host does not name this computer. The reading addresses are /, /docs and below, /ui and below, and /api/documents/repos, folder, file, lookup, recent and files; the page addresses among them are / and /docs and below.
+Words used here. The repos are the flume root and each project that the root's flume.yaml names and that is a git repository in the workspace folder; a repo's name is the root's folder name or the project's name. A local request is one whose Host header is 127.0.0.1 or localhost with the daemon's port and that carries no proxy header (Forwarded, or a name starting X-Forwarded- or Tailscale-). A UI-host request is one that is not local and whose Host header names the host of ui_url, with any port or none, where that host does not name this computer. The reading addresses are /, /docs and below, /ui and below, /api/documents/repos, folder, file, lookup, recent and files, and /api/changes; the page addresses among them are / and /docs and below.
 
 The login is what the file .flume/.env of the workspace folder says of the web UI: FLUME_UI_USERNAME, a username, and FLUME_UI_PASSWORD_HASH, a hash that flume ui hash-password made. No login is set when there is no such file, or no name in it starts with FLUME_UI_. When a name is there more than once, its last line counts. It is set when both are there and can be read. Else it is wrong: one is missing or empty, another name starts with FLUME_UI_, the hash is not one, or the file cannot be read. A UI-host request is logged in when a login is set and the request carries the cookie of a session that counts (below). A request is from its own page when its Origin header names the same host and port as its Host header.
 
@@ -370,7 +370,7 @@ In each repo flume SHALL show the files git does not ignore (tracked, or new and
 
 ### Requirement: The documents API  {#r-4808}
 
-The daemon SHALL answer, with JSON and to GET and HEAD only: /api/documents/repos with a list of {name, kind: root or project}, the root first, only those on disk; /api/documents/folder?repo=R&path=P with {repo, path, folders: [{name}], files: [{name, path, kind, changed, size}]}, each by name, an empty path being the top, leaving out a folder with nothing to show under it, each file and folder in P whose own name starts with a dot, and a folder with only hidden files under it, while a P that itself has only hidden files under it answers with two empty lists; /api/documents/file?repo=R&path=P with {repo, path, kind, changed, size, truncated, text}, with no text for an image; /api/documents/lookup?repo=R with any number of path=P and name=N, with {files: [{path, kind}], folders: [path]}: each P that is a file that can be shown or a folder with something to show under it, and every Markdown file named N, with or without its .md and in any case of letters, hidden ones too, each once; /api/documents/recent, optionally ?repo=R, with a list of {repo, path, kind, changed} of the 10 files changed last that can be shown and are not hidden, newest first; and /api/documents/files, optionally ?repo=R, with such a list of every file that can be shown and is not hidden. kind is markdown, text or image; path is relative to the repo with / separators; changed is ISO 8601 UTC. What cannot be shown answers 404 with {error}. A local request with another method answers 405.
+The daemon SHALL answer, with JSON and to GET and HEAD only: /api/documents/repos with a list of {name, kind: root or project}, the root first, only those on disk; /api/documents/folder?repo=R&path=P with {repo, path, folders: [{name}], files: [{name, path, kind, changed, size}], version, names_version}, each by name, an empty path being the top, leaving out a folder with nothing to show under it, each file and folder in P whose own name starts with a dot, and a folder with only hidden files under it, while a P that itself has only hidden files under it answers with two empty lists; /api/documents/file?repo=R&path=P with {repo, path, kind, changed, size, truncated, text, version}, with no text for an image; /api/documents/lookup?repo=R with any number of path=P and name=N, with {files: [{path, kind}], folders: [path]}: each P that is a file that can be shown or a folder with something to show under it, and every Markdown file named N, with or without its .md and in any case of letters, hidden ones too, each once; /api/documents/recent, optionally ?repo=R, with a list of {repo, path, kind, changed} of the 10 files changed last that can be shown and are not hidden, newest first; and /api/documents/files, optionally ?repo=R, with such a list of every file that can be shown and is not hidden. kind is markdown, text or image; path is relative to the repo with / separators; changed is ISO 8601 UTC; version and names_version are explained under Whether something changed. What cannot be shown answers 404 with {error}. A local request with another method answers 405.
 
 *Intent*: i-5cc2
 
@@ -446,9 +446,41 @@ The daemon SHALL answer, with JSON and to GET and HEAD only: /api/documents/repo
 - **WHEN** POST /api/documents/repos is requested locally
 - **THEN** the status is 405
 
+### Requirement: Whether something changed  {#r-3817}
+
+To GET and HEAD of /api/changes the daemon SHALL answer, with JSON, versions of what is on disk: for ?repo=R&file=P with {file, names}, and for ?repo=R&folder=P with {folder}. A version is a short text that stays the same while nothing changed, and differs when something did: file when the file's text, size or time on disk changed or another file took its place; names when a name of a file that is not hidden came to P's folder or left it; folder when a file or sub-folder that is not hidden came to P or left it, when a file in P changed, or when files came to a sub-folder or left it. The reply of /api/documents/file SHALL give the version that file had, and that of /api/documents/folder the versions that folder and names had, just before what it holds was read, so that a change during the reading is seen at the next question. Versions SHALL count only until the daemon is started again.
+
+What is not there, is outside the repo, is under .git or is ignored SHALL have a version like any other, with status 200, so that one answer does not tell whether anything is there or whether git ignores it. Several answers do tell something: who asks again and again about a path they guessed sees when a file there comes, changes or goes, though never its text, size or name. A repo that is not there, and a question with neither file nor folder, SHALL answer 404. A question SHALL start no process and open no file of the repo, but for flume.yaml of the flume root, which names the repos. Flume SHALL keep nothing between two questions.
+
+*Intent*: i-6644, i-0c53, i-5cc2
+
+#### Scenario: Each change gives another version  {#s-5246}
+
+*Verification*: **executable**
+
+- **GIVEN** a repo with a file, a folder, and a sub-folder in it
+- **WHEN** the file gets another text, another time, and is replaced by another file of the same size and time; a file is added to the folder, changed and removed; and a file is added to the sub-folder that had none
+- **THEN** each time the version concerned differs from the one before, names changes only when a name comes or goes, without a change each stays the same, and each is the one that the file's or folder's reply gives
+
+#### Scenario: What cannot be shown has a version too  {#s-6329}
+
+*Verification*: **executable**
+
+- **GIVEN** a repo with an ignored file, a link that leads out of it, and a path that is not there
+- **WHEN** these, a path with "..", one under .git and another one that is not there are asked about, as a file and as a folder, and a repo that is not there
+- **THEN** each but the last answers 200 with versions of the same form, no two paths have the same file or folder, a file outside the repo or under .git that changes does not change its version, and the last answers 404
+
+#### Scenario: What a question costs  {#s-991f}
+
+*Verification*: **executable**
+
+- **GIVEN** a repo with files and folders
+- **WHEN** it is asked whether a file, a folder and the top folder of a project have changed
+- **THEN** flume starts no process and opens no file of the project
+
 ### Requirement: What reading costs  {#r-dc0e}
 
-A request for a file, a folder or a lookup SHALL make flume look only at what was asked for: it starts one git process for a file, and one for a folder or a lookup, with one more for all symbolic links together that lead out of what was asked for, and none for a path that is not on disk. The top folder of a repo is the exception: it holds the whole repo, so flume looks at all of it, with one git process, and so does the page of a file at the top, which asks for that folder too. What it answers SHALL be the same as if the whole repo had been listed, as it is on disk at that time. The requests that list whole repos SHALL hold up no other request, and SHALL share their work: for each repo and kind of request, at most one run goes on and one waits, and a request that arrives during a run gets the one that starts after it. A document's page SHALL cause no work after it is shown, except the one request for a task's title on coming to a task (The title of a page).
+A request for a file, a folder or a lookup SHALL make flume look only at what was asked for: it starts one git process for a file, and one for a folder or a lookup, with one more for all symbolic links together that lead out of what was asked for, and none for a path that is not on disk. The top folder of a repo is asked about in the same way, never by listing the whole repo: git is asked once about the top's own files and one file of each sub-folder, and once more about the sub-folders where that file is missing or cannot be shown, with one more process for links. Paths that do not fit on one command line SHALL be asked about in several calls. What flume answers SHALL be the same as if the whole repo had been listed, as it is on disk at that time. The requests that list whole repos SHALL hold up no other request, and SHALL share their work: for each repo and kind of request, at most one run goes on and one waits, and a request that arrives during a run gets the one that starts after it. After a page is shown it SHALL only ask its regular question (An open page follows the disk), which starts no process, except for the one request for a task's title on coming to a task (The title of a page).
 
 *Intent*: i-0c53, i-5cc2
 
@@ -456,8 +488,8 @@ A request for a file, a folder or a lookup SHALL make flume look only at what wa
 
 *Verification*: **executable**
 
-- **GIVEN** a repo with ignored files, files that are tracked and ignored, a repository inside it, symbolic links to files and folders in and out of it, files under .git, and names with *, [, a leading colon and letters that are not English
-- **WHEN** each path is asked for by itself, as a file, as a folder and in a lookup, and then one file is added to the ignored ones
+- **GIVEN** a repo with ignored files, files that are tracked and ignored, a repository inside it, symbolic links to files and folders in and out of it, files under .git, and names with *, [, a leading colon and letters that are not English; and a repo whose sub-folders hold an ignored file before one that is not, more than 200 names of which only the last can be shown, only ignored files, only hidden files, only a link to a file elsewhere in the repo, or first a file that is binary in spite of its name
+- **WHEN** each path is asked for by itself, as a file, as a folder and in a lookup, the top folder too, and then one file is added to the ignored ones
 - **THEN** each answer is the one that the list of the whole repo gives, and the file that is now ignored answers 404 at once
 
 #### Scenario: Processes for a file and a folder  {#s-4a74}
@@ -465,16 +497,16 @@ A request for a file, a folder or a lookup SHALL make flume look only at what wa
 *Verification*: **executable**
 
 - **GIVEN** a repo with a file, a folder, and a folder with several links that lead out of it to files of the repo
-- **WHEN** each is requested from the API and under /docs, and a path that is not on disk
-- **THEN** git is started once for the file, once for the folder, twice for the folder with links, and not at all for the path that is not there
+- **WHEN** each is requested from the API and under /docs, and a path that is not on disk, and the top folder from the API, also when it has a folder that git ignores, and when its own files do not fit on one command line
+- **THEN** git is started once for the file, once for the folder, twice for the folder with links, and not at all for the path that is not there; for the top folder once, twice with the ignored folder, once more for a folder whose links lead to files not yet asked about, and in several calls when the files do not fit, and no call is for the whole repo
 
 #### Scenario: A large repository  {#s-fdd5}
 
 *Verification*: **executable**
 
-- **GIVEN** the same document, in a folder of its repo and with links to its files, in a repo of 100 files and in one of 10,000
-- **WHEN** its address is opened afresh in each
-- **THEN** flume starts the same number of processes for both, at most 4, and opens the same files
+- **GIVEN** the same two documents, one in a folder of its repo and one at its top, each with links to its files, in a repo of 100 files and in one of 10,000
+- **WHEN** their addresses are opened afresh in each
+- **THEN** flume starts the same number of processes in both, at most 4 for the one in a folder and 5 for the one at the top, and opens the same files
 
 #### Scenario: A page that is gone  {#s-b346}
 
@@ -504,17 +536,17 @@ A request for a file, a folder or a lookup SHALL make flume look only at what wa
 
 *Verification*: **executable**
 
-- **GIVEN** a document open in a browser
-- **WHEN** 1000 files are created in its repo and deleted again
-- **THEN** the page sends no request and flume starts no process
+- **GIVEN** a document open in a browser, and then the folder in which the files will be
+- **WHEN** 1000 files are created in another folder of the document's repo and deleted again, while the page asks several times
+- **THEN** the document's page sends no more than without these files and flume starts no process; the folder's page loads the folder at most once for each question, and no more once the files are still
 
 #### Scenario: Nothing sets itself off  {#s-f5fe}
 
 *Verification*: **executable**
 
 - **GIVEN** a document open in a browser
-- **WHEN** one file of its repo is changed once
-- **THEN** the page sends no request and flume starts no process by itself
+- **WHEN** the document is changed once, and then another file of its folder
+- **THEN** the page loads the document once; after that, until the next change, it only asks its regular question, every 5 seconds, which starts no process and makes it load nothing, and the other file causes nothing more
 
 ### Requirement: The pages  {#r-00b8}
 
@@ -699,6 +731,96 @@ A file's page SHALL link to the file before and the file after it in its folder,
 - **GIVEN** a file that was scrolled down and left by Next
 - **WHEN** back is pressed
 - **THEN** the file is shown again where it was left
+
+### Requirement: An open page follows the disk  {#r-2a64}
+
+The page of a file or a folder SHALL show by itself what is on disk, within a few seconds of a change, whoever made it. For that it SHALL ask whether what it shows has changed (Whether something changed), 5 seconds after the last answer or load, one question at a time, and load again only what differs: the file, and where its links lead when its text is another one; the folder of the file, for the parts of a task and for Prev and Next; or the open folder. What did not change SHALL not be drawn again. The page stays the same entry of the browser's history, and back and forward SHALL show the newest text that was seen.
+
+The page SHALL ask at once when it is shown again, when the device is back on the network, and when it is reached by back or forward. A page that is hidden SHALL ask nothing. A question without an answer SHALL end after 10 seconds, and a load after 30, and count as a failure. After each failure in a row the pause SHALL double, up to 30 seconds; a load that fails SHALL change nothing and be tried again. After a load the pause SHALL be at least ten times as long as the load took, up to 30 seconds. What comes for a page that the reader has left SHALL be dropped.
+
+When the open file or folder is no longer there, or git now ignores it, what was shown SHALL stay, under a line that says that it is gone. Prev and Next SHALL go with the file, which has no place in its folder any more, and the parts of the task when the folder is gone too. When something can be shown there again, the page SHALL show it, without the line.
+
+These do not follow: the files changed most recently, the list of all projects, and an address that had nothing to show when it was opened.
+
+*Intent*: i-6644, i-0c53
+
+#### Scenario: An open file changes  {#s-6c50}
+
+*Verification*: **executable**
+
+- **GIVEN** an open document
+- **WHEN** an agent changes it with a flume command, then an editor changes it, and then git does
+- **THEN** each time the page shows the new text after its next question, with nothing done on it and no new history entry, and Contents has the new headings
+
+#### Scenario: An open folder changes  {#s-7a81}
+
+*Verification*: **executable**
+
+- **GIVEN** an open folder, also one opened without the last slash of its address
+- **WHEN** a file is added, one is changed and one is deleted, a sub-folder with a document is added, and an ignored file is added
+- **THEN** after the next question the page lists what is there, with the time of each file, and not the ignored file
+
+#### Scenario: A new part of a task  {#s-a682}
+
+*Verification*: **executable**
+
+- **GIVEN** an open part of a task, and then a file at the top of a project
+- **WHEN** a part is added to the task, and a file to the top of the project
+- **THEN** after the next question the part is in the header, and Prev and Next lead to each new file; the task's title is not asked for again, and the whole repo is never listed
+
+#### Scenario: The file is gone  {#s-42fc}
+
+*Verification*: **executable**
+
+- **GIVEN** an open document, and a part of a task
+- **WHEN** the document is deleted and later put back with another text, and the task's folder is moved away
+- **THEN** the document's text stays under a line that says that the file is gone, until the page shows the other text without that line; the part's text stays under the same line, without the header, Prev and Next
+
+#### Scenario: Now ignored  {#s-dbe2}
+
+*Verification*: **executable**
+
+- **GIVEN** an open document
+- **WHEN** git is told to ignore it and its text is changed
+- **THEN** the page keeps the old text, says that the file is gone, without Prev and Next, and never holds the new text
+
+#### Scenario: Nothing changes  {#s-5dc7}
+
+*Verification*: **executable**
+
+- **GIVEN** an open document, and an open folder
+- **WHEN** nothing changes for several questions
+- **THEN** the page sends nothing but these questions, flume starts no process, and nothing on the page is drawn again
+
+#### Scenario: A page nobody sees  {#s-ce35}
+
+*Verification*: **executable**
+
+- **GIVEN** an open document
+- **WHEN** its page is hidden, the document changes, and the page is shown again; when the daemon does not answer for a while; and when only the request for a new text gets no answer
+- **THEN** the hidden page sends nothing and shows the new text at once when it is shown again; without answers it asks less and less often, and at once when the device is back on the network; the request for the text is given up, and a later one brings it
+
+### Requirement: The reader is not disturbed  {#r-ca4c}
+
+When a page follows the disk, what the reader is reading SHALL stay where it is on the screen: the first paragraph, heading, list item, table row or line of code that is wholly in view, or in a folder the first file or sub-folder, also when text, a header or a line above it comes or goes, and also at the very top of the page. When that itself is gone, the nearest one before it that is still there SHALL stay. While text of the page is selected, the page SHALL ask nothing and draw nothing; it SHALL ask at once when the selection ends. A new text SHALL be drawn only when the page has not scrolled for 200 ms.
+
+*Intent*: i-6644, i-0c6d
+
+#### Scenario: The place is kept  {#s-1d16}
+
+*Verification*: **executable**
+
+- **GIVEN** a long document, a long text file and a long folder, each scrolled to its middle, and the document also at its very top
+- **WHEN** lines or files are added above and below what is in view
+- **THEN** the paragraph, line or file that stood first in view is at the same height on the screen as before
+
+#### Scenario: A selection is kept  {#s-e2d3}
+
+*Verification*: **executable**
+
+- **GIVEN** an open document with selected text
+- **WHEN** the document changes, and later the selection is given up
+- **THEN** while there is a selection the page asks nothing and the selected text stays; then it asks at once and shows the new text
 
 ### Requirement: The title of a page  {#r-6a7f}
 

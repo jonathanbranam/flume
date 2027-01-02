@@ -1,4 +1,5 @@
-// What the web UI reads (fl-vfyf, design/specs/documents.md): /, /docs, /ui and /api/documents.
+// What the web UI reads (fl-vfyf, design/specs/documents.md): /, /docs, /ui, /api/documents
+// and /api/changes.
 // Everything here only reads, and is all that the host of ui_url may ask for (host.ts).
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
@@ -13,6 +14,7 @@ import {
   readText,
   type Shown,
 } from "../core/showable.ts";
+import { fileVersion, folderVersion, namesVersion } from "./changes.ts";
 import type { WholeRepo } from "./whole-repo.ts";
 
 /** The UI's source folder in the flume repo; its build is in dist/ inside it. */
@@ -44,7 +46,8 @@ export type ReadRoute =
   | { at: "home" }
   | { at: "docs"; rest: string[] }
   | { at: "ui"; rest: string[] }
-  | { at: "api"; what: ApiRead };
+  | { at: "api"; what: ApiRead }
+  | { at: "changes" };
 
 type ApiRead = "repos" | "folder" | "file" | "lookup" | "recent" | "files";
 
@@ -56,6 +59,7 @@ const API = /^\/api\/documents\/(repos|folder|file|lookup|recent|files)$/;
  */
 export function readRoute(path: string): ReadRoute | undefined {
   if (path === "/") return { at: "home" };
+  if (path === "/api/changes") return { at: "changes" };
   const api = API.exec(path);
   if (api) return { at: "api", what: api[1] as ApiRead };
   const [empty, first, ...rest] = path.split("/");
@@ -213,7 +217,12 @@ function api(
   if (what === "lookup")
     return json(200, lookup(repo.dir, query.getAll("path"), query.getAll("name")));
   const path = query.get("path") ?? "";
+  // Before the disk is read, so that a change meanwhile shows at the next question.
   if (what === "folder") {
+    const versions = {
+      version: folderVersion(repo.dir, path),
+      names_version: namesVersion(repo.dir, path),
+    };
     const found = folderAt(repo.dir, path);
     if (!found) return gone();
     return json(200, {
@@ -221,12 +230,27 @@ function api(
       path,
       folders: found.folders.map((name) => ({ name })),
       files: found.files.map((f) => ({ name: f.name, ...facts(f) })),
+      ...versions,
     });
   }
+  const version = fileVersion(repo.dir, path);
   const file = fileAt(repo.dir, path);
   if (!file) return gone();
   const content = file.kind === "image" ? { truncated: false } : readText(file);
-  return json(200, { repo: repo.name, ...facts(file), ...content });
+  return json(200, { repo: repo.name, ...facts(file), ...content, version });
+}
+
+/** Whether what a page shows has changed: the versions of a file and its folder's names, or a folder's. */
+function changes(ws: Workspace, query: URLSearchParams): DocumentReply {
+  const repo = listRepos(ws.root, ws.workspace).find((r) => r.name === query.get("repo"));
+  const file = query.get("file");
+  const folder = query.get("folder");
+  if (!repo) return gone();
+  if (file !== null) {
+    const around = file.slice(0, Math.max(0, file.lastIndexOf("/")));
+    return json(200, { file: fileVersion(repo.dir, file), names: namesVersion(repo.dir, around) });
+  }
+  return folder === null ? gone() : json(200, { folder: folderVersion(repo.dir, folder) });
 }
 
 /** Answer one GET or HEAD of a reading address: a promise where whole repos are looked at. */
@@ -239,5 +263,6 @@ export function answerRead(
     return reply(302, "text/plain; charset=utf-8", "", { location: "/docs" });
   if (route.at === "ui") return builtFile(ws.uiDir, route.rest);
   if (route.at === "docs") return document(ws, route.rest);
+  if (route.at === "changes") return changes(ws, query);
   return api(ws, route.what, query);
 }

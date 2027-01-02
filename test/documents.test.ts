@@ -230,7 +230,12 @@ describe("the host of ui_url only reads (r-64d1)", () => {
   it("s-9dc3: answers GET and HEAD of the reading addresses", async () => {
     withUiUrl();
     for (const method of ["GET", "HEAD"])
-      for (const path of ["/docs", "/ui/assets/app.js", "/api/documents/repos"])
+      for (const path of [
+        "/docs",
+        "/ui/assets/app.js",
+        "/api/documents/repos",
+        "/api/changes?repo=proj&file=docs/one.md",
+      ])
         expect(await statusOf(phone(path, { method }))).toBe(200);
   });
 
@@ -433,6 +438,8 @@ describe("the documents API (r-4808)", () => {
     expect((await ask("/api/documents/folder?repo=proj&path=src")).json).toEqual({
       repo: "proj",
       path: "src",
+      version: expect.any(String),
+      names_version: expect.any(String),
       folders: [],
       files: [
         { name: "a.ts", path: "src/a.ts", kind: "text", changed: at.toISOString(), size: 20 },
@@ -472,7 +479,7 @@ describe("the documents API (r-4808)", () => {
     expect(topFolder.folders).toEqual([{ name: "docs" }, { name: "mixed" }, { name: "src" }]);
     const bare = await ask("/api/documents/folder?repo=proj&path=bare");
     expect(bare.status).toBe(200);
-    expect(bare.json).toEqual({ repo: "proj", path: "bare", folders: [], files: [] });
+    expect(bare.json).toMatchObject({ repo: "proj", path: "bare", folders: [], files: [] });
     expect(await statusOf(ask("/docs/proj/bare/"))).toBe(200);
   });
 
@@ -560,8 +567,94 @@ describe("the documents API (r-4808)", () => {
   });
 
   it("s-4e64: takes GET and HEAD only", async () => {
-    expect(await statusOf(ask("/api/documents/repos", { method: "POST" }))).toBe(405);
-    expect(await statusOf(ask("/api/documents/repos", { method: "HEAD" }))).toBe(200);
+    for (const path of ["/api/documents/repos", "/api/changes?repo=proj&folder="]) {
+      expect(await statusOf(ask(path, { method: "POST" }))).toBe(405);
+      expect(await statusOf(ask(path, { method: "HEAD" }))).toBe(200);
+    }
+  });
+});
+
+describe("whether something changed (r-3817)", () => {
+  const changes = (query: Record<string, string>, name = "proj") =>
+    ask(`/api/changes?${new URLSearchParams({ repo: name, ...query })}`);
+  const ofFile = async (path: string) => (await changes({ file: path })).json;
+  const ofFolder = async (path: string) => (await changes({ folder: path })).json.folder;
+  const day = new Date(Date.UTC(2030, 0, 1));
+
+  it("s-5246: another version for each change, the same without one", async () => {
+    const at = join(proj, "docs/one.md");
+    const seen = new Set<string>();
+    const names = (await ofFile("docs/one.md")).names;
+    /** The file's version: new after `change`, and the same when asked again and in the reply. */
+    const fileAfter = async (change: () => void) => {
+      change();
+      const now = await ofFile("docs/one.md");
+      expect(seen).not.toContain(now.file);
+      seen.add(now.file);
+      expect(now.names).toBe(names);
+      expect(await ofFile("docs/one.md")).toEqual(now);
+      expect((await ask(fileUrl("docs/one.md"))).json.version).toBe(now.file);
+    };
+    await fileAfter(() => {});
+    await fileAfter(() => writeFileSync(at, "new\n"));
+    await fileAfter(() => utimesSync(at, day, day));
+    await fileAfter(() => {
+      write(proj, { "docs/.other": "two\n" });
+      utimesSync(join(proj, "docs/.other"), day, day);
+      renameSync(join(proj, "docs/.other"), at);
+    });
+
+    write(proj, { "docs/sub/.keep": "" });
+    const folders = new Set<string>();
+    const last = { names };
+    const folderAfter = async (change: () => void, newNames: boolean) => {
+      change();
+      const now = await ofFolder("docs");
+      expect(folders).not.toContain(now);
+      folders.add(now);
+      expect(await ofFolder("docs")).toBe(now);
+      const reply = (await ask("/api/documents/folder?repo=proj&path=docs")).json;
+      expect(reply.version).toBe(now);
+      const file = await ofFile("docs/one.md");
+      expect(reply.names_version).toBe(file.names);
+      expect(file.names !== last.names).toBe(newNames);
+      last.names = file.names;
+    };
+    await folderAfter(() => {}, false);
+    await folderAfter(() => write(proj, { "docs/new.md": "1\n" }), true);
+    await folderAfter(() => write(proj, { "docs/new.md": "longer\n" }), false);
+    await folderAfter(() => write(proj, { "docs/sub/deep/a.md": "a\n" }), false);
+    await folderAfter(() => rmSync(join(proj, "docs/sub/deep"), { recursive: true }), false);
+    await folderAfter(() => rmSync(join(proj, "docs/one.md")), true);
+    const topFolder = (await ask("/api/documents/folder?repo=proj&path=")).json;
+    expect(topFolder.version).toBe(await ofFolder(""));
+    expect(topFolder.names_version).toBe((await ofFile("Makefile")).names);
+  });
+
+  it("s-6329: a version for what cannot be shown, which tells nothing", async () => {
+    write(top, { [`outside${n}/out.md`]: "THE SECRET\n" });
+    symlinkSync(join(top, `outside${n}/out.md`), join(proj, "out.md"));
+    symlinkSync(join(top, `outside${n}`), join(proj, "away"));
+    const outside = ["out.md", "away", "away/out.md", "..", "../raft-flume/README.md"];
+    const inGit = [".git", ".git/config", ".git/bnkg"];
+    const paths = ["secret.txt", "ignored", "none.md", "none/a.md", ...outside, ...inGit];
+    const look = async () => {
+      const files = await Promise.all(paths.map((file) => changes({ file })));
+      const folders = await Promise.all(paths.map((folder) => changes({ folder })));
+      for (const a of files)
+        expect([a.status, Object.keys(a.json)]).toEqual([200, ["file", "names"]]);
+      for (const a of folders) expect([a.status, Object.keys(a.json)]).toEqual([200, ["folder"]]);
+      return [...files.map((a) => a.json.file), ...folders.map((a) => a.json.folder)];
+    };
+    const before = await look();
+    expect(new Set(before).size).toBe(before.length);
+    for (const version of before) expect(version).toMatch(/^[\w-]{22}$/);
+    write(top, { [`outside${n}/out.md`]: "changed\n", [`outside${n}/more.md`]: "x\n" });
+    write(root, { "README.md": "changed\n" });
+    write(proj, { ".git/bnkg": "x\n" });
+    expect(await look()).toEqual(before);
+    expect((await changes({ file: "docs/one.md" }, "nope")).status).toBe(404);
+    expect((await changes({})).status).toBe(404);
   });
 });
 

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- Added: in the web UI, an open file or folder shows changes by itself within a few seconds, and what you are reading stays in place (bnkg)
+- Added: in the web UI, the last text of an open file that was deleted or moved stays, under a line that says it is gone (bnkg)
+
 ## 0.57.0 - 2027-01-02
 
 - Changed: agents_max counts only the agents that run, so more may run under the same number than before, and flume agent start fills empty panes in every window with agents before it opens one; restart each workspace's flume serve after updating (ypqk)

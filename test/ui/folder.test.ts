@@ -11,6 +11,8 @@ const folder = (...names: string[]): Folder => ({
   repo: "root",
   path: "tasks/a",
   folders: [],
+  version: "v",
+  names_version: "n",
   files: names.map((name) => ({
     name,
     path: `tasks/a/${name}`,

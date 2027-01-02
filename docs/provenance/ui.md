@@ -68,3 +68,16 @@ Task htdj.
 - From the approved proposal, written by ui-advisor: changing the password logs out every device; a login partly set or unreadable lets no other device in; no login on this computer itself.
 - Ui-advisor's wording, to approve with the item: "while it is used", so that a device left unused may be logged out after some time. Bridle and meta-notes-ui do so after 30 days (aide-flume, on this task).
 - Rejected: a password without a username (ui-advisor's first suggestion; the human wants both). Trusting the Tailscale account (offered by ui-advisor; the human chose a username and password).
+
+## i-6644 An open page shows what is on disk now, and does not disturb the reader
+
+Task bnkg.
+
+- The human, 2026-12-31: "automatic refresh when files change on disk; I think bridle does this currently; it needs to be efficient b/c many UIs will run on the same under-powered machine."
+- The human, 2026-12-31 (to general-advisor), asked how soon a change must show and what refreshes: "A few seconds is fine; 30 seconds is too slow" and "this is for what is on screen. So, yes, the open file or folder."
+- The human, 2026-12-31 (to general-advisor): "'git ls-files' should not be part of this solution." Made less strict by the approved proposal: it runs only after a change, and only for the open file or folder.
+- The human, 2027-01-01 (to ui-advisor), asked to approve the proposal, with that and the 5 seconds named: "Yes approve bnkg."
+- The human, 2027-01-01 (to ui-advisor), shown the full text of the item and asked to approve it: "yes".
+- From the approved proposal, written by ui-advisor: the reader's place and selection are kept, and the text of a file that is gone stays.
+- Rejected: looking at whole repositories to notice a change, which made the human's meta-notes-ui slow.
+- Rejected: 30 seconds, the pace of the number of waiting requests (umn9), as too slow for the open file.

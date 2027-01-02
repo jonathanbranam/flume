@@ -63,6 +63,10 @@ const until = async (done: () => boolean) => {
   while (!done()) await new Promise((r) => setTimeout(r, 10));
 };
 
+/** The calls of git that name no path: they list the whole repo. */
+const wholeLists = () =>
+  processes.calls("git").filter((c) => c.includes("ls-files") && !/ -- \S/.test(c));
+
 describe("counting work", () => {
   it("counts the calls of a program and the files opened, and puts everything back", async () => {
     processes.clear();
@@ -203,6 +207,85 @@ describe("one path at a time (r-dc0e)", () => {
     }
   });
 
+  it("s-64e2: the top folder's own answer is the whole list's", () => {
+    const dir = join(top, `tops${n}`);
+    const many = Object.fromEntries(Array.from({ length: 250 }, (_, i) => [`many/${i}.bin`, "x"]));
+    repo(dir, {
+      ".gitignore": "node_modules/\nsecret*\n",
+      "README.md": "r\n",
+      "gone.md": "gone\n",
+      "plain/deep/er/a.md": "a\n",
+      "binary/a.txt": "x\u0000y",
+      "binary/b.txt": "b\n",
+      "onlybinary/a.txt": "x\u0000y",
+      ...many,
+      "many/zz.md": "last\n",
+      "a*b/x.md": "star\n",
+      ":colon/x.md": "colon\n",
+      "was/one.md": "was here\n",
+    });
+    write(dir, {
+      "first/a-secret.md": "-\n",
+      "first/secret.md": "THE SECRET\n",
+      "first/z.md": "z\n",
+      "ignored/secret.md": "THE SECRET\n",
+      "dots/.hidden.md": "h\n",
+      "node_modules/x/readme.md": "x\n",
+      "bare-nested/in.md": "nested\n",
+    });
+    repo(join(dir, "nested"), { "in.md": "nested\n" });
+    git(join(dir, "bare-nested"), "init", "-q");
+    rmSync(join(dir, "gone.md"));
+    rmSync(join(dir, "was"), { recursive: true });
+    mkdirSync(join(dir, "empty"));
+    mkdirSync(join(dir, "linked"));
+    const links: [string, string][] = [
+      ["../plain/deep/er/a.md", "linked/a.md"],
+      ["plain/deep/er/a.md", "top-link.md"],
+      ["node_modules/x/readme.md", "to-ignored.md"],
+      ["plain", "to-folder"],
+      ["first", "was"],
+      ["nowhere", "broken.md"],
+    ];
+    for (const [to, at] of links) symlinkSync(to, join(dir, at));
+    const real = realpathSync(dir);
+    const found = folderAt(real, "");
+    expect(found).toEqual(shownFolder(real, "", repoPaths(real)));
+    const folders = [":colon", "a*b", "binary", "first", "linked", "many", "plain"];
+    expect(found?.folders.toSorted()).toEqual(expect.arrayContaining(folders));
+    for (const not of ["ignored", "dots", "node_modules", "onlybinary", "empty", "nested"])
+      expect(found?.folders).not.toContain(not);
+    expect(found?.files.map((f) => f.name)).toEqual(["README.md", "top-link.md"]);
+  });
+
+  it("s-4a74: asks in several calls when the top's files do not fit on a command line", async () => {
+    const names = Array.from({ length: 700 }, (_, i) => `${"n".repeat(200)}${i}.md`);
+    write(proj, Object.fromEntries(names.map((name) => [name, "x\n"])));
+    processes.clear();
+    const found = await ask(api("folder", { repo: "proj", path: "" }));
+    expect(found.json.files.map((f: any) => f.name).sort()).toEqual(names.toSorted());
+    expect(found.json.folders).toEqual([{ name: "docs" }]);
+    expect(processes.calls()).toHaveLength(2);
+    expect(wholeLists()).toEqual([]);
+  });
+
+  it("s-4a74: starts one git for the top folder, and one more for what it ignores", async () => {
+    const visit = async () => {
+      processes.clear();
+      expect((await ask(api("folder", { repo: "proj", path: "" }))).status).toBe(200);
+      expect(wholeLists()).toEqual([]);
+      return processes.calls().length;
+    };
+    expect(await visit()).toBe(1);
+    symlinkSync("docs/one.md", join(proj, "link.md"));
+    expect(await visit()).toBe(1);
+    write(proj, { ".gitignore": "node_modules/\n", "node_modules/x/a.md": "x\n" });
+    expect(await visit()).toBe(2);
+    mkdirSync(join(proj, "links"));
+    symlinkSync("../docs/sub/two.md", join(proj, "links/a.md"));
+    expect(await visit()).toBe(3);
+  });
+
   it("s-64e2: a file is 404 as soon as it is ignored", async () => {
     write(proj, { "docs/new.md": "new\n" });
     const file = api("file", { repo: "proj", path: "docs/new.md" });
@@ -248,34 +331,52 @@ describe("one path at a time (r-dc0e)", () => {
 describe("a large repository (r-dc0e)", () => {
   it("s-fdd5: costs a document the same as a small one", async () => {
     write(proj, { "docs/page.md": "[one](one.md), [[two]] and [sub](sub)\n" });
-    const visit = async () => {
+    write(proj, { "README.md": "[one](docs/one.md)\n" });
+    const visit = async (path: string, links: string) => {
       processes.clear();
       const opened = await filesOpened(ws, async () => {
-        const paths = ["docs/one.md", "one.md", "docs/sub", "sub", "docs/two", "docs/two.md"];
-        const query = [...paths.map((p) => `path=${p}`), "name=two"].join("&");
         for (const address of [
-          "/docs/proj/docs/page.md",
-          api("file", { repo: "proj", path: "docs/page.md" }),
-          api("folder", { repo: "proj", path: "docs" }),
-          `/api/documents/lookup?repo=proj&${query}`,
+          `/docs/proj/${path}`,
+          api("file", { repo: "proj", path }),
+          api("folder", { repo: "proj", path: path.includes("/") ? "docs" : "" }),
+          `/api/documents/lookup?repo=proj&${links}`,
         ])
           expect((await ask(address)).status).toBe(200);
       });
+      expect(wholeLists()).toEqual([]);
       return { opened, calls: processes.calls() };
     };
+    const paths = ["docs/one.md", "one.md", "docs/sub", "sub", "docs/two", "docs/two.md"];
+    const inFolder = () =>
+      visit("docs/page.md", [...paths.map((p) => `path=${p}`), "name=two"].join("&"));
+    const atTop = () => visit("README.md", "path=docs/one.md");
     const more = (from: number, to: number) => {
       const files: Record<string, string> = {};
       for (let i = from; i < to; i++) files[`many/${i % 50}/file${i}.md`] = `${i}\n`;
       write(proj, files);
     };
     more(0, 100);
-    const small = await visit();
+    const small = [await inFolder(), await atTop()] as const;
     more(100, 10_000);
-    const large = await visit();
+    const large = [await inFolder(), await atTop()];
     expect(large).toEqual(small);
-    expect(small.calls.length).toBeLessThanOrEqual(4);
-    expect(small.opened).toContain(join(proj, "docs/page.md"));
-    expect(small.opened.filter((f) => f.includes("/many/"))).toEqual([]);
+    expect(small[0].calls.length).toBeLessThanOrEqual(4);
+    expect(small[0].opened).toContain(join(proj, "docs/page.md"));
+    expect(small[0].opened.filter((f) => f.includes("/many/"))).toEqual([]);
+    expect(small[1].calls.length).toBeLessThanOrEqual(5);
+    expect(small[1].opened).toContain(join(proj, "README.md"));
+  });
+});
+
+describe("whether something changed (r-3817)", () => {
+  it("s-991f: costs no process and opens no file", async () => {
+    write(proj, { "README.md": "r\n", "docs/new.md": "new\n" });
+    processes.clear();
+    const opened = await filesOpened(proj, async () => {
+      for (const query of ["file=docs/one.md", "file=README.md", "folder=docs", "folder="])
+        expect((await ask(`/api/changes?repo=proj&${query}`)).status).toBe(200);
+    });
+    expect({ opened, calls: processes.calls() }).toEqual({ opened: [], calls: [] });
   });
 });
 

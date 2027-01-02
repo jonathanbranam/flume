@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { type Folder, getLoggedIn, getRepos, logOut, type Repo } from "./api.ts";
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { type Folder, getChanges, getLoggedIn, getRepos, logOut, type Repo } from "./api.ts";
 import { isTask } from "./folder.ts";
-import { failure, load, type Page } from "./load.ts";
+import { follow } from "./follow.ts";
+import { askAbout, failure, isFollowing, load, loadAgain, looksSame, type Page } from "./load.ts";
 import { DocPage, FolderPage, ReposPage } from "./pages.tsx";
 import { TaskParts } from "./parts.tsx";
 import { dirName, folderAddress, homeAddress, type Place, parsePlace } from "./paths.ts";
+import { keepingPlace } from "./place.ts";
 import { type Location, savedPosition, useRouter } from "./router.ts";
 import { Search } from "./Search.tsx";
 import { ALL, addRecent, readChoice, writeChoice } from "./storage.ts";
@@ -36,7 +39,12 @@ function useChoice(repos: Repo[] | undefined, at: Location) {
 /** The pages already shown, so that back and forward show them as they were. */
 const seen = new Map<string, Page>();
 
-function usePage(at: Location, place: Place | undefined): Page | undefined {
+/** What is at the place, as it was loaded and then as it is on disk. `release` lets the scroll go. */
+function usePage(
+  at: Location,
+  place: Place | undefined,
+  release: RefObject<() => void>,
+): Page | undefined {
   const [shown, setShown] = useState<{ key: string; page: Page }>();
   const kept = at.how === "return" ? seen.get(at.pathname) : undefined;
 
@@ -55,7 +63,32 @@ function usePage(at: Location, place: Place | undefined): Page | undefined {
     };
   }, [at.key, place === undefined]);
 
-  return kept ?? (shown?.key === at.key ? shown.page : undefined);
+  // What was drawn since the page was reached is newer than what was kept.
+  const page = shown?.key === at.key ? shown.page : kept;
+  const following = isFollowing(page);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one timer for each page shown.
+  useEffect(() => {
+    if (!isFollowing(page)) return;
+    let last = page;
+    return follow(async (signal) => {
+      const again = loadAgain(last, await getChanges(askAbout(last), signal));
+      if (!again) return undefined;
+      return async (signal) => {
+        const next = await again(signal);
+        return () => {
+          if (!looksSame(last, next)) {
+            release.current();
+            keepingPlace(() => flushSync(() => setShown({ key: at.key, page: next })));
+          }
+          last = next;
+          seen.set(at.pathname, next);
+        };
+      };
+    }, kept !== undefined);
+  }, [at.key, following]);
+
+  return page;
 }
 
 /** The folder the page is in. While a page loads it is the last one, if the address is in that. */
@@ -72,7 +105,7 @@ function useFolder(place: Place, page: Page | undefined): Folder | undefined {
 }
 
 /** Puts the page where it was left, or at the heading the address names, or at the top. */
-function useScroll(at: Location, ready: boolean) {
+function useScroll(at: Location, ready: boolean, release: RefObject<() => void>) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: once for each page shown.
   useLayoutEffect(() => {
     if (!ready) return;
@@ -88,6 +121,7 @@ function useScroll(at: Location, ready: boolean) {
     const stop = () => {
       for (const image of waiting) image.removeEventListener("load", apply);
     };
+    release.current = stop;
     for (const image of waiting) image.addEventListener("load", apply);
     const moves = ["touchstart", "wheel", "keydown", "mousedown"];
     for (const move of moves) window.addEventListener(move, stop, { once: true });
@@ -119,9 +153,10 @@ export function App() {
   }, [repos, elsewhere, choice, go]);
 
   const waiting = home && choice !== ALL;
-  const page = usePage(at, waiting ? undefined : place) ?? failed;
+  const release = useRef(() => {});
+  const page = usePage(at, waiting ? undefined : place, release) ?? failed;
   const folder = useFolder(place, page);
-  useScroll(at, page !== undefined);
+  useScroll(at, page !== undefined, release);
 
   useTitle(place, page, folder);
 
@@ -167,9 +202,9 @@ export function App() {
         ) : page.type === "repos" ? (
           <ReposPage repos={repos ?? []} recent={page.recent} />
         ) : page.type === "folder" ? (
-          <FolderPage key={at.key} folder={page.folder} recent={page.recent} />
+          <FolderPage key={at.key} {...page} />
         ) : page.type === "doc" ? (
-          <DocPage key={at.key} doc={page.doc} found={page.found} folder={page.folder} />
+          <DocPage key={at.key} {...page} />
         ) : (
           <div role="alert">
             <h1 className="section">{page.status === 404 ? "Not found" : "Cannot show this"}</h1>

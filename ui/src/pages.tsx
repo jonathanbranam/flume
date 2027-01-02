@@ -25,12 +25,24 @@ export function ReposPage({ repos, recent }: { repos: Repo[]; recent: FileEntry[
   );
 }
 
-export function FolderPage({ folder, recent }: { folder: Folder; recent?: FileEntry[] }) {
+/** What is shown is no longer there: it was deleted or moved, or git now ignores it. */
+function Gone({ is, last }: { is: "file" | "folder"; last: "text" | "list" }) {
+  return (
+    <p className="note">
+      This {is} is gone: it was deleted or moved, or git now ignores it. Below is its last {last}.
+    </p>
+  );
+}
+
+type FolderPageProps = { folder: Folder; recent?: FileEntry[]; gone?: boolean };
+
+export function FolderPage({ folder, recent, gone }: FolderPageProps) {
   const { repo, path } = folder;
   const under = (name: string) => (path ? `${path}/${name}` : name);
   return (
     <>
       <PathLine repo={repo} path={path} />
+      {gone && <Gone is="folder" last="list" />}
       <ul className="list">
         {folder.folders.map(({ name }) => (
           <li key={name}>
@@ -59,17 +71,21 @@ const megabytes = (bytes: number) => `${(bytes / 1_048_576).toFixed(1)} MB`;
 /** Front matter is read in any text file but YAML, whose --- marks mean something else. */
 const hasFrontMatter = (doc: Doc) => doc.kind === "markdown" || !/\.ya?ml$/i.test(doc.path);
 
-export function DocPage({ doc, found, folder }: { doc: Doc; found: Lookup; folder?: Folder }) {
+type DocPageProps = { doc: Doc; found: Lookup; folder?: Folder; gone?: boolean };
+
+export function DocPage({ doc, found, folder, gone }: DocPageProps) {
   const { repo, path } = doc;
   const article = useRef<HTMLElement>(null);
   const context = useMemo(() => ({ repo, path, found }), [repo, path, found]);
   const text = doc.text ?? "";
   const { front, body } = hasFrontMatter(doc) ? splitFrontMatter(text) : { body: text };
-  const files = folder && <FileNav folder={folder} path={path} />;
+  // A file that is gone has no place in its folder.
+  const files = folder && !gone && <FileNav folder={folder} path={path} />;
   return (
     <>
       <PathLine repo={repo} path={path} />
       {files}
+      {gone && <Gone is="file" last="text" />}
       {doc.truncated && (
         <p className="note">This file is {megabytes(doc.size)}; only its first 1 MB is shown.</p>
       )}
@@ -79,7 +95,7 @@ export function DocPage({ doc, found, folder }: { doc: Doc; found: Lookup; folde
           <article ref={article} className="markdown">
             <Markdown text={body} context={context} />
           </article>
-          <Contents article={article} />
+          <Contents article={article} text={body} />
         </>
       ) : doc.kind === "text" ? (
         <pre className="text">

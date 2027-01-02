@@ -1,6 +1,15 @@
 // The files of the workspace's repositories that the web UI can show (fl-vfyf): the one list of them.
 // A file is shown only when its exact path is one git lists for the repo; no path is cleaned up.
-import { closeSync, existsSync, openSync, readSync, realpathSync, statSync } from "node:fs";
+import {
+  closeSync,
+  type Dirent,
+  existsSync,
+  openSync,
+  readdirSync,
+  readSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import { basename, extname, join, sep } from "node:path";
 import { git } from "./git.ts";
 import { readProjects, validProjectName } from "./projects.ts";
@@ -72,15 +81,23 @@ export const pathsIn = (out: string) => new Set(out.split("\0").filter((p) => p 
 const PATHS_LIMIT = 100_000;
 
 /**
- * The paths git does not ignore in `dir`. With `only`, git looks at those files and folders alone;
- * with so many that they do not fit, at all of them: who asks decides by what the answer holds.
+ * The paths git does not ignore in `dir`. With `only`, git looks at those files and folders alone, in
+ * as many calls as it takes to fit them on a command line.
  */
 export function repoPaths(dir: string, only?: string[]): Set<string> {
-  if (!only || only.reduce((sum, p) => sum + Buffer.byteLength(p) + 1, 0) > PATHS_LIMIT)
-    return pathsIn(git(dir, LIST_ARGS));
+  if (!only) return pathsIn(git(dir, LIST_ARGS));
+  const found = new Set<string>();
   // With no path after the --, git would list everything.
-  if (only.length === 0) return new Set();
-  return pathsIn(git(dir, ["--literal-pathspecs", ...LIST_ARGS, "--", ...only]));
+  for (let from = 0; from < only.length; ) {
+    let to = from;
+    let size = 0;
+    do size += Buffer.byteLength(only[to++] as string) + 1;
+    while (to < only.length && size + Buffer.byteLength(only[to] as string) < PATHS_LIMIT);
+    const args = ["--literal-pathspecs", ...LIST_ARGS, "--", ...only.slice(from, to)];
+    for (const path of pathsIn(git(dir, args))) found.add(path);
+    from = to;
+  }
+  return found;
 }
 
 /** Whether the file starts like text: no NUL byte in its first 8 KB. */
@@ -105,16 +122,21 @@ function readStart(file: string, length: number): Buffer {
   }
 }
 
-function kindOf(file: string): Kind | undefined {
+/** The kind a file's name alone gives it; undefined when it cannot be shown. */
+function kindByName(file: string): Kind | undefined {
   const ext = extname(file).toLowerCase();
   if (ext in IMAGE_TYPES) return "image";
-  if (ext !== "" && ext !== ".md" && !TEXT_EXTENSIONS.has(ext)) return undefined;
-  if (!looksLikeText(file)) return undefined;
-  return ext === ".md" ? "markdown" : "text";
+  if (ext === ".md") return "markdown";
+  return ext === "" || TEXT_EXTENSIONS.has(ext) ? "text" : undefined;
+}
+
+function kindOf(file: string): Kind | undefined {
+  const kind = kindByName(file);
+  return kind === undefined || kind === "image" || looksLikeText(file) ? kind : undefined;
 }
 
 /** The path in the repo of the real file `file`; undefined when it is outside. */
-const within = (dir: string, file: string): string | undefined =>
+export const within = (dir: string, file: string): string | undefined =>
   file.startsWith(`${dir}${sep}`) ? file.slice(dir.length + 1).replaceAll(sep, "/") : undefined;
 
 /**
@@ -202,7 +224,7 @@ export function shownFolder(
 }
 
 /** Whether git can list `path` as it is written: names with / between them, none of them . or .. */
-const isPlain = (path: string) =>
+export const isPlain = (path: string) =>
   !/[\\\0]/.test(path) && path.split("/").every((n) => n !== "" && n !== "." && n !== "..");
 
 /** What is on disk at `path`, and the path of the real file, when that is in the repo. */
@@ -241,10 +263,61 @@ export function fileAt(dir: string, path: string): Shown | undefined {
   return at?.is === "file" ? shownFile(dir, repoPaths(dir, at.asks), path) : undefined;
 }
 
+/** The most names that are looked at to find a folder's sample. */
+const SAMPLE_LIMIT = 200;
+
+/**
+ * One file that stands for the sub-folder `folder`: the first, level by level and by name, that is
+ * not hidden, is no link and can be shown by its name. Git may still ignore it. Undefined when none
+ * is among the first names.
+ */
+export function sampleOf(dir: string, folder: string): string | undefined {
+  const level = [folder];
+  let left = SAMPLE_LIMIT;
+  // The sub-folders found are added to the end, so a level is done before the next one.
+  for (const at of level) {
+    let entries: Dirent[];
+    try {
+      entries = readdirSync(join(dir, at), { withFileTypes: true });
+    } catch {
+      continue; // Gone meanwhile, or not ours to read.
+    }
+    for (const entry of entries.sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      if (left-- === 0) return undefined;
+      if (isHidden(entry.name)) continue;
+      const path = `${at}/${entry.name}`;
+      if (entry.isDirectory()) level.push(path);
+      else if (entry.isFile() && kindByName(path)) return path;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * What the top folder holds, without a list of the whole repo: git is asked about the top's own
+ * files and a sample of each sub-folder, and then about the sub-folders whose sample does not show
+ * that there is something in them.
+ */
+function topFolder(dir: string): ShownFolder | undefined {
+  const own: string[] = [];
+  const samples = new Map<string, string | undefined>();
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (isHidden(entry.name)) continue;
+    if (entry.isDirectory()) samples.set(entry.name, sampleOf(dir, entry.name));
+    else own.push(...(onDisk(dir, entry.name)?.asks ?? []));
+  }
+  const sampled = [...samples.values()].filter((path) => path !== undefined);
+  const paths = repoPaths(dir, [...new Set([...own, ...sampled])]);
+  const unsure = [...samples].flatMap(([folder, path]) =>
+    path !== undefined && shownFile(dir, paths, path) ? [] : [folder],
+  );
+  for (const path of repoPaths(dir, unsure)) paths.add(path);
+  return following(dir, paths, (all, missing) => shownFolder(dir, "", all, missing));
+}
+
 /** What the folder at `path` ("" is the top) holds, as shownFolder. Git looks only under it. */
 export function folderAt(dir: string, path: string): ShownFolder | undefined {
-  // The whole list: a link to what it does not hold leads to nothing that can be shown.
-  if (path === "") return shownFolder(dir, path, repoPaths(dir));
+  if (path === "") return topFolder(dir);
   if (onDisk(dir, path)?.is !== "folder") return undefined;
   return following(dir, repoPaths(dir, [path]), (paths, missing) =>
     shownFolder(dir, path, paths, missing),

@@ -7,6 +7,10 @@ On the pages of a task, a line that stays at the top links to the task's parts.
 On any file, `< Prev` and `Next >` lead to the files before and after it in its folder; images are
 passed over.
 
+An open file or folder follows the disk: a change shows within a few seconds, and what you are reading
+stays where it is on the screen. While text is selected the page waits. When the file is gone, its last
+text stays under a line that says so. The files changed most recently do not follow.
+
 On the computer flume runs on, open the address `flume serve` prints, with `/docs` added.
 
 ## Build it

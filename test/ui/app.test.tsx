@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The pages, driven in a simulated browser against a real daemon in a temporary workspace.
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
-import { mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -11,6 +11,7 @@ import { browser } from "../../ui/src/api.ts";
 import { type Processes, standIns } from "../count-work.ts";
 import { register, repo, sandbox, write } from "../layout-fixture.ts";
 import { serveAddress } from "../serve-ready.ts";
+import { stopClock, type TestClock } from "./clock.ts";
 
 const DOCUMENT = `---
 id: fl-yatv
@@ -78,10 +79,12 @@ let url: string;
 /** Requests the page is still waiting for. */
 let waiting = 0;
 /** What the daemon would answer a device elsewhere, by "METHOD address". */
-const elsewhere = new Map<string, () => Response | Promise<Response>>();
+const elsewhere = new Map<string, (signal?: AbortSignal | null) => Response | Promise<Response>>();
 /** Each request the page made, as "METHOD address". */
 let requests: string[] = [];
 const reload = vi.fn();
+/** The pages' clock: an open page asks whether something changed only when a test moves it. */
+let time: TestClock;
 
 beforeAll(async () => {
   const root = join(top, "root");
@@ -128,15 +131,16 @@ beforeEach(() => {
   sessionStorage.clear();
   elsewhere.clear();
   requests = [];
+  time = stopClock();
   reload.mockReset();
   browser.reload = reload;
-  vi.stubGlobal("fetch", async (address: string, init?: RequestInit) => {
+  vi.stubGlobal("fetch", async (address: string, { signal, ...init }: RequestInit = {}) => {
     waiting++;
     try {
-      const asked = `${init?.method ?? "GET"} ${address}`;
+      const asked = `${init.method ?? "GET"} ${address}`;
       requests.push(asked);
       const other = elsewhere.get(asked) ?? elsewhere.get("*");
-      if (other) return await other();
+      if (other) return await other(signal);
       const response = await realFetch(url + address, init);
       return new Response(await response.text(), { status: response.status });
     } finally {
@@ -147,6 +151,8 @@ beforeEach(() => {
     Object.assign(window, { scrollY: y });
   }) as typeof window.scrollTo;
   Element.prototype.scrollIntoView = vi.fn();
+  // The simulated browser has no layout: everything stands at the top, but for the tests that lay out.
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
   };
@@ -176,6 +182,12 @@ async function open(address: string) {
   const tab = createRoot(element);
   root = tab;
   await act(async () => tab.render(<App />));
+  await settle();
+}
+
+/** Lets a page that is open ask once whether something changed, and show it. */
+async function ask() {
+  await act(async () => time.advance(5000));
   await settle();
 }
 
@@ -458,34 +470,514 @@ describe("what a page asks for (r-dc0e)", () => {
     }
   });
 
-  /** What the page asks and the daemon starts from `change` on, until well after it. */
-  async function effectsOf(change: () => void) {
-    await open("/docs/web/docs/page.md");
-    requests = [];
-    processes.clear();
-    change();
-    await act(() => new Promise<void>((done) => setTimeout(done, 1000)));
-    await settle();
-    return { requests, calls: processes.calls() };
-  }
-  const nothing = { requests: [], calls: [] };
+  const question = "GET /api/changes?repo=web&file=docs%2Fpage.md";
 
-  it("s-403b: does nothing when many files come and go", async () => {
+  it("s-403b: loads next to nothing when many files come and go", async () => {
     const many = join(top, "web/burst");
-    const done = await effectsOf(() => {
-      mkdirSync(many);
-      for (let i = 0; i < 1000; i++) writeFileSync(join(many, `${i}.md`), "x\n");
+    const names = Array.from({ length: 1000 }, (_, i) => join(many, `${i}.md`));
+    const create = () => {
+      for (const name of names) writeFileSync(name, "x\n");
+    };
+    mkdirSync(many);
+    try {
+      await open("/docs/web/docs/page.md");
+      requests = [];
+      processes.clear();
+      create();
+      await ask();
+      for (const name of names) rmSync(name);
+      await ask();
+      expect({ requests, calls: processes.calls() }).toEqual({
+        requests: [question, question],
+        calls: [],
+      });
+
+      writeFileSync(join(many, "first.md"), "x\n");
+      await open("/docs/web/burst/");
+      requests = [];
+      processes.clear();
+      create();
+      await ask();
+      expect(texts(".list strong, .list span")).toHaveLength(1001);
+      for (const name of names) rmSync(name);
+      await ask();
+      expect(texts(".list span")).toEqual(["first.md"]);
+      await ask();
+      await ask();
+      const loads = requests.filter((r) => !r.startsWith("GET /api/changes?"));
+      expect(loads).toEqual(Array(2).fill("GET /api/documents/folder?repo=web&path=burst"));
+      expect(processes.calls()).toHaveLength(2);
+    } finally {
       rmSync(many, { recursive: true });
-    });
-    expect(done).toEqual(nothing);
+    }
   });
 
-  it("s-f5fe: does nothing by itself when one file changes", async () => {
-    const file = join(top, "web/docs/other.md");
-    const day = new Date(Date.UTC(2026, 11, 13, 12));
-    const done = await effectsOf(() => writeFileSync(file, "# Other\n"));
-    utimesSync(file, day, day);
-    expect(done).toEqual(nothing);
+  it("s-f5fe: loads a changed file once, and then only asks", async () => {
+    const page = join(top, "web/docs/page.md");
+    const other = join(top, "web/docs/other.md");
+    const day = (n: number) => new Date(Date.UTC(2026, 11, n, 12));
+    try {
+      await open("/docs/web/docs/page.md");
+      requests = [];
+      writeFileSync(page, "# New\n");
+      await ask();
+      const load = "GET /api/documents/file?repo=web&path=docs%2Fpage.md";
+      expect(requests).toEqual([question, load]);
+      processes.clear();
+      requests = [];
+      for (let i = 0; i < 3; i++) await ask();
+      writeFileSync(other, "# Other\n");
+      await ask();
+      await act(async () => time.advance(4999));
+      await settle();
+      expect({ requests, calls: processes.calls() }).toEqual({
+        requests: Array(4).fill(question),
+        calls: [],
+      });
+    } finally {
+      writeFileSync(page, DOCUMENT);
+      utimesSync(page, day(12), day(12));
+      utimesSync(other, day(13), day(13));
+    }
+  });
+});
+
+/** Files of the project that a test changes, with their text and day, put back at its end. */
+function putBack(...paths: string[]) {
+  for (const [path, day, text] of WEB.filter(([path]) => paths.includes(path))) {
+    const changed = new Date(Date.UTC(2026, 11, day, 12));
+    write(join(top, "web"), { [path]: text });
+    utimesSync(join(top, "web", path), changed, changed);
+  }
+}
+const heading = () => $(".markdown h1")?.textContent;
+const gone = () => $(".note")?.textContent ?? "";
+const inWeb = (path: string) => join(top, "web", path);
+
+describe("an open page follows the disk (r-2a64)", () => {
+  const OTHER = "/docs/web/docs/other.md";
+  const change = (text: string) => writeFileSync(inWeb("docs/other.md"), text);
+  afterEach(() => putBack("docs/other.md"));
+
+  it("s-6c50: an open file, whoever changes it", async () => {
+    const tasks = join(top, "root");
+    const flume = (input: string, ...args: string[]) =>
+      execFileSync("node", [bin, ...args], { cwd: tasks, env, encoding: "utf8", input });
+    flume("", "task", "new", "--area", "ui", "--slug", "followed", "Followed");
+    const folder = readdirSync(join(tasks, "flume/tasks")).find((n) => n.includes("followed"));
+    const path = `flume/tasks/${folder}/body.md`;
+    try {
+      await open(`/docs/root/${path}`);
+      const entries = history.length;
+      flume("# By flume\n", "task", "write", folder?.slice(-4) as string, "body");
+      await ask();
+      expect(heading()).toBe("By flume");
+
+      writeFileSync(join(tasks, path), "# By an editor\n\n## More\n");
+      await ask();
+      expect(heading()).toBe("By an editor");
+      expect(texts("dialog li button")).toEqual(["By an editor", "More"]);
+      execFileSync("git", ["checkout", "-q", "--", path], { cwd: tasks });
+      await ask();
+      expect(heading()).toBe("By flume");
+      expect(texts("dialog li button")).toEqual(["By flume"]);
+      expect(history.length).toBe(entries);
+    } finally {
+      rmSync(join(tasks, "flume/tasks", folder as string), { recursive: true });
+    }
+  });
+
+  it("s-7a81: an open folder, also one opened without its last slash", async () => {
+    const files = { "live/a.md": "a\n", "live/b.md": "b\n" };
+    try {
+      for (const address of ["/docs/web/live/", "/docs/web/live"]) {
+        write(top, { "web/live/a.md": files["live/a.md"], "web/live/b.md": files["live/b.md"] });
+        await open(address);
+        expect(texts(".list > li > a > :first-child")).toEqual(["a.md", "b.md"]);
+        write(join(top, "web"), {
+          "live/c.md": "c\n",
+          "live/sub/d.md": "d\n",
+          "live/secret.md": "s\n",
+          "live/.gitignore": "secret.md\n",
+        });
+        rmSync(inWeb("live/a.md"));
+        const day = new Date(Date.UTC(2026, 10, 1));
+        utimesSync(inWeb("live/b.md"), day, day);
+        await ask();
+        expect(texts(".list > li > a > :first-child")).toEqual(["sub/", "b.md", "c.md"]);
+        expect($(".list time")?.getAttribute("datetime")).toBe(day.toISOString());
+        rmSync(inWeb("live"), { recursive: true });
+      }
+    } finally {
+      rmSync(inWeb("live"), { recursive: true, force: true });
+    }
+  });
+
+  it("s-a682: a new part of a task, and a new file at the top of a project", async () => {
+    const task = "flume/tasks/live-abcd";
+    const parts = () => texts(".parts a");
+    const title = `GET /api/documents/file?${new URLSearchParams({ repo: "root", path: `${task}/task.yaml` })}`;
+    write(join(top, "root"), {
+      [`${task}/task.yaml`]: "title: Live\n",
+      [`${task}/body.md`]: "# Body\n",
+      [`${task}/plan.md`]: "# Plan\n",
+    });
+    try {
+      await open(`/docs/root/${task}/body.md`);
+      expect(parts()).toEqual(["body", "plan"]);
+      requests = [];
+      write(join(top, "root"), { [`${task}/design.md`]: "# Design\n" });
+      await ask();
+      expect(parts()).toEqual(["body", "design", "plan"]);
+      expect(fileNavs()).toEqual([[["Next >", "design.md"]], [["Next >", "design.md"]]]);
+      expect(document.title).toBe("body - Live - flume");
+      writeFileSync(join(top, "root", task, "body.md"), "# Another body\n");
+      await ask();
+      expect(heading()).toBe("Another body");
+      expect(requests).not.toContain(title);
+
+      await open("/docs/web/config.yaml");
+      processes.clear();
+      write(join(top, "web"), { "d.md": "d\n" });
+      await ask();
+      expect(fileNavs()[0]?.at(-1)).toEqual(["Next >", "d.md"]);
+      const lists = processes.calls("git").filter((call) => call.includes("ls-files"));
+      expect(lists.length).toBeGreaterThan(0);
+      for (const call of lists) expect(call).toMatch(/ -- \S/);
+    } finally {
+      rmSync(join(top, "root", task), { recursive: true });
+      rmSync(inWeb("d.md"), { force: true });
+    }
+  });
+
+  it("s-42fc: says that a file is gone, and shows it when it is back", async () => {
+    await open(OTHER);
+    rmSync(inWeb("docs/other.md"));
+    await ask();
+    expect(heading()).toBe("Other");
+    expect(gone()).toContain("This file is gone");
+    requests = [];
+    await ask();
+    expect(requests).toEqual(["GET /api/changes?repo=web&file=docs%2Fother.md"]);
+    change("# Back\n");
+    await ask();
+    expect(heading()).toBe("Back");
+    expect($(".note")).toBeNull();
+
+    const task = join(top, "root/flume/tasks/left-abcd");
+    write(task, { "task.yaml": "title: Left\n", "body.md": "# B\n", "plan.md": "# Plan\n" });
+    try {
+      await open("/docs/root/flume/tasks/left-abcd/plan.md");
+      expect(document.title).toBe("plan - Left - flume");
+      expect(fileNavs()).toHaveLength(2);
+      rmSync(task, { recursive: true });
+      await ask();
+      expect(heading()).toBe("Plan");
+      expect(gone()).toContain("This file is gone");
+      expect([$(".parts"), fileNavs()]).toEqual([null, []]);
+      expect(document.title).toBe("plan.md - left-abcd - flume");
+      requests = [];
+      await ask();
+      expect(requests).toHaveLength(1);
+      write(task, { "a.md": "a\n" });
+      await open("/docs/root/flume/tasks/left-abcd/");
+      rmSync(task, { recursive: true });
+      await ask();
+      expect(gone()).toContain("This folder is gone");
+      expect(link("a.md")).toBeDefined();
+    } finally {
+      rmSync(task, { recursive: true, force: true });
+    }
+  });
+
+  it("s-dbe2: never shows the new text of a file that git now ignores", async () => {
+    await open(OTHER);
+    expect(fileNavs()).toHaveLength(2);
+    write(join(top, "web"), { "docs/.gitignore": "other.md\n" });
+    try {
+      change("# THE SECRET\n");
+      await ask();
+      expect(heading()).toBe("Other");
+      expect(gone()).toContain("git now ignores it");
+      expect(fileNavs()).toEqual([]);
+      expect(document.body.textContent).not.toContain("THE SECRET");
+    } finally {
+      rmSync(inWeb("docs/.gitignore"));
+    }
+  });
+
+  it("s-5dc7: draws nothing and loads nothing while nothing changes", async () => {
+    for (const [address, asked] of [
+      [OTHER, "file=docs%2Fother.md"],
+      ["/docs/web/docs/", "folder=docs"],
+    ]) {
+      await open(address as string);
+      const drawn = vi.fn();
+      const watcher = new MutationObserver(drawn);
+      watcher.observe(document, { subtree: true, childList: true, characterData: true });
+      requests = [];
+      processes.clear();
+      for (let i = 0; i < 4; i++) await ask();
+      // Only its time: the file's page shows no time, and is not drawn either.
+      if (address === OTHER) {
+        utimesSync(inWeb("docs/other.md"), new Date(), new Date());
+        expect(processes.calls()).toEqual([]);
+        await ask();
+        requests = requests.filter((r) => !r.includes("/documents/file"));
+        expect(requests).toHaveLength(5);
+      } else expect(processes.calls()).toEqual([]);
+      expect(new Set(requests)).toEqual(new Set([`GET /api/changes?repo=web&${asked}`]));
+      watcher.disconnect();
+      expect(drawn).not.toHaveBeenCalled();
+    }
+  });
+
+  it("s-ce35: asks nothing while hidden, and at once when it is shown again", async () => {
+    let visible = true;
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => (visible ? "visible" : "hidden"),
+    });
+    const show = async (yes: boolean) => {
+      visible = yes;
+      await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+      await settle();
+    };
+    try {
+      await open(OTHER);
+      requests = [];
+      await show(false);
+      change("# Meanwhile\n");
+      for (let i = 0; i < 20; i++) await ask();
+      expect(requests).toEqual([]);
+      await show(true);
+      expect(heading()).toBe("Meanwhile");
+
+      elsewhere.set("*", () => Promise.reject(new TypeError("no network")));
+      requests = [];
+      for (let s = 0; s < 120; s += 5) await ask();
+      // After 5, 10, 20, 30 and 30 seconds.
+      expect(requests).toHaveLength(5);
+      expect(heading()).toBe("Meanwhile");
+      change("# Back on the network\n");
+      elsewhere.clear();
+      await act(async () => window.dispatchEvent(new Event("online")));
+      await settle();
+      expect(heading()).toBe("Back on the network");
+
+      // The daemon begins to answer the request for the text, and the rest never comes.
+      const text = "GET /api/documents/file?repo=web&path=docs%2Fother.md";
+      elsewhere.set(text, (signal) => {
+        const start = (body: ReadableStreamDefaultController) =>
+          signal?.addEventListener("abort", () => body.error(new Error("given up")));
+        return new Response(new ReadableStream({ start }));
+      });
+      change("# After a lost load\n");
+      await ask();
+      elsewhere.clear();
+      requests = [];
+      await act(async () => time.advance(30_000));
+      await settle();
+      await ask();
+      expect([heading(), requests]).toEqual(["Back on the network", []]);
+      await ask();
+      expect(heading()).toBe("After a lost load");
+    } finally {
+      Reflect.deleteProperty(document, "visibilityState");
+    }
+  });
+
+  it("asks at once for a page reached by back, and keeps its newest text", async () => {
+    await open(OTHER);
+    change("# Second\n");
+    await ask();
+    await click($('nav.path a[href="/docs/web/docs/"]'));
+    await move("back");
+    expect(heading()).toBe("Second");
+    await move("forward");
+    change("# Third\n");
+    await move("back");
+    expect(heading()).toBe("Third");
+  });
+
+  it("drops what comes after the reader has left the page", async () => {
+    await open(OTHER);
+    change("# Late\n");
+    let answer = () => {};
+    const held = new Promise<void>((done) => {
+      answer = done;
+    });
+    const load = "/api/documents/file?repo=web&path=docs%2Fother.md";
+    elsewhere.set(`GET ${load}`, async () => {
+      await held;
+      return realFetch(url + load);
+    });
+    await act(async () => time.advance(5000));
+    await vi.waitFor(() => expect(requests).toContain(`GET ${load}`));
+    await act(async () => link("docs").click());
+    answer();
+    await settle();
+    expect(location.pathname).toBe("/docs/web/docs/");
+    expect($(".list")).not.toBeNull();
+    expect($(".markdown")).toBeNull();
+  });
+
+  it("changes nothing when a load fails, and tries again", async () => {
+    await open(OTHER);
+    change("# New\n");
+    const load = "GET /api/documents/file?repo=web&path=docs%2Fother.md";
+    elsewhere.set(load, () => Response.json({ error: "no" }, { status: 500 }));
+    await ask();
+    expect([heading(), $(".note"), $('[role="alert"]')]).toEqual(["Other", null, null]);
+    elsewhere.clear();
+    await ask();
+    expect(heading()).toBe("Other");
+    await ask();
+    expect(heading()).toBe("New");
+  });
+
+  it("gets the folder of a file when it could not be read at first", async () => {
+    const folder = "GET /api/documents/folder?repo=web&path=docs";
+    elsewhere.set(folder, () => Response.json({}, { status: 500 }));
+    await open(OTHER);
+    expect(fileNavs()).toEqual([]);
+    change("# New\n");
+    await ask();
+    expect([heading(), fileNavs()]).toEqual(["New", []]);
+    elsewhere.clear();
+    await ask();
+    expect(fileNavs()).toHaveLength(2);
+  });
+});
+
+describe("the reader is not disturbed (r-ca4c)", () => {
+  const ROW = 20;
+  const ROWS =
+    "main .path, main .note, main .files, main .markdown > :not(ul), main li, main pre, .parts";
+
+  /** A layout in which each line of the page is one row high, under the page's scroll position. */
+  function layOut() {
+    const linesIn = (element: Element) =>
+      element.matches("pre") ? (element.textContent?.split("\n").length ?? 1) : 1;
+    const box = (row: number, rows = 1) =>
+      new DOMRect(0, row * ROW - window.scrollY, 100, rows * ROW);
+    const rowOf = (element: Element) => {
+      let row = 0;
+      for (const one of $$(ROWS)) {
+        if (one === element) return row;
+        row += linesIn(one);
+      }
+      return row;
+    };
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      // Sticky: it stays at the top of the window.
+      if (this.matches(".parts")) return new DOMRect(0, 0, 100, ROW);
+      return box(rowOf(this), linesIn(this));
+    });
+    Range.prototype.getBoundingClientRect = function () {
+      const pre = this.startContainer.parentElement?.closest("pre") as Element;
+      const before = this.startContainer.textContent?.slice(0, this.startOffset) ?? "";
+      return box(rowOf(pre) + before.split("\n").length - 1);
+    };
+  }
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.getSelection()?.removeAllRanges();
+    window.scrollTo(0, 0);
+    putBack("docs/other.md");
+  });
+
+  const numbered = (from: number, to: number) =>
+    Array.from({ length: to - from }, (_, i) => `line ${from + i}`);
+
+  it("s-1d16: keeps a paragraph, a line and a file where it is on the screen", async () => {
+    const at = inWeb("docs/other.md");
+    layOut();
+    writeFileSync(at, numbered(0, 200).join("\n\n"));
+    await open("/docs/web/docs/other.md");
+    for (const scrolled of [0, 1000]) {
+      writeFileSync(at, numbered(0, 200).join("\n\n"));
+      await ask();
+      window.scrollTo(0, scrolled);
+      const first = $$(".markdown p").find((p) => p.getBoundingClientRect().top >= 0);
+      const [text, top] = [first?.textContent, first?.getBoundingClientRect().top];
+      const more = ["new 1", "new 2", "new 3", ...numbered(0, 150), "new 4", ...numbered(150, 200)];
+      writeFileSync(at, more.join("\n\n"));
+      await ask();
+      const now = () =>
+        $$(".markdown p")
+          .find((p) => p.textContent === text)
+          ?.getBoundingClientRect().top;
+      expect(now()).toBe(top);
+      expect(window.scrollY).toBe(scrolled + 3 * ROW);
+      // The line that says that it is gone moves the text too, and so does a new Next.
+      rmSync(at);
+      await ask();
+      expect(gone()).toContain("gone");
+      expect(now()).toBe(top);
+    }
+
+    const log = "live.txt";
+    const folder = inWeb("live");
+    try {
+      write(join(top, "web"), { [log]: numbered(0, 200).join("\n\n") });
+      await open(`/docs/web/${log}`);
+      window.scrollTo(0, 1010);
+      writeFileSync(inWeb(log), ["new", ...numbered(0, 200)].join("\n\n"));
+      await ask();
+      expect(window.scrollY).toBe(1010 + 2 * ROW);
+
+      const name = (n: number) => `live/f${n + 100}.md`;
+      const files = Object.fromEntries(numbered(0, 100).map((text, n) => [name(n), text]));
+      write(join(top, "web"), files);
+      await open("/docs/web/live/");
+      window.scrollTo(0, 800);
+      write(join(top, "web"), { "live/a.md": "a\n", "live/b.md": "b\n", "live/z.md": "z\n" });
+      await ask();
+      expect(window.scrollY).toBe(800 + 2 * ROW);
+    } finally {
+      rmSync(inWeb(log), { force: true });
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it("s-e2d3: keeps a selection, and shows the new text once it is gone", async () => {
+    await open("/docs/web/docs/other.md");
+    const title = $(".markdown h1") as HTMLElement;
+    const selection = document.getSelection() as Selection;
+    const select = async (element?: Element) => {
+      await act(async () => {
+        if (element) selection.selectAllChildren(element);
+        else selection.removeAllRanges();
+        document.dispatchEvent(new Event("selectionchange"));
+      });
+      await settle();
+    };
+    await select(title);
+    requests = [];
+    writeFileSync(inWeb("docs/other.md"), "# New\n");
+    for (let i = 0; i < 5; i++) await ask();
+    expect(requests).toEqual([]);
+    expect(selection.toString()).toBe("Other");
+    expect($(".markdown h1")).toBe(title);
+    await select();
+    expect(heading()).toBe("New");
+    expect(requests.filter((r) => r.includes("/changes"))).toHaveLength(1);
+  });
+
+  it("draws a new text only when the page has stood still", async () => {
+    await open("/docs/web/docs/other.md");
+    writeFileSync(inWeb("docs/other.md"), "# New\n");
+    await act(async () => time.advance(4900));
+    window.dispatchEvent(new Event("scroll"));
+    await act(async () => time.advance(100));
+    await settle();
+    expect(heading()).toBe("Other");
+    await act(async () => time.advance(100));
+    await settle();
+    expect(heading()).toBe("New");
   });
 });
 
@@ -812,6 +1304,32 @@ describe("the title of a page (r-6a7f)", () => {
       await open(`/docs/web/${path}`);
     }
     expect(requests.filter((request) => request.includes("task.yaml"))).toEqual([]);
+  });
+
+  it("never gives one task's title to another's page", async () => {
+    const [other] = UNNAMED[1] as [string, string];
+    await open(page(NAMED, "intent.md"));
+    expect(document.title).toBe(`intent - ${TITLE} - flume`);
+    const titles: string[] = [];
+    Object.defineProperty(document, "title", {
+      configurable: true,
+      set: (title: string) => void titles.push(title),
+    });
+    try {
+      const out = $("main")?.appendChild(document.createElement("a"));
+      out?.setAttribute("href", page(other, "plan.md"));
+      await click(out);
+      expect(location.pathname).toBe(page(other, "plan.md"));
+      const wrong = () => titles.filter((title) => title.startsWith(`plan - ${TITLE}`));
+      expect([titles.at(-1), wrong()]).toEqual(["plan - without-qrst - flume", []]);
+      await move("back");
+      expect(titles.at(-1)).toBe(`intent - ${TITLE} - flume`);
+      // Straight to a page that was kept, with no "Loading..." between.
+      await move("forward");
+      expect([titles.at(-1), wrong()]).toEqual(["plan - without-qrst - flume", []]);
+    } finally {
+      Reflect.deleteProperty(document, "title");
+    }
   });
 
   it("shows the part while the task's title is on its way", async () => {

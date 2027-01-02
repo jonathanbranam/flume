@@ -113,6 +113,8 @@ const DATA = [
   "/api/documents/lookup?repo=proj&path=none.md&name=one",
   "/api/documents/file?repo=proj&path=docs/one.md",
   "/api/documents/file?repo=proj&path=none.md",
+  "/api/changes?repo=proj&file=docs/one.md",
+  "/api/changes?repo=proj&folder=none",
 ];
 
 describe("before logging in (r-4903)", () => {
@@ -142,6 +144,7 @@ describe("before logging in (r-4903)", () => {
       "/api/documents/files",
       "/api/documents/recent",
       "/api/documents/lookup?repo=proj&path=docs/one.md&name=one",
+      "/api/changes?repo=proj&file=docs/one.md",
     ];
     for (const path of reads) expect((await phone(path)).status, path).toBe(200);
     dotEnv(lines());
