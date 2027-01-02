@@ -2,12 +2,9 @@
 
 ## Unreleased
 
-### Added
+## 0.62.0 - 2027-01-02
 
 - Added: in the web UI, answer a request on the page Waiting on you, under the text it is about: approve, approve with comments, or send comments only; also from your other devices, once you have set a login and logged in there; the page also lists the agents that have not read your answer yet, and why (ze2a)
-
-### Changed
-
 - Changed: flume task return needs --answer when the human was asked for anything but input or action: --answer approved, --answer approved-with-comments or --answer comments (not approved), and the agent's notification says which it was; a workspace's own workflows, roles and guides that show flume task return ID --consent "..." have to add it; an answer that cannot be committed changes nothing, so that the request still waits. Restart each workspace's flume serve after updating (ze2a)
 
 ## 0.61.0 - 2027-01-02
