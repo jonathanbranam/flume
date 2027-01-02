@@ -62,10 +62,55 @@ const ready = async (pane: string) => {
 };
 /** What stands in for claude in a pane, as a shell command. */
 const FAKE_CLAUDE = `'${process.execPath}' '${new URL("./fake-claude.ts", import.meta.url).pathname}'`;
-/** Run the stand-in for claude in the pane: an empty input line. */
-const showClaude = async (pane: string) => {
-  tm("send-keys", "-t", pane, FAKE_CLAUDE, "Enter");
-  await until(() => text(pane).includes("\u276f"), 20_000);
+/**
+ * Run the stand-in for claude in the pane, below a launcher: an empty input line, between turns. Told
+ * to end it does, and the pane is back at its shell once the launcher has ended too, which takes it
+ * `lingers` seconds. `after`: what the shell runs after it.
+ */
+const showClaude = async (pane: string, { lingers = 0, after = "" } = {}) => {
+  const at = join(dir, `session-${pane.slice(1)}`);
+  rmSync(at, { recursive: true, force: true });
+  mkdirSync(at);
+  const script = [
+    `echo $$ > '${at}/launcher'`,
+    `${FAKE_CLAUDE} '${at}/claude'`,
+    "code=$?",
+    `sleep ${lingers}`,
+    "exit $code",
+  ];
+  writeFileSync(join(at, "run"), `${script.join("\n")}\n`);
+  tm("send-keys", "-t", pane, `sh '${at}/run'${after && `; ${after}`}`, "Enter");
+  const pid = (file: string) => {
+    try {
+      return Number(readFileSync(join(at, file), "utf8"));
+    } catch {
+      return 0;
+    }
+  };
+  await until(() => pid("claude") > 0 && text(pane).includes("\u276f"), 20_000);
+  const [launcher, claude] = [pid("launcher"), pid("claude")];
+  expect(claude, text(pane)).toBeGreaterThan(0);
+  claudeState(join(dir, "claude"), claude, "idle");
+  return {
+    launcher_pid: String(launcher),
+    launcher_start: processStart(launcher) as string,
+  };
+};
+/** The agent runs in the pane: see `showClaude`. */
+const idle = async (
+  name: string,
+  pane: string,
+  more: Record<string, string> = {},
+  how: { lingers?: number; after?: string } = {},
+) => {
+  tm("set-option", "-p", "-t", pane, "@flume_agent", name);
+  entry(name, { pane, folder: ws, ...(await showClaude(pane, how)), ...more });
+};
+/** The session has ended, and the pane is back at its shell. Nothing was typed there to end it. */
+const backAtShell = async (name: string, pane: string) => {
+  await until(() => !isRunning(readEntry(name)) && text(pane).trimEnd().endsWith("$"), 10_000);
+  expect(isRunning(readEntry(name)), text(pane)).toBe(false);
+  expect(typedIn(pane, "/exit")).toBe(false);
 };
 /** A new window of the epic (or epic-less with ""), with `busy` panes running sleep and `idle` at a prompt. */
 async function epicWindow(epic: string, busy: number, idle: number, session = "main") {
@@ -464,19 +509,12 @@ describe("an agent whose own pane cannot be used gets another (jbzp)", () => {
   it("s-9caa a restarting agent keeps its pane", async () => {
     await startD();
     const pane = await ready(allPanes()[0] as string);
-    const fake = await live("alpha", pane);
-    claudeState(join(dir, "claude"), fake.claude, "idle");
-    await showClaude(pane);
+    await idle("alpha", pane, {}, { lingers: 0.5 });
     entry("beta", { pane, folder: ws });
-    // Alpha's end is looked at only now and then, so that there is time for beta's start.
+    // Flume looks once before alpha has ended, and then not for this long: time for beta's start.
     process.env.FLUME_SESSION_POLL_MS = "3000";
     expect(restartAgent("alpha", ws, ws, { noHandover: true }).scheduled).toBe(true);
-    await until(() => typedIn(pane, "/exit"));
-    await ready(pane);
-    // Flume sees that "/exit" was taken and looks at alpha once, before alpha has ended.
-    await nap(300);
-    killFake(fake.launcher);
-    await gone(fake.launcher);
+    await backAtShell("alpha", pane);
     const r = await api("/api/agents/beta/start", "POST", {});
     expect(r.status).toBe(200);
     process.env.FLUME_SESSION_POLL_MS = "20";
@@ -824,8 +862,8 @@ exec ${FAKE_CLAUDE}`,
     expect(text(pane)).not.toContain("--name coder");
   }, 60_000);
 
-  it("s-ecc5 it comes back with its note", async () => {
-    // Claude keeps its first prompt, the last argument, in a file.
+  /** From now on claude keeps its first prompt, the last argument, in a file: its path. */
+  const keepPrompt = () => {
     const claude = join(dir, "bin", "claude");
     const prompt = join(dir, "prompt");
     const script = readFileSync(claude, "utf8").replace(
@@ -833,6 +871,27 @@ exec ${FAKE_CLAUDE}`,
       `#!/bin/sh\nfor a in "$@"; do last="$a"; done; printf '%s' "$last" > "${prompt}"\n`,
     );
     writeFileSync(claude, script);
+    return prompt;
+  };
+
+  it("s-4e4a back after a restart", async () => {
+    const prompt = keepPrompt();
+    await startD();
+    const pane = await runsIn("alpha", await shell());
+    const first = readE("alpha").launcher_pid;
+    const r = await flume(["agent", "restart", "--name", "alpha"]);
+    expect([r.code, r.err]).toEqual([0, ""]);
+    await sure(() => asked("alpha"));
+    expect(readE("alpha").launcher_pid).toBe(first);
+    expect((await note("alpha")).status).toBe(200);
+    await sure(() => running("alpha") && readE("alpha").launcher_pid !== first);
+    await sure(() => readFileSync(prompt, "utf8").includes("where I stopped"));
+    expect([readE("alpha").pane, tag(pane)]).toEqual([pane, "alpha"]);
+    expect(typedIn(pane, "/exit")).toBe(false);
+  }, 60_000);
+
+  it("s-ecc5 it comes back with its note", async () => {
+    const prompt = keepPrompt();
     await startD();
     const { task } = await epicAndTask();
     const pane = await shell();
@@ -881,25 +940,12 @@ exec ${FAKE_CLAUDE}`,
   }, 60_000);
 });
 
-/** Agents whose sessions are made up, so that flume can type to them and end them. */
-const idle = async (name: string, pane: string, more: Record<string, string> = {}) => {
-  const fake = await live(name, pane);
-  entry(name, { ...readE(name), ...more });
-  claudeState(join(dir, "claude"), fake.claude, "idle");
-  tm("set-option", "-p", "-t", pane, "@flume_agent", name);
-  await showClaude(pane);
-  return fake;
-};
-/** End the agent with `flume agent done`; its session ends once flume has typed "/exit". */
-const endDone = async (name: string, fake: { launcher: number }, ...args: string[]) => {
-  const pane = readE(name).pane;
-  const r = flume(["agent", "done", "--name", name, ...args]);
-  await until(() => typedIn(pane, "/exit"), 10_000);
-  expect(typedIn(pane, "/exit"), text(pane)).toBe(true);
-  killFake(fake.launcher);
+/** End the agent with `flume agent done`. */
+const endDone = async (name: string) => {
+  const r = await flume(["agent", "done", "--name", name]);
+  expect([r.code, r.err]).toEqual([0, ""]);
   await until(() => readE(name).done === "true", 10_000);
   expect(readE(name).done).toBe("true");
-  return r;
 };
 const note = (name: string, body = "where I stopped") =>
   api(`/api/agents/${name}/handover`, "PUT", { body });
@@ -912,8 +958,8 @@ describe("flexible agents, and windows that hold agents (ypqk)", () => {
     const [its, free] = [w.busy[0] as string, w.idle[0] as string];
     await live("beta", its);
     tm("set-option", "-p", "-t", its, "@flume_agent", "beta");
-    const old = await idle("old", free);
-    await endDone("old", old);
+    await idle("old", free);
+    await endDone("old");
     expect(tag(free)).toBe("");
     return { its, free };
   };
@@ -977,15 +1023,33 @@ describe("flexible agents, and windows that hold agents (ypqk)", () => {
     expect([windows().length, panesOf(w.window).length]).toEqual([wins, 3]);
   });
 
+  for (const what of ["stop", "done", "restart"])
+    it(`s-6fe5 nothing is typed: ${what}`, async () => {
+      await startD();
+      const pane = await ready(allPanes()[0] as string);
+      // Long enough to see the shell before anything follows.
+      process.env.FLUME_SESSION_POLL_MS = "1000";
+      await idle("alpha", pane);
+      const args = what === "restart" ? ["--no-handover"] : [];
+      expect((await flume(["agent", what, "--name", "alpha", ...args])).code).toBe(0);
+      await backAtShell("alpha", pane);
+      if (what === "done") await until(() => readE("alpha").done === "true", 10_000);
+      if (what === "restart") {
+        await until(() => typedIn(pane, "fake flume agent --name alpha"), 10_000);
+        await launchedIn("alpha", pane);
+        await live("alpha", pane);
+      }
+      expect(readE("alpha").done).toBe(what === "done" ? "true" : undefined);
+      expect(typedIn(pane, "/exit")).toBe(false);
+    }, 30_000);
+
   it("s-702e an agent that keeps its place does not move", async () => {
     await startD();
     const w = await epicWindow("", 0, 1);
     const pane = await ready(allPanes()[0] as string);
-    const fake = await idle("gamma", pane);
+    await idle("gamma", pane);
     const before = count();
     expect((await flume(["agent", "restart", "--name", "gamma", "--no-handover"])).code).toBe(0);
-    await until(() => typedIn(pane, "/exit"));
-    killFake(fake.launcher);
     await until(() => typedIn(pane, "fake flume agent --name gamma"), 10_000);
     await launchedIn("gamma", pane);
     expect(readE("gamma").pane).toBe(pane);
@@ -1020,17 +1084,13 @@ describe("flexible agents, and windows that hold agents (ypqk)", () => {
     const pane = await ready(allPanes()[0] as string);
     // Flume looks for a free pane in this window also when no agent runs in it.
     tm("set-option", "-w", "-t", pane, "@flume_agents", "1");
-    const fake = await idle("alpha", pane, { flexible: "true" });
+    await idle("alpha", pane, { flexible: "true" }, { lingers: 0.5 });
     entry("beta");
-    // After "/exit" flume looks once, and then not for this long.
+    // Once alpha is told to end flume looks once, and then not for this long.
     process.env.FLUME_SESSION_POLL_MS = "3000";
     const r = await api("/api/agents/alpha/done", "POST", {});
     expect(r.status).toBe(200);
-    await until(() => typedIn(pane, "/exit"), 10_000);
-    await ready(pane);
-    await nap(300);
-    killFake(fake.launcher);
-    await gone(fake.launcher);
+    await backAtShell("alpha", pane);
     const its = await started("beta");
     expect(its).not.toBe(pane);
     expect([readE("alpha").done, tag(pane)]).toEqual([undefined, "alpha"]);
@@ -1056,9 +1116,9 @@ describe("flexible agents, and windows that hold agents (ypqk)", () => {
   it("s-528f a window whose agents have all ended", async () => {
     await startD();
     const pane = await ready(allPanes()[0] as string);
-    const alpha = await idle("alpha", pane);
+    await idle("alpha", pane);
     expect(winOpt(pane, "@flume_agents")).toBe("");
-    await endDone("alpha", alpha);
+    await endDone("alpha");
     expect([tag(pane), winOpt(pane, "@flume_agents")]).toEqual(["", "1"]);
     entry("beta");
     const before = count();
@@ -1070,17 +1130,11 @@ describe("flexible agents, and windows that hold agents (ypqk)", () => {
   it("s-8f07 another agent started right after done", async () => {
     await startD();
     const pane = await ready(allPanes()[0] as string);
-    const fake = await idle("alpha", pane);
+    // Something still runs in the pane for a moment after the session.
+    await idle("alpha", pane, {}, { after: "sleep 0.4" });
     entry("beta");
     const before = count();
-    expect((await flume(["agent", "done", "--name", "alpha"])).code).toBe(0);
-    await until(() => typedIn(pane, "/exit"));
-    // Something still runs in the pane for a moment after the session.
-    await ready(pane);
-    tm("send-keys", "-t", pane, "sleep 0.4", "Enter");
-    await until(() => !text(pane).trimEnd().endsWith("$"));
-    killFake(fake.launcher);
-    await until(() => readE("alpha").done === "true");
+    await endDone("alpha");
     const r = await api("/api/agents/beta/start", "POST", {});
     expect([r.status, r.body.pane]).toEqual([200, pane]);
     expect(count()).toEqual(before);
@@ -1198,15 +1252,12 @@ describe("the limit on agents that run", () => {
     const w = await epicWindow("", 0, 2);
     const [first, second] = w.idle as [string, string];
     await idle("advisor", first);
-    const coder = await idle("coder", second, { flexible: "true" });
+    await idle("coder", second, { flexible: "true" });
     entry("reviewer", { workspace: ws, flexible: "true" });
     expect((await flume(["agent", "start", "--name", "reviewer"])).code).toBe(1);
     const done = flume(["agent", "done", "--name", "coder", "--handover", "--wait"]);
     await until(() => asked("coder"), 10_000);
-    await showClaude(second);
     await note("coder");
-    await until(() => typedIn(second, "/exit"), 10_000);
-    killFake(coder.launcher);
     const r = await done;
     expect([r.code, r.err]).toEqual([0, ""]);
     const pane = await started("reviewer");
@@ -1221,22 +1272,10 @@ describe("done", () => {
   it("s-f8c2 done ends the session and frees the pane", async () => {
     await startD();
     const pane = await ready(allPanes()[0] as string);
-    tm("set-option", "-p", "-t", pane, "@flume_agent", "alpha");
-    const { launcher, claude } = await fakeLauncher();
-    claudeState(join(dir, "claude"), claude, "idle");
-    await showClaude(pane);
-    entry("alpha", {
-      pane,
-      folder: ws,
-      launcher_pid: String(launcher),
-      launcher_start: processStart(launcher) as string,
-    });
+    await idle("alpha", pane);
     const r = await flume(["agent", "done", "--name", "alpha"]);
     expect(r.code).toBe(0);
-    await until(() => typedIn(pane, "/exit"));
-    expect(typedIn(pane, "/exit")).toBe(true);
-    killFake(launcher);
-    await gone(launcher);
+    await backAtShell("alpha", pane);
     await until(() => readE("alpha").done === "true");
     expect(readE("alpha").done).toBe("true");
     expect(tag(pane)).toBe("");
@@ -1272,22 +1311,12 @@ describe("done", () => {
     expect(typedIn(pane, "fake flume")).toBe(false);
     expect(readE("alpha").done).toBe("true");
     // A restart already waiting does not launch an agent that became done meanwhile.
-    const { launcher, claude } = await fakeLauncher();
-    claudeState(join(dir, "claude"), claude, "idle");
-    await showClaude(pane);
-    entry("beta", {
-      pane,
-      folder: ws,
-      launcher_pid: String(launcher),
-      launcher_start: processStart(launcher) as string,
-    });
+    await idle("beta", pane, {}, { lingers: 1 });
     const w = restartAgent("beta", ws, ws, { noHandover: true });
     expect(w.scheduled).toBe(true);
-    await until(() => typedIn(pane, "/exit"));
-    expect(typedIn(pane, "/exit")).toBe(true);
-    entry("beta", { pane, folder: ws, done: "true" });
-    killFake(launcher);
-    await gone(launcher);
+    await nap(200);
+    entry("beta", { ...readE("beta"), done: "true" });
+    await backAtShell("beta", pane);
     await nap(500);
     expect(typedIn(pane, "fake flume")).toBe(false);
   });

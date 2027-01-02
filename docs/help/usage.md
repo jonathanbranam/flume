@@ -99,14 +99,14 @@ unread. A note nobody has read is not replaced: read it, then `mark read`.
 
 ## Agent session management (opt-in)
 
-Off unless the workspace's `.flume/config.yaml` has the line `agents: managed`. When on, the daemon
-types into an agent's tmux pane: `stop` types `/exit`, `start` the launch command, and `restart` both,
-asking first for a handover note when there is no fresh one. `done` ends an agent and frees its pane and
-place; with `--handover` it writes its note first, and `--wait` returns once it has ended. An agent comes back in its own pane, else near the others; a `--flexible` one may come back in any.
-`flume agent list` shows why one failed. Flume types only
-between turns, waiting up to ten minutes, and never while the agent waits for an answer, your text is
-in its input line, or flume cannot tell; `flume serve` then prints why. With management off they exit 1
-and say what to do by hand. They act on `--name N`, else `AGENT_NAME`, else the pane's.
+Off unless the workspace's `.flume/config.yaml` has the line `agents: managed`. When on,
+`start` types the launch command into a tmux pane, `stop` ends the session and types
+nothing, and `restart` does both, asking first for a handover note if none is fresh. `done` ends an agent
+and frees its pane and place; `--handover` asks for its note first, and `--wait` returns once it has ended.
+An agent comes back in its own pane, else near the others; a `--flexible` one in any. Flume ends an agent
+only between turns, and not while it asks something, has your text in its input line, or flume cannot tell;
+`flume agent list` says why. In a pane too small to show that line a `--flexible` agent is ended, another
+once flume sees it. With management off they exit 1 and say what to do by hand. They act on `--name N`, else `AGENT_NAME`, else the pane's.
 
 ## Context reporting
 

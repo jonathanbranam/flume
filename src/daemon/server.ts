@@ -95,7 +95,14 @@ import {
   uiAddress,
   uiHost,
 } from "./record.ts";
-import { doneAgent, restartAgent, SessionError, startAgent, stopAgent } from "./sessions.ts";
+import {
+  doneAgent,
+  forgetHolds,
+  restartAgent,
+  SessionError,
+  startAgent,
+  stopAgent,
+} from "./sessions.ts";
 import { type Change, type Held, taskEvents } from "./task-events.ts";
 import { createWaiting } from "./waiting.ts";
 import { createWatch } from "./watch.ts";
@@ -1498,6 +1505,8 @@ export function startDaemon(opts: {
     server.once("error", reject);
     server.listen(opts.port ?? 0, "127.0.0.1", () => {
       const { port } = server.address() as AddressInfo;
+      // Only now: a second `flume serve` that cannot start leaves what the first one holds alone.
+      if (opts.workspace) forgetHolds(opts.workspace);
       const pusher = commits && opts.workspace ? startPusher(opts.workspace, root, say) : undefined;
       resolveStart({
         server,

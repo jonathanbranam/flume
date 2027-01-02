@@ -156,6 +156,20 @@ Task ypqk.
   handover note. If it's fully done, then it can just be shut down."
 - General-advisor's proposal: that the note is kept as long as the task is open.
 
+## i-1764 Ending an agent cuts off neither its turn nor the human's words
+
+- Asked to approve the proposal "including that rule for workers", where a worker started for a single step is ended when flume cannot see the whole input line, although words typed there would be lost, and an agent they talk with never is: "yes"
+- 2026-12-30 (to bridle's aide, as copied on d4uh): "I've had this happen multiple times where I actually had a message written, a several-line-long message, and the agent just restarted before I could hit Enter. When that happens, I can lose my entire message. I can't get it back sometimes."
+- 2027-01-01 (to general-advisor), on workers: "I think we need to make a distinction here between these worker-type agents that Flume is managing and the advisors and dispatchers that I particularly interact with."
+- Tried 2027-01-01 with Claude Code 2.1.358: when its process is told to end, a turn is cut off at once, and words in the input line are not there when the session is resumed.
+- Rejected: ending every agent when the line cannot be seen, and ending none.
+
+## i-1460 Flume can end an agent whatever its pane looks like
+
+- 2027-01-01 (to general-advisor): "it's time to stop. Find a better solution instead of typing in the agent pane wherever possible."
+- What happened, 2027-01-01: with tmux open on the human's phone, panes were 26x6, and flume could neither end b9tp-land nor restart ypqk-code.
+- Rejected: loosening the check before typing. Words of the human may go on below the edge of the pane.
+
 ## i-801f Flume tells an agent what concerns its work, and that is not messaging
 
 Task 4e5c. Unless it says otherwise, the human's words below were said to notifications-advisor on 2027-01-01, dictated, and are verbatim; the wording of the item is notifications-advisor's.

@@ -27,7 +27,7 @@ import {
   killAllFakes,
   killFake,
 } from "./fake-process.ts";
-import { installTmux, typedIn } from "./fake-tmux.ts";
+import { installTmux, noteIn, typedIn } from "./fake-tmux.ts";
 import { currentForm, register } from "./layout-fixture.ts";
 
 const bin = new URL("../bin/flume.js", import.meta.url).pathname;
@@ -85,7 +85,9 @@ afterEach(async () => {
 
 const IDLE = `${claudeScreen("empty")}$ \n`;
 const screen = (text: string) => writeFileSync(join(dir, "st", "screen"), text);
-/** The lines typed (without the Enter after each), and the windows opened. */
+/** Alpha was told to end. */
+const EXIT = "SIGTERM alpha";
+/** The lines typed (without the Enter after each), the windows opened, and who was told to end. */
 const typed = () => typedIn(join(dir, "st"));
 const nap = (ms: number) => new Promise((x) => setTimeout(x, ms));
 const until = async (f: () => boolean, ms = 10_000) => {
@@ -135,7 +137,7 @@ const working = (on: boolean) =>
   claudeState(join(dir, "claude"), alphaClaude, on ? "busy" : "idle");
 /** Alpha running in pane %1, between turns, last launched in `folder` (absent: its workspace is not known). */
 const runningAlpha = async (folder?: string) => {
-  const { launcher: pid, claude } = await fakeLauncher();
+  const { launcher: pid, claude } = await fakeLauncher({ note: noteIn(join(dir, "st"), "alpha") });
   alphaClaude = claude;
   working(false);
   const shell = await fakeProcess();
@@ -238,16 +240,13 @@ describe("a daemon's own work reaches only its workspace's agents", () => {
     await writeNote(one);
     const launcher = await runningAlpha(one);
     grow(2200);
-    await until(() => typed().some((k) => k.endsWith("/exit")));
+    await until(() => typed().some((k) => k === EXIT));
     killFake(launcher);
     await until(() => typed().some((k) => k.includes("flume agent --name alpha")));
     await nap(700);
     expect(told(one)).toEqual([expect.stringContaining(FINAL)]);
     expect(told(two)).toEqual([]);
-    expect(typed()).toEqual([
-      "paste %1 /exit",
-      "send-keys -t %1 -l flume agent --name alpha --workspace",
-    ]);
+    expect(typed()).toEqual([EXIT, "send-keys -t %1 -l flume agent --name alpha --workspace"]);
     expect(stderr).toEqual([]);
     // The restart ends once alpha runs.
     await runningAlpha(one);
@@ -356,6 +355,119 @@ describe("a daemon's own work reaches only its workspace's agents", () => {
     expect(stderr).toEqual([]);
   });
 
+  const context = (tokens: number, session: string) =>
+    call(one, "POST", "/api/agents/alpha/context", { tokens, session });
+  /** What one's daemon has told alpha that it has not read and that still holds. */
+  const unheard = () =>
+    (
+      parse(readFileSync(join(one, ".flume", "notifications", "alpha.yaml"), "utf8")) as {
+        text: string;
+        read: string;
+        dropped?: string;
+      }[]
+    ).filter((n) => n.read === "" && !n.dropped);
+  const noteUnread = async () =>
+    (await call(one, "GET", "/api/agents/alpha/handover")).body.note.read === "";
+  const LAUNCH = "send-keys -t %1 -l flume agent --name alpha --workspace";
+  const SMALL = claudeScreen("small-full-empty");
+  const REQUEST = "Write your handover note now with";
+  const requested = () => until(() => told(one).some((t) => t.startsWith(REQUEST)));
+  /** Alpha goes on, or stays away: nothing was typed or told to end, and no failure shows. */
+  const leftAlone = async () => {
+    await nap(700);
+    expect(typed()).toEqual([]);
+    const { restart_failed, end_failed, end_held } = entry("alpha");
+    expect([restart_failed, end_failed, end_held]).toEqual([undefined, undefined, undefined]);
+    expect((await flume(one, ["agent", "list"])).out.split("\n")[1]).toMatch(/ -$/);
+    expect(stderr).toEqual([]);
+  };
+
+  for (const waits of ["for its turn", "for the note", "for the input line"])
+    it(`s-5d99 ended by the human during the automatic restart, which waits ${waits}`, async () => {
+      config(one, true);
+      await serve(one, 60_000);
+      if (waits !== "for the note") await writeNote(one);
+      const launcher = await runningAlpha(one);
+      if (waits === "for its turn") working(true);
+      if (waits === "for the input line") screen(SMALL);
+      await context(2200, "sess-1");
+      // The restart comes due after 0.3 s.
+      if (waits === "for the note") await requested();
+      else if (waits === "for its turn") await nap(900);
+      else await until(() => entry("alpha").end_held !== undefined);
+      screen(IDLE);
+      if (waits === "for the input line") screen("$ \n");
+      killFake(launcher);
+      await leftAlone();
+      if (waits !== "for the note") expect(await noteUnread()).toBe(true);
+      expect(unheard().filter((n) => n.text.startsWith(REQUEST))).toEqual([]);
+    });
+
+  it("s-e377 the agent has ended when its restart comes due", async () => {
+    config(one, true, 0.01);
+    await serve(one, 60_000);
+    await writeNote(one);
+    const launcher = await runningAlpha(one);
+    await context(2200, "sess-1");
+    killFake(launcher);
+    // The restart comes due after 0.6 s.
+    await nap(700);
+    await leftAlone();
+    expect(await noteUnread()).toBe(true);
+  });
+
+  for (const waits of ["for the input line", "for the note"])
+    it(`s-2042 the count starts again during an automatic restart that waits ${waits}`, async () => {
+      config(one, true);
+      await serve(one, 60_000);
+      await runningAlpha(one);
+      if (waits === "for the input line") {
+        await writeNote(one);
+        screen(SMALL);
+      }
+      await context(2200, "sess-1");
+      if (waits === "for the note") await requested();
+      else await until(() => entry("alpha").end_held !== undefined);
+      await context(100, "sess-2");
+      expect(entry("alpha").end_held).toBeUndefined();
+      expect(unheard()).toEqual([]);
+      screen(IDLE);
+      if (waits === "for the note") await writeNote(one);
+      await leftAlone();
+    });
+
+  it("s-327b the count starts again when the session was told to end", async () => {
+    config(one, true);
+    await serve(one, 60_000);
+    await writeNote(one);
+    const launcher = await runningAlpha(one);
+    await context(2200, "sess-1");
+    await until(() => typed().length > 0);
+    await context(100, "sess-2");
+    killFake(launcher);
+    await until(() => typed().length > 1);
+    expect(typed()).toEqual([EXIT, LAUNCH]);
+    await runningAlpha(one);
+    await nap(200);
+  });
+
+  for (const tookOver of [false, true])
+    it(`s-f129 the count starts again during a restart that somebody asked for, in place of an automatic one: ${tookOver}`, async () => {
+      config(one, true, tookOver ? 0.005 : 10);
+      await serve(one, 60_000);
+      await runningAlpha(one);
+      await context(2200, "sess-1");
+      if (tookOver) await requested();
+      expect((await flume(one, ["agent", "restart", "--name", "alpha"])).code).toBe(0);
+      await requested();
+      await context(100, "sess-2");
+      await nap(200);
+      expect(typed()).toEqual([]);
+      await writeNote(one);
+      await until(() => typed().length > 0);
+      expect(typed()).toEqual([EXIT]);
+    });
+
   it("s-6c18 context of an agent of another workspace", async () => {
     config(one, true);
     config(two, true);
@@ -435,7 +547,7 @@ describe("commands refuse an agent of another workspace", () => {
     expect(entryText("alpha")).toBe(before);
   });
 
-  it("s-a10d queued typing when the agent has moved", async () => {
+  it("s-a10d a command under way when the agent has moved", async () => {
     config(one, true);
     await serve(one, 60_000);
     await runningAlpha(one);
@@ -449,7 +561,7 @@ describe("commands refuse an agent of another workspace", () => {
     expect(typed()).toEqual([]);
     expect(stderr).toHaveLength(1);
     expect(stderr[0]).toContain(`belongs to the workspace ${two}`);
-    expect(stderr[0]).toContain("/exit");
+    expect(stderr[0]).toContain("Dropped: the end of agent 'alpha'");
     expect(stderr[0]?.indexOf("\n")).toBe((stderr[0]?.length ?? 0) - 1);
   });
 
@@ -480,7 +592,7 @@ describe("commands refuse an agent of another workspace", () => {
   });
 
   for (const [step, text] of [
-    ["/exit", "/exit"],
+    ["its end", "the end of agent 'alpha'"],
     ["the launch", "flume agent --name alpha"],
   ] as const)
     it(`s-480f an automatic restart when the agent's workspace is no longer known, before ${step}`, async () => {
@@ -502,11 +614,11 @@ describe("commands refuse an agent of another workspace", () => {
       }
       await until(() => stderr.length > 0);
       await nap(300);
-      expect(typed()).toEqual(step === "the launch" ? ["paste %1 /exit"] : []);
+      expect(typed()).toEqual(step === "the launch" ? [EXIT] : []);
       expectDropped(text);
     });
 
-  it("s-18dd a command's queued typing when the agent's workspace is no longer known", async () => {
+  it("s-18dd a command under way when the agent's workspace is no longer known", async () => {
     config(one, true);
     await serve(one, 60_000);
     const launcher = await runningAlpha(one);
@@ -518,10 +630,7 @@ describe("commands refuse an agent of another workspace", () => {
     await until(() => typed().length > 0);
     killFake(launcher);
     await until(() => typed().length > 1);
-    expect(typed()).toEqual([
-      "paste %1 /exit",
-      "send-keys -t %1 -l flume agent --name alpha --workspace",
-    ]);
+    expect(typed()).toEqual([EXIT, "send-keys -t %1 -l flume agent --name alpha --workspace"]);
     expect(stderr).toEqual([]);
   });
 

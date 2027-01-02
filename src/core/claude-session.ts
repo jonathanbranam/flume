@@ -60,13 +60,16 @@ function stateIn(file: string, since: number): ClaudeState | undefined {
 }
 
 /**
- * The status of the Claude Code that `flume agent` launched: of the nearest process below
- * `launcher` that has a session file. `launcherStart` is the launcher's start as ps prints it.
- * Config dir: $CLAUDE_CONFIG_DIR, else ~/.claude.
+ * The Claude Code that `flume agent` launched, its process ID and its status: the nearest process
+ * below `launcher` that has a session file; undefined when there is none. `launcherStart` is the
+ * launcher's start as ps prints it. Config dir: $CLAUDE_CONFIG_DIR, else ~/.claude.
  */
-export function claudeStatus(launcher: number, launcherStart: string): ClaudeStatus {
+export function claudeProcess(
+  launcher: number,
+  launcherStart: string,
+): { pid: number; status: ClaudeStatus } | undefined {
   const since = startSeconds(launcherStart);
-  if (!Number.isInteger(launcher) || launcher <= 0 || !Number.isFinite(since)) return "unknown";
+  if (!Number.isInteger(launcher) || launcher <= 0 || !Number.isFinite(since)) return undefined;
   const children = childrenByPid();
   const seen = new Set([launcher]);
   // Level by level: a Set is walked in the order its members were added, also those added meanwhile.
@@ -75,10 +78,14 @@ export function claudeStatus(launcher: number, launcherStart: string): ClaudeSta
     if (pid === launcher) continue;
     const file = sessionFile(pid);
     const state = existsSync(file) ? stateIn(file, since) : undefined;
-    if (state) return state.status;
+    if (state) return { pid, status: state.status };
   }
-  return "unknown";
+  return undefined;
 }
+
+/** The status alone. */
+export const claudeStatus = (launcher: number, launcherStart: string): ClaudeStatus =>
+  claudeProcess(launcher, launcherStart)?.status ?? "unknown";
 
 /**
  * The state of the Claude Code with process ID `pid`, from its one file, so that no process is started

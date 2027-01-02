@@ -18,7 +18,7 @@ A change to what this page says is the human's decision.
        |          |                                  |
        |          +------ HTTP on localhost ---------+
        |                          |
-       |                       daemon ----- wakes agents; types into tmux panes (off by default)
+       |                       daemon ----- wakes agents; starts and ends them in tmux (off by default)
        |                          |
        +---- plain files in git: the tasks repo ----+
 ```
@@ -71,8 +71,9 @@ Exceptions, as built:
   and in command output, never through Claude Code hooks.
 - **Daemon to agent**: the daemon keeps a notification until the agent has read it with a flume command. To wake an idle agent it ends a
   flume command that the agent keeps running in the background, or, only when the workspace switches it on, sends one short line to the
-  inbox that Claude Code opens for each session. That line only says that something waits. The daemon types into an agent's tmux pane only
-  to start and end it, and only when the workspace switches management on.
+  inbox that Claude Code opens for each session. That line only says that something waits.
+  The daemon types into a tmux pane only to start an agent there. To end one, it tells the
+  agent's Claude Code process to end (SIGTERM). It does both only when the workspace switches management on.
 - **Agent to agent**: flume has no messaging. Agents leave comments, asks and handover notes.
 - **Flume to a remote**: to clone repositories and fetch packs, when the human runs the command;
   and the daemon pushes the tasks repo, and only that, by itself (`push_tasks_repo` in the

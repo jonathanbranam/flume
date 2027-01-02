@@ -56,16 +56,6 @@ A session that bypasses permissions may hold such lines back; an agent there can
 
 `flume doctor`, run by an agent, says whether each of the two can work.
 
-## With agents: managed
-
-**Switch the inbox on before you restart `flume serve`.** For now flume cannot end an agent that has a command
-running in the background, such as the one that waits: `stop`, `done` and `restart` type `/exit`, and
-Claude Code then asks "Background work is running" in the agent's pane. Until that is answered, the agent
-waits and hears nothing. When it happened, go to the pane and choose:
-
-- **Stay**: the agent goes on as before
-- **Exit**: the session ends; start the agent again with `flume agent start`
-
 ## In Claude Code's sandbox
 
 On Linux the sandbox keeps commands from reaching the daemon. Every flume command needs this in Claude Code's

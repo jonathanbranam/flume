@@ -92,6 +92,24 @@ work is over needs no note.
 Why: shutting down an agent must not cost what it knows, or nobody would dare to free its place. A note is enough for that,
 and it also gives the agent a fresh start when its context was nearly full.
 
+## i-1764 Ending an agent cuts off neither its turn nor the human's words
+
+Before flume ends an agent, also to restart it, it waits until the agent's turn is over. It does not end an agent that waits for an answer from the human,
+or whose input line holds words the human has typed and not sent. When flume cannot tell whether the turn is over, it does not end the agent.
+
+When flume cannot see the whole input line, and sees no such words in the rest, the sort of agent decides. A flexible one is ended. One that keeps
+its place is not: flume tries again until it can see the line. As long as flume holds back, it says so and why.
+
+Why: words that were not sent are gone when the session ends, and a turn that is cut off leaves work half done. The human seldom types to
+a flexible agent, and one that stays holds up other work; an agent they talk with must never take their words with it.
+
+## i-1460 Flume can end an agent whatever its pane looks like
+
+Ending an agent does not depend on how its pane looks, how large it is, or what state its input line was left in. Nothing is typed into the pane for it.
+
+Why: the human opens the same panes on their phone, where they are too small to show the input line. Agents must still be ended and
+restarted then, or the work stops just when the human is away from the computer.
+
 ## i-801f Flume tells an agent what concerns its work, and that is not messaging
 
 A notification is flume telling an agent something it should know. Flume sends one by itself when something happens that concerns

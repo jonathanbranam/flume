@@ -1,4 +1,5 @@
-// `flume agent start | stop | restart` (fl-kwv4): the daemon types into the agent's tmux pane.
+// `flume agent start | stop | restart` (fl-kwv4): the daemon types the launch into a tmux pane, and
+// ends a session by telling its Claude Code to end (x8xw).
 // Off unless the workspace's .flume/config.yaml says `agents: managed`.
 import { Command } from "@commander-js/extra-typings";
 import { type Entry, readEntry } from "../core/agents.ts";
@@ -30,7 +31,7 @@ Please ask the human to ${
   }
 `;
 
-/** Why the agent is not ended, or undefined once it is marked done (ypqk). `was`: its entry before the command. */
+/** "not ended: " and why, or "not ended yet: "; undefined once it is marked done (ypqk). `was`: its entry before the command. */
 async function ended(
   ws: string,
   name: string,
@@ -38,12 +39,14 @@ async function ended(
 ): Promise<string | undefined> {
   for (const end = Date.now() + longestEndMs(); ; ) {
     const e = readEntry(name);
-    if (!e) return "it was removed meanwhile";
-    if (foreignRefusal(ws, e)) return "it was launched in another workspace meanwhile";
-    if (e.last_launch !== was?.last_launch) return "it was launched again meanwhile";
+    if (!e) return "not ended: it was removed meanwhile";
+    if (foreignRefusal(ws, e)) return "not ended: it was launched in another workspace meanwhile";
+    if (e.last_launch !== was?.last_launch) return "not ended: it was launched again meanwhile";
     if (e.done === "true") return undefined;
-    if (e.end_failed) return e.end_failed;
-    if (Date.now() > end) return "it has not ended in time; the flume server may have been stopped";
+    if (e.end_failed) return `not ended: ${e.end_failed}`;
+    if (e.end_held) return `not ended yet: ${e.end_held}`;
+    if (Date.now() > end)
+      return "not ended: it has not ended in time; the flume server may have been stopped";
     await new Promise((r) => setTimeout(r, pollMs()));
   }
 }
@@ -141,17 +144,17 @@ async function run(
     );
   }
   if (!why) return 0;
-  process.stderr.write(`flume: ${name} was not ended: ${why}\n`);
+  process.stderr.write(`flume: ${name} was ${why}\n`);
   return 1;
 }
 
 const TEXT: Record<What, string> = {
   start:
     "launch the agent in its own pane, whatever its label says; when that is gone or in use, or the agent has none, flume picks another pane (needs agents: managed in .flume/config.yaml)",
-  stop: "end the agent's session: type /exit into its pane once its current turn ends. An agent that is being restarted does not come back. An agent that could not be ended goes on, and flume agent list says why in NOTE (needs agents: managed)",
+  stop: "end the agent's session: once its current turn ends, with nothing typed into its pane. An agent that is being restarted does not come back. An agent that could not be ended goes on, and flume agent list says why in NOTE; one that is held (its pane is too small to show its whole input line) is ended later by itself (needs agents: managed)",
   done: "end the agent, whose work is over or may come back to it later (--handover): once its current turn ends (an agent doing this to itself should end its turn now) flume ends its session as stop does, frees its pane, which stays open at its shell, and marks the agent done. It then holds no place any more (needs agents: managed). Defaults to the calling agent",
   restart:
-    "with no fresh handover note (unread, and written since its last launch), ask the agent with a notification to write one first, and wait for it for up to twice ten minutes (--no-handover skips this); once its turn ends (an agent restarting itself should end its turn now) type /exit, then launch again as start does, which picks up the note. Refused, with the agent left running, when it is known that it could not start again; flume agent list shows a restart that failed later (needs agents: managed)",
+    "with no fresh handover note (unread, and written since its last launch), ask the agent with a notification to write one first, and wait for it for up to twice ten minutes (--no-handover skips this); once its turn ends (an agent restarting itself should end its turn now) end its session as stop does, then launch again as start does, which picks up the note. Refused, with the agent left running, when it is known that it could not start again; flume agent list shows a restart that failed later (needs agents: managed)",
 };
 
 export function sessionCommands(): Command[] {

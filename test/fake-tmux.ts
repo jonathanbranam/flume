@@ -1,26 +1,19 @@
-// A made-up tmux for the tests of typing into panes: every pane shares one screen and one input line.
+// A made-up tmux for the tests of starting and ending agents: every pane shares one screen.
 import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * It works with files in the folder `st`. A test writes `panes` and `screen`, and for claude's input
- * line, when it is not empty or behaves in another way:
- * - `line`: what is in it, shown on the screen's last line with a prompt sign
- * - `pasted`: the whole screen to show while there is something in it
- * - `mode`: "normal" (typed keys are lost) or "visual" (Enter does nothing); none is INSERT mode
- * - `after-escape`: the screen once Escape has ended VISUAL mode; without it Escape does nothing
- * - `paste`: "lost" or "mixed" (it lands behind the human's "hal")
- * - `enter`: there when Enter does not send
- * - `stubborn`: there when the first Ctrl-C takes nothing out
+ * It works with files in the folder `st`. A test writes `panes` and `screen`, and when they are needed:
+ * - `line`: what is in claude's input line, shown on the screen's last line with a prompt sign
  * - `refuse`: there when no launch can be typed
- * It writes `keys` (all that was pressed or pasted), `sent` (the messages), `windows` and `opts`.
+ * - `on-look`: a shell script, run once when the screen is looked at next
+ * It writes `keys` (all that was pressed), `sent` (the lines sent with Enter), `windows` and `opts`.
+ * The stand-in for claude notes in `keys` too that it was told to end: see `fakeLauncher`.
  */
 const script = (st: string) => `#!/bin/sh
 cd "${st}" || exit 1
-mode=$(cat mode 2>/dev/null)
 show() {
-  if [ -s line ] && [ -f pasted ]; then cat pasted
-  elif [ -s line ]; then
+  if [ -s line ]; then
     awk -v text="$(cat line)" '{ l[NR] = $0; if (index($0, "\u276f")) at = NR }
       END { for (i = 1; i <= NR; i++) print i == at ? "\u276f " text : l[i] }' screen
   else cat screen 2>/dev/null; fi
@@ -28,6 +21,8 @@ show() {
 case "$1" in
   list-panes) cat panes ;;
   capture-pane)
+    echo "$*" >> captures
+    if [ -e on-look ]; then mv on-look looked; sh looked; fi
     # Without -e, tmux leaves the styling out.
     esc=$(printf '\\033')
     case " $* " in
@@ -38,24 +33,8 @@ case "$1" in
     case "$*" in *"flume agent --name"*) [ -e refuse ] && exit 1 ;; esac
     echo "$*" >> keys
     case "$4" in
-      -l) [ "$mode" = normal ] || printf '%s' "$5" >> line ;;
-      Enter)
-        if [ "$mode" != visual ] && [ ! -f enter ]; then
-          cat line >> sent 2>/dev/null; echo >> sent; rm -f line
-        fi ;;
-      Escape) [ -f after-escape ] && mv after-escape screen && echo normal > mode ;;
-      C-c) if [ -f stubborn ]; then rm stubborn; else rm -f line; fi ;;
-    esac ;;
-  set-buffer) printf '%s' "$5" > "buffer-$3" ;;
-  paste-buffer)
-    [ "$2 $3 $4 $6" = "-p -d -b -t" ] || exit 1
-    text=$(cat "buffer-$5") || exit 1
-    rm "buffer-$5"
-    echo "paste $7 $text" >> keys
-    case "$(cat paste 2>/dev/null)" in
-      lost) ;;
-      mixed) printf 'hal%s' "$text" > line ;;
-      *) printf '%s' "$text" >> line ;;
+      -l) printf '%s' "$5" >> line ;;
+      Enter) cat line >> sent 2>/dev/null; echo >> sent; rm -f line ;;
     esac ;;
   new-window) echo new-window >> keys; echo "$*" >> windows; echo %9 ;;
   set-option) echo "$*" >> opts ;;
@@ -75,12 +54,16 @@ export function installTmux(bin: string, st: string): void {
 const lines = (file: string): string[] =>
   existsSync(file) ? readFileSync(file, "utf8").split("\n").slice(0, -1) : [];
 
-/** All that was pressed or pasted, in order, and the windows opened. */
+/** All that was pressed, the windows opened, and each time a claude was told to end, in order. */
 export const keysIn = (st: string) => lines(join(st, "keys"));
-/** The same without single keys such as Enter. A paste is "paste PANE TEXT". */
+/** The same without single keys such as Enter. */
 export const typedIn = (st: string) =>
-  keysIn(st).filter((k) => k.includes(" -l ") || k.startsWith("paste ") || k === "new-window");
-/** What arrived as a message, or as a shell's command. */
+  keysIn(st).filter((k) => k.includes(" -l ") || k.startsWith("SIGTERM ") || k === "new-window");
+/** Where the stand-in for claude of agent `name` notes that it was told to end. */
+export const noteIn = (st: string, name: string) => ({ file: join(st, "keys"), name });
+/** How often a pane was looked at. */
+export const looksIn = (st: string) => lines(join(st, "captures")).length;
+/** What arrived as a shell's command. */
 export const sentIn = (st: string) => lines(join(st, "sent"));
 /** What is in the input line. */
 export const lineIn = (st: string) =>

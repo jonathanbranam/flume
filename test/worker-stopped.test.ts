@@ -12,7 +12,7 @@ import {
   gone,
   killFake,
 } from "./fake-process.ts";
-import { installTmux, setIn, typedIn } from "./fake-tmux.ts";
+import { installTmux, noteIn, setIn, typedIn } from "./fake-tmux.ts";
 import { entryOf, place, until } from "./notify-fixture.ts";
 
 const p = place();
@@ -54,7 +54,7 @@ async function worker(name: string, over: Partial<Entry> = {}): Promise<string> 
 }
 /** The same with a session that goes on: a launcher and its Claude Code. */
 async function runningWorker(name: string, over: Partial<Entry> = {}) {
-  const fake = await fakeLauncher();
+  const fake = await fakeLauncher({ note: noteIn(join(p.dir, "st"), name) });
   const id = await worker(name, {
     ...p.running(fake.launcher),
     claude_pid: String(fake.claude),
@@ -140,9 +140,9 @@ describe("an agent that did not start or has ended", () => {
     st("keys");
     return w;
   };
-  /** "/exit" is typed, and its session ends. */
-  const exits = async (launcher: number) => {
-    expect(await until(() => typed().includes("paste %1 /exit"))).toBe(true);
+  /** It is told to end, and its session ends. */
+  const exits = async (name: string, launcher: number) => {
+    expect(await until(() => typed().includes(`SIGTERM ${name}`))).toBe(true);
     st("screen", "user@host $ \n");
     killFake(launcher);
     await gone(launcher);
@@ -154,7 +154,7 @@ describe("an agent that did not start or has ended", () => {
     for (const what of ["stop", "done"]) {
       const { launcher } = await inPane(what);
       expect((await command(what, what, "lead")).status).toBe(200);
-      await exits(launcher);
+      await exits(what, launcher);
       const over = () => entryOf(what).end_seen === entryOf(what).last_launch;
       expect(await until(over), what).toBe(true);
     }
@@ -162,7 +162,7 @@ describe("an agent that did not start or has ended", () => {
     expect((await command("done", "itself", "lead")).status).toBe(200);
     const { id, launcher } = await inPane("human");
     expect((await command("stop", "human")).status).toBe(200);
-    await exits(launcher);
+    await exits("human", launcher);
     await new Promise((r) => setTimeout(r, 200));
     p.clock.move(5 * MINUTE);
     expect(told()).toEqual([["ended", id]]);
@@ -187,7 +187,19 @@ describe("an agent that did not start or has ended", () => {
     expect(Date.parse(started_at)).toBeGreaterThanOrEqual(before);
     await dropAllWork();
 
-    expect(restartAgent("alpha", p.ws, p.ws, { auto: true }).started).toBe(true);
+    // The automatic restart of an agent that runs, with a fresh note so that it asks for none.
+    const fake = await fakeLauncher({ note: noteIn(join(p.dir, "st"), "alpha") });
+    patch("alpha", p.running(fake.launcher));
+    state(fake.claude, "idle", p.clock.now());
+    st("screen", claudeScreen("empty"));
+    const r = await p.flume(["agent", "handover", "write"], { as: "alpha", input: "a note\n" });
+    expect(r.code, r.err).toBe(0);
+    st("keys");
+    expect(restartAgent("alpha", p.ws, p.ws, { auto: true }).scheduled).toBe(true);
+    await exits("alpha", fake.launcher);
+    expect(await until(() => typed().some((k) => k.includes("flume agent --name alpha")))).toBe(
+      true,
+    );
     expect(entryOf("alpha")).toMatchObject({ started_by, started_at });
     await dropAllWork();
 
@@ -209,7 +221,7 @@ describe("an agent that did not start or has ended", () => {
       expect(r.code, r.err).toBe(0);
       restartAgent("alpha", p.ws, p.ws, { auto: true });
     } else expect((await command("restart", "alpha", who, { no_handover: true })).status).toBe(200);
-    await exits(launcher);
+    await exits("alpha", launcher);
     expect(await until(() => told().length > 0)).toBe(true);
     await new Promise((r) => setTimeout(r, 100));
     p.clock.move(5 * MINUTE);

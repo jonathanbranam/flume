@@ -49,6 +49,8 @@ export interface Entry {
    * line; removed by the next launch or command. It means nothing once the agent has ended.
    */
   end_failed?: string;
+  /** Why an accepted end or restart is not done yet, on one line (x8xw): there while flume goes on trying. */
+  end_held?: string;
   /** How often the agent's wait for notifications ended and nothing of flume's had ended it (4e5c), and when last. */
   waits_lost?: string;
   wait_lost_at?: string;
@@ -97,6 +99,7 @@ export function withContext(e: Entry): Omit<
   | "flexible"
   | "restart_failed"
   | "end_failed"
+  | "end_held"
   | "waits_lost"
   | "wait_lost_at"
   | "started_by"
@@ -109,6 +112,7 @@ export function withContext(e: Entry): Omit<
   staged_prompt: string | null;
   restart_failed: string | null;
   end_failed: string | null;
+  end_held: string | null;
   waits_lost: number;
   wait_lost_at: string | null;
   started_by: string | null;
@@ -136,6 +140,7 @@ export function withContext(e: Entry): Omit<
     model: e.model ?? null,
     restart_failed: e.restart_failed ?? null,
     end_failed: e.end_failed ?? null,
+    end_held: e.end_held ?? null,
     waits_lost: Number(e.waits_lost) || 0,
     wait_lost_at: e.wait_lost_at ?? null,
     started_by: e.started_by ?? null,
@@ -288,12 +293,12 @@ export function otherAgentIn(
   return [...live].find(([e, l]) => e.name !== name && e.pane === pane && l !== "no")?.[0];
 }
 
-/** Record process `pid` as the agent's launcher. It runs, so a failed restart or end is over. */
+/** Record process `pid` as the agent's launcher. It runs, so a failed restart or end, or one that is held, is over. */
 export function setLauncher(name: string, pid: number): void {
   const e = readEntry(name);
   const start = processStart(pid);
   if (!e || start === undefined) return;
-  const { restart_failed: _r, end_failed: _e, ...rest } = e;
+  const { restart_failed: _r, end_failed: _e, end_held: _h, ...rest } = e;
   writeEntry({ ...rest, launcher_pid: String(pid), launcher_start: start });
 }
 

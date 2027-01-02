@@ -388,14 +388,14 @@ function badName(name: string): string | undefined {
 
 /**
  * An agent as list and show print it: its workspace is worked out (ascq), not the entry's field, and
- * one that has ended is no longer said not to have been ended (k8yw).
+ * one that has ended is no longer said not to have been ended (k8yw, x8xw).
  */
 const withState = (e: Entry, live: Liveness) => {
   const ws = workspaceOf(e);
   const unread = ws ? unreadOf(ws, e) : [];
   return {
     ...withContext(e),
-    ...(live === "no" ? { end_failed: null } : {}),
+    ...(live === "no" ? { end_failed: null, end_held: null } : {}),
     workspace: ws ?? null,
     live,
     unread_notifications: unread.length,
@@ -414,6 +414,7 @@ function noteOf(e: ReturnType<typeof withState>): string {
     since !== null &&
     Date.now() - Date.parse(since) > notificationOverdueMinutes(ws) * 60_000;
   const notes = [
+    e.end_held && `not ended yet: ${e.end_held}`,
     e.end_failed
       ? `not ended: ${e.end_failed}`
       : e.restart_failed && `restart failed: ${e.restart_failed}`,

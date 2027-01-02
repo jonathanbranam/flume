@@ -6,7 +6,7 @@ import { type Entry, listEntries, livenessOf, readEntry, writeEntry } from "../c
 import { findTranscript, transcriptTokens } from "../core/transcript.ts";
 import type { Notify } from "./notify.ts";
 import { agentsManaged, contextSettings, isOwn } from "./record.ts";
-import { restartAgent, saveFailure } from "./sessions.ts";
+import { dropAutoRestart, restartAgent, saveFailure } from "./sessions.ts";
 
 interface State {
   session: string;
@@ -28,7 +28,7 @@ export function createContext(
 ) {
   const states = new Map<string, State>();
 
-  /** Count from the start again. What was not read yet no longer holds. */
+  /** Count from the start again. What was not read yet no longer holds, nor does a restart under way. */
   const reset = (name: string, s: State) => {
     if (s.timer) clearTimeout(s.timer);
     s.timer = undefined;
@@ -36,6 +36,7 @@ export function createContext(
     notify.drop(name, "context");
     if (s.final !== undefined) notify.drop(name, "handover", s.final);
     s.final = undefined;
+    if (workspace) dropAutoRestart(workspace, name);
   };
 
   /**

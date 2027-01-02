@@ -22,7 +22,7 @@ import {
   killAllFakes,
   killFake,
 } from "./fake-process.ts";
-import { installTmux, sentIn } from "./fake-tmux.ts";
+import { installTmux, looksIn, noteIn, sentIn, typedIn } from "./fake-tmux.ts";
 import { bin, documentedWorkspace, sandbox, write } from "./layout-fixture.ts";
 import { serveAddress } from "./serve-ready.ts";
 
@@ -287,7 +287,7 @@ describe("waiting for one agent (r-420c)", () => {
     stopAgent("alpha", ws, ws);
     processes.clear();
     while (said.length === 0) await new Promise((r) => setTimeout(r, 20));
-    expect(said).toEqual(["flume: alpha stayed busy; /exit not typed in pane %1\n"]);
+    expect(said).toEqual(["flume: alpha was not ended: it stayed busy, so it was not ended\n"]);
     const took = Date.now() - began;
     expect(took).toBeGreaterThanOrEqual(6000);
     expect(took).toBeLessThan(9000);
@@ -317,7 +317,8 @@ describe("waiting for one agent (r-420c)", () => {
   ])("s-7582: looks less and less often for what does not come, handover $handover", async (c) => {
     process.env.FLUME_SESSION_POLL_MS = c.poll;
     process.env.FLUME_SESSION_IDLE_TIMEOUT_MS = c.idle;
-    const fake = await fakeLauncher();
+    const keys = join(top, "st");
+    const fake = await fakeLauncher({ note: noteIn(keys, "alpha") });
     entry("alpha", { folder: ws, pane: "%1", ...launcher(fake.launcher) });
     claudeState(join(top, "claude"), fake.claude, "idle");
     st("panes", "%1 1 alpha\n");
@@ -326,22 +327,44 @@ describe("waiting for one agent (r-420c)", () => {
     notify = createNotify(ws);
     const wait = () => new Promise((r) => setTimeout(r, 10));
     doneAgent("alpha", ws, root(), { handover: c.handover });
-    // The request is made at once, and "/exit" a moment later.
-    while (!c.handover && sentIn(join(top, "st")).length === 0) await wait();
+    // The request is made at once, and alpha is told to end a moment later.
+    while (!c.handover && typedIn(keys).length === 0) await wait();
     const began = Date.now();
-    // Claude Code has taken the line: flume looks often for a moment until it sees that.
-    claudeState(join(top, "claude"), fake.claude, "busy");
-    await new Promise((r) => setTimeout(r, 50));
     processes.clear();
     while (readEntry("alpha")?.end_failed === undefined) await wait();
     expect(readEntry("alpha")?.end_failed).toMatch(c.why);
-    // The wait begins a moment after Enter, and never before it.
+    // The wait begins a moment after that, and never before it.
     const took = Date.now() - began;
     expect(took).toBeGreaterThanOrEqual(c.least - 50);
     expect(took).toBeLessThan(c.least + 3000);
     const looks = processes.calls("ps").length;
     expect(looks).toBeGreaterThan(5);
     expect(looks).toBeLessThanOrEqual(c.looks);
+  });
+
+  it("s-4f26: starts no ps while it holds back for an input line that cannot be seen", async () => {
+    process.env.FLUME_SESSION_POLL_MS = "5";
+    const keys = join(top, "st");
+    const fake = await fakeLauncher({ note: noteIn(keys, "alpha") });
+    entry("alpha", { folder: ws, pane: "%1", ...launcher(fake.launcher) });
+    claudeState(join(top, "claude"), fake.claude, "idle");
+    st("panes", "%1 1 alpha\n");
+    st("screen", claudeScreen("small-full-empty"));
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    stopAgent("alpha", ws, root());
+    while (readEntry("alpha")?.end_held === undefined) await wait(1);
+    processes.clear();
+    // By now each pause is 20 times the first, 100 ms.
+    await wait(1000);
+    const before = looksIn(keys);
+    await wait(1000);
+    const looks = looksIn(keys) - before;
+    expect(looks).toBeGreaterThan(1);
+    expect(looks).toBeLessThanOrEqual(11);
+    expect(processes.calls("ps")).toEqual([]);
+    st("screen", EMPTY);
+    while (typedIn(keys).length === 0) await wait(10);
+    expect(typedIn(keys)).toEqual(["SIGTERM alpha"]);
   });
 
   it("s-cdb9: asks once what runs in the panes to choose one", async () => {

@@ -6,8 +6,12 @@ import { join } from "node:path";
 const made: ChildProcess[] = [];
 
 /** Each fake leads a process group of its own, so that killing it ends its children too. */
-const begin = (cmd: string, args: string[]): ChildProcess => {
-  const c = spawn(cmd, args, { stdio: ["ignore", "pipe", "ignore"], detached: true });
+const begin = (cmd: string, args: string[], env: Record<string, string> = {}): ChildProcess => {
+  const c = spawn(cmd, args, {
+    stdio: ["ignore", "pipe", "ignore"],
+    detached: true,
+    env: { ...process.env, ...env },
+  });
   made.push(c);
   return c;
 };
@@ -26,11 +30,35 @@ export async function fakeProcess(shape: "leaf" | "parent" = "leaf"): Promise<nu
   return begin("sleep", ["300"]).pid as number;
 }
 
-/** Start a fake `flume agent` launcher with a live child process, in the place of claude. */
-export async function fakeLauncher(): Promise<{ launcher: number; claude: number }> {
-  const c = begin("sh", ["-c", "sleep 300 >/dev/null & echo $!; wait"]);
-  const claude = await new Promise<number>((r) => c.stdout?.once("data", (x) => r(Number(x))));
-  return { launcher: c.pid as number, claude };
+/** What the stand-in for claude below a fake launcher does when it is told to end. */
+interface ToldToEnd {
+  /** For each SIGTERM it writes a line "SIGTERM NAME" into this file. */
+  note?: { file: string; name: string };
+  /** It ends, with status 143, and its launcher after it. Without this it goes on. */
+  ends?: boolean;
+}
+
+/**
+ * Start a fake `flume agent` launcher with a live child process, in the place of claude. The child's
+ * process ID comes only once it is ready to be told to end.
+ */
+export async function fakeLauncher({ note, ends = false }: ToldToEnd = {}): Promise<{
+  launcher: number;
+  claude: number;
+}> {
+  const told = [
+    note ? `echo "SIGTERM $NAME" >> "$FILE"` : ":",
+    ...(ends ? ["kill $!", "exit 143"] : []),
+  ].join("; ");
+  // A trap runs at once only while the shell waits for a command in the background.
+  const claude = `sleep 300 >/dev/null & trap '${told}' TERM; echo $$; while kill -0 $! 2>/dev/null; do wait $!; done`;
+  const c = begin("sh", ["-c", 'sh -c "$CLAUDE" & wait $!; exit $?'], {
+    CLAUDE: claude,
+    NAME: note?.name ?? "",
+    FILE: note?.file ?? "",
+  });
+  const pid = await new Promise<number>((r) => c.stdout?.once("data", (x) => r(Number(x))));
+  return { launcher: c.pid as number, claude: pid };
 }
 
 /** Kill one fake process by pid (one this file made), with its children. */
