@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Changed
+## 0.56.0 - 2027-01-02
 
 - Changed: task IDs in task.yaml are always in double quotes, so other YAML readers take none for a number; flume serve migrates the files: first commit open changes and stop every flume serve on the tasks repo (49jt)
 
