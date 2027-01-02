@@ -136,3 +136,15 @@ with it.
 Why: the human runs many flumes at once, so a small cost in each adds up. In the tools they used before, the trouble came
 again and again from work that repeats or piles up: looking at processes too often, watching files, and temporary files and
 builds left behind.
+
+## i-2902 A change to a task is recorded whole, or not at all
+
+When flume says that it changed a task, the change is in the files and committed. When it cannot commit the change, it puts the
+files back as they were, says that nothing was changed and why, and tells nobody of the change; the same command can then be given
+again. Another git command that is at work in the tasks repo for a moment is not a failure: flume waits for it briefly. An edit
+somebody made by hand and did not commit is never lost by this. If flume cannot put the files back, it names those that are still
+changed. Renaming a task's folder is the exception: it touches many files, so flume does not undo it, but names every path that is
+not committed.
+
+Why: an agent or the human who is told that a command failed acts as if nothing had happened. When half of it did happen, giving the
+command again can be refused, those who should hear of it never do, and the uncommitted files stand in the way of other work later.

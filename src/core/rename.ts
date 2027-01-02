@@ -1,14 +1,8 @@
 // Where a task's folder belongs and what it is called, and renaming it with the links to it
 // (fl-rpz9). The name is computed from the fields and never read back, except the ID.
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
+import { makeFolder, moveFolder, writeFile } from "./change.ts";
 import { isValidId } from "./ids.ts";
 import { rel } from "./layout.ts";
 import { validProjectName } from "./projects.ts";
@@ -240,12 +234,11 @@ export function settle(
     ],
     renamed,
     apply() {
-      for (const m of moves) mkdirSync(join(root, dirname(m.path)), { recursive: true });
-      for (const [path, text] of links) writeFileSync(join(root, path), text, "latin1");
-      for (const y of yamls)
-        writeFileSync(join(root, y.path, TASK_YAML), serializeTaskYaml(y.file));
-      writeFileSync(join(root, e.path, TASK_YAML), serializeTaskYaml(file));
-      for (const m of moves) renameSync(join(root, m.old), join(root, m.path));
+      for (const m of moves) makeFolder(join(root, dirname(m.path)));
+      for (const [path, text] of links) writeFile(join(root, path), text, "latin1");
+      for (const y of yamls) writeFile(join(root, y.path, TASK_YAML), serializeTaskYaml(y.file));
+      writeFile(join(root, e.path, TASK_YAML), serializeTaskYaml(file));
+      for (const m of moves) moveFolder(join(root, m.old), join(root, m.path));
     },
   };
 }

@@ -1,15 +1,7 @@
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { checkAssigneeName, endLoan, holdTask, refuseOtherProject } from "./assignee.ts";
+import { makeFolder, moveFolder, writeFile } from "./change.ts";
 import { checkProject } from "./check.ts";
 import { retitled, withTitle } from "./headings.ts";
 import { isValidId, mintId } from "./ids.ts";
@@ -162,7 +154,7 @@ const DEFAULT_BODY = "## The ask\n\n";
 export function retitleBody(root: string, e: TaskEntry, old: unknown, title: string): void {
   if (e.body === undefined || typeof old !== "string") return;
   const next = retitled(e.body, old, title);
-  if (next !== undefined && next !== e.body) writeFileSync(join(root, e.path, BODY_MD), next);
+  if (next !== undefined && next !== e.body) writeFile(join(root, e.path, BODY_MD), next);
 }
 
 /** What to say when a new task has no area: the command to run, and the areas in use. */
@@ -251,9 +243,9 @@ export function createTask(root: string, t: NewTask): TaskEntry {
   const before = linked
     ? new Set(checkProject(root, { headings: false }).map((p) => `${p.path}: ${p.message}`))
     : null;
-  mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, TASK_YAML), serializeTaskYaml(file));
-  writeFileSync(join(folder, BODY_MD), withTitle(t.title, t.body?.trim() ? t.body : DEFAULT_BODY));
+  makeFolder(folder);
+  writeFile(join(folder, TASK_YAML), serializeTaskYaml(file));
+  writeFile(join(folder, BODY_MD), withTitle(t.title, t.body?.trim() ? t.body : DEFAULT_BODY));
   if (before) {
     const added = checkProject(root, { headings: false }).filter(
       (p) => !before.has(`${p.path}: ${p.message}`),
@@ -312,7 +304,7 @@ export function retitleTask(root: string, ref: string, title: string): TaskEntry
   const file = parseOrThrow(e);
   const old = fields(file).title;
   setField(file, "title", title);
-  writeFileSync(join(root, e.path, TASK_YAML), serializeTaskYaml(file));
+  writeFile(join(root, e.path, TASK_YAML), serializeTaskYaml(file));
   retitleBody(root, e, old, title);
   return mustFind(root, ref);
 }
@@ -384,8 +376,8 @@ function move(root: string, e: TaskEntry, file: TaskFile, to: State): TaskEntry 
     to === "open"
       ? from.replace(/archive\/tasks$/, "tasks")
       : from.replace(/tasks$/, "archive/tasks");
-  mkdirSync(join(root, place), { recursive: true });
-  writeFileSync(join(root, e.path, TASK_YAML), serializeTaskYaml(file));
-  renameSync(join(root, e.path), join(root, place, e.stem));
+  makeFolder(join(root, place));
+  writeFile(join(root, e.path, TASK_YAML), serializeTaskYaml(file));
+  moveFolder(join(root, e.path), join(root, place, e.stem));
   return mustFind(root, e.stem);
 }

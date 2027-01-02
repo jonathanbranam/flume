@@ -390,6 +390,81 @@ When a request creates or changes a task (create, update, comment, assign, write
 - **WHEN** POST /api/tasks/{id}/close is requested
 - **THEN** the status is 200, and one commit holds the folder in archive/tasks
 
+### Requirement: A change to a task is recorded whole, or not at all  {#r-c528}
+When a request changes a task and the change cannot be written or committed, the daemon SHALL put back every file and folder it wrote, and git's index for them, as they were before the request, also where they had changes that were not committed then; SHALL notify no agent; and SHALL answer 500 with the error "nothing was changed: " and the reason, in git's words when git gave it. The same request SHALL be taken once the cause is gone. When the commit fails as another git command holds a lock in the repository, or has made a commit or written git's index meanwhile, the daemon SHALL first try again for about a second, and then fail; any other failure of git, such as a hook that refuses, is not tried again. When the commit of another git command has the whole change, the change is recorded: the request succeeds as always, without a commit of its own. What somebody else wrote SHALL never be undone or removed: a file that holds neither what the daemon wrote nor what was there before stays, and so does a folder with somebody's file in it. When something could not be put back, the error SHALL be "the change was not recorded, and these files could not be put back. Mend them by hand:", a line for each path, and the reason; when the folder of a closed or reopened task cannot go back, as its old place is taken, nothing of the change is undone and every path of it is named. A rename follows the requirement "Each change is one commit" instead when its commit fails; one that fails before its commit, and a change of project that moves the folder and leaves its name, are put back. A return of a task that is lent to the human has words of its own (the workflow spec). An agent that was started with a task stays started. Ticket: m2fg.
+
+#### Scenario: A change that cannot be committed leaves nothing behind  {#s-1db6}
+*Verification*: **executable**
+- **GIVEN** a running daemon, tasks with an open edit in a document and a file that git does not track, agents that hold them, and a git hook that refuses every commit
+- **WHEN** a task is created, changed, commented on, assigned, asked for and returned, its workflow is chosen and changed, a document of it is written and removed, a plan item is marked, a step is completed, sent back and put by the human, the last step is completed, and it is closed (also dropped, and with unblock) and reopened, each by a request of its own
+- **THEN** each answers 500 with an error that says that nothing was changed and gives the hook's words; and after each every file, the git status, git's index, the commits and the notifications of every agent are as before
+
+#### Scenario: The command can be given again  {#s-fedb}
+*Verification*: **executable**
+- **GIVEN** one of these requests that failed as the hook refused the commit
+- **WHEN** the hook is removed and the same request is sent again
+- **THEN** it succeeds, there is one new commit, and each agent that the change concerns has one new notification of it
+
+#### Scenario: Another git command is at work for a moment  {#s-c911}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a lock on git's index that goes after less than half a second
+- **WHEN** flume task comment is run
+- **THEN** the exit code is 0, and there is one new commit, with the comment
+
+#### Scenario: Another git command commits the change  {#s-5ad8}
+*Verification*: **executable**
+- **GIVEN** a running daemon, a task held by an agent, and another git command that, while the daemon commits, makes a commit of all that is staged
+- **WHEN** POST /api/tasks/{id}/comments is requested
+- **THEN** the status is 200, the comment is in the files and in the one new commit, which is the other command's, git status shows no change, and the agent has one new notification
+
+#### Scenario: Another git command commits something else  {#s-515a}
+*Verification*: **executable**
+- **GIVEN** a running daemon, a task held by an agent, and another git command that makes a commit without the change while the daemon commits
+- **WHEN** POST /api/tasks/{id}/comments is requested
+- **THEN** the status is 200, there are two new commits, the last one with the comment, git status shows no change, and the agent has one new notification
+
+#### Scenario: Another git command does not end  {#s-1a98}
+*Verification*: **executable**
+- **GIVEN** a running daemon and a lock on git's index that stays
+- **WHEN** flume task comment is run
+- **THEN** it exits with code 1 in less than 5 seconds, standard error says that nothing was changed and names the lock, and every file and the commits are as before
+
+#### Scenario: An edit by hand survives  {#s-13a2}
+*Verification*: **executable**
+- **GIVEN** a document of a task that somebody edited and did not commit, and a git hook that refuses every commit
+- **WHEN** flume task comment is run for the task, and then flume task write for this document
+- **THEN** both exit with code 1, the document holds the edit letter for letter, and git still shows it as not committed
+
+#### Scenario: The files cannot be put back  {#s-9860}
+*Verification*: **executable**
+- **GIVEN** a git hook that refuses the commit and puts a folder in the place of the task's comments
+- **WHEN** flume task comment is run
+- **THEN** it exits with code 1, standard error says that the change was not recorded, names the file of the comments and no other, and gives the hook's words, and the task's other files are as before
+
+#### Scenario: The old place of a closed task is taken  {#s-1708}
+*Verification*: **executable**
+- **GIVEN** a git hook that refuses the commit and saves a file where the folder of the closed task was
+- **WHEN** POST /api/tasks/{id}/close is requested
+- **THEN** the status is 500, the error names the old folder, the new folder and the files that were written in it, and the task is still whole in the new folder
+
+#### Scenario: A change of project that moves the folder  {#s-3bf5}
+*Verification*: **executable**
+- **GIVEN** a task of no project, and a git hook that refuses every commit
+- **WHEN** PATCH /api/tasks/{id} is requested with a project, and again after the hook is removed
+- **THEN** the first answers 500 and says that nothing was changed, and the folder is at its old place with every file as before; the second answers 200, and one new commit moves the folder
+
+#### Scenario: A rename that fails before its commit  {#s-631a}
+*Verification*: **executable**
+- **GIVEN** an epic with a task whose folder cannot be moved
+- **WHEN** PATCH /api/tasks/{id} is requested for the epic with a new slug
+- **THEN** the status is 500, the error says that nothing was changed, and every folder and file is as before
+
+#### Scenario: An agent is started with a task that cannot be assigned  {#s-15b3}
+*Verification*: **executable**
+- **GIVEN** a workspace whose agents flume manages, an agent alpha that is not running, a task, and a git hook that refuses every commit
+- **WHEN** POST /api/agents/alpha/start is requested with the task
+- **THEN** the status is 500, the error says that alpha was started, that the task was not assigned to it, and why; the agent's launch command was typed; and the task, its history, git's index and the commits are as before
+
 ### Requirement: Workflow endpoints  {#r-a0d8}
 The daemon SHALL answer these and commit each change as one commit naming the task: POST /api/tasks/{id}/assign (JSON assignee, optional actor and force; an actor that takes a task held by someone else without force gets 400 and no change); GET, PUT (JSON text) and DELETE /api/tasks/{id}/parts/{part} (400 for a name that is not plain); GET /api/tasks/{id}/plan/next (answers complete, group, text, opening and guides; opening is the opening text of the plan without its comments, and text is that text, a blank line and the group; opening is "" when the plan has none, and both are "" when it is complete (i-9791)), POST /api/tasks/{id}/plan/done (JSON items) and POST /api/tasks/{id}/plan/skip (JSON items and reason); GET /api/templates/{part} with an optional project query (the merged template of the workflow spec, its text empty when no layer has one; 400 for a name that is not plain; 422 for a merge error or a flume.yaml that chooses no usable workflow); and GET /api/tasks takes an assignee query.
 

@@ -1,7 +1,7 @@
 // A task's step (fl-whhc): showing it, completing it, sending it back, and the human's move.
-import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type HolderChange, holdSentBack } from "./assignee.ts";
+import { writeFile } from "./change.ts";
 import { documentText } from "./documents.ts";
 import { templateFor } from "./parts.ts";
 import { lentText } from "./requests.ts";
@@ -268,7 +268,7 @@ function save(root: string, t: Loaded, step: string, complete: string[]): void {
   else setField(t.file, "step", step);
   if (complete.length === 0) deleteField(t.file, "complete");
   else setField(t.file, "complete", complete);
-  writeFileSync(join(root, t.e.path, TASK_YAML), serializeTaskYaml(t.file));
+  writeFile(join(root, t.e.path, TASK_YAML), serializeTaskYaml(t.file));
 }
 
 /** An agent (`actor` set) must say what it did; the human may leave it out. */
@@ -467,7 +467,7 @@ export function setWorkflow(
     throw new Error(`task ${id} is resolved: flume task reopen ${id} first`);
   if (name !== "") checkWorkflowName(root, t.project, name);
   const file = parseOrThrow(e);
-  const write = () => writeFileSync(join(root, e.path, TASK_YAML), serializeTaskYaml(file));
+  const write = () => writeFile(join(root, e.path, TASK_YAML), serializeTaskYaml(file));
   if (!t.started) {
     if (o.consent !== undefined)
       throw new Error(

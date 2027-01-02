@@ -2,7 +2,7 @@ import { existsSync, rmdirSync, rmSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { hostname, userInfo } from "node:os";
-import { dirname, isAbsolute, join } from "node:path";
+import { dirname, isAbsolute, join, relative } from "node:path";
 import {
   type Entry,
   entryFile,
@@ -14,6 +14,7 @@ import {
   touchSeen,
   writeEntry,
 } from "../core/agents.ts";
+import { keep, NotPutBack, whole } from "../core/change.ts";
 import { cleanResult, saveResult } from "../core/doctor.ts";
 import { commitPaths, git, gitError, inRepo, rewritable } from "../core/git.ts";
 import {
@@ -25,7 +26,6 @@ import {
   askTask,
   assignTask,
   BrokenLayers,
-  COMMENTS_MD,
   checkProject,
   closeComment,
   completeStep,
@@ -35,7 +35,6 @@ import {
   goStep,
   groupGuides,
   type Handover,
-  HISTORY_JSONL,
   type HistoryData,
   handoverPath,
   historyIn,
@@ -70,7 +69,6 @@ import {
   sendBack,
   setWorkflow,
   stepNow,
-  TASK_YAML,
   type TaskEntry,
   taskFollows,
   taskObject,
@@ -94,7 +92,6 @@ import { createLogin, fromOwnPage } from "./login.ts";
 import { type AgentState, createNotify } from "./notify.ts";
 import { NoRole, primeAnswer } from "./prime.ts";
 import { pushFacts, startPusher } from "./push.ts";
-import { NotPutBack, orPutBack } from "./put-back.ts";
 import {
   agentsManaged,
   agentsMax,
@@ -128,11 +125,41 @@ const actorOf = (req: IncomingMessage): string => {
 
 class HttpError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
-    super(message);
+  constructor(status: number, message: string, options?: ErrorOptions) {
+    super(message, options);
     this.status = status;
   }
 }
+
+/** How the error of a change that was not recorded begins: with everything put back, and with not. */
+interface Says {
+  none: string;
+  some: string;
+}
+const TASK_SAYS: Says = { none: "nothing was changed", some: "the change was not recorded" };
+const ANSWER_SAYS: Says = {
+  none: "the answer was not recorded, nothing was changed",
+  some: "the answer was not recorded",
+};
+
+/** A change that could not be recorded (`cause`), with words of its own for it. */
+class Unrecorded extends Error {
+  readonly says: Says;
+  constructor(says: Says, cause: unknown) {
+    super(says.some, { cause });
+    this.says = says;
+  }
+}
+
+/**
+ * The failure of the file system or of git that is `e` or caused it; undefined for a refusal. Not
+ * known by `code`, which the errors of the YAML library have too.
+ */
+const failureIn = (e: unknown): Error | undefined => {
+  if (!(e instanceof Error)) return undefined;
+  const failed = !(e instanceof HttpError) && ("syscall" in e || "status" in e);
+  return failed ? e : failureIn(e.cause);
+};
 
 export interface Daemon {
   server: Server;
@@ -198,12 +225,20 @@ export function startDaemon(opts: {
   const startCommit = gitCommit();
   const startVersion = `${packageVersion()} (${startCommit})`;
   const commits = inRepo(root);
+  /** Is the change that is under way committed? Nothing undoes it then. */
+  let recorded = false;
+  const record = (message: string, paths: string[]) => {
+    if (commits) commitPaths(root, paths, message);
+    keep();
+    recorded = true;
+  };
+  /** Commit a change to the task `id`. When it fails, recording() puts back what was written. */
   const commit = (id: string, change: string, paths: string[]) =>
-    commitAs(`task ${id}: ${change}`, paths);
+    record(`task ${id}: ${change}`, paths);
+  /** Commit something else than a task: it stays in the files when this fails. */
   const commitAs = (message: string, paths: string[]) => {
-    if (!commits) return;
     try {
-      commitPaths(root, paths, message);
+      record(message, paths);
     } catch (e) {
       throw new HttpError(
         500,
@@ -212,16 +247,46 @@ export function startDaemon(opts: {
     }
   };
 
-  /** As commit; a failure names the paths, as flume does not commit them later (fl-rpz9). */
+  /** As commit; a failure undoes nothing and names the paths, which flume does not commit later (fl-rpz9). */
   const commitRename = (id: string, change: string, paths: string[]) => {
-    if (!commits) return;
     try {
-      commitPaths(root, paths, `task ${id}: ${change}`);
+      commit(id, change, paths);
     } catch (e) {
+      keep();
       throw new HttpError(
         500,
         `the folder was renamed but the commit failed: ${gitError(e)}\nThese paths have changes that are not committed. Commit them by hand:\n  ${paths.join("\n  ")}`,
       );
+    }
+  };
+
+  /**
+   * Do `change`, a request's whole work: what it writes of a task is recorded, or put back
+   * (i-2902). `ofTask`: the request is about a task, so that its failure can say so.
+   */
+  const recording = <T>(ofTask: boolean, change: () => T): T => {
+    recorded = false;
+    try {
+      return whole(change);
+    } catch (e) {
+      const left = e instanceof NotPutBack ? e.files : [];
+      const thrown = e instanceof NotPutBack ? e.cause : e;
+      const own = thrown instanceof Unrecorded ? thrown.says : undefined;
+      const why = thrown instanceof Unrecorded ? thrown.cause : thrown;
+      const failure = failureIn(why);
+      const reason = gitError(failure ?? why);
+      if (left.length > 0) {
+        const { some } = own ?? TASK_SAYS;
+        const paths = left.map((f) => relative(root, f)).join("\n  ");
+        throw new HttpError(
+          500,
+          `${some}, and these files could not be put back. Mend them by hand:\n  ${paths}\nThe reason: ${reason}`,
+        );
+      }
+      if (own) throw new HttpError(500, `${own.none}: ${reason}`);
+      // A refusal has its own words, and what fails after the commit has changed something.
+      if (!failure || !ofTask || recorded) throw why;
+      throw new HttpError(500, `${TASK_SAYS.none}: ${reason}`);
     }
   };
 
@@ -351,15 +416,26 @@ export function startDaemon(opts: {
           const t = assignTo;
           const was = taskObject(t);
           const from = was.assignee;
-          const r = assignTask(root, t.stem, name, by === "human" ? undefined : by, false);
-          if (r.changed)
-            appendHistory(root, r.entry.path, by, "assign", {
-              field: "assignee",
-              from,
-              to: name,
-            });
-          if (r.start?.step) logStart(r.entry, by, r.start.step);
-          if (r.changed || r.start) commit(t.nameId, `assign to ${name}`, [t.path]);
+          const assign = () => {
+            const r = assignTask(root, t.stem, name, by === "human" ? undefined : by, false);
+            if (r.changed)
+              appendHistory(root, r.entry.path, by, "assign", {
+                field: "assignee",
+                from,
+                to: name,
+              });
+            if (r.start?.step) logStart(r.entry, by, r.start.step);
+            if (r.changed || r.start) commit(t.nameId, `assign to ${name}`, [t.path]);
+            return r;
+          };
+          let r: ReturnType<typeof assign>;
+          try {
+            r = assign();
+          } catch (e) {
+            // The agent runs already, and that cannot be undone.
+            const says = `agent ${name} was started, but task ${t.nameId} was not assigned to it`;
+            throw new Unrecorded({ none: says, some: says }, e);
+          }
           tell({ before: was, after: taskObject(r.entry), by });
         }
         return [200, started];
@@ -637,7 +713,7 @@ export function startDaemon(opts: {
       if (e instanceof NoRole) throw new HttpError(404, e.message);
       // 422: a layered file has an error; clients print it and exit 1.
       if (e instanceof BrokenLayers) throw new HttpError(422, e.message);
-      throw new HttpError(400, (e as Error).message);
+      throw new HttpError(400, (e as Error).message, { cause: e });
     }
   };
 
@@ -651,13 +727,13 @@ export function startDaemon(opts: {
   };
 
   /**
-   * Return a lent task: every file, one commit, and then the owner is told. What was asked of the
-   * human is taken whole or not at all: when it cannot be written or committed, nothing of it is
-   * left. `who` is the agent that returns it, undefined for the human.
+   * Return a lent task: every file, one commit, and then the owner is told. A human's answer that
+   * cannot be recorded has words of its own. `who` is the agent that returns it, undefined for the
+   * human.
    */
   const giveBack = (e: TaskEntry, given: Given, who: string | undefined, by: string) => {
     const was = taskObject(e);
-    const give = (save: (change: string, paths: string[]) => void) => {
+    const give = () => {
       const r = returnTask(root, e.nameId, given, who);
       const { path } = r.entry;
       appendHistory(root, path, by, "return", {
@@ -671,33 +747,15 @@ export function startDaemon(opts: {
       });
       const entry = addComment(root, e.nameId, r.comment, who ?? userInfo().username);
       appendHistory(root, path, by, "comment");
-      save(`return to ${r.to === "" ? "nobody" : r.to}`, [path]);
+      commit(e.nameId, `return to ${r.to === "" ? "nobody" : r.to}`, [path]);
       return { ...r, entry };
     };
-    const whole = () => {
-      const files = [TASK_YAML, COMMENTS_MD, HISTORY_JSONL].map((f) => `${e.path}/${f}`);
-      try {
-        return orPutBack(root, files, () =>
-          give((change, paths) => {
-            if (commits) commitPaths(root, paths, `task ${e.nameId}: ${change}`);
-          }),
-        );
-      } catch (err) {
-        const why = err instanceof NotPutBack ? err.cause : err;
-        // A refusal is a plain error; one of the file system or of git has more to it.
-        if (why === err && !("code" in (why as object)) && !("status" in (why as object)))
-          throw new HttpError(400, (why as Error).message);
-        const left =
-          err instanceof NotPutBack
-            ? `, and these files could not be put back. Mend them by hand:\n  ${err.files.join("\n  ")}\nThe reason`
-            : ", nothing was changed";
-        throw new HttpError(500, `the answer was not recorded${left}: ${gitError(why)}`);
-      }
-    };
-    const r =
-      was.assignee === "human"
-        ? whole()
-        : bad(() => give((change, paths) => commit(e.nameId, change, paths)));
+    let r: ReturnType<typeof give>;
+    try {
+      r = bad(give);
+    } catch (err) {
+      throw was.assignee === "human" && failureIn(err) ? new Unrecorded(ANSWER_SAYS, err) : err;
+    }
     const notified = tell({
       before: was,
       after: taskObject(r.entry),
@@ -1186,7 +1244,7 @@ export function startDaemon(opts: {
         for (const n of r.renamed)
           appendHistory(root, n.path, by, "rename", { from: n.from, to: n.to });
         const change = `update ${Object.keys(body).join(", ")}`;
-        (r.paths.length > 1 ? commitRename : commit)(u.nameId, change, r.paths);
+        (r.renamed.length > 0 ? commitRename : commit)(u.nameId, change, r.paths);
         if (blockers.length > 0 && openBlockers(listTaskFiles(root), u).length === 0) {
           const unblockedBy = blockers.map((b) => ({
             ...(taskObject(b) as Held),
@@ -1460,9 +1518,11 @@ export function startDaemon(opts: {
     const repo = listRepos(root, undefined)[0] as Repo;
     const on = { root, repo, waiting: documents.waiting };
     try {
-      const r = takeAnswer(on, id, raw, (given) => ({
-        told: giveBack(find(id), given, undefined, "human").told,
-      }));
+      const r = recording(false, () =>
+        takeAnswer(on, id, raw, (given) => ({
+          told: giveBack(find(id), given, undefined, "human").told,
+        })),
+      );
       send(res, r.status, r.body, gate.headers);
     } catch (e) {
       if (!(e instanceof HttpError)) throw e;
@@ -1574,7 +1634,9 @@ export function startDaemon(opts: {
         throw new HttpError(400, "the request body is not a JSON object");
       }
     }
-    const [status, payload] = handle(method, url, body, actorOf(req));
+    const run = () => handle(method, url, body, actorOf(req));
+    const ofTask = url.pathname.startsWith("/api/tasks");
+    const [status, payload] = method === "GET" ? run() : recording(ofTask, run);
     if (url.pathname === "/api/stop") {
       res.on("finish", () => opts.onStop?.());
     }

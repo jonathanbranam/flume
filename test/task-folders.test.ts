@@ -430,10 +430,10 @@ describe("through the daemon", () => {
     rmSync(hook);
     expect((await patch(t, { slug: "new" })).status).toBe(200);
     expect(inCommit().every((p) => p.startsWith(`${to}/`))).toBe(true);
-    // What the human is left with, staged: the old folder's removal and the roadmap's new link.
+    // What the human is left with, not staged: the old folder's removal and the roadmap's new link.
     expect(status()).toEqual([
-      "M  flume/roadmap.md",
-      ...["body.md", "history.jsonl", "task.yaml"].map((f) => `D  ${t.path}/${f}`),
+      "M flume/roadmap.md",
+      ...["body.md", "history.jsonl", "task.yaml"].map((f) => ` D ${t.path}/${f}`),
     ]);
     expect(read("flume/roadmap.md")).toBe(`- [[misc-new-${t.id}]]\n`);
   });

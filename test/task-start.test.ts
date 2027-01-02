@@ -166,6 +166,29 @@ describe("agent start --task assigns the task (fl-jde4)", () => {
     expect((await get(id)).assignee).toBe("alpha");
   });
 
+  it("s-15b3 the assignment cannot be recorded", async () => {
+    stage("alpha");
+    const id = await task("scout");
+    const { path } = await get(id);
+    const state = () => [
+      ...["task.yaml", "history.jsonl"].map((f) => readFileSync(join(ws, path, f), "utf8")),
+      git("status", "--porcelain", path),
+      git("ls-files", "--stage"),
+      git("rev-parse", "HEAD"),
+    ];
+    const before = state();
+    const hook = join(ws, ".git", "hooks", "pre-commit");
+    mkdirSync(join(hook, ".."), { recursive: true });
+    writeFileSync(hook, "#!/bin/sh\necho 'the hook says no' >&2\nexit 1\n", { mode: 0o755 });
+    const r = await flume(["agent", "start", "--name", "alpha", "--task", id]);
+    expect(r.code).toBe(1);
+    expect(r.err).toContain(
+      `agent alpha was started, but task ${id} was not assigned to it: the hook says no`,
+    );
+    expect(keys()).toContain("new-window");
+    expect(state()).toEqual(before);
+  });
+
   it("s-0f60 an owner that lent the task keeps the loan", async () => {
     stage("alpha");
     const id = await task("alpha");

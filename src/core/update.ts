@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   askedForOf,
@@ -10,6 +10,7 @@ import {
   ownerOf,
   refuseOtherProject,
 } from "./assignee.ts";
+import { writeFile } from "./change.ts";
 import { checkProject } from "./check.ts";
 import { headings } from "./headings.ts";
 import { validProjectName } from "./projects.ts";
@@ -141,9 +142,9 @@ export function updateTask(
     }));
   const before = new Set(problems().map((p) => p.key));
   const yamlPath = join(root, e.path, TASK_YAML);
-  writeFileSync(yamlPath, serializeTaskYaml(file));
+  writeFile(yamlPath, serializeTaskYaml(file));
   const added = problems().filter((p) => !before.has(p.key));
-  writeFileSync(yamlPath, e.yaml ?? "");
+  writeFile(yamlPath, e.yaml ?? "");
   if (added.length > 0) throw new Error(added[0]?.message ?? "the change breaks a rule");
 
   const named = NAME_FIELDS.some((k) => patch[k] !== undefined)
@@ -155,7 +156,7 @@ export function updateTask(
         `task ${e.nameId} has no area yet. Set it first: flume task update ${e.nameId} area AREA`,
       );
   if (named) named.apply();
-  else writeFileSync(yamlPath, serializeTaskYaml(file));
+  else writeFile(yamlPath, serializeTaskYaml(file));
   const reload = () =>
     listTaskFiles(root).find((x) => x.path === (named?.path ?? e.path)) as TaskEntry;
   if (patch.title !== undefined) retitleBody(root, reload(), oldTitle, patch.title);
@@ -175,7 +176,7 @@ function editYaml(
   const e = load(root, ref);
   const file = parseOrThrow(e);
   edit(file);
-  writeFileSync(join(root, e.path, TASK_YAML), serializeTaskYaml(file));
+  writeFile(join(root, e.path, TASK_YAML), serializeTaskYaml(file));
   return load(root, e.stem);
 }
 
@@ -525,7 +526,7 @@ export function addComment(
   const e = load(root, ref);
   const old = e.comments.trimEnd();
   const next = `${old === "" ? "# Comments" : old}\n\n## ${commentTime(now)}, ${author}\n\n${text.trimEnd()}\n`;
-  writeFileSync(join(root, e.path, COMMENTS_MD), next);
+  writeFile(join(root, e.path, COMMENTS_MD), next);
   return load(root, e.stem);
 }
 

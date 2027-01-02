@@ -1,5 +1,6 @@
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { appendFile } from "./change.ts";
 import { listTaskFiles, resolveRef } from "./store.ts";
 
 export const HISTORY_JSONL = "history.jsonl";
@@ -40,7 +41,7 @@ export function appendHistory(
   now: Date = new Date(),
 ): void {
   const entry = { time: `${now.toISOString().slice(0, 19)}Z`, by, action, ...data };
-  appendFileSync(join(root, folder, HISTORY_JSONL), `${JSON.stringify(entry)}\n`);
+  appendFile(join(root, folder, HISTORY_JSONL), `${JSON.stringify(entry)}\n`);
 }
 
 /** The history of a task, oldest first; empty when it has none. */

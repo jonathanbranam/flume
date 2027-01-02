@@ -1,5 +1,6 @@
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { removeFile, writeFile } from "./change.ts";
 import { documentFiles, documentText } from "./documents.ts";
 import { readGuide } from "./guides.ts";
 import { checkPlan, currentGroup, markItems, type PlanGroup, parsePlan } from "./plan.ts";
@@ -73,7 +74,7 @@ export function writePart(root: string, ref: string, part: string, text: string)
             `group ${g.number} names the guide ${n}, which does not exist; list them with: flume guide`,
           );
   }
-  writeFileSync(join(root, e.path, partFile(name)), text.endsWith("\n") ? text : `${text}\n`);
+  writeFile(join(root, e.path, partFile(name)), text.endsWith("\n") ? text : `${text}\n`);
   return mustFind(root, ref);
 }
 
@@ -84,7 +85,7 @@ export function removePart(root: string, ref: string, part: string): TaskEntry {
   if (name === "body") throw new Error("the body cannot be removed; write a new one instead");
   const p = join(root, e.path, partFile(name));
   if (!existsSync(p)) throw new Error(`task ${e.nameId} has no ${name}`);
-  rmSync(p);
+  removeFile(p);
   return mustFind(root, ref);
 }
 
@@ -147,6 +148,6 @@ export function markPlan(
   if (to === "skipped" && (typeof reason !== "string" || reason.trim() === ""))
     throw new Error("a skip needs a reason");
   const { e, text } = planOf(root, ref);
-  writeFileSync(join(root, e.path, partFile("plan")), markItems(text, items, to, reason));
+  writeFile(join(root, e.path, partFile("plan")), markItems(text, items, to, reason));
   return mustFind(root, ref);
 }

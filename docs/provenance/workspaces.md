@@ -143,3 +143,14 @@ Task dmqu.
 - The human, 2027-01-01 (to ui-advisor), asked to approve the item in its present wording: "Yes, I approve all four of these, along with your notes here."
 - Rejected: covering only what the UI does, as the background work runs in every daemon, with or without a page open.
 - Rejected: a principle in docs/principles.md (the human named both). It says what must hold of flume as it runs, which is what intent is for; the principles are the few rules for every decision.
+
+## i-2902 A change to a task is recorded whole, or not at all
+
+Task m2fg.
+
+- The human, 2026-12-31 (to flume-dispatcher), verbatim: "please record any issues with flume during our work as new tasks and send them to @general-advisor agent for follow up". umn9-review and ze2a-design found the gap on 2027-01-01.
+- The human, 2027-01-01 (to flume-dispatcher), asked "Do you approve the proposal for m2fg, that flume retries a failed commit and otherwise puts the files back?": "Yes".
+- general-advisor's proposal, not the human's words: that it is an item of its own, and that nobody is told of a change that was not recorded. The latter follows from the review of 4e5c, which saw that a change whose commit failed notified nobody, also when the command was given again.
+- Rejected: leaving the change in the files and committing it later. Until then the command would have failed and the change would stand.
+- Rejected: going back to the last commit. A file can hold an edit somebody made by hand, which would be lost.
+- Rejected: undoing a rename too. It was decided on fl-rpz9 that its message names what is not committed.

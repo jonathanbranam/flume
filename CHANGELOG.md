@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed: a change to a task that git refuses to commit is put back, nobody is notified, and the command can be given again; flume first waits about a second for other git commands. Restart each workspace's flume serve after updating (m2fg)
+
 ## 0.62.0 - 2027-01-02
 
 - Added: in the web UI, answer a request on the page Waiting on you, under the text it is about: approve, approve with comments, or send comments only; also from your other devices, once you have set a login and logged in there; the page also lists the agents that have not read your answer yet, and why (ze2a)

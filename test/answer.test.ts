@@ -1,17 +1,8 @@
 // The human's answer to a request (ze2a): taken whole or not at all, and given in the web UI.
 import { execFileSync } from "node:child_process";
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { NotPutBack, orPutBack } from "../src/daemon/put-back.ts";
 import { askAt } from "./documents-fixture.ts";
 import { place } from "./notify-fixture.ts";
 
@@ -90,69 +81,6 @@ describe("an answer is taken whole or not at all", () => {
     expect(r.code, r.err).toBe(0);
     expect(git("rev-list", "--count", `${before.at(-1)?.trim()}..HEAD`).trim()).toBe("1");
     expect(readFileSync(file("comments.md"), "utf8")).toContain("An open edit.\n\n## ");
-  });
-
-  it("puts back a file that was not there, and names one that it cannot put back", () => {
-    mkdirSync(join(p.ws, "a"));
-    writeFileSync(join(p.ws, "a/old"), "old\n");
-    const fail = (more = () => {}) =>
-      orPutBack(p.ws, ["a/old", "a/new"], () => {
-        writeFileSync(join(p.ws, "a/old"), "changed\n");
-        writeFileSync(join(p.ws, "a/new"), "new\n");
-        more();
-        throw new Error("no");
-      });
-    expect(() => fail()).toThrow(/^no$/);
-    expect(readFileSync(join(p.ws, "a/old"), "utf8")).toBe("old\n");
-    expect(existsSync(join(p.ws, "a/new"))).toBe(false);
-    // A folder of that name cannot be written, whoever runs the test.
-    const block = () => {
-      rmSync(join(p.ws, "a/old"));
-      mkdirSync(join(p.ws, "a/old"));
-    };
-    let thrown: unknown;
-    try {
-      fail(block);
-    } catch (e) {
-      thrown = e;
-    }
-    expect(thrown).toBeInstanceOf(NotPutBack);
-    expect([(thrown as NotPutBack).files, (thrown as Error).cause]).toEqual([
-      ["a/old"],
-      new Error("no"),
-    ]);
-    expect(orPutBack(p.ws, ["a/new"], () => 5)).toBe(5);
-  });
-
-  it("puts back git's index in a merge conflict", () => {
-    inGit();
-    mkdirSync(join(p.ws, "c"), { recursive: true });
-    const write = (name: string, text: string) => writeFileSync(join(p.ws, "c", name), text);
-    const commit = (text: string) => {
-      write("both", text);
-      git("add", "c");
-      git("commit", "-qm", text.trim());
-    };
-    write("other", "other\n");
-    commit("base\n");
-    git("checkout", "-qb", "side");
-    commit("side\n");
-    git("checkout", "-q", "main");
-    commit("main\n");
-    expect(() => execFileSync("git", ["merge", "side"], { cwd: p.ws, stdio: "pipe" })).toThrow();
-    const stages = () => git("ls-files", "--stage");
-    const before = stages();
-    expect(before.match(/ [123]\tc\/both/g)).toHaveLength(3);
-    const change = () => {
-      write("other", "changed\n");
-      write("new", "new\n");
-      git("add", "c");
-      expect(stages()).toMatch(/ 0\tc\/both/);
-      throw new Error("no");
-    };
-    expect(() => orPutBack(p.ws, ["c/other", "c/new"], change)).toThrow(/^no$/);
-    expect(stages()).toBe(before);
-    git("fsck");
   });
 });
 
