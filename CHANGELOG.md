@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Changed: starting an agent asks once which agents run, however many there are (e5mr)
+
 ## 0.58.3 - 2027-01-02
 
 - Fixed: a suggestion of Claude Code's in an agent's input line no longer keeps flume from stopping, ending, restarting or notifying the agent when the cursor stands on its first letter (qssc)

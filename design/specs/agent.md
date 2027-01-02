@@ -2951,7 +2951,7 @@ Task dmqu. Many daemons may run on one slow computer, so what flume does by itse
 
 ### Requirement: Looking at agents costs the same for one as for many  {#r-420c}
 
-Each time flume looks at its agents by itself, lists them or prunes them, it SHALL start at most one process to learn which of them run, whatever their number. While no agent's transcript has anything new, reading the transcripts SHALL start no process; when it cannot be told whether an agent runs, flume SHALL look at its transcript again the next time. While flume waits for one agent (for its turn to end, its handover note, its session to end, its pane to be back at a prompt, or its launch), each pause between two looks SHALL be longer than the one before, from half a second up to 10 seconds, and never past the time the wait may last. To choose a pane for an agent, flume SHALL ask once what runs in all panes. A look at the tasks repo with nothing to push SHALL start at most 4 processes. Stopping the daemon SHALL leave no process of its own running, and no file but those its next start uses again.
+Each time flume looks at its agents by itself, lists them or prunes them, it SHALL start at most one process to learn which of them run, whatever their number. While no agent's transcript has anything new, reading the transcripts SHALL start no process; when it cannot be told whether an agent runs, flume SHALL look at its transcript again the next time. While flume waits for one agent (for its turn to end, its handover note, its session to end, its pane to be back at a prompt, or its launch), each pause between two looks SHALL be longer than the one before, from half a second up to 10 seconds, and never past the time the wait may last. To choose a pane for an agent, flume SHALL ask once what runs in all panes, and once which agents run, whatever the number of agents and panes. A look at the tasks repo with nothing to push SHALL start at most 4 processes. Stopping the daemon SHALL leave no process of its own running, and no file but those its next start uses again.
 
 *Intent*: i-0c53
 
@@ -3010,6 +3010,14 @@ Each time flume looks at its agents by itself, lists them or prunes them, it SHA
 - **GIVEN** management on, a window for agents with several panes in which something runs and one that is free, and an agent with no pane
 - **WHEN** the agent is started
 - **THEN** it starts in the free pane, and flume asked once what runs in the panes
+
+#### Scenario: Choosing a pane among many agents  {#s-df34}
+
+*Verification*: **executable**
+
+- **GIVEN** management on, and a workspace with 1 and one with 20 of each of these: agents that run, flexible agents that have ended with their label on a pane in use, and ended agents recorded in the one free pane
+- **WHEN** an agent with no pane is started
+- **THEN** it starts in the free pane, and flume started as many ps for 20 as for 1, at most 5
 
 #### Scenario: Nothing to push  {#s-f1fc}
 

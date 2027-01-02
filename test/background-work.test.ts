@@ -5,10 +5,10 @@ import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stringify } from "yaml";
-import { livenessOf, processStart, readEntry } from "../src/core/agents.ts";
+import { livenessOf, otherAgentIn, processStart, readEntry } from "../src/core/agents.ts";
 import { createContext } from "../src/daemon/context.ts";
 import { type Daemon, startDaemon } from "../src/daemon/index.ts";
-import { doneAgent, startAgent, stopAgent } from "../src/daemon/sessions.ts";
+import { doneAgent, dropAllWork, startAgent, stopAgent } from "../src/daemon/sessions.ts";
 import { type Processes, standIns } from "./count-work.ts";
 import {
   claudeScreen,
@@ -293,6 +293,49 @@ describe("waiting for one agent (r-420c)", () => {
     expect(startAgent("alpha", ws, root()).pane).toBe("%5");
     expect(sentIn(join(top, "st")).join()).toContain("flume agent --name alpha");
     expect(processes.calls("ps").filter((c) => c.startsWith("ps -A"))).toHaveLength(1);
+  });
+
+  /** A launcher on record that has ended: its process ID is another process's now. */
+  const ended = { launcher_pid: String(process.pid), launcher_start: "Thu Jan  1 00:00:00 1970" };
+
+  it("s-df34: starts as many ps to choose a pane among 20 agents of each sort as among 1", async () => {
+    const shell = await fakeProcess("leaf");
+    const busy = await fakeProcess("parent");
+    const runs = launcher(await fakeProcess());
+    st("screen", "user@host $ \n");
+    const counts: number[] = [];
+    for (const count of [1, 20]) {
+      const lines: string[] = [];
+      for (let i = 1; i <= count; i++) {
+        entry(`runs${i}`, { folder: ws, pane: `%${100 + i}`, ...runs });
+        lines.push(`%${100 + i} ${busy} runs${i} @1 $1 1  ${ws}\n`);
+        entry(`flexible${i}`, { folder: ws, pane: `%${200 + i}`, flexible: "true", ...ended });
+        lines.push(`%${200 + i} ${busy} flexible${i} @1 $1 1  ${ws}\n`);
+        entry(`ended${i}`, { folder: ws, pane: "%300", ...ended });
+      }
+      // The free pane comes last, so every other one is looked at before it.
+      st("panes", `${lines.join("")}%300 ${shell}  @1 $1 1  ${ws}\n`);
+      const name = `new${count}`;
+      // It ran before, so flume has to check that it does not run now.
+      entry(name, { folder: ws, ...ended });
+      processes.clear();
+      const { pane } = startAgent(name, ws, root(), { max: 100 });
+      const ps = processes.calls("ps");
+      expect(pane).toBe("%300");
+      expect(ps.filter((c) => c.startsWith("ps -A"))).toHaveLength(1);
+      counts.push(ps.length);
+      // The next round starts with nobody coming up in the free pane.
+      await dropAllWork();
+    }
+    expect(counts[1]).toBe(counts[0]);
+    expect(counts[1]).toBeLessThanOrEqual(5);
+  });
+
+  it("asks once which of the agents recorded in a pane are there", () => {
+    for (let i = 1; i <= 20; i++) entry(`ended${i}`, { pane: "%1", ...ended });
+    processes.clear();
+    expect(otherAgentIn("alpha", "%1")).toBeUndefined();
+    expect(processes.calls("ps")).toHaveLength(1);
   });
 });
 

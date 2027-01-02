@@ -74,12 +74,7 @@ export function parents(): Set<number> | undefined {
  * called; with children it is running something (an agent, vim, a dev server).
  */
 export function hasChildren(pid: number): boolean {
-  return childrenOf(pid) ?? true; // cannot tell: assume busy, so nothing is typed
-}
-
-/** As hasChildren, but undefined when ps gives no answer. */
-export function childrenOf(pid: number): boolean | undefined {
-  return parents()?.has(pid);
+  return parents()?.has(pid) ?? true; // cannot tell: assume busy, so nothing is typed
 }
 
 /** Shell-quote one word so it pastes back exactly. */

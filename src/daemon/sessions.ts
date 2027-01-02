@@ -5,6 +5,7 @@ import { join } from "node:path";
 import {
   type Entry,
   isRunning,
+  type Liveness,
   listEntries,
   liveness,
   livenessOf,
@@ -17,7 +18,7 @@ import { readHandover } from "../core/handover.ts";
 import { BrokenLayers } from "../core/layers.ts";
 import { FLUME_YAML } from "../core/layout.ts";
 import { readProjects } from "../core/projects.ts";
-import { childrenOf, hasChildren, type Pane, parents, shq, tmux, tmuxPanes } from "../core/tmux.ts";
+import { hasChildren, type Pane, parents, shq, tmux, tmuxPanes } from "../core/tmux.ts";
 import { NoRole, primeAnswer } from "./prime.ts";
 import { agentsManaged, foreignRefusal, isOwn, real, workspaceOf } from "./record.ts";
 
@@ -291,6 +292,20 @@ const PER_WINDOW = 6;
 
 type Panes = Map<string, Pane>;
 
+/** What runs, asked once for all that choosing a place needs (e5mr). */
+interface Look {
+  /** Every agent's entry, with its liveness. */
+  live: Map<Entry, Liveness>;
+  /** The processes that have child processes; undefined when ps gave no answer. */
+  parents: Set<number> | undefined;
+}
+
+/** The agent's entry in the look: the map's key, which an entry read anew is not. */
+const entryIn = (look: Look, name: string): Entry | undefined =>
+  [...look.live.keys()].find((e) => e.name === name);
+/** The liveness of an entry of the look; one that is not in it cannot be told. */
+const liveIn = (look: Look, e: Entry | undefined): Liveness => (e && look.live.get(e)) ?? "unknown";
+
 /** What this process is doing with an agent (ypqk). */
 interface Mark {
   /**
@@ -337,12 +352,13 @@ export const longestEndMs = () =>
  * just then being started or restarted in it, something runs in it, or its last line is not an empty prompt.
  * The label does not count.
  */
-function inUse(ws: string, name: string, id: string, pane: Pane, busy = hasChildren): boolean {
+function inUse(ws: string, name: string, id: string, pane: Pane, look: Look): boolean {
   return (
-    busy(pane.pid) ||
+    // Without an answer of ps every pane is busy, so nothing is typed.
+    (look.parents?.has(pane.pid) ?? true) ||
     typingRefusal(id, "shell") !== undefined ||
-    otherAgentIn(name, id) !== undefined ||
-    listEntries().some((e) => e.name !== name && e.pane === id && comesUp(ws, e.name))
+    otherAgentIn(name, id, look.live) !== undefined ||
+    [...look.live.keys()].some((e) => e.name !== name && e.pane === id && comesUp(ws, e.name))
   );
 }
 
@@ -350,10 +366,10 @@ function inUse(ws: string, name: string, id: string, pane: Pane, busy = hasChild
  * Whether the label `tag` of pane `id` keeps it for nobody: none, its agent is not at home there, or
  * it is a flexible one that does not run and that flume is doing nothing with (ypqk).
  */
-function freeLabel(ws: string, tag: string, id: string): boolean {
-  const e = tag === "" ? undefined : readEntry(tag);
+function freeLabel(ws: string, tag: string, id: string, look: Look): boolean {
+  const e = tag === "" ? undefined : entryIn(look, tag);
   if (e?.pane !== id) return true;
-  return e.flexible === "true" && !doing.has(key(ws, tag)) && liveness(e) === "no";
+  return e.flexible === "true" && !doing.has(key(ws, tag)) && liveIn(look, e) === "no";
 }
 
 /**
@@ -362,7 +378,7 @@ function freeLabel(ws: string, tag: string, id: string): boolean {
  * agents. Of the last two, none in which an agent of another workspace runs. In each group the
  * windows of the asker's tmux session come first.
  */
-function windowsFor(ws: string, name: string, panes: Panes, where: Where): string[] {
+function windowsFor(ws: string, name: string, panes: Panes, where: Where, look: Look): string[] {
   const asker = where.askPane ? panes.get(where.askPane) : undefined;
   const own = panes.get(known(name).pane);
   const session = (asker ?? own)?.session;
@@ -372,11 +388,10 @@ function windowsFor(ws: string, name: string, panes: Panes, where: Where): strin
   const found = [...all.values()].sort((a, b) => other(a) - other(b));
   const ours = new Set<string>();
   const foreign = new Set<string>();
-  for (const e of listEntries()) {
+  for (const [e, live] of look.live) {
     const window = panes.get(e.pane)?.window;
     const its = window ? workspaceOf(e) : undefined;
     if (!window || !its) continue;
-    const live = liveness(e);
     if (its !== real(ws)) {
       if (live !== "no") foreign.add(window);
     } else if (live === "yes") ours.add(window);
@@ -426,18 +441,13 @@ function place(
   panes: Panes,
   where: Where,
   cwd: string,
+  look: Look,
 ): { pane: string; free: boolean } {
-  const windows = windowsFor(ws, name, panes, where);
+  const windows = windowsFor(ws, name, panes, where, look);
   const inWindow = (w: string) => [...panes].filter(([, p]) => p.window === w);
-  // Read once for all panes, and only when one has to be checked. Without an answer all are busy.
-  let read: { parents: Set<number> | undefined } | undefined;
-  const busy = (pid: number) => {
-    read ??= { parents: parents() };
-    return read.parents?.has(pid) ?? true;
-  };
   for (const w of windows)
     for (const [id, p] of inWindow(w))
-      if (id !== where.askPane && freeLabel(ws, p.tag, id) && !inUse(ws, name, id, p, busy))
+      if (id !== where.askPane && freeLabel(ws, p.tag, id, look) && !inUse(ws, name, id, p, look))
         return { pane: id, free: true };
   for (const w of windows) {
     const [first, ...rest] = inWindow(w);
@@ -465,8 +475,9 @@ interface Where {
 /**
  * Launch the agent (jbzp): in its own pane when that is there and not in use, whatever its label
  * says; else in a new window with `newWindow`; else where `place` says. A flexible agent's own pane
- * has to be free by its label too, as any other agent may have been given it (ypqk). All of it is synchronous and
- * the pane is labelled and saved before anything is typed, so two starts cannot choose the same pane.
+ * has to be free by its label too, as any other agent may have been given it (ypqk). One look at
+ * the processes serves all of it (e5mr). From the look on, all is synchronous and the pane is labelled
+ * and saved before anything is typed, so two starts cannot choose the same pane.
  */
 function launch(name: string, workspace: string, where: Where): string {
   const e = known(name);
@@ -474,23 +485,26 @@ function launch(name: string, workspace: string, where: Where): string {
   const command = launchCommand(name);
   // Before a pane or a window is made for a line that will not be typed.
   checkMayType(workspace, name, e.pane || "-", command, auto);
+  const panes = panesNow();
+  // After the list of panes: a pane opened between the two would look free with something in it.
+  const look: Look = { live: livenessOf(listEntries()), parents: parents() };
   // Without ps every pane looks busy, and the agent may be running: another pane could run it twice.
   const ranBefore = e.pane !== "" || e.folder !== undefined;
-  if (liveness(e) === "unknown" || (ranBefore && childrenOf(process.pid) === undefined))
+  if (liveIn(look, entryIn(look, name)) === "unknown" || (ranBefore && !look.parents))
     throw new SessionError(
       409,
       `flume cannot tell whether agent '${name}' is running (ps gave no answer), so it was not started`,
     );
-  const panes = panesNow();
   const own = panes.get(e.pane);
   const cwd = e.folder && existsSync(e.folder) ? e.folder : workspace;
   let pane = e.pane;
   let free = false;
   const kept =
-    e.flexible === "true" && own?.tag !== name && !freeLabel(workspace, own?.tag ?? "", pane);
-  if (!own || kept || inUse(workspace, name, pane, own)) {
-    if (newWindow) pane = openWindow(panes, windowsFor(workspace, name, panes, where), where, cwd);
-    else ({ pane, free } = place(workspace, name, panes, where, cwd));
+    e.flexible === "true" && own?.tag !== name && !freeLabel(workspace, own?.tag ?? "", pane, look);
+  if (!own || kept || inUse(workspace, name, pane, own, look)) {
+    if (newWindow)
+      pane = openWindow(panes, windowsFor(workspace, name, panes, where, look), where, cwd);
+    else ({ pane, free } = place(workspace, name, panes, where, cwd, look));
   }
   tmux(["set-option", "-p", "-t", pane, "@flume_agent", name]);
   if (pane !== e.pane) {

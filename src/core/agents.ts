@@ -214,10 +214,15 @@ export function listEntries(): Entry[] {
 
 /**
  * The other agent that is in `pane`: its entry saves the pane, and it is running or that cannot be
- * told (8ess). Entries of every workspace count, as workspaces can share a tmux server.
+ * told (8ess). Entries of every workspace count, as workspaces can share a tmux server. `live` is
+ * every entry with its liveness, for a caller that has asked already.
  */
-export function otherAgentIn(name: string, pane: string): Entry | undefined {
-  return listEntries().find((e) => e.name !== name && e.pane === pane && liveness(e) !== "no");
+export function otherAgentIn(
+  name: string,
+  pane: string,
+  live: Map<Entry, Liveness> = livenessOf(listEntries()),
+): Entry | undefined {
+  return [...live].find(([e, l]) => e.name !== name && e.pane === pane && l !== "no")?.[0];
 }
 
 /** Record process `pid` as the agent's launcher. It runs, so a failed restart or end is over. */
