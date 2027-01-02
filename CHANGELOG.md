@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Internal
+## 0.54.2 - 2027-01-02
 
 - Internal: the check fails when two intent items have the same ID, and the list of intent IDs kept by hand is gone (tkeu)
 
